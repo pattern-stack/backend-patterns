@@ -39,18 +39,26 @@ Atoms (Foundation Layer)
 - **Example**: `features/metrics/service.py`
 - **Rule**: Features cannot import from each other
 
-### 3. Molecules - Orchestration
+### 3. Molecules - Orchestration (Updated v0.2.0)
 - **Purpose**: Coordinate features and enforce permissions
-- **Contains**: Molecular Contexts that group related orchestration
-- **Example**: `molecules/catalog_context/api_facade.py`
-- **Rule**: All permission checks happen here
+- **Contains**: API facades, workflow facades, and molecular contexts
+- **Example**: `molecules/apis/user_api.py` or `molecules/catalog_context/`
+- **Rule**: All permission checks and event publishing happen here
 
-#### Molecular Contexts (NEW in v0.2.0)
-Molecules are organized into **contexts** - domain-focused groups that contain:
-- **API Facade**: Synchronous operations with permissions
-- **Workflow Facade**: Asynchronous orchestration
-- **Private Workflows**: Internal to the context
-- **Public Workflows**: Exposed via facade
+#### Molecular Organization (NEW in v0.2.0)
+Molecules follow a hybrid organization pattern:
+
+**Standalone Facades (80%)**:
+- Simple CRUD operations in `molecules/apis/`
+- Single feature focus
+- Still publish events
+
+**Molecular Contexts (20%)**:
+- Complex orchestration in dedicated folders
+- Group related facades and workflows
+- Path to microservice extraction
+
+See [[MOLECULAR_ORGANIZATION|Molecular Organization Pattern]] for details.
 
 Example structure:
 ```
@@ -124,6 +132,19 @@ features/metrics/
 - **Output**: API responses (Response, Summary, Reference)
 - **Specialized**: Feature-specific (Stats, BulkOps)
 
+### Event Publishing (Updated v0.2.0)
+**Every molecule operation publishes events**:
+```python
+# Standalone facade
+await publish_user_created(user_id=user.id, ...)
+
+# Context facade  
+await publish_catalog_metric_created(metric_id=metric.id, ...)
+
+# Workflow completion
+await publish_workflow_completed(workflow="sync", ...)
+```
+
 ## Import Rules
 
 ✅ **Allowed**:
@@ -148,9 +169,8 @@ features/metrics/
 - HTTP handling → Organisms
 
 **Q: How to handle cross-feature operations?**
-- Create a workflow in the appropriate Molecular Context
-- Use the context's API facade for synchronous operations
-- Use the context's workflow facade for async processes
+- Create a workflow in Molecules that coordinates both features
+- Or create a Molecular Context if complexity warrants it
 
 **Q: Where do validations go?**
 - Generic (email format) → atoms/validators
@@ -163,8 +183,15 @@ features/metrics/
 
 **Q: How to handle events?**
 - Use global event publishers from `atoms/events`
+- Every molecule operation must publish events
 - No injection needed - just import and call
 - See [[EVENT_SYSTEM_GLOBAL|Global Events Guide]]
+
+**Q: Standalone facade or Molecular Context?**
+- Simple CRUD → Standalone facade in `molecules/apis/`
+- Complex orchestration → Create a Molecular Context
+- Start simple, evolve as needed
+- See [[MOLECULAR_ORGANIZATION|Molecular Organization Pattern]]
 
 **Q: How to organize workflows?**
 - Group related workflows in Molecular Contexts
