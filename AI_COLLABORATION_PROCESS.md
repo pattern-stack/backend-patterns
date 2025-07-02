@@ -1,8 +1,12 @@
 # AI Collaboration Process: Building Architecture at Scale
 
+> [!note] v0.2.0 Update
+> This document now includes insights from the Molecular Contexts session,
+> demonstrating advanced collaboration patterns like conversation branching.
+
 ## How This Documentation Was Created
 
-This document captures the process used to create Backend Patterns v0.1.0 through effective AI collaboration. It shows how to work with AI assistants to build comprehensive documentation that can then be used by AI dev agents to build actual systems.
+This document captures the process used to create Backend Patterns through effective AI collaboration. It shows how to work with AI assistants to build comprehensive documentation that can then be used by AI dev agents to build actual systems.
 
 ## The Vision: Human → AI Assistant → Documentation → AI Dev Agents
 
@@ -229,6 +233,27 @@ Design for AI agents from the start:
 - Concrete examples
 - Philosophy checks
 
+## Advanced Pattern: Conversation Branching (v0.2.0)
+
+When you hit a breakthrough moment with rich context:
+
+### The Branching Strategy
+```
+Main Conversation (Design & Refine)
+    ↓
+Branch 1: Technical refinement
+Branch 2: Documentation skeleton
+    ↓
+Merge: Refined patterns + Complete docs
+```
+
+### Example from Molecular Contexts Session
+1. **Recognition**: "OK - SO THIS IS A BRANCH. You are working on this in another conversation"
+2. **Division**: One agent creates docs, other refines technical details
+3. **Coordination**: "you and I refine the details... we'll get a sense of its direction then pick up and slot in"
+
+This maximizes productivity by leveraging AI context effectively.
+
 ## The Result
 
 What started as "I don't know" became:
@@ -236,6 +261,7 @@ What started as "I don't know" became:
 - Pragmatic implementation guide
 - Scalable documentation system
 - Foundation for AI-driven development
+- Advanced collaboration techniques
 
 This process shows that effective AI collaboration isn't about perfect prompts - it's about authentic collaboration, iterative refinement, and capturing both patterns and philosophy.
 
