@@ -9,11 +9,12 @@ created: 2024-01-01
 ## Core Principles
 
 > [!info] Quick Navigation
+> - [[THE_ATOMIC_VISION|Architecture Vision & Philosophy]]
+> - [[MOLECULAR_CONTEXTS_STORY|Why Molecular Contexts?]]
 > - [[atomic-architecture-guide|Full Architecture Guide]]
-> - [[MVP_ARCHITECTURE_PLAN|MVP Implementation]]
-> - [[FEATURE_MODULE_TEMPLATE|Build a Feature]]
+> - [[FEATURE_MODULE_TEMPLATE_V2|Build a Feature]]
 
-SemanticLayers follows **Atomic Architecture** - a four-layer pattern that enforces clean boundaries and unidirectional dependencies.
+Backend Patterns follows **Atomic Architecture** - a four-layer pattern that enforces clean boundaries and unidirectional dependencies, designed to scale naturally from monoliths to microservices.
 
 ```
 Organisms (Interface Layer)
@@ -40,9 +41,30 @@ Atoms (Foundation Layer)
 
 ### 3. Molecules - Orchestration
 - **Purpose**: Coordinate features and enforce permissions
-- **Contains**: API facades (with permissions), workflows (multi-feature)
-- **Example**: `molecules/apis/catalog_api.py`
+- **Contains**: Molecular Contexts that group related orchestration
+- **Example**: `molecules/catalog_context/api_facade.py`
 - **Rule**: All permission checks happen here
+
+#### Molecular Contexts (NEW in v0.2.0)
+Molecules are organized into **contexts** - domain-focused groups that contain:
+- **API Facade**: Synchronous operations with permissions
+- **Workflow Facade**: Asynchronous orchestration
+- **Private Workflows**: Internal to the context
+- **Public Workflows**: Exposed via facade
+
+Example structure:
+```
+molecules/
+└── catalog_context/
+    ├── api_facade.py        # CRUD operations
+    ├── workflow_facade.py   # Async processes
+    └── workflows/
+        ├── sync_metrics.py  # Private
+        └── public/
+            └── full_refresh.py  # Public
+```
+
+See [[MOLECULAR_CONTEXTS|Molecular Contexts Pattern]] for details.
 
 ### 4. Organisms - User Interfaces
 - **Purpose**: Thin interface adapters
@@ -126,7 +148,9 @@ features/metrics/
 - HTTP handling → Organisms
 
 **Q: How to handle cross-feature operations?**
-- Create a workflow in Molecules that coordinates both features
+- Create a workflow in the appropriate Molecular Context
+- Use the context's API facade for synchronous operations
+- Use the context's workflow facade for async processes
 
 **Q: Where do validations go?**
 - Generic (email format) → atoms/validators
@@ -141,3 +165,20 @@ features/metrics/
 - Use global event publishers from `atoms/events`
 - No injection needed - just import and call
 - See [[EVENT_SYSTEM_GLOBAL|Global Events Guide]]
+
+**Q: How to organize workflows?**
+- Group related workflows in Molecular Contexts
+- Private workflows stay internal to context
+- Public workflows exposed via workflow facade
+- See [[WORKFLOW_PATTERNS|Workflow Patterns Guide]]
+
+## Scaling Path
+
+The architecture naturally scales:
+
+1. **Monolith** → All layers in one codebase
+2. **Modular Monolith** → Molecular Contexts define boundaries
+3. **Microservices** → Extract contexts as services
+4. **Service Network** → Multiple services sharing Atoms
+
+See [[SCALING_WITH_ATOMIC|Scaling Guide]] for migration strategies.
