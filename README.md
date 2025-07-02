@@ -104,6 +104,12 @@ This architecture embraces pragmatism over purity:
 - Maintain clear boundaries between layers
 - Optimize for developer productivity
 
+## How This Was Built
+
+This documentation was created through effective human-AI collaboration. See:
+- [[AI_COLLABORATION_GUIDE|AI Collaboration Guide]] - How we built this
+- [[AI_COLLABORATION_PROCESS|Detailed Process]] - Session examples
+
 ## Contributing
 
 This is a living document that evolves with real-world usage. Contributions based on practical experience are welcome.

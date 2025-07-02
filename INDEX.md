@@ -69,6 +69,13 @@ ai-docs/                # Original architecture specs
 - **Global Events**: Convenience publishers, no injection needed
 - **Schema Organization**: Input, Internal, Output, Specialized categories
 
+## 🤖 AI Collaboration
+
+- [[AI_COLLABORATION_GUIDE|How We Built This]] - Human-AI collaboration process
+- [[AI_COLLABORATION_PROCESS|Session Examples]] - Real prompts and patterns
+- Shows how to create architecture docs at scale
+- Demonstrates path to AI dev agents
+
 ## 🛠 Common Tasks (Updated)
 
 - **Create new feature**: Use [[FEATURE_MODULE_TEMPLATE_V2|Feature Template V2]]
