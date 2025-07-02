@@ -23,6 +23,9 @@ When to use simple instantiation vs factory pattern.
 ### 3. [Event System - Global](./EVENT_SYSTEM_GLOBAL.md) 🆕
 Global event pattern with convenience publishers.
 
+### 4. [Molecular Organization](./MOLECULAR_ORGANIZATION.md) 🆕
+How to organize molecules: standalone facades vs contexts.
+
 ## Original References
 
 ### [Feature Module Template V1](./FEATURE_MODULE_TEMPLATE.md)
@@ -172,6 +175,8 @@ async def get_metric(id: UUID):
 | Where to check permissions? | Always in Molecules API facades |
 | How to organize schemas? | input/, output/, internal/, specialized/ |
 | Where to validate business rules? | In service methods (not atoms) |
+| Standalone facade or context? | Simple CRUD → standalone, Complex → context |
+| Where do workflows live? | Inside molecular contexts (private/public) |
 
 ## Pattern Evolution
 
