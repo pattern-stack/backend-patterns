@@ -45,6 +45,85 @@ features/{feature_name}/
 └── service.py        # Business logic + data access
 ```
 
+### Critical: Model Registration for String References
+
+```python
+# app/main.py or app/__init__.py
+# MUST import all models at startup for string relationships to work
+def register_all_models():
+    """Import all models to register them with SQLAlchemy."""
+    from app.features.users import models
+    from app.features.projects import models
+    from app.features.organizations import models
+    from app.features.metrics import models
+    # ... import ALL feature models
+    
+    # Configure mappers after imports
+    from sqlalchemy.orm import configure_mappers
+    configure_mappers()
+
+# Call during app initialization
+register_all_models()
+```
+
+## Model Examples
+
+### Models with String Relationships
+
+```python
+# features/projects/models.py
+from sqlalchemy import Column, String, UUID, ForeignKey, DateTime
+from sqlalchemy.orm import relationship
+from app.atoms.database import Base
+from datetime import datetime
+from uuid import uuid4
+
+class Project(Base):
+    __tablename__ = "projects"
+    
+    # Primary columns
+    id = Column(UUID, primary_key=True, default=uuid4)
+    name = Column(String, nullable=False)
+    description = Column(String)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    
+    # Foreign keys
+    owner_id = Column(UUID, ForeignKey("users.id"), nullable=False)
+    organization_id = Column(UUID, ForeignKey("organizations.id"), nullable=False)
+    
+    # String relationships - no imports needed!
+    owner = relationship("User", back_populates="owned_projects")
+    organization = relationship("Organization", back_populates="projects")
+    
+    # Same-feature relationships can use direct imports
+    metrics = relationship("Metric", back_populates="project", cascade="all, delete-orphan")
+    
+    # Many-to-many via string reference
+    members = relationship(
+        "User",
+        secondary="project_members",
+        back_populates="member_projects"
+    )
+```
+
+```python
+# features/users/models.py
+class User(Base):
+    __tablename__ = "users"
+    
+    id = Column(UUID, primary_key=True, default=uuid4)
+    email = Column(String, unique=True, nullable=False)
+    name = Column(String, nullable=False)
+    
+    # Relationships using strings
+    owned_projects = relationship("Project", back_populates="owner")
+    member_projects = relationship(
+        "Project",
+        secondary="project_members",
+        back_populates="members"
+    )
+```
+
 ## Service Pattern Examples
 
 ### Simple Service (Most Common)

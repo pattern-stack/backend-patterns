@@ -171,6 +171,7 @@ async def get_metric(id: UUID):
 |----------|--------|
 | Service only needs DB? | Simple service, direct instantiation |
 | Service needs external APIs? | Complex service, use factory |
+| How to handle cross-feature relationships? | Use string references - see [String Relationships](./SQLALCHEMY_STRING_RELATIONSHIPS.md) |
 | How to publish events? | Import global publishers from `atoms/events` |
 | Where to check permissions? | Always in Molecules API facades |
 | How to organize schemas? | input/, output/, internal/, specialized/ |
