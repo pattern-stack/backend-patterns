@@ -15,11 +15,13 @@ Organisms → Molecules → Features → Atoms
 - **Organisms**: Import from molecules (primarily), features (schemas), atoms (types)
 
 ### Anti-Pattern Alert 🚫
-- ❌ Feature → Feature imports
+- ❌ Feature → Feature imports (use molecular workflows instead)
 - ❌ Atoms → Features/Molecules/Organisms imports
 - ❌ Cross-imports within atoms subdirectories
 - ❌ Business logic in models
-- ❌ Permissions in services
+- ❌ Permissions in services (belongs in API facades)
+- ❌ Skipping events in molecule operations
+- ❌ Direct feature access from organisms
 
 ## File Structure Template
 
@@ -33,18 +35,22 @@ app/
 │   └── validators/  # Reusable validators
 ├── features/
 │   └── {feature}/
-│       ├── models.py    # Data only, no logic!
+│       ├── models.py    # Data only, string relationships!
 │       ├── schemas/     # Organized by type
 │       │   ├── __init__.py     # Re-exports all
 │       │   ├── input.py       # Create, Update, Filter
 │       │   ├── internal.py    # InDB
-│       │   ├── output.py      # Response, Summary, Reference
+│       │   ├── output.py      # Response (multi-format), Summary, Reference
 │       │   └── specialized.py # Stats, Export, etc.
 │       ├── service.py   # ALL business logic
 │       └── data.py      # Complex queries (optional)
 ├── molecules/
-│   ├── apis/        # Permission checks + routing
-│   └── workflows/   # Multi-feature orchestration
+│   ├── apis/             # Standalone facades (80% of cases)
+│   ├── {domain}_context/ # Complex orchestration contexts (20%)
+│   │   ├── api_facade.py      # Sync operations with permissions
+│   │   ├── workflow_facade.py # Async workflows
+│   │   └── workflows/         # Private workflows
+│   └── workflows/        # Rare system-level workflows
 └── organisms/
     └── api/v1/      # Thin HTTP wrappers
 ```
@@ -146,25 +152,43 @@ class User(Base):
     # ✅ Data fields
     email: Mapped[str]
     
-    # ✅ Relationships
-    orders: Mapped[List["Order"]]
+    # ✅ String relationships (avoid circular imports)
+    organization_id: Mapped[UUID] = mapped_column(ForeignKey("organizations.id"))
+    organization: Mapped["Organization"] = relationship(back_populates="users")
     
     # ❌ NO business methods
     # ❌ NO validation beyond DB constraints
+    # ❌ NO complex imports
 ```
 
 ### Services (ALL business logic)
 ```python
+# Simple Service (80% of cases) - DB only
 class UserService:
-    # ✅ Business rules
-    async def can_user_purchase(self, user: User) -> bool:
-        return user.status == "active"
+    def __init__(self, db: AsyncSession):
+        self.db = db
     
-    # ✅ Domain operations
-    async def create_user(self, db, data: UserCreate) -> User:
-        # Validate business rules
-        # Create entity
-        # Return result
+    async def create(self, data: UserCreate) -> User:
+        # ✅ Business rules
+        existing = await self._get_by_email(data.email)
+        if existing:
+            raise ValueError("Email already registered")
+        
+        # ✅ Create entity
+        user = User(**data.model_dump())
+        self.db.add(user)
+        await self.db.commit()
+        
+        # ✅ Global events (no injection needed)
+        await publish_user_created(user_id=user.id)
+        
+        return user
+
+# Complex Service (20% of cases) - External dependencies
+class SyncService:
+    def __init__(self, dbt_client: DBTClient, cache: Redis):
+        self.dbt_client = dbt_client
+        self.cache = cache
     
     # ❌ NO permissions
     # ❌ NO HTTP concerns
@@ -172,19 +196,32 @@ class UserService:
 
 ### API Facades (Permissions + Routing)
 ```python
+# Standalone Facade (80% of cases)
 class UserAPI:
     # ✅ Permission checks
-    def _can_view_user(self, current_user, target_user_id):
-        return current_user.id == target_user_id
-    
-    # ✅ Route to appropriate service/workflow
-    async def get_user(self, db, user_id, current_user):
-        if not self._can_view_user(current_user, user_id):
-            raise PermissionError()
-        return await self.service.get(db, user_id)
+    @require_permission("write:users")
+    async def create(self, db: AsyncSession, data: UserCreate, user: User):
+        # ✅ Direct service instantiation
+        service = UserService(db)
+        result = await service.create(data)
+        
+        # ✅ ALWAYS publish events
+        await publish_user_created(user_id=result.id)
+        
+        return UserResponse.model_validate(result)
+
+# Context Facade (20% of cases) - Complex orchestration
+class CatalogAPI:
+    async def create_metric_with_sync(self, db, data, user):
+        # ✅ Orchestrate multiple features
+        metric = await self._create_metric(db, data)
+        await self._sync_workflow.execute(db, metric.project_id)
+        
+        # ✅ Publish aggregated events
+        await publish_catalog_metric_created_with_sync(metric_id=metric.id)
     
     # ❌ NO business logic
-    # ❌ NO direct DB access
+    # ❌ NO direct DB writes
 ```
 
 ### Workflows (Multi-feature orchestration)
@@ -217,6 +254,39 @@ async def get_user(
     # ❌ NO business logic
     # ❌ NO permissions
     # ❌ NO data transformation
+```
+
+## Molecular Organization
+
+### Hybrid Approach
+- **Standalone Facades** (80%): Simple CRUD operations in `molecules/apis/`
+- **Molecular Contexts** (20%): Complex orchestration in `molecules/{domain}_context/`
+- **Universal Rule**: EVERY molecule operation publishes events
+
+### When to Use Molecular Contexts
+```python
+# Use Context When:
+- ✅ Multiple related workflows
+- ✅ Cross-feature orchestration  
+- ✅ Team boundary alignment
+- ✅ Future microservice candidate
+
+# Stay Standalone When:
+- ✅ Simple CRUD operations
+- ✅ Single feature focus
+- ✅ No orchestration needed
+```
+
+### Context Structure
+```
+molecules/
+└── catalog_context/
+    ├── api_facade.py       # Sync operations
+    ├── workflow_facade.py  # Async workflows
+    └── workflows/
+        ├── private_workflow.py     # Internal only
+        └── public/
+            └── stable_workflow.py  # External interface
 ```
 
 ## Common Patterns
@@ -286,6 +356,25 @@ async def _validate_creation(self, db: AsyncSession, data: {Feature}Create):
         raise ValueError("Maximum {features} limit reached")
 ```
 
+### Global Event Pattern
+```python
+# In any service or facade - use global publishers
+from app.atoms.events import publish_{entity}_created
+
+async def create(self, data: EntityCreate) -> Entity:
+    # Business logic
+    entity = await self._create_entity(data)
+    
+    # Global event - no injection needed
+    await publish_{entity}_created(
+        entity_id=entity.id,
+        organization_id=entity.organization_id,
+        # Domain data only!
+    )
+    
+    return entity
+```
+
 ## Testing Structure
 
 ```
@@ -315,6 +404,35 @@ class Test{Feature}Service:
         assert result.name == "Test"
 ```
 
+## Events as Analytics Foundation
+
+### Core Principle
+Events aren't just for application state - they're the foundation for analytics that respects domain boundaries.
+
+```python
+# Every molecule operation publishes domain events
+await publish_rental_created(
+    entity_id=rental.id,
+    entity_type="rental",
+    data={
+        "start_date": rental.start_date,
+        "end_date": rental.end_date
+        # NO calculated fields like price!
+    }
+)
+
+# Calculations are separate domain events
+await publish_rental_price_calculated(
+    entity_id=calculation.id,
+    entity_type="price_calculation",
+    data={
+        "rental_id": rental.id,
+        "amount": amount,
+        "calculated_at": now()
+    }
+)
+```
+
 ## Decision Tree
 
 **Q: Where does this code belong?**
@@ -324,6 +442,17 @@ class Test{Feature}Service:
 3. Is it orchestrating multiple features? → **Molecule Workflow**
 4. Is it checking permissions? → **Molecule API Facade**
 5. Is it handling HTTP/CLI/GraphQL? → **Organism**
+
+**Q: How should I organize molecules?**
+
+1. Simple CRUD operations? → **Standalone Facade**
+2. Complex orchestration? → **Molecular Context**
+3. System-level workflow? → **Standalone Workflow**
+
+**Q: What dependencies does my service need?**
+
+1. Just database? → **Simple Service (direct instantiation)**
+2. External APIs/Cache? → **Complex Service (factory pattern)**
 
 **Q: What can I import?**
 
@@ -339,4 +468,14 @@ class Test{Feature}Service:
 - Feature imports another feature? → **YES** (use workflow)
 - Organism has business logic? → **YES** (move to service/workflow)
 - Deep inheritance hierarchy? → **YES** (use composition)
-- Presenter layer exists? → **YES** (migrate to schemas with computed fields)
+- Molecule operation doesn't publish events? → **YES** (always publish)
+- Calculated field stored in main entity? → **YES** (separate domain)
+
+## Key Architecture Updates
+
+### Recent Changes
+1. **Molecular Contexts** - 20% of molecules use contexts for complex orchestration
+2. **Hybrid DI** - Simple services (80%) use direct instantiation, complex (20%) use factories
+3. **String Relationships** - Models use string refs to avoid circular imports
+4. **Global Events** - All services use global event publishers, no injection
+5. **Events as Analytics** - Domain events are the analytics schema foundation
