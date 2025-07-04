@@ -9,6 +9,9 @@ created: 2024-01-02
 > [!info] Global Event Pattern
 > Based on PrismPOS's pragmatic approach, we use a global event system with convenience functions.
 > This is simpler than dependency injection for cross-cutting concerns like events.
+> 
+> **Critical Insight**: Events aren't just for application state - they're the foundation for analytics
+> that maintains domain integrity end-to-end. See [Event-Analytics Discovery Session](../ai-sessions/EVENT_ANALYTICS_DISCOVERY_SESSION.md).
 
 ## Why Global Events?
 

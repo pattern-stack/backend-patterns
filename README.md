@@ -1,108 +1,119 @@
-# Backend Patterns - Learning Path
+# Backend Patterns
 
-A pragmatic guide to building scalable Python backends with Atomic Architecture.
+A framework for building data-correct-by-construction applications where proper domain modeling automatically produces proper analytics.
 
-## 🎯 Start Here - Choose Your Path
+## 🎯 The Vision
 
-### 🚀 "I want to build something NOW"
-→ Jump to [03-PATTERNS/FEATURE_MODULE_TEMPLATE_V2.md](./03-PATTERNS/FEATURE_MODULE_TEMPLATE_V2.md)
-
-### 📚 "I want to understand the architecture"
-→ Start with [01-START-HERE/README.md](./01-START-HERE/README.md)
-
-### 🔄 "I'm refactoring an existing system"
-→ See [05-ADVANCED/MIGRATION_GUIDE.md](./05-ADVANCED/MIGRATION_GUIDE.md)
-
-## 📖 Learning Path
-
-### 1️⃣ START HERE (10 minutes)
-Begin your journey with the philosophy and overview:
-- [Welcome & Philosophy](./01-START-HERE/README.md)
-- [The Atomic Vision](./01-START-HERE/THE_ATOMIC_VISION.md) - Why we built this
-- [Quick Architecture Overview](./01-START-HERE/ARCHITECTURE_SUMMARY.md) - 5-minute summary
-
-### 2️⃣ CORE CONCEPTS (30 minutes)
-Understand the four layers and how they work together:
-- [Atoms - Foundation Layer](./02-CORE-CONCEPTS/01-ATOMS.md)
-- [Features - Domain Layer](./02-CORE-CONCEPTS/02-FEATURES.md)
-- [Molecules - Orchestration Layer](./02-CORE-CONCEPTS/03-MOLECULES.md)
-- [Organisms - Interface Layer](./02-CORE-CONCEPTS/04-ORGANISMS.md)
-- [The Molecular Contexts Story](./02-CORE-CONCEPTS/05-MOLECULAR_CONTEXTS_STORY.md)
-
-### 3️⃣ PATTERNS (Reference)
-Technical patterns for daily development:
-- [Feature Module Template V2](./03-PATTERNS/FEATURE_MODULE_TEMPLATE_V2.md) ⭐
-- [Dependency Injection - Hybrid](./03-PATTERNS/DEPENDENCY_INJECTION_HYBRID.md)
-- [Event System - Global](./03-PATTERNS/EVENT_SYSTEM_GLOBAL.md)
-- [Molecular Organization](./03-PATTERNS/MOLECULAR_ORGANIZATION.md)
-- [Workflow Patterns](./03-PATTERNS/WORKFLOW_PATTERNS.md)
-
-### 4️⃣ EXAMPLES (Learn by Doing)
-Complete implementations with explanations:
-- [Catalog Context Example](./04-EXAMPLES/catalog_context/) - Full molecular context
-- [Simple CRUD Example](./04-EXAMPLES/simple_crud/) - Basic feature implementation
-- [Testing Strategies](./04-EXAMPLES/testing/)
-
-### 5️⃣ ADVANCED (When You Need It)
-Scaling, extraction, and advanced topics:
-- [Scaling with Atomic](./05-ADVANCED/SCALING_WITH_ATOMIC.md)
-- [Microservice Extraction](./05-ADVANCED/MICROSERVICE_EXTRACTION.md)
-- [Migration Guide](./05-ADVANCED/MIGRATION_GUIDE.md)
-
-## 🎭 What Makes This Different?
-
-### The 80/20 Rule
-- **80% of your code is simple CRUD** → We optimize for simplicity
-- **20% needs complexity** → We support it without forcing it everywhere
-
-### Pragmatic Over Pure
-- No dependency injection for simple database operations
-- Global event publishers instead of injected event buses
-- Direct instantiation when it makes sense
-
-### Natural Evolution
+Traditional data flow creates a broken telephone game:
 ```
-Monolith → Molecular Contexts → Microservices → Service Network
-```
-Your code evolves naturally without rewrites.
-
-## 🛠️ Technology Stack
-
-Built for modern Python development:
-- **Python 3.11+** with type hints
-- **FastAPI** for HTTP APIs
-- **SQLAlchemy** for database
-- **Pydantic** for validation
-- **PostgreSQL** as primary database
-
-## 📚 Quick Reference
-
-### Creating a New Feature?
-```bash
-# Use our template
-cp -r 03-PATTERNS/templates/feature_template features/my_feature
+Backend (mixed domains) → Database (denormalized) → Analytics (reconstructed) → Reports (wrong)
 ```
 
-### Common Decisions
-| Question | Answer | Details |
-|----------|--------|---------|
-| Service needs only DB? | Simple service | Direct instantiation |
-| Service needs external APIs? | Complex service | Use factory pattern |
-| Where to check permissions? | Molecules layer | Always in API facades |
-| How to publish events? | Global publishers | Import from atoms/events |
+Backend Patterns enforces a better way:
+```
+Backend (clean domains) → Events (domain-pure) → Analytics (automatic) → Reports (correct)
+```
 
-## 🤝 Philosophy
+## 🏗️ Architecture
 
-> "Start simple. Add complexity only when justified. Never rewrite."
+Backend Patterns uses **Atomic Architecture** - a four-layer pattern that enforces clean boundaries and unidirectional dependencies:
 
-This architecture grew from real-world experience building systems that scale from startup MVPs to enterprise platforms. Every pattern here has been battle-tested.
+```
+Organisms (Interface Layer)      # HTTP, CLI, GraphQL endpoints
+    ↓
+Molecules (Orchestration Layer)  # Cross-feature workflows, permissions
+    ↓
+Features (Domain Layer)          # Business logic, single domain focus
+    ↓
+Atoms (Foundation Layer)         # Shared utilities, infrastructure
+```
+
+## 🚀 Key Innovation: Events ARE Analytics
+
+Our event system isn't just for application state - it's the foundation for analytics that maintains domain integrity end-to-end.
+
+```python
+# Traditional approach - analytics reconstructs meaning
+class Order:
+    price: Decimal  # But what about discounts?
+    status: str     # But what about history?
+
+# Our approach - events capture complete business context
+class OrderCompleted(DomainEvent):
+    event_type = "order.completed"
+    entity_id: UUID  # order_id
+    entity_type = "order"
+    data: {
+        "total_amount": Decimal,
+        "discounts_applied": List[Discount],
+        "items": List[OrderItem]
+        # Complete context at time of event
+    }
+```
+
+## 📦 What's Included
+
+### Core Patterns
+- **Atomic Architecture** - Clean, scalable layer separation
+- **Domain-Driven Events** - Events that respect domain boundaries
+- **Molecular Contexts** - Microservice-ready boundaries
+- **Dependency Injection Hybrid** - Simple for simple cases, powerful when needed
+
+### Documentation
+- Architecture guides and examples
+- Pattern documentation with real-world examples
+- AI collaboration guides
+- Migration strategies
+
+### Coming Soon
+- Event system implementation (atoms/shared/events)
+- Base feature templates
+- Testing patterns
+- CLI scaffolding tools
+
+## 🎓 Getting Started
+
+1. **Understand the Architecture**
+   - Start with [docs/00-START-HERE.md](docs/00-START-HERE.md)
+   - Read [The Atomic Vision](docs/01-START-HERE/THE_ATOMIC_VISION.md)
+   - Review [Architecture Summary](docs/01-START-HERE/ARCHITECTURE_SUMMARY.md)
+
+2. **Learn the Patterns**
+   - [Domain-Driven Events](docs/03-PATTERNS/DOMAIN_DRIVEN_EVENTS.md) - Critical for analytics
+   - [Molecular Contexts](docs/03-PATTERNS/MOLECULAR_CONTEXTS.md) - Microservice boundaries
+   - [Event System Design](docs/03-PATTERNS/EVENT_SYSTEM_GLOBAL.md) - Pragmatic implementation
+
+3. **See Examples**
+   - [Catalog Context](docs/04-EXAMPLES/catalog_context/) - Complete molecular context example
+   - [Feature Templates](docs/03-PATTERNS/FEATURE_MODULE_TEMPLATE_V2.md) - Standard structure
+
+## 🔑 Core Principles
+
+1. **Domain Boundaries are Sacred** - Events contain data from ONE domain only
+2. **Events are First-Class** - Not logs, not afterthoughts, but core domain concepts
+3. **Analytics is Automatic** - Proper domain modeling = proper analytics
+4. **Simple Things Simple** - Direct instantiation for simple cases, DI for complex
+
+## 🚧 Current Status
+
+This is an active framework extraction from production systems. We're currently:
+- Documenting patterns discovered in real applications
+- Building the foundational event system
+- Creating templates and generators
+- Preparing for package publication
+
+## 🤝 Contributing
+
+This framework is being extracted from real-world applications. Contributions welcome, especially:
+- Real-world examples of domain modeling challenges
+- Event patterns for different industries
+- Testing strategies
+- Documentation improvements
 
 ## 📄 License
 
-**PROPRIETARY** - Copyright © 2024 Doug (via Pattern Stack)
-- NO COMMERCIAL USE permitted
-- See [LICENSE](./LICENSE) for full terms
+MIT - See [LICENSE](docs/LICENSE)
 
 ---
 
-Ready to start? → [Begin your journey here](./01-START-HERE/README.md) 🚀
+*Backend Patterns - Because analytics problems are domain modeling problems in disguise.*
