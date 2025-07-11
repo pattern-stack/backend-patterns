@@ -2,6 +2,19 @@
 
 Molecules orchestrate features, enforce permissions, and manage workflows. They're the bridges between your isolated features.
 
+## 🎯 Core Principle: Every Molecule Operation Publishes Events
+
+**IMPORTANT**: Every molecule operation that changes state MUST publish domain-pure events. These events are the foundation of your analytics system - they capture business activities as they happen, creating a real-time stream of domain knowledge that powers both operational systems and analytics.
+
+```python
+# Every state change = Event published
+await create_user()     → publishes UserCreated
+await update_metric()   → publishes MetricUpdated  
+await sync_catalog()    → publishes CatalogSynced
+```
+
+This isn't just about tracking - it's about building a comprehensive understanding of your system's behavior. See [Domain-Driven Events](../03-KEY-PATTERNS/10-DOMAIN-DRIVEN-EVENTS.md) for the complete pattern.
+
 ## What Are Molecules?
 
 If features are buildings, molecules are the infrastructure connecting them - roads, bridges, traffic controllers. They coordinate without coupling.
