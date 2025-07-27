@@ -92,6 +92,7 @@ pattern-stack/
 │   ├── testing/             # Test framework
 │   │   ├── __init__.py
 │   │   ├── base.py          # BaseServiceTest, BaseAPITest
+│   │   ├── benchmarks.py    # Performance benchmark decorator and utilities
 │   │   ├── fixtures.py      # Common test fixtures
 │   │   ├── factories.py     # Generic test factories
 │   │   └── utils.py         # Test utilities (including AtomicArchitectureValidator)
@@ -487,3 +488,98 @@ bus.subscribe("user.operation.timed", handle_slow_operations)
 ```
 
 This integrated approach gives users powerful tools for observability and debugging while maintaining clean separation of concerns!
+
+## Performance Benchmark System
+
+### Performance Testing Framework
+
+Pattern Stack includes a built-in performance benchmark system to prevent performance regressions:
+
+```python
+# pattern_stack/testing/benchmarks.py
+import time
+import functools
+from typing import Callable, TypeVar, Dict, Any, Optional, Literal
+import pytest
+import statistics
+
+class PerformanceMetric:
+    """Container for performance metrics."""
+    
+    def __init__(
+        self,
+        name: str,
+        value: float,
+        unit: str = "seconds",
+        direction: Literal["lower_is_better", "higher_is_better"] = "lower_is_better"
+    ):
+        self.name = name
+        self.value = value
+        self.unit = unit
+        self.direction = direction
+    
+    def is_regression(self, baseline: float, threshold: float = 0.1) -> bool:
+        """Check if this metric represents a regression from baseline."""
+        if self.direction == "lower_is_better":
+            return self.value > baseline * (1 + threshold)
+        else:
+            return self.value < baseline * (1 - threshold)
+
+def performance_benchmark(
+    name: Optional[str] = None,
+    iterations: int = 100,
+    warmup_iterations: int = 10,
+    metric: Literal["time", "custom"] = "time",
+    direction: Literal["lower_is_better", "higher_is_better"] = "lower_is_better"
+):
+    """Decorator to mark and measure performance benchmarks."""
+    # Implementation details...
+```
+
+### Usage Examples
+
+```python
+# In your tests
+from pattern_stack.testing.benchmarks import performance_benchmark
+
+class TestAuthPerformance:
+    @performance_benchmark(
+        name="password_hashing",
+        iterations=50,
+        warmup_iterations=5
+    )
+    def test_password_hashing_performance(self):
+        """Ensure bcrypt performance doesn't regress."""
+        hash_password("test_password_123!")
+    
+    @performance_benchmark(
+        metric="custom",
+        direction="higher_is_better"
+    )
+    def test_compression_ratio(self):
+        """Test compression efficiency."""
+        original_size = 1000
+        compressed_size = compress_data(data)
+        return {"metric": original_size / compressed_size, "unit": "ratio"}
+```
+
+### CI/CD Integration
+
+The package includes GitHub Actions workflow for:
+- Running all tests with 80% coverage requirement
+- Code quality checks (ruff, mypy, atomic-lint)
+- Performance regression detection
+- Automatic benchmark comparison between branches
+
+### Local Development
+
+Developers can run performance checks locally:
+```bash
+# Run all benchmarks
+pytest -m performance_benchmark
+
+# Compare with main branch
+make performance-regression
+```
+
+This ensures critical operations like password hashing, token generation, and database queries maintain consistent performance across releases.
