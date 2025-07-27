@@ -1,0 +1,16 @@
+[
+  {
+    "session_id": "4f540e02-23b0-4d35-941c-d26331b4b207",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/4f540e02-23b0-4d35-941c-d26331b4b207.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+  },
+  {
+    "session_id": "4f540e02-23b0-4d35-941c-d26331b4b207",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/4f540e02-23b0-4d35-941c-d26331b4b207.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+  }
+]

@@ -1,0 +1,51 @@
+[
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "i've left feedback in the plan - please review"
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "commmit version 1 first then update with your feedback"
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "This looks fantastic - one Q. do we have decorators included? Or Logging? "
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "i think these belong in shared no? I like the centralized logigng - does i/should it be related or similar to events/ genuine question - not sure"
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "Yes "
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": ".claude/docs/code-migration-workflow.md\n.claude/docs/migration-qa-template.md\n.claude/docs/migration-quick-reference.md\\\n\\\nIve had an agent prepare some migration docs for us to help guide the code commiting process into main as we port the app. I don't want to dump it all at once, and additionall,y we've made a number of changes so i want to iteratively build to ensure our tests are still correct and that they hvve proper coverage.\\\n\\\nUnderstanding what you know of the app and my plans, please review the docs and advise if they're accurate or if they're misaligned from our plan. \\\n\\\nOur very first step will be establishing CI Plans, ensuring they can run locally and then getting them in github"
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "No - let's update the doc to outline those steps being #1 primary goal. \\\n\\\nI want to include a test check (all tests must pass) test coverage check (80% total) a code-quality check (custom lint, mypy, ruff, etc) and performance-regression check (compares main branch performance metrics vs current run performance metrics (CI to CI so it's 1:1). The performance-regression checks should include a @performance-benchmark decorator within the test suite to allow developers to tag a test as a Performance Benchmark. \\\n\\\nWhne tagged this way, this benchmark is used to ensure core functionality of that domain is not comprimised with codebase checkins. The tests should be long enough to account for random variance/potential differences in environment (github actions - not 100% controlled just yet). Things like password-hashing, video-compression, manifest-decompoosition - etc. These tests will be timed or have some built in score mechanisim (enabe this - allow it to not just be timed but to report **some** score, indicating if high = good or bad. that can be comapred between versions \\\n\\\n\\\nENsure this is part of both OUR plan (if not enabled in our testing suite) as wlel as the migraiton plan - porting should ensure propoer test setup, proper (if requried) performance-benchmarks and then set that up before a PR "
+  }
+]

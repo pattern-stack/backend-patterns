@@ -1,0 +1,23 @@
+[
+  {
+    "session_id": "cbb206a2-0aa8-4097-8bf3-20021e7608c4",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/cbb206a2-0aa8-4097-8bf3-20021e7608c4.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "commit my .claude folder "
+  },
+  {
+    "session_id": "cbb206a2-0aa8-4097-8bf3-20021e7608c4",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/cbb206a2-0aa8-4097-8bf3-20021e7608c4.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "Do we need alembic ? does patternstack itself have a backend? "
+  },
+  {
+    "session_id": "cbb206a2-0aa8-4097-8bf3-20021e7608c4",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/cbb206a2-0aa8-4097-8bf3-20021e7608c4.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "I guess we need to ship it for potential upgrades to the data models teams depend upon, alongside upgrades"
+  }
+]

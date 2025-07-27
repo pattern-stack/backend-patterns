@@ -1,8 +1,0 @@
-
-## Molecules
-
-We should create a "domain" like entity in the molecular level that can house related facades and workflows. I've struggled with a way of organizing workflows in the past, and the annoyance of knowing they're just hnaging out alongside actual molecules/facades - This feels like the way 
-
-We can group workflows within these super domains and can expose private workflows directly to the domain's api facade, and we can have public workflows that we can package to an external workflow module that lives at the same hierarchial level as the api_faceade - almost a workflow_facade. we can then contain our workflows more logically, and as the app grows and individual teams manage features, the moleculuar domain things can represent the cross-section of ownership - we may still be able to contain singularly owned workflows within, but the group isshared ownership. I think this is clean - with proper tagging (eventual) it's a near system - let's work on this.
-Should it be 1 facade (workflow + api) per domain thing? Whats the domain thing called? where do we draw the boudariues? What kinds of wrokflows do we enable/centralize if any? or do we simply centralize/govern the external exposure (facede?) Simple passthrouigh for public class methods (actually maybe class methods is cleaner so we can just pass through an importable service that cleanly exposes methods for dev qol + readability + sitll fits with our separation of cconcern? Let's talk about all of these thinngs 
-)

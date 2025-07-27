@@ -1,0 +1,302 @@
+[
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/.claude/specs/pattern-stack-package-plan-v2.md"
+    }
+  },
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "TodoWrite",
+    "tool_input": {
+      "todos": [
+        {
+          "content": "Review existing codebase structure and test setup",
+          "status": "in_progress",
+          "priority": "high",
+          "id": "1"
+        },
+        {
+          "content": "Analyze current test patterns and CI setup",
+          "status": "pending",
+          "priority": "high",
+          "id": "2"
+        },
+        {
+          "content": "Design migration workflow with clear steps",
+          "status": "pending",
+          "priority": "high",
+          "id": "3"
+        },
+        {
+          "content": "Create Q&A template for migration process",
+          "status": "pending",
+          "priority": "high",
+          "id": "4"
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "LS",
+    "tool_input": {
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns"
+    }
+  },
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/Makefile"
+    }
+  },
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "LS",
+    "tool_input": {
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/.github"
+    }
+  },
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "TodoWrite",
+    "tool_input": {
+      "todos": [
+        {
+          "content": "Review existing codebase structure and test setup",
+          "status": "completed",
+          "priority": "high",
+          "id": "1"
+        },
+        {
+          "content": "Analyze current test patterns and CI setup",
+          "status": "in_progress",
+          "priority": "high",
+          "id": "2"
+        },
+        {
+          "content": "Design migration workflow with clear steps",
+          "status": "pending",
+          "priority": "high",
+          "id": "3"
+        },
+        {
+          "content": "Create Q&A template for migration process",
+          "status": "pending",
+          "priority": "high",
+          "id": "4"
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/tests/base.py"
+    }
+  },
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/tests/test_atomic_validator.py"
+    }
+  },
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Glob",
+    "tool_input": {
+      "pattern": "**/tools/**/*.py"
+    }
+  },
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "TodoWrite",
+    "tool_input": {
+      "todos": [
+        {
+          "content": "Review existing codebase structure and test setup",
+          "status": "completed",
+          "priority": "high",
+          "id": "1"
+        },
+        {
+          "content": "Analyze current test patterns and CI setup",
+          "status": "completed",
+          "priority": "high",
+          "id": "2"
+        },
+        {
+          "content": "Design migration workflow with clear steps",
+          "status": "in_progress",
+          "priority": "high",
+          "id": "3"
+        },
+        {
+          "content": "Create Q&A template for migration process",
+          "status": "pending",
+          "priority": "high",
+          "id": "4"
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/.claude/docs/code-migration-workflow.md",
+      "content": "# Code Migration Workflow for Pattern Stack\n\n## Overview\n\nThis document outlines the standardized process for migrating code from domain-specific applications (like FantasyHoops) to the Pattern Stack framework. Each migration follows a compartmentalized approach with clean CI and proper commit/PR management.\n\n## Pre-Migration Checklist\n\n### 1. Component Classification\nBefore starting any migration, answer these questions:\n\n**Q: What layer does this component belong to?**\n- [ ] **Atoms** - Shared utilities, infrastructure, no business logic\n- [ ] **Features** - Domain models and data services (CRUD operations)\n- [ ] **Molecules** - Business logic orchestration (entities, workflows, APIs)\n- [ ] **Organisms** - HTTP/API endpoints\n\n**Q: What type of component is this?**\n- [ ] Model/Schema (data structure)\n- [ ] Service (business logic)\n- [ ] Utility (helper functions)\n- [ ] Configuration (settings)\n- [ ] Infrastructure (database, security, etc.)\n\n**Q: What are the dependencies?**\n- List all imports from the source code\n- Identify which are already in Pattern Stack\n- Identify which need to be migrated first\n- Identify which are external packages\n\n## Migration Workflow Steps\n\n### Step 1: Dependency Analysis\n```bash\n# 1. Create a new branch for the migration\ngit checkout -b migrate-{component-name}\n\n# 2. Analyze dependencies in source file\ngrep -E \"^(from|import)\" path/to/source/file.py\n\n# 3. Check if dependencies exist in Pattern Stack\nls -la app/{atoms,features,molecules,organisms}/\n```\n\n**Decision Point:**\n- If dependencies don't exist \u2192 Migrate dependencies first\n- If dependencies exist \u2192 Proceed with migration\n\n### Step 2: Create Target Structure\n```bash\n# 1. Determine target location based on layer\nTARGET_DIR=\"app/{layer}/{module}/\"\n\n# 2. Create directory if needed\nmkdir -p $TARGET_DIR\n\n# 3. Create __init__.py if needed\ntouch $TARGET_DIR/__init__.py\n```\n\n### Step 3: Extract and Generalize Code\n\n**Q&A for Code Generalization:**\n\n1. **Domain-Specific References**\n   - Q: Does the code contain any domain-specific names (e.g., \"fantasy\", \"NBA\", \"league\")?\n   - A: Replace with generic terms or make configurable\n\n2. **Hardcoded Values**\n   - Q: Are there any hardcoded values that should be configurable?\n   - A: Move to settings or make them parameters\n\n3. **External Service Dependencies**\n   - Q: Does the code depend on external services (APIs, databases)?\n   - A: Abstract behind interfaces or configuration\n\n### Step 4: Write Tests First (TDD Approach)\n\n```bash\n# 1. Create test file structure\nmkdir -p tests/{layer}/{module}/\ntouch tests/{layer}/{module}/test_{component}.py\n\n# 2. Write test skeleton\ncat > tests/{layer}/{module}/test_{component}.py << EOF\nimport pytest\nfrom tests.base import BaseServiceTest  # or BaseAPITest\n\nclass Test{ComponentName}:\n    \"\"\"Tests for {component_name}.\"\"\"\n    \n    def test_{method}_success(self):\n        \"\"\"Test successful {method} operation.\"\"\"\n        # TODO: Implement test\n        pass\n        \n    def test_{method}_validation_error(self):\n        \"\"\"Test {method} with invalid input.\"\"\"\n        # TODO: Implement test\n        pass\nEOF\n\n# 3. Run tests (should fail)\nmake test-unit\n```\n\n### Step 5: Implement the Component\n\n**Implementation Checklist:**\n- [ ] Remove all domain-specific code\n- [ ] Follow existing code patterns in the layer\n- [ ] Add proper type hints\n- [ ] Add docstrings\n- [ ] Ensure proper error handling\n- [ ] Follow naming conventions\n\n### Step 6: Validate Architecture\n\n```bash\n# 1. Check import rules\npython -m tests.utils.AtomicArchitectureValidator app/{layer}/{module}/{component}.py\n\n# 2. Run linting\nmake lint\n\n# 3. Run type checking\nmake typecheck\n\n# 4. Run atomic lint (when available)\nmake atomic-lint\n```\n\n### Step 7: Test Coverage\n\n```bash\n# 1. Run tests with coverage\nmake test\n\n# 2. Check coverage report\nmake coverage-report\n\n# 3. Ensure new code has >90% coverage\n```\n\n### Step 8: Integration Testing\n\n**Q: Does this component need integration tests?**\n- If it touches the database \u2192 Yes\n- If it makes external API calls \u2192 Yes\n- If it's pure business logic \u2192 Usually no\n\n```bash\n# Run integration tests if applicable\nmake test-integration\n```\n\n### Step 9: Update Documentation\n\n**Documentation Checklist:**\n- [ ] Update layer README if needed\n- [ ] Add usage examples\n- [ ] Document any new patterns introduced\n- [ ] Update API documentation if applicable\n\n### Step 10: Commit and PR Process\n\n```bash\n# 1. Stage changes\ngit add app/{layer}/{module}/ tests/{layer}/{module}/\n\n# 2. Commit with descriptive message\ngit commit -m \"feat: migrate {component_name} to {layer} layer\n\n- Extract {component_name} from {source_project}\n- Remove domain-specific logic\n- Add comprehensive tests\n- Achieve {X}% test coverage\"\n\n# 3. Push branch\ngit push -u origin migrate-{component-name}\n\n# 4. Create PR\ngh pr create --title \"feat: migrate {component_name} to Pattern Stack\" \\\n  --body \"$(cat <<EOF\n## Summary\n- Migrates {component_name} from {source_project} to Pattern Stack\n- Adds to {layer} layer as generic implementation\n- Includes comprehensive test coverage\n\n## Changes\n- [ ] Remove domain-specific code\n- [ ] Add proper type hints and docstrings\n- [ ] Implement unit tests with {X}% coverage\n- [ ] Pass all quality checks (lint, typecheck, atomic-lint)\n\n## Testing\n- [ ] Unit tests pass\n- [ ] Integration tests pass (if applicable)\n- [ ] Architecture validation passes\n- [ ] Manual testing completed\n\n## Migration Notes\n{Any special considerations or decisions made during migration}\nEOF)\"\n```\n\n## Component-Specific Workflows\n\n### Migrating an Atom Component\n\n1. **Identify the atom type:**\n   - `shared/` - Event system, infrastructure\n   - `config/` - Settings and configuration\n   - `data/` - Database utilities\n   - `security/` - Auth utilities\n   - `api/` - API utilities\n   - `validators/` - Validation utilities\n   - `exceptions/` - Custom exceptions\n\n2. **Special considerations:**\n   - Atoms should have NO business logic\n   - Should be reusable across any domain\n   - Should not import from higher layers\n\n### Migrating a Feature\n\n1. **Feature structure:**\n   ```\n   features/{feature_name}/\n   \u251c\u2500\u2500 __init__.py\n   \u251c\u2500\u2500 models.py      # SQLAlchemy models\n   \u251c\u2500\u2500 schemas.py     # Pydantic schemas\n   \u2514\u2500\u2500 service.py     # CRUD operations\n   ```\n\n2. **Key questions:**\n   - Q: Is this truly just data management?\n   - Q: Are there any business rules? (If yes \u2192 move to molecules)\n   - Q: Does it depend on other features? (If yes \u2192 refactor)\n\n### Migrating a Molecule\n\n1. **Molecule types:**\n   - `entities/` - Domain objects with behavior\n   - `workflows/` - Multi-step business processes\n   - `apis/` - API facades with permissions\n\n2. **Workflow example:**\n   ```python\n   class AuthWorkflow:\n       def __init__(self, user_service: UserService, auth_service: AuthService):\n           self._user_service = user_service\n           self._auth_service = auth_service\n           \n       async def login(self, db: AsyncSession, username: str, password: str):\n           # Orchestrate login flow\n           pass\n   ```\n\n### Migrating an Organism\n\n1. **API endpoint structure:**\n   ```\n   organisms/api/v1/\n   \u251c\u2500\u2500 __init__.py\n   \u251c\u2500\u2500 router.py     # Main router\n   \u251c\u2500\u2500 deps.py       # Dependencies\n   \u2514\u2500\u2500 {endpoint}.py # Endpoint implementation\n   ```\n\n2. **Endpoint checklist:**\n   - [ ] Use dependency injection\n   - [ ] Proper error handling\n   - [ ] OpenAPI documentation\n   - [ ] Response models\n\n## Quality Gates\n\nEach migration must pass these quality gates before merging:\n\n1. **Code Quality**\n   - [ ] Passes `make lint`\n   - [ ] Passes `make typecheck`\n   - [ ] Passes `make atomic-lint`\n\n2. **Test Coverage**\n   - [ ] Unit test coverage > 90%\n   - [ ] All tests pass\n   - [ ] Integration tests where applicable\n\n3. **Architecture**\n   - [ ] No architecture violations\n   - [ ] Follows layer dependencies\n   - [ ] No cross-feature imports\n\n4. **Documentation**\n   - [ ] Code has docstrings\n   - [ ] Complex logic is commented\n   - [ ] Usage examples provided\n\n## Common Pitfalls and Solutions\n\n### Pitfall 1: Circular Dependencies\n**Solution:** Review layer hierarchy, move shared code to atoms\n\n### Pitfall 2: Domain Leakage\n**Solution:** Use generic names, make domain-specific parts configurable\n\n### Pitfall 3: Missing Tests\n**Solution:** Write tests first, aim for 100% coverage of new code\n\n### Pitfall 4: Cross-Feature Dependencies\n**Solution:** Extract shared logic to atoms or create a molecule\n\n## Migration Tracking\n\nTrack migrations in Linear with this template:\n\n```\nTitle: Migrate {component_name} from {source}\nDescription:\n- Component: {component_name}\n- Source: {source_project}\n- Target Layer: {atoms|features|molecules|organisms}\n- Dependencies: {list any dependencies}\n\nAcceptance Criteria:\n- [ ] Code migrated and generalized\n- [ ] Tests written with >90% coverage\n- [ ] All quality checks pass\n- [ ] PR approved and merged\n```\n\n## Questions to Answer Before Migration\n\n### Component Analysis\n1. What is the component's responsibility?\n2. Which layer does it belong to?\n3. What are its dependencies?\n4. What domain-specific code needs to be removed?\n5. What should be made configurable?\n\n### Testing Strategy\n1. What unit tests are needed?\n2. Are integration tests required?\n3. What edge cases should be tested?\n4. What's the target coverage percentage?\n\n### Integration Points\n1. How will other components use this?\n2. What interfaces/contracts are needed?\n3. Are there any backward compatibility concerns?\n4. What documentation is needed?\n\n## Conclusion\n\nFollowing this workflow ensures:\n- Consistent code quality\n- Proper architecture adherence\n- Comprehensive testing\n- Clean commit history\n- Smooth PR reviews\n\nEach migration strengthens the Pattern Stack framework while maintaining its architectural integrity."
+    }
+  },
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "TodoWrite",
+    "tool_input": {
+      "todos": [
+        {
+          "content": "Review existing codebase structure and test setup",
+          "status": "completed",
+          "priority": "high",
+          "id": "1"
+        },
+        {
+          "content": "Analyze current test patterns and CI setup",
+          "status": "completed",
+          "priority": "high",
+          "id": "2"
+        },
+        {
+          "content": "Design migration workflow with clear steps",
+          "status": "completed",
+          "priority": "high",
+          "id": "3"
+        },
+        {
+          "content": "Create Q&A template for migration process",
+          "status": "in_progress",
+          "priority": "high",
+          "id": "4"
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/.claude/docs/migration-quick-reference.md",
+      "content": "# Pattern Stack Migration Quick Reference\n\n## \ud83c\udfaf Migration Decision Tree\n\n```\nIs it infrastructure/utility code with no business logic?\n  \u2514\u2500 YES \u2192 **ATOMS** layer\n      \u251c\u2500 Database/ORM related? \u2192 `atoms/data/`\n      \u251c\u2500 Security/Auth utility? \u2192 `atoms/security/`\n      \u251c\u2500 API utility? \u2192 `atoms/api/`\n      \u251c\u2500 Validation utility? \u2192 `atoms/validators/`\n      \u251c\u2500 Configuration? \u2192 `atoms/config/`\n      \u2514\u2500 Shared infrastructure? \u2192 `atoms/shared/`\n\nIs it a data model with CRUD operations?\n  \u2514\u2500 YES \u2192 **FEATURES** layer\n      \u2514\u2500 `features/{name}/` (models.py, schemas.py, service.py)\n\nDoes it orchestrate business logic?\n  \u2514\u2500 YES \u2192 **MOLECULES** layer\n      \u251c\u2500 Domain entity with behavior? \u2192 `molecules/entities/`\n      \u251c\u2500 Multi-step process? \u2192 `molecules/workflows/`\n      \u2514\u2500 API with permissions? \u2192 `molecules/apis/`\n\nIs it an HTTP endpoint?\n  \u2514\u2500 YES \u2192 **ORGANISMS** layer\n      \u2514\u2500 `organisms/api/v1/{endpoint}.py`\n```\n\n## \ud83d\ude80 10-Step Migration Process\n\n```bash\n# 1. Create migration branch\ngit checkout -b migrate-{component}\n\n# 2. Analyze dependencies\ngrep -E \"^(from|import)\" source/file.py\n\n# 3. Create test file FIRST\nmkdir -p tests/{layer}/{module}/\nvim tests/{layer}/{module}/test_{component}.py\n\n# 4. Run failing tests (TDD)\nmake test-unit\n\n# 5. Create component directory\nmkdir -p app/{layer}/{module}/\n\n# 6. Implement component\nvim app/{layer}/{module}/{component}.py\n\n# 7. Run quality checks\nmake lint && make typecheck\n\n# 8. Validate architecture\npython -m tests.utils.AtomicArchitectureValidator app/{layer}/{module}/{component}.py\n\n# 9. Check coverage\nmake coverage-report\n\n# 10. Commit and PR\ngit add -A\ngit commit -m \"feat: migrate {component} to {layer}\"\ngit push -u origin migrate-{component}\ngh pr create\n```\n\n## \u2705 Pre-Migration Checklist\n\n- [ ] Component classified (atom/feature/molecule/organism)\n- [ ] Dependencies identified\n- [ ] Domain-specific code identified for removal\n- [ ] Test strategy determined\n- [ ] Target location confirmed\n\n## \ud83d\udd0d Key Questions\n\n1. **What to remove?**\n   - Domain-specific names (NBA, fantasy, league)\n   - Hardcoded values \u2192 make configurable\n   - External service calls \u2192 abstract behind interfaces\n\n2. **Where does it go?**\n   - No business logic \u2192 Atoms\n   - Data + CRUD \u2192 Features\n   - Business orchestration \u2192 Molecules\n   - HTTP endpoints \u2192 Organisms\n\n3. **What tests are needed?**\n   - Always: Unit tests (>90% coverage)\n   - If database: Integration tests\n   - If external API: Mock tests\n\n## \ud83d\udccb Component Templates\n\n### Atom Service\n```python\n# atoms/{module}/{service}.py\nfrom typing import Protocol\n\nclass {Service}Protocol(Protocol):\n    \"\"\"Protocol for {service} operations.\"\"\"\n    pass\n\nclass {Service}:\n    \"\"\"Implementation of {service} utilities.\"\"\"\n    pass\n```\n\n### Feature Service\n```python\n# features/{name}/service.py\nfrom sqlalchemy.ext.asyncio import AsyncSession\nfrom .models import {Model}\nfrom .schemas import {Model}Create, {Model}Update\n\nclass {Model}Service:\n    \"\"\"Service for {model} CRUD operations.\"\"\"\n    \n    async def create(self, db: AsyncSession, data: {Model}Create) -> {Model}:\n        pass\n```\n\n### Molecule Workflow\n```python\n# molecules/workflows/{workflow}.py\nfrom typing import Protocol\n\nclass {Workflow}:\n    \"\"\"Orchestrates {description}.\"\"\"\n    \n    def __init__(self, service1: Service1, service2: Service2):\n        self._service1 = service1\n        self._service2 = service2\n    \n    async def execute(self, db: AsyncSession, **kwargs):\n        pass\n```\n\n### Organism Endpoint\n```python\n# organisms/api/v1/{endpoint}.py\nfrom fastapi import APIRouter, Depends\nfrom app.organisms.api.deps import get_db\n\nrouter = APIRouter(prefix=\"/{endpoint}\", tags=[\"{endpoint}\"])\n\n@router.get(\"/\")\nasync def list_{endpoint}(db: AsyncSession = Depends(get_db)):\n    pass\n```\n\n## \ud83d\udea8 Common Issues & Fixes\n\n| Issue | Fix |\n|-------|-----|\n| Circular import | Move shared code to atoms |\n| Cross-feature import | Extract to molecule or atom |\n| Domain leakage | Make generic or configurable |\n| Low test coverage | Add edge case tests |\n| Type errors | Add proper type hints |\n\n## \ud83d\udcca Quality Gates\n\nMust pass before merge:\n- `make lint` \u2705\n- `make typecheck` \u2705\n- `make test` (>90% coverage) \u2705\n- Architecture validation \u2705\n- PR review \u2705\n\n## \ud83c\udff7\ufe0f Commit Message Format\n\n```\nfeat: migrate {component} to {layer} layer\n\n- Extract from {source}\n- Remove domain-specific logic\n- Add {X}% test coverage\n- Follow atomic architecture\n```\n\n## \ud83d\udccc Quick Commands\n\n```bash\n# Full quality check\nmake quality-check\n\n# Run specific test file\nuv run pytest tests/path/to/test.py -v\n\n# Check specific file architecture\npython -c \"from tests.utils import assert_follows_atomic_architecture; assert_follows_atomic_architecture('app/path/to/file.py')\"\n\n# Quick coverage check\nuv run pytest --cov=app.{module} tests/{module}/ --cov-report=term\n```"
+    }
+  },
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/.claude/docs/migration-qa-template.md",
+      "content": "# Migration Q&A Template\n\nUse this template to gather requirements before starting any component migration.\n\n## Component Information\n\n**Component Name:** _______________\n**Source Project:** _______________\n**Source File Path:** _______________\n**Migration Date:** _______________\n**Migrated By:** _______________\n\n## 1. Component Classification\n\n### Q: What is the primary responsibility of this component?\n**A:** _________________________________\n\n### Q: Which Atomic Architecture layer does this belong to?\n- [ ] **Atoms** - Infrastructure, utilities, no business logic\n- [ ] **Features** - Domain models and data services\n- [ ] **Molecules** - Business logic orchestration\n- [ ] **Organisms** - HTTP/API endpoints\n\n### Q: What type of component is this?\n- [ ] Model (data structure)\n- [ ] Service (business operations)\n- [ ] Utility (helper functions)\n- [ ] Workflow (multi-step process)\n- [ ] Entity (domain object with behavior)\n- [ ] API Endpoint\n- [ ] Configuration\n- [ ] Other: _______________\n\n## 2. Dependencies Analysis\n\n### Q: List all imports from the source file:\n```python\n# Paste imports here\n```\n\n### Q: Which dependencies are already in Pattern Stack?\n- [ ] _______________\n- [ ] _______________\n- [ ] _______________\n\n### Q: Which dependencies need to be migrated first?\n- [ ] _______________\n- [ ] _______________\n- [ ] _______________\n\n### Q: Which are external packages (pip/uv)?\n- [ ] _______________\n- [ ] _______________\n- [ ] _______________\n\n## 3. Domain-Specific Code\n\n### Q: What domain-specific terms need to be generalized?\n| Domain Term | Generic Replacement |\n|-------------|-------------------|\n| __________ | _________________ |\n| __________ | _________________ |\n| __________ | _________________ |\n\n### Q: What hardcoded values should become configurable?\n| Hardcoded Value | Configuration Key |\n|----------------|------------------|\n| _____________ | _______________ |\n| _____________ | _______________ |\n| _____________ | _______________ |\n\n### Q: Are there any business rules that should be extracted?\n**A:** _________________________________\n\n## 4. Testing Strategy\n\n### Q: What types of tests are needed?\n- [ ] Unit tests\n- [ ] Integration tests (database)\n- [ ] API tests\n- [ ] Performance tests\n- [ ] Other: _______________\n\n### Q: What are the main test scenarios?\n1. Happy path: _______________\n2. Error case: _______________\n3. Edge case: _______________\n4. Validation: _______________\n\n### Q: What's the target test coverage?\n- [ ] 90% (minimum)\n- [ ] 95%\n- [ ] 100%\n\n### Q: Are there any existing tests to migrate?\n**A:** _________________________________\n\n## 5. Integration Points\n\n### Q: How will other components use this?\n**A:** _________________________________\n\n### Q: What interfaces/protocols are needed?\n```python\n# Define protocols here\n```\n\n### Q: Are there backward compatibility concerns?\n**A:** _________________________________\n\n### Q: What configuration options should be exposed?\n- [ ] _______________\n- [ ] _______________\n- [ ] _______________\n\n## 6. Database Considerations\n\n### Q: Does this component interact with the database?\n- [ ] Yes - Continue below\n- [ ] No - Skip this section\n\n### Q: What database operations are performed?\n- [ ] Create\n- [ ] Read\n- [ ] Update\n- [ ] Delete\n- [ ] Complex queries\n- [ ] Transactions\n\n### Q: Are there any migrations needed?\n**A:** _________________________________\n\n### Q: What indexes might improve performance?\n**A:** _________________________________\n\n## 7. Security Considerations\n\n### Q: Does this component handle sensitive data?\n- [ ] Yes - Specify: _______________\n- [ ] No\n\n### Q: What authentication/authorization is required?\n- [ ] Public access\n- [ ] Authenticated users only\n- [ ] Role-based access\n- [ ] Custom permissions: _______________\n\n### Q: Are there any security best practices to follow?\n**A:** _________________________________\n\n## 8. Performance Considerations\n\n### Q: Are there any performance-critical operations?\n**A:** _________________________________\n\n### Q: Should any operations be cached?\n**A:** _________________________________\n\n### Q: Are there any rate limiting requirements?\n**A:** _________________________________\n\n## 9. Documentation Needs\n\n### Q: What documentation is needed?\n- [ ] API documentation\n- [ ] Usage examples\n- [ ] Architecture decisions\n- [ ] Migration notes\n- [ ] Configuration guide\n\n### Q: Are there any complex algorithms to document?\n**A:** _________________________________\n\n## 10. Migration Risks\n\n### Q: What could go wrong during migration?\n1. _______________\n2. _______________\n3. _______________\n\n### Q: How can we mitigate these risks?\n1. _______________\n2. _______________\n3. _______________\n\n### Q: Is there a rollback plan?\n**A:** _________________________________\n\n## Migration Checklist\n\n### Pre-Migration\n- [ ] All questions above answered\n- [ ] Dependencies identified and available\n- [ ] Target location confirmed\n- [ ] Test strategy defined\n\n### During Migration\n- [ ] Tests written first (TDD)\n- [ ] Domain-specific code removed\n- [ ] Proper error handling added\n- [ ] Type hints added\n- [ ] Docstrings added\n\n### Post-Migration\n- [ ] All tests passing\n- [ ] >90% test coverage\n- [ ] Linting passes\n- [ ] Type checking passes\n- [ ] Architecture validation passes\n- [ ] Documentation updated\n- [ ] PR created with proper description\n\n## Sign-off\n\n**Developer:** _______________ **Date:** _______________\n**Reviewer:** _______________ **Date:** _______________\n\n## Notes\n\n_Additional notes, decisions, or considerations:_\n\n_______________________________________________\n_______________________________________________\n_______________________________________________"
+    }
+  },
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "TodoWrite",
+    "tool_input": {
+      "todos": [
+        {
+          "content": "Review existing codebase structure and test setup",
+          "status": "completed",
+          "priority": "high",
+          "id": "1"
+        },
+        {
+          "content": "Analyze current test patterns and CI setup",
+          "status": "completed",
+          "priority": "high",
+          "id": "2"
+        },
+        {
+          "content": "Design migration workflow with clear steps",
+          "status": "completed",
+          "priority": "high",
+          "id": "3"
+        },
+        {
+          "content": "Create Q&A template for migration process",
+          "status": "completed",
+          "priority": "high",
+          "id": "4"
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git add .claude/docs/",
+      "description": "Stage the new documentation files"
+    }
+  },
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -m \"$(cat <<'EOF'\ndocs: add comprehensive code migration workflow documentation\n\n- Create detailed migration workflow with 10-step process\n- Add quick reference guide with decision tree and templates\n- Include Q&A template for pre-migration planning\n- Define quality gates and testing requirements\n- Document component-specific migration patterns\n- Establish commit and PR conventions\n\nThis provides a standardized, compartmentalized approach for migrating\ncode from domain-specific applications to the Pattern Stack framework\nwhile ensuring architectural integrity and test coverage.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.ai/code)\n\nCo-Authored-By: Claude <noreply@anthropic.com>\nEOF\n)\"",
+      "description": "Create commit with detailed message"
+    }
+  }
+]

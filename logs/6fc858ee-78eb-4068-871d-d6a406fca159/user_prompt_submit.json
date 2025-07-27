@@ -1,0 +1,23 @@
+[
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": ".claude/specs/pattern-stack-package-plan-v2.md\\\n\\\nWe are going to be carrying out this migration shortly to create a reusable package based ony my preferred bakend setup.\\\n\\\nI wnat to do this in a compartmentalized way, ensuring we run through CI and manage our commits and PRs cleanly. \\\n\\\n\\\nPlease deeply review the plan, the existing codebase and my tests and think ultra hard.\\\n\\\nI want you to propose a simple workflow for code migration that outlines the steps required and questions/answers needed to successfully add an new domain/feature/atom/whatever to the repo for backend patterns. \\\n\\\nThius wioll be followed later to implement, "
+  },
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "continue"
+  },
+  {
+    "session_id": "6fc858ee-78eb-4068-871d-d6a406fca159",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/6fc858ee-78eb-4068-871d-d6a406fca159.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "Commit tihs"
+  }
+]

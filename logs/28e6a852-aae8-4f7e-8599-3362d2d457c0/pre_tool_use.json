@@ -1,0 +1,417 @@
+[
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/.claude/specs/pattern-stack-package-plan.md"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "LS",
+    "tool_input": {
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app/atoms"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app/atoms/database.py"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app/atoms/api/exception_handlers.py"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app/atoms/exceptions/__init__.py"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app/atoms/data/database.py"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/.claude/specs/pattern-stack-package-plan.md",
+      "old_string": "# Pattern Stack Package Plan\n\n## Overview\n\nThis document outlines the plan to transform the current FantasyHoops application into a reusable Pattern Stack framework package. The package will provide the Atomic Architecture framework, a complete authentication system, and comprehensive testing utilities.\n\n## Package Structure\n\n```\npattern-stack/ #Is exceptions handled in api/ specifically? do we need generic exceptions? Compare once more to my /Users/doug/Dug/projects/PatternStack/backend-patterns/app folder (understanding it may not be perfect or complete)\n\u251c\u2500\u2500 pattern_stack/\n\u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u251c\u2500\u2500 core/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 loader.py        # AtomicLoader for plugin discovery\n\u2502   \u2502   \u251c\u2500\u2500 registry.py      # Domain registry\n\u2502   \u2502   \u2514\u2500\u2500 validator.py     # Architecture validation\n\u2502   \u251c\u2500\u2500 atoms/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 shared/          # Core dependencies #we're missing config_loader - why? You've also added infra - let;'s discuss\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 settings.py  # Generic application settings\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 events.py    # Event system\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 infra.py     # Infrastructure utilities\n\u2502   \u2502   \u251c\u2500\u2500 data/            # Database layer\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 base.py      # SQLAlchemy Base QUESTION: I have database.py and base.py - is this a combination or are you ommitting the database.py stuff i have? (Challegge me if your impleemtation is better)\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 session.py   # Session management\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 mixins.py    # Reusable model mixins\n\u2502   \u2502   \u251c\u2500\u2500 models/          # Shared domain types\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 enums.py     # Generic enums\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 types.py     # Base type definitions\n\u2502   \u2502   \u251c\u2500\u2500 security/        # Security utilities\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 auth.py      # Authentication helpers\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 hashing.py   # Password hashing\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 tokens.py    # JWT utilities\n\u2502   \u2502   \u251c\u2500\u2500 validators/      # Reusable validators\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 common.py    # Common field validators\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 auth.py      # Auth-specific validators\n\u2502   \u2502   \u2514\u2500\u2500 api/             # API utilities\n\u2502   \u2502       \u251c\u2500\u2500 pagination.py\n\u2502   \u2502       \u251c\u2500\u2500 responses.py\n\u2502   \u2502       \u251c\u2500\u2500 exceptions.py\n\u2502   \u2502       \u2514\u2500\u2500 versioning.py",
+      "new_string": "# Pattern Stack Package Plan\n\n## Overview\n\nThis document outlines the plan to transform the current FantasyHoops application into a reusable Pattern Stack framework package. The package will provide the Atomic Architecture framework, a complete authentication system, and comprehensive testing utilities.\n\n## Package Structure\n\n```\npattern-stack/\n\u251c\u2500\u2500 pattern_stack/\n\u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u251c\u2500\u2500 core/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 loader.py        # AtomicLoader for plugin discovery\n\u2502   \u2502   \u251c\u2500\u2500 registry.py      # Domain registry\n\u2502   \u2502   \u2514\u2500\u2500 validator.py     # Architecture validation\n\u2502   \u251c\u2500\u2500 atoms/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 shared/          # Core dependencies\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 settings.py  # Generic application settings  \n\u2502   \u2502   \u2502   \u251c\u2500\u2500 events.py    # Event system\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 config_loader.py  # Configuration file loading utilities\n\u2502   \u2502   \u251c\u2500\u2500 config/          # Configuration management\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 settings.py  # Main settings with environment support\n\u2502   \u2502   \u251c\u2500\u2500 data/            # Database layer\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 base.py      # SQLAlchemy Base and metadata\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 database.py  # Engine management and connection pooling\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 session.py   # Session management\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 mixins.py    # Reusable model mixins\n\u2502   \u2502   \u251c\u2500\u2500 exceptions/      # Application-wide exceptions\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 __init__.py  # BaseAppError and common exceptions\n\u2502   \u2502   \u251c\u2500\u2500 models/          # Shared domain types\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 enums.py     # Generic enums\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 types.py     # Base type definitions\n\u2502   \u2502   \u251c\u2500\u2500 security/        # Security utilities\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 auth.py      # Authentication helpers\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 hashing.py   # Password hashing\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 tokens.py    # JWT utilities\n\u2502   \u2502   \u251c\u2500\u2500 validators/      # Reusable validators\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 common.py    # Common field validators\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 pagination.py # Pagination validators\n\u2502   \u2502   \u2514\u2500\u2500 api/             # API utilities\n\u2502   \u2502       \u251c\u2500\u2500 pagination.py\n\u2502   \u2502       \u251c\u2500\u2500 responses.py\n\u2502   \u2502       \u251c\u2500\u2500 exception_handlers.py  # FastAPI exception handling\n\u2502   \u2502       \u2514\u2500\u2500 versioning.py"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git add .claude/specs/pattern-stack-package-plan.md",
+      "description": "Stage the package plan file"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -m \"docs: add initial Pattern Stack package plan\n\n- Define package structure for Pattern Stack framework\n- Separate auth and users features with clear responsibilities  \n- Plan molecules layer with entities, workflows, and APIs\n- Include testing framework and CLI tools\n- Add questions for clarification on structure decisions\"",
+      "description": "Commit the initial package plan"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git status",
+      "description": "Check git status to understand the situation"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "ls -la .claude/specs/",
+      "description": "Check if the specs directory exists"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git add -f .claude/specs/pattern-stack-package-plan.md",
+      "description": "Force add the package plan file"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -m \"docs: add initial Pattern Stack package plan\n\n- Define package structure for Pattern Stack framework\n- Separate auth and users features with clear responsibilities  \n- Plan molecules layer with entities, workflows, and APIs\n- Include testing framework and CLI tools\n- Add questions for clarification on structure decisions\"",
+      "description": "Commit the initial package plan"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git status .claude/",
+      "description": "Check git status for .claude directory"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git log --oneline -n 5 -- .claude/",
+      "description": "Check recent commits for .claude directory"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/.claude/specs/pattern-stack-package-plan-v2.md",
+      "content": "# Pattern Stack Package Plan (v2)\n\n## Overview\n\nThis document outlines the plan to transform the current FantasyHoops application into a reusable Pattern Stack framework package. The package will provide the Atomic Architecture framework, a complete authentication system, and comprehensive testing utilities.\n\n## Package Structure\n\nBased on review of the existing codebase, here's the updated structure:\n\n```\npattern-stack/\n\u251c\u2500\u2500 pattern_stack/\n\u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u251c\u2500\u2500 core/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 loader.py        # AtomicLoader for plugin discovery\n\u2502   \u2502   \u251c\u2500\u2500 registry.py      # Domain registry\n\u2502   \u2502   \u2514\u2500\u2500 validator.py     # Architecture validation\n\u2502   \u251c\u2500\u2500 atoms/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 shared/          # Core dependencies\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 events.py    # Event system\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 config_loader.py  # Configuration file loading utilities\n\u2502   \u2502   \u251c\u2500\u2500 config/          # Configuration management\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 settings.py  # Main settings with environment support\n\u2502   \u2502   \u251c\u2500\u2500 data/            # Database layer\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 base.py      # SQLAlchemy Base and metadata\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 database.py  # Engine management and connection pooling\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 session.py   # Session management and get_db dependency\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 mixins.py    # Reusable model mixins (TimestampMixin, etc.)\n\u2502   \u2502   \u251c\u2500\u2500 exceptions/      # Application-wide exceptions\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 __init__.py  # BaseAppError, NotFoundError, ValidationError, etc.\n\u2502   \u2502   \u251c\u2500\u2500 models/          # Shared domain types\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 enums.py     # Generic enums (remove NBA-specific)\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 types.py     # Base type definitions (remove NBA types)\n\u2502   \u2502   \u251c\u2500\u2500 security/        # Security utilities (NEW - extract from existing)\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 hashing.py   # Password hashing utilities\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 tokens.py    # JWT token generation/validation\n\u2502   \u2502   \u251c\u2500\u2500 validators/      # Reusable validators\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 common.py    # Common field validators\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 pagination.py # Pagination validators\n\u2502   \u2502   \u2514\u2500\u2500 api/             # API utilities\n\u2502   \u2502       \u251c\u2500\u2500 __init__.py\n\u2502   \u2502       \u251c\u2500\u2500 pagination.py\n\u2502   \u2502       \u251c\u2500\u2500 responses.py\n\u2502   \u2502       \u251c\u2500\u2500 exception_handlers.py  # FastAPI exception handling\n\u2502   \u2502       \u2514\u2500\u2500 versioning.py\n\u2502   \u251c\u2500\u2500 features/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 users/           # User data management\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 models.py    # User model\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 schemas.py   # User schemas (or schemas/ subdirectory)\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 service.py   # User CRUD operations\n\u2502   \u2502   \u2514\u2500\u2500 auth/            # Authentication infrastructure (NEW)\n\u2502   \u2502       \u251c\u2500\u2500 __init__.py\n\u2502   \u2502       \u251c\u2500\u2500 models.py    # RefreshToken model (if storing tokens)\n\u2502   \u2502       \u251c\u2500\u2500 schemas.py   # Token, TokenResponse, LoginRequest schemas\n\u2502   \u2502       \u2514\u2500\u2500 service.py   # JWT operations, token management\n\u2502   \u251c\u2500\u2500 molecules/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 entities/        # Domain entities\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 user.py      # User domain entity\n\u2502   \u2502   \u251c\u2500\u2500 workflows/       # Business workflows\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 auth_workflow.py  # Login/register/logout orchestration\n\u2502   \u2502   \u2514\u2500\u2500 apis/            # API facades with permissions\n\u2502   \u2502       \u251c\u2500\u2500 __init__.py\n\u2502   \u2502       \u251c\u2500\u2500 user_api.py  # User operations with permissions\n\u2502   \u2502       \u2514\u2500\u2500 auth_api.py  # Auth operations with permissions\n\u2502   \u251c\u2500\u2500 organisms/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2514\u2500\u2500 api/\n\u2502   \u2502       \u251c\u2500\u2500 __init__.py\n\u2502   \u2502       \u251c\u2500\u2500 deps.py      # Dependency injection (get_db, get_current_user)\n\u2502   \u2502       \u2514\u2500\u2500 v1/\n\u2502   \u2502           \u251c\u2500\u2500 __init__.py\n\u2502   \u2502           \u251c\u2500\u2500 router.py\n\u2502   \u2502           \u251c\u2500\u2500 auth.py   # Auth endpoints\n\u2502   \u2502           \u2514\u2500\u2500 users.py  # User endpoints\n\u2502   \u251c\u2500\u2500 testing/             # Test framework\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 base.py          # BaseServiceTest, BaseAPITest\n\u2502   \u2502   \u251c\u2500\u2500 fixtures.py      # Common test fixtures\n\u2502   \u2502   \u251c\u2500\u2500 factories.py     # Generic test factories\n\u2502   \u2502   \u2514\u2500\u2500 utils.py         # Test utilities (including AtomicArchitectureValidator)\n\u2502   \u2514\u2500\u2500 cli/                 # CLI tools\n\u2502       \u251c\u2500\u2500 __init__.py\n\u2502       \u251c\u2500\u2500 main.py          # CLI entry point\n\u2502       \u251c\u2500\u2500 init.py          # Project initialization\n\u2502       \u251c\u2500\u2500 validate.py      # Architecture validation\n\u2502       \u2514\u2500\u2500 migrate.py       # Migration helpers\n\u251c\u2500\u2500 pyproject.toml\n\u251c\u2500\u2500 README.md\n\u2514\u2500\u2500 LICENSE\n```\n\n## Key Decisions Based on Code Review\n\n### 1. Atoms Layer Structure\n\n**Keep existing structure with clarifications:**\n- `shared/` - Contains `events.py` and `config_loader.py` (no new infra.py needed)\n- `config/` - Separate directory for settings (matches current structure)\n- `data/` - Keep both `base.py` AND `database.py` as they serve different purposes:\n  - `base.py`: SQLAlchemy declarative base and metadata\n  - `database.py`: Engine management, connection pooling, health checks\n- `exceptions/` - Already exists as separate directory (good separation)\n- `security/` - NEW: Extract auth utilities from current code into dedicated module\n\n### 2. Features Layer Separation\n\n#### Users Feature (Data Only)\n```python\n# features/users/service.py\nclass UserService:\n    \"\"\"Pure data operations for users.\"\"\"\n    \n    async def create(self, db: AsyncSession, user_data: UserCreate) -> User:\n        \"\"\"Create user with hashed password.\"\"\"\n        \n    async def get(self, db: AsyncSession, user_id: UUID) -> Optional[User]:\n        \"\"\"Get user by ID.\"\"\"\n        \n    async def get_by_email(self, db: AsyncSession, email: str) -> Optional[User]:\n        \"\"\"Get user by email.\"\"\"\n        \n    async def get_by_username(self, db: AsyncSession, username: str) -> Optional[User]:\n        \"\"\"Get user by username.\"\"\"\n        \n    async def update(self, db: AsyncSession, user: User, update_data: UserUpdate) -> User:\n        \"\"\"Update user data.\"\"\"\n        \n    async def delete(self, db: AsyncSession, user_id: UUID) -> None:\n        \"\"\"Soft delete user.\"\"\"\n        \n    def verify_password(self, plain_password: str, hashed_password: str) -> bool:\n        \"\"\"Verify password against hash.\"\"\"\n        \n    def hash_password(self, password: str) -> str:\n        \"\"\"Hash password for storage.\"\"\"\n```\n\n#### Auth Feature (JWT Only)\n```python\n# features/auth/service.py\nclass AuthService:\n    \"\"\"Pure JWT and token operations.\"\"\"\n    \n    def create_access_token(self, user_id: UUID, scopes: List[str] = None) -> str:\n        \"\"\"Generate JWT access token.\"\"\"\n        \n    def create_refresh_token(self, user_id: UUID) -> str:\n        \"\"\"Generate JWT refresh token.\"\"\"\n        \n    def verify_token(self, token: str) -> Optional[TokenData]:\n        \"\"\"Verify and decode JWT token.\"\"\"\n        \n    async def blacklist_token(self, db: AsyncSession, token: str) -> None:\n        \"\"\"Add token to blacklist (if using blacklist strategy).\"\"\"\n        \n    async def is_token_blacklisted(self, db: AsyncSession, token: str) -> bool:\n        \"\"\"Check if token is blacklisted.\"\"\"\n```\n\n### 3. Molecules Layer Composition\n\n#### Auth Workflow (includes logout)\n```python\n# molecules/workflows/auth_workflow.py\nclass AuthWorkflow:\n    \"\"\"Orchestrate authentication flows.\"\"\"\n    \n    async def login(\n        self, \n        db: AsyncSession, \n        username: str, \n        password: str\n    ) -> LoginResponse:\n        \"\"\"Complete login flow.\"\"\"\n        \n    async def register(\n        self,\n        db: AsyncSession,\n        user_data: UserCreate\n    ) -> RegisterResponse:\n        \"\"\"Complete registration flow.\"\"\"\n        \n    async def refresh_tokens(\n        self,\n        db: AsyncSession,\n        refresh_token: str\n    ) -> TokenResponse:\n        \"\"\"Refresh access token.\"\"\"\n        \n    async def logout(\n        self,\n        db: AsyncSession,\n        access_token: str,\n        refresh_token: Optional[str] = None\n    ) -> None:\n        \"\"\"Logout user and invalidate tokens.\"\"\"\n        # If using blacklist strategy, add tokens to blacklist\n        # If using JWT-only, this might just be a client-side operation\n```\n\n## What to Extract/Create\n\n### From Existing Code:\n\n1. **Extract security utilities** from various places into `atoms/security/`:\n   - Password hashing (from wherever it currently lives)\n   - JWT token creation/validation (from auth dependencies)\n\n2. **Create auth feature** from scratch in `features/auth/`:\n   - New models for token storage (if needed)\n   - New schemas for auth operations\n   - New service for JWT operations\n\n3. **Generalize users feature**:\n   - Remove any FantasyHoops references\n   - Keep it as pure user data management\n\n4. **Extract testing utilities**:\n   - Move `AtomicArchitectureValidator` from test utils to `testing/utils.py`\n   - Include base test classes\n\n### Configuration Changes:\n\n1. **Settings.py updates:**\n   ```python\n   # FROM:\n   DATABASE_URL = \"postgresql+asyncpg://fantasy_user:fantasy_pass@localhost:5432/fantasy_basketball\"\n   APP_NAME = \"Fantasy Hoops\"\n   \n   # TO:\n   DATABASE_URL = Field(\n       default=\"postgresql+asyncpg://user:pass@localhost:5432/dbname\",\n       description=\"Database connection URL\"\n   )\n   APP_NAME = Field(\n       default=\"My Application\",\n       description=\"Application name\"\n   )\n   ```\n\n2. **Remove all NBA/sports specific settings**\n\n3. **Update hardcoded references**:\n   - `guest@fantasyhoops.com` \u2192 `guest@example.com`\n   - Remove NBA types from `atoms/models/types.py`\n\n## Implementation Order\n\n1. **Phase 1: Core Structure**\n   - Create pattern_stack package directory structure\n   - Copy and clean atoms layer (remove domain-specific code)\n   - Extract security utilities\n\n2. **Phase 2: Auth Implementation**\n   - Create auth feature (new)\n   - Clean users feature (existing)\n   - Create auth molecules (entities, workflows, APIs)\n\n3. **Phase 3: Framework Components**\n   - Build AtomicLoader and plugin system\n   - Extract testing framework\n   - Create CLI tools\n\n4. **Phase 4: Package Configuration**\n   - Update pyproject.toml\n   - Create documentation\n   - Add examples\n\n## Success Criteria\n\n- [ ] Package installs cleanly with `pip install pattern-stack`\n- [ ] Auth system works out of the box with login/register/logout\n- [ ] Architecture validator catches violations\n- [ ] Test utilities simplify testing\n- [ ] Clear separation between framework and domain\n- [ ] No FantasyHoops-specific code remains in package"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git add .claude/specs/pattern-stack-package-plan-v2.md",
+      "description": "Add the updated package plan"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -m \"docs: add updated Pattern Stack package plan v2\n\n- Address feedback from initial plan review\n- Clarify atoms layer structure based on existing code\n- Keep both base.py and database.py for different purposes\n- Add logout to auth workflow\n- Include security module extraction plan\n- Define clear implementation phases\"",
+      "description": "Commit the updated package plan"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Grep",
+    "tool_input": {
+      "pattern": "@.*def|logger\\.|logging\\.|getLogger",
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app",
+      "output_mode": "files_with_matches"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Grep",
+    "tool_input": {
+      "pattern": "import logging|from functools import|@|def.*decorator",
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app",
+      "output_mode": "content",
+      "-n": true,
+      "head_limit": 20
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app/organisms/api/deps.py",
+      "limit": 130
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Grep",
+    "tool_input": {
+      "pattern": "def.*decorator|@wraps|@asynccontextmanager|@contextmanager|functools",
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app",
+      "output_mode": "content",
+      "-n": true
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app/atoms/data/database.py",
+      "limit": 50
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/.claude/specs/pattern-stack-package-plan-v3.md",
+      "content": "# Pattern Stack Package Plan (v3)\n\n## Overview\n\nThis document outlines the plan to transform the current FantasyHoops application into a reusable Pattern Stack framework package. The package will provide the Atomic Architecture framework, a complete authentication system, and comprehensive testing utilities.\n\n## Package Structure\n\nBased on review of the existing codebase, here's the updated structure including decorators and logging:\n\n```\npattern-stack/\n\u251c\u2500\u2500 pattern_stack/\n\u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u251c\u2500\u2500 core/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 loader.py        # AtomicLoader for plugin discovery\n\u2502   \u2502   \u251c\u2500\u2500 registry.py      # Domain registry\n\u2502   \u2502   \u251c\u2500\u2500 validator.py     # Architecture validation\n\u2502   \u2502   \u251c\u2500\u2500 decorators.py    # Common decorators (NEW)\n\u2502   \u2502   \u2514\u2500\u2500 logging.py       # Logging configuration and utilities (NEW)\n\u2502   \u251c\u2500\u2500 atoms/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 shared/          # Core dependencies\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 events.py    # Event system\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 config_loader.py  # Configuration file loading utilities\n\u2502   \u2502   \u251c\u2500\u2500 config/          # Configuration management\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 settings.py  # Main settings with environment support\n\u2502   \u2502   \u251c\u2500\u2500 data/            # Database layer\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 base.py      # SQLAlchemy Base and metadata\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 database.py  # Engine management and connection pooling\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 session.py   # Session management and get_db dependency\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 mixins.py    # Reusable model mixins (TimestampMixin, etc.)\n\u2502   \u2502   \u251c\u2500\u2500 exceptions/      # Application-wide exceptions\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 __init__.py  # BaseAppError, NotFoundError, ValidationError, etc.\n\u2502   \u2502   \u251c\u2500\u2500 models/          # Shared domain types\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 enums.py     # Generic enums (remove NBA-specific)\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 types.py     # Base type definitions (remove NBA types)\n\u2502   \u2502   \u251c\u2500\u2500 security/        # Security utilities (NEW - extract from existing)\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 hashing.py   # Password hashing utilities\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 tokens.py    # JWT token generation/validation\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 permissions.py # Permission decorators and utilities (NEW)\n\u2502   \u2502   \u251c\u2500\u2500 validators/      # Reusable validators\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 common.py    # Common field validators\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 pagination.py # Pagination validators\n\u2502   \u2502   \u2514\u2500\u2500 api/             # API utilities\n\u2502   \u2502       \u251c\u2500\u2500 __init__.py\n\u2502   \u2502       \u251c\u2500\u2500 pagination.py\n\u2502   \u2502       \u251c\u2500\u2500 responses.py\n\u2502   \u2502       \u251c\u2500\u2500 exception_handlers.py  # FastAPI exception handling\n\u2502   \u2502       \u2514\u2500\u2500 versioning.py\n\u2502   \u251c\u2500\u2500 features/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 users/           # User data management\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 models.py    # User model\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 schemas.py   # User schemas (or schemas/ subdirectory)\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 service.py   # User CRUD operations\n\u2502   \u2502   \u2514\u2500\u2500 auth/            # Authentication infrastructure (NEW)\n\u2502   \u2502       \u251c\u2500\u2500 __init__.py\n\u2502   \u2502       \u251c\u2500\u2500 models.py    # RefreshToken model (if storing tokens)\n\u2502   \u2502       \u251c\u2500\u2500 schemas.py   # Token, TokenResponse, LoginRequest schemas\n\u2502   \u2502       \u2514\u2500\u2500 service.py   # JWT operations, token management\n\u2502   \u251c\u2500\u2500 molecules/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 entities/        # Domain entities\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 user.py      # User domain entity\n\u2502   \u2502   \u251c\u2500\u2500 workflows/       # Business workflows\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 auth_workflow.py  # Login/register/logout orchestration\n\u2502   \u2502   \u2514\u2500\u2500 apis/            # API facades with permissions\n\u2502   \u2502       \u251c\u2500\u2500 __init__.py\n\u2502   \u2502       \u251c\u2500\u2500 user_api.py  # User operations with permissions\n\u2502   \u2502       \u2514\u2500\u2500 auth_api.py  # Auth operations with permissions\n\u2502   \u251c\u2500\u2500 organisms/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2514\u2500\u2500 api/\n\u2502   \u2502       \u251c\u2500\u2500 __init__.py\n\u2502   \u2502       \u251c\u2500\u2500 deps.py      # Dependency injection (get_db, get_current_user, RequireRole)\n\u2502   \u2502       \u2514\u2500\u2500 v1/\n\u2502   \u2502           \u251c\u2500\u2500 __init__.py\n\u2502   \u2502           \u251c\u2500\u2500 router.py\n\u2502   \u2502           \u251c\u2500\u2500 auth.py   # Auth endpoints\n\u2502   \u2502           \u2514\u2500\u2500 users.py  # User endpoints\n\u2502   \u251c\u2500\u2500 testing/             # Test framework\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 base.py          # BaseServiceTest, BaseAPITest\n\u2502   \u2502   \u251c\u2500\u2500 fixtures.py      # Common test fixtures\n\u2502   \u2502   \u251c\u2500\u2500 factories.py     # Generic test factories\n\u2502   \u2502   \u2514\u2500\u2500 utils.py         # Test utilities (including AtomicArchitectureValidator)\n\u2502   \u2514\u2500\u2500 cli/                 # CLI tools\n\u2502       \u251c\u2500\u2500 __init__.py\n\u2502       \u251c\u2500\u2500 main.py          # CLI entry point\n\u2502       \u251c\u2500\u2500 init.py          # Project initialization\n\u2502       \u251c\u2500\u2500 validate.py      # Architecture validation\n\u2502       \u2514\u2500\u2500 migrate.py       # Migration helpers\n\u251c\u2500\u2500 pyproject.toml\n\u251c\u2500\u2500 README.md\n\u2514\u2500\u2500 LICENSE\n```\n\n## New Components: Decorators and Logging\n\n### 1. Logging Configuration\n\n```python\n# pattern_stack/core/logging.py\nimport logging\nimport logging.config\nfrom typing import Dict, Any\n\ndef setup_logging(\n    level: str = \"INFO\",\n    format: str = \"%(asctime)s - %(name)s - %(levelname)s - %(message)s\",\n    log_file: Optional[str] = None\n) -> None:\n    \"\"\"Configure logging for Pattern Stack applications.\"\"\"\n    config = {\n        \"version\": 1,\n        \"disable_existing_loggers\": False,\n        \"formatters\": {\n            \"default\": {\n                \"format\": format\n            }\n        },\n        \"handlers\": {\n            \"console\": {\n                \"class\": \"logging.StreamHandler\",\n                \"formatter\": \"default\",\n                \"stream\": \"ext://sys.stdout\"\n            }\n        },\n        \"loggers\": {\n            \"pattern_stack\": {\n                \"level\": level,\n                \"handlers\": [\"console\"]\n            }\n        }\n    }\n    \n    if log_file:\n        config[\"handlers\"][\"file\"] = {\n            \"class\": \"logging.FileHandler\",\n            \"formatter\": \"default\",\n            \"filename\": log_file\n        }\n        config[\"loggers\"][\"pattern_stack\"][\"handlers\"].append(\"file\")\n    \n    logging.config.dictConfig(config)\n\ndef get_logger(name: str) -> logging.Logger:\n    \"\"\"Get a logger instance for Pattern Stack modules.\"\"\"\n    return logging.getLogger(f\"pattern_stack.{name}\")\n```\n\n### 2. Common Decorators\n\n```python\n# pattern_stack/core/decorators.py\nfrom functools import wraps, lru_cache\nfrom typing import TypeVar, Callable, Any\nimport asyncio\nimport time\nimport logging\n\nlogger = logging.getLogger(\"pattern_stack.core.decorators\")\n\nF = TypeVar('F', bound=Callable[..., Any])\n\ndef timer(func: F) -> F:\n    \"\"\"Decorator to time function execution.\"\"\"\n    @wraps(func)\n    def wrapper(*args, **kwargs):\n        start = time.time()\n        result = func(*args, **kwargs)\n        duration = time.time() - start\n        logger.debug(f\"{func.__name__} took {duration:.3f}s\")\n        return result\n    return wrapper\n\ndef async_timer(func: F) -> F:\n    \"\"\"Decorator to time async function execution.\"\"\"\n    @wraps(func)\n    async def wrapper(*args, **kwargs):\n        start = time.time()\n        result = await func(*args, **kwargs)\n        duration = time.time() - start\n        logger.debug(f\"{func.__name__} took {duration:.3f}s\")\n        return result\n    return wrapper\n\ndef retry(attempts: int = 3, delay: float = 1.0, backoff: float = 2.0):\n    \"\"\"Decorator to retry failed operations with exponential backoff.\"\"\"\n    def decorator(func: F) -> F:\n        @wraps(func)\n        async def async_wrapper(*args, **kwargs):\n            for attempt in range(attempts):\n                try:\n                    return await func(*args, **kwargs)\n                except Exception as e:\n                    if attempt == attempts - 1:\n                        raise\n                    wait_time = delay * (backoff ** attempt)\n                    logger.warning(\n                        f\"{func.__name__} failed (attempt {attempt + 1}/{attempts}), \"\n                        f\"retrying in {wait_time}s: {e}\"\n                    )\n                    await asyncio.sleep(wait_time)\n        \n        @wraps(func)\n        def sync_wrapper(*args, **kwargs):\n            for attempt in range(attempts):\n                try:\n                    return func(*args, **kwargs)\n                except Exception as e:\n                    if attempt == attempts - 1:\n                        raise\n                    wait_time = delay * (backoff ** attempt)\n                    logger.warning(\n                        f\"{func.__name__} failed (attempt {attempt + 1}/{attempts}), \"\n                        f\"retrying in {wait_time}s: {e}\"\n                    )\n                    time.sleep(wait_time)\n        \n        if asyncio.iscoroutinefunction(func):\n            return async_wrapper\n        return sync_wrapper\n    return decorator\n\n# Re-export common decorators\n__all__ = [\"timer\", \"async_timer\", \"retry\", \"lru_cache\"]\n```\n\n### 3. Permission Decorators\n\n```python\n# pattern_stack/atoms/security/permissions.py\nfrom typing import List, Callable, Any\nfrom functools import wraps\n\nclass RequirePermission:\n    \"\"\"Decorator for permission-based access control.\"\"\"\n    \n    def __init__(self, permission: str):\n        self.permission = permission\n    \n    def __call__(self, func: Callable) -> Callable:\n        @wraps(func)\n        async def wrapper(*args, **kwargs):\n            # Get current user from context\n            current_user = kwargs.get('current_user')\n            if not current_user:\n                raise PermissionError(\"Authentication required\")\n            \n            if not self.has_permission(current_user):\n                raise PermissionError(f\"Permission '{self.permission}' required\")\n            \n            return await func(*args, **kwargs)\n        return wrapper\n    \n    def has_permission(self, user: Any) -> bool:\n        \"\"\"Check if user has required permission.\"\"\"\n        # This would check user.permissions or user.role\n        return True  # Placeholder\n\nclass RequireRole:\n    \"\"\"Dependency class for role-based access control.\n    \n    Already exists in organisms/api/deps.py - will be moved here.\n    \"\"\"\n    pass\n```\n\n## Key Updates in v3\n\n### 1. Core Module Additions\n\n- **`core/decorators.py`**: Common decorators for timing, retry logic, caching\n- **`core/logging.py`**: Centralized logging configuration\n\n### 2. Security Module Enhancement\n\n- **`security/permissions.py`**: Permission decorators and utilities (extracted from deps.py)\n\n### 3. Logging Strategy\n\nAll modules will use the Pattern Stack logger:\n```python\nfrom pattern_stack.core.logging import get_logger\n\nlogger = get_logger(__name__)\n```\n\nThis provides:\n- Consistent log formatting\n- Centralized configuration\n- Easy filtering by module\n- Optional file output\n\n### 4. Decorator Strategy\n\nInclude commonly needed decorators:\n- `@timer` and `@async_timer` - Performance monitoring\n- `@retry` - Resilient operations with backoff\n- `@lru_cache` - Re-exported from functools\n- `@RequirePermission` - Permission checking\n- `RequireRole` - Role-based access control (already exists)\n\n## Implementation Notes\n\n1. **Logging Migration**:\n   - Replace `logging.getLogger(__name__)` with `get_logger(__name__)`\n   - Ensure all loggers use \"pattern_stack\" namespace\n\n2. **Decorator Extraction**:\n   - Move `RequireRole` from `organisms/api/deps.py` to `atoms/security/permissions.py`\n   - Create new decorators based on common patterns\n\n3. **Configuration**:\n   - Add logging settings to main settings.py\n   - Allow log level configuration via environment\n\nThis gives users a complete toolkit with logging and useful decorators out of the box!"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app/atoms/shared/events.py"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/.claude/specs/pattern-stack-package-plan-v3.md",
+      "content": "# Pattern Stack Package Plan (v3)\n\n## Overview\n\nThis document outlines the plan to transform the current FantasyHoops application into a reusable Pattern Stack framework package. The package will provide the Atomic Architecture framework, a complete authentication system, and comprehensive testing utilities.\n\n## Package Structure\n\nBased on review of the existing codebase, here's the updated structure with decorators and logging in the shared module:\n\n```\npattern-stack/\n\u251c\u2500\u2500 pattern_stack/\n\u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u251c\u2500\u2500 core/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 loader.py        # AtomicLoader for plugin discovery\n\u2502   \u2502   \u251c\u2500\u2500 registry.py      # Domain registry\n\u2502   \u2502   \u2514\u2500\u2500 validator.py     # Architecture validation\n\u2502   \u251c\u2500\u2500 atoms/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 shared/          # Core dependencies\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 events.py    # Event system (already exists)\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 config_loader.py  # Configuration file loading utilities\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 logging.py   # Centralized logging configuration (NEW)\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 decorators.py # Common decorators (NEW)\n\u2502   \u2502   \u251c\u2500\u2500 config/          # Configuration management\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 settings.py  # Main settings with environment support\n\u2502   \u2502   \u251c\u2500\u2500 data/            # Database layer\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 base.py      # SQLAlchemy Base and metadata\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 database.py  # Engine management and connection pooling\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 session.py   # Session management and get_db dependency\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 mixins.py    # Reusable model mixins (TimestampMixin, etc.)\n\u2502   \u2502   \u251c\u2500\u2500 exceptions/      # Application-wide exceptions\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 __init__.py  # BaseAppError, NotFoundError, ValidationError, etc.\n\u2502   \u2502   \u251c\u2500\u2500 models/          # Shared domain types\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 enums.py     # Generic enums (remove NBA-specific)\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 types.py     # Base type definitions (remove NBA types)\n\u2502   \u2502   \u251c\u2500\u2500 security/        # Security utilities (NEW - extract from existing)\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 hashing.py   # Password hashing utilities\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 tokens.py    # JWT token generation/validation\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 permissions.py # Permission decorators and utilities (NEW)\n\u2502   \u2502   \u251c\u2500\u2500 validators/      # Reusable validators\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 common.py    # Common field validators\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 pagination.py # Pagination validators\n\u2502   \u2502   \u2514\u2500\u2500 api/             # API utilities\n\u2502   \u2502       \u251c\u2500\u2500 __init__.py\n\u2502   \u2502       \u251c\u2500\u2500 pagination.py\n\u2502   \u2502       \u251c\u2500\u2500 responses.py\n\u2502   \u2502       \u251c\u2500\u2500 exception_handlers.py  # FastAPI exception handling\n\u2502   \u2502       \u2514\u2500\u2500 versioning.py\n\u2502   \u251c\u2500\u2500 features/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 users/           # User data management\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 models.py    # User model\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 schemas.py   # User schemas (or schemas/ subdirectory)\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 service.py   # User CRUD operations\n\u2502   \u2502   \u2514\u2500\u2500 auth/            # Authentication infrastructure (NEW)\n\u2502   \u2502       \u251c\u2500\u2500 __init__.py\n\u2502   \u2502       \u251c\u2500\u2500 models.py    # RefreshToken model (if storing tokens)\n\u2502   \u2502       \u251c\u2500\u2500 schemas.py   # Token, TokenResponse, LoginRequest schemas\n\u2502   \u2502       \u2514\u2500\u2500 service.py   # JWT operations, token management\n\u2502   \u251c\u2500\u2500 molecules/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 entities/        # Domain entities\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 user.py      # User domain entity\n\u2502   \u2502   \u251c\u2500\u2500 workflows/       # Business workflows\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 auth_workflow.py  # Login/register/logout orchestration\n\u2502   \u2502   \u2514\u2500\u2500 apis/            # API facades with permissions\n\u2502   \u2502       \u251c\u2500\u2500 __init__.py\n\u2502   \u2502       \u251c\u2500\u2500 user_api.py  # User operations with permissions\n\u2502   \u2502       \u2514\u2500\u2500 auth_api.py  # Auth operations with permissions\n\u2502   \u251c\u2500\u2500 organisms/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2514\u2500\u2500 api/\n\u2502   \u2502       \u251c\u2500\u2500 __init__.py\n\u2502   \u2502       \u251c\u2500\u2500 deps.py      # Dependency injection (get_db, get_current_user, RequireRole)\n\u2502   \u2502       \u2514\u2500\u2500 v1/\n\u2502   \u2502           \u251c\u2500\u2500 __init__.py\n\u2502   \u2502           \u251c\u2500\u2500 router.py\n\u2502   \u2502           \u251c\u2500\u2500 auth.py   # Auth endpoints\n\u2502   \u2502           \u2514\u2500\u2500 users.py  # User endpoints\n\u2502   \u251c\u2500\u2500 testing/             # Test framework\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 base.py          # BaseServiceTest, BaseAPITest\n\u2502   \u2502   \u251c\u2500\u2500 fixtures.py      # Common test fixtures\n\u2502   \u2502   \u251c\u2500\u2500 factories.py     # Generic test factories\n\u2502   \u2502   \u2514\u2500\u2500 utils.py         # Test utilities (including AtomicArchitectureValidator)\n\u2502   \u2514\u2500\u2500 cli/                 # CLI tools\n\u2502       \u251c\u2500\u2500 __init__.py\n\u2502       \u251c\u2500\u2500 main.py          # CLI entry point\n\u2502       \u251c\u2500\u2500 init.py          # Project initialization\n\u2502       \u251c\u2500\u2500 validate.py      # Architecture validation\n\u2502       \u2514\u2500\u2500 migrate.py       # Migration helpers\n\u251c\u2500\u2500 pyproject.toml\n\u251c\u2500\u2500 README.md\n\u2514\u2500\u2500 LICENSE\n```\n\n## Logging and Events Integration\n\n### 1. Centralized Logging with Event Integration\n\n```python\n# pattern_stack/atoms/shared/logging.py\nimport logging\nimport logging.config\nimport asyncio\nfrom typing import Optional, Dict, Any\nfrom pattern_stack.atoms.shared.events import get_event_bus, EventBus\n\nclass EventEmittingHandler(logging.Handler):\n    \"\"\"Logging handler that emits events for critical logs.\"\"\"\n    \n    def __init__(self, event_bus: Optional[EventBus] = None):\n        super().__init__()\n        self.event_bus = event_bus\n    \n    def emit(self, record: logging.LogRecord) -> None:\n        \"\"\"Emit log record and optionally publish as event.\"\"\"\n        # Always do standard logging\n        msg = self.format(record)\n        print(msg)  # Or write to file, etc.\n        \n        # Emit events for ERROR and CRITICAL logs\n        if self.event_bus and record.levelno >= logging.ERROR:\n            try:\n                # Create async task for event publishing\n                asyncio.create_task(self.event_bus.publish(\"log.error\", {\n                    \"level\": record.levelname,\n                    \"message\": record.getMessage(),\n                    \"module\": record.module,\n                    \"pathname\": record.pathname,\n                    \"lineno\": record.lineno,\n                    \"exc_info\": str(record.exc_info) if record.exc_info else None,\n                    \"timestamp\": record.created\n                }))\n            except RuntimeError:\n                # Not in async context, skip event emission\n                pass\n\ndef setup_logging(\n    level: str = \"INFO\",\n    format: str = \"%(asctime)s - %(name)s - %(levelname)s - %(message)s\",\n    log_file: Optional[str] = None,\n    emit_error_events: bool = True\n) -> None:\n    \"\"\"Configure logging for Pattern Stack applications.\n    \n    Args:\n        level: Log level (DEBUG, INFO, WARNING, ERROR, CRITICAL)\n        format: Log message format\n        log_file: Optional file path for log output\n        emit_error_events: Whether to emit events for ERROR/CRITICAL logs\n    \"\"\"\n    config: Dict[str, Any] = {\n        \"version\": 1,\n        \"disable_existing_loggers\": False,\n        \"formatters\": {\n            \"default\": {\n                \"format\": format\n            }\n        },\n        \"handlers\": {\n            \"console\": {\n                \"class\": \"logging.StreamHandler\",\n                \"formatter\": \"default\",\n                \"stream\": \"ext://sys.stdout\"\n            }\n        },\n        \"loggers\": {\n            \"pattern_stack\": {\n                \"level\": level,\n                \"handlers\": [\"console\"],\n                \"propagate\": False\n            }\n        },\n        \"root\": {\n            \"level\": level,\n            \"handlers\": [\"console\"]\n        }\n    }\n    \n    if log_file:\n        config[\"handlers\"][\"file\"] = {\n            \"class\": \"logging.FileHandler\",\n            \"formatter\": \"default\",\n            \"filename\": log_file\n        }\n        config[\"loggers\"][\"pattern_stack\"][\"handlers\"].append(\"file\")\n    \n    # Apply basic config first\n    logging.config.dictConfig(config)\n    \n    # Add event emitting handler if requested\n    if emit_error_events:\n        try:\n            event_bus = get_event_bus()\n            handler = EventEmittingHandler(event_bus)\n            handler.setFormatter(logging.Formatter(format))\n            logging.getLogger(\"pattern_stack\").addHandler(handler)\n        except RuntimeError:\n            # Event bus not initialized, skip event integration\n            pass\n\ndef get_logger(name: str) -> logging.Logger:\n    \"\"\"Get a logger instance for Pattern Stack modules.\n    \n    Args:\n        name: Module name (will be prefixed with 'pattern_stack.')\n        \n    Returns:\n        Logger instance\n    \"\"\"\n    # If already prefixed, use as-is\n    if name.startswith(\"pattern_stack.\"):\n        return logging.getLogger(name)\n    \n    # Otherwise, add prefix\n    return logging.getLogger(f\"pattern_stack.{name}\")\n\n# Event types for logging events\nclass LogEventTypes:\n    \"\"\"Standard log-related event types.\"\"\"\n    LOG_ERROR = \"log.error\"\n    LOG_CRITICAL = \"log.critical\"\n    LOG_WARNING = \"log.warning\"\n```\n\n### 2. Common Decorators\n\n```python\n# pattern_stack/atoms/shared/decorators.py\nfrom functools import wraps, lru_cache\nfrom typing import TypeVar, Callable, Any, Optional\nimport asyncio\nimport time\nfrom pattern_stack.atoms.shared.logging import get_logger\nfrom pattern_stack.atoms.shared.events import get_event_bus\n\nlogger = get_logger(\"decorators\")\n\nF = TypeVar('F', bound=Callable[..., Any])\n\ndef timer(\n    log_level: str = \"DEBUG\",\n    event_type: Optional[str] = None\n) -> Callable[[F], F]:\n    \"\"\"Decorator to time function execution.\n    \n    Args:\n        log_level: Level to log timing at (DEBUG, INFO, etc.)\n        event_type: Optional event type to publish timing to\n    \"\"\"\n    def decorator(func: F) -> F:\n        @wraps(func)\n        def wrapper(*args, **kwargs):\n            start = time.time()\n            result = func(*args, **kwargs)\n            duration = time.time() - start\n            \n            msg = f\"{func.__name__} took {duration:.3f}s\"\n            getattr(logger, log_level.lower())(msg)\n            \n            if event_type:\n                try:\n                    bus = get_event_bus()\n                    asyncio.create_task(bus.publish(event_type, {\n                        \"function\": func.__name__,\n                        \"duration\": duration\n                    }))\n                except:\n                    pass\n            \n            return result\n        return wrapper\n    return decorator\n\ndef async_timer(\n    log_level: str = \"DEBUG\",\n    event_type: Optional[str] = None\n) -> Callable[[F], F]:\n    \"\"\"Decorator to time async function execution.\"\"\"\n    def decorator(func: F) -> F:\n        @wraps(func)\n        async def wrapper(*args, **kwargs):\n            start = time.time()\n            result = await func(*args, **kwargs)\n            duration = time.time() - start\n            \n            msg = f\"{func.__name__} took {duration:.3f}s\"\n            getattr(logger, log_level.lower())(msg)\n            \n            if event_type:\n                try:\n                    bus = get_event_bus()\n                    await bus.publish(event_type, {\n                        \"function\": func.__name__,\n                        \"duration\": duration\n                    })\n                except:\n                    pass\n            \n            return result\n        return wrapper\n    return decorator\n\ndef retry(\n    attempts: int = 3,\n    delay: float = 1.0,\n    backoff: float = 2.0,\n    exceptions: tuple = (Exception,)\n):\n    \"\"\"Decorator to retry failed operations with exponential backoff.\n    \n    Args:\n        attempts: Maximum number of attempts\n        delay: Initial delay between attempts in seconds\n        backoff: Multiplier for delay on each attempt\n        exceptions: Tuple of exceptions to catch and retry\n    \"\"\"\n    def decorator(func: F) -> F:\n        @wraps(func)\n        async def async_wrapper(*args, **kwargs):\n            for attempt in range(attempts):\n                try:\n                    return await func(*args, **kwargs)\n                except exceptions as e:\n                    if attempt == attempts - 1:\n                        logger.error(f\"{func.__name__} failed after {attempts} attempts: {e}\")\n                        raise\n                    wait_time = delay * (backoff ** attempt)\n                    logger.warning(\n                        f\"{func.__name__} failed (attempt {attempt + 1}/{attempts}), \"\n                        f\"retrying in {wait_time}s: {e}\"\n                    )\n                    await asyncio.sleep(wait_time)\n        \n        @wraps(func)\n        def sync_wrapper(*args, **kwargs):\n            for attempt in range(attempts):\n                try:\n                    return func(*args, **kwargs)\n                except exceptions as e:\n                    if attempt == attempts - 1:\n                        logger.error(f\"{func.__name__} failed after {attempts} attempts: {e}\")\n                        raise\n                    wait_time = delay * (backoff ** attempt)\n                    logger.warning(\n                        f\"{func.__name__} failed (attempt {attempt + 1}/{attempts}), \"\n                        f\"retrying in {wait_time}s: {e}\"\n                    )\n                    time.sleep(wait_time)\n        \n        if asyncio.iscoroutinefunction(func):\n            return async_wrapper\n        return sync_wrapper\n    return decorator\n\ndef deprecated(\n    message: str,\n    version: Optional[str] = None\n) -> Callable[[F], F]:\n    \"\"\"Mark a function as deprecated.\n    \n    Args:\n        message: Deprecation message\n        version: Version when deprecated\n    \"\"\"\n    def decorator(func: F) -> F:\n        @wraps(func)\n        def wrapper(*args, **kwargs):\n            warning = f\"{func.__name__} is deprecated\"\n            if version:\n                warning += f\" (since v{version})\"\n            warning += f\": {message}\"\n            logger.warning(warning)\n            return func(*args, **kwargs)\n        \n        @wraps(func)\n        async def async_wrapper(*args, **kwargs):\n            warning = f\"{func.__name__} is deprecated\"\n            if version:\n                warning += f\" (since v{version})\"\n            warning += f\": {message}\"\n            logger.warning(warning)\n            return await func(*args, **kwargs)\n        \n        if asyncio.iscoroutinefunction(func):\n            return async_wrapper\n        return wrapper\n    return decorator\n\n# Re-export common decorators\n__all__ = [\n    \"timer\",\n    \"async_timer\",\n    \"retry\",\n    \"deprecated\",\n    \"lru_cache\"  # Re-exported from functools\n]\n```\n\n### 3. Event Types Update\n\n```python\n# In pattern_stack/atoms/shared/events.py (append to existing EventTypes)\nclass EventTypes:\n    \"\"\"Standard event type constants.\"\"\"\n    \n    # ... existing event types ...\n    \n    # Logging events\n    LOG_ERROR = \"log.error\"\n    LOG_CRITICAL = \"log.critical\"\n    LOG_WARNING = \"log.warning\"\n    \n    # Performance events\n    SLOW_OPERATION = \"performance.slow_operation\"\n    MEMORY_HIGH = \"performance.memory_high\"\n    \n    # System events\n    STARTUP = \"system.startup\"\n    SHUTDOWN = \"system.shutdown\"\n    HEALTH_CHECK_FAILED = \"system.health_check_failed\"\n```\n\n## Key Benefits of This Approach\n\n### 1. Unified Logging and Events\n\n- Errors automatically emit events for monitoring/alerting\n- Performance metrics can be both logged and evented\n- Components can subscribe to log events for custom handling\n\n### 2. Decorators in Shared\n\n- Consistent location with other shared utilities\n- Access to both logging and events\n- Natural place for cross-cutting concerns\n\n### 3. Flexible Integration\n\n```python\n# Example usage in a service\nfrom pattern_stack.atoms.shared.logging import get_logger\nfrom pattern_stack.atoms.shared.decorators import async_timer, retry\nfrom pattern_stack.atoms.shared.events import get_event_bus\n\nlogger = get_logger(__name__)\n\nclass UserService:\n    @async_timer(event_type=\"user.operation.timed\")\n    @retry(attempts=3, exceptions=(DatabaseError,))\n    async def create_user(self, db: AsyncSession, user_data: UserCreate) -> User:\n        logger.info(f\"Creating user: {user_data.email}\")\n        # ... implementation ...\n```\n\n### 4. Event Handlers for Monitoring\n\n```python\n# Example monitoring setup\nasync def handle_error_logs(event: Event) -> None:\n    \"\"\"Send critical errors to monitoring service.\"\"\"\n    if event.data[\"level\"] == \"CRITICAL\":\n        await monitoring.send_alert(event.data)\n\nasync def handle_slow_operations(event: Event) -> None:\n    \"\"\"Track slow operations for performance analysis.\"\"\"\n    if event.data[\"duration\"] > 1.0:\n        await metrics.record_slow_op(event.data)\n\n# Subscribe to events\nbus = get_event_bus()\nbus.subscribe(\"log.error\", handle_error_logs)\nbus.subscribe(\"user.operation.timed\", handle_slow_operations)\n```\n\nThis integrated approach gives users powerful tools for observability and debugging while maintaining clean separation of concerns!"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git add .claude/specs/pattern-stack-package-plan-v3.md",
+      "description": "Add the v3 package plan"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -m \"docs: add Pattern Stack package plan v3 with integrated logging/events\n\n- Move decorators and logging to atoms/shared/ where they belong\n- Integrate logging with event system for error monitoring\n- Add EventEmittingHandler to publish log.error events automatically\n- Include common decorators: timer, retry, deprecated\n- Show how logging and events work together for observability\"",
+      "description": "Commit the v3 package plan"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/.claude/docs/code-migration-workflow.md"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/.claude/docs/migration-qa-template.md"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/.claude/docs/migration-quick-reference.md"
+    }
+  },
+  {
+    "session_id": "28e6a852-aae8-4f7e-8599-3362d2d457c0",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/28e6a852-aae8-4f7e-8599-3362d2d457c0.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "TodoWrite",
+    "tool_input": {
+      "todos": [
+        {
+          "content": "Set up CI/CD pipeline (GitHub Actions)",
+          "status": "pending",
+          "priority": "high",
+          "id": "1"
+        },
+        {
+          "content": "Create package structure (pattern_stack/core, atoms, testing, cli)",
+          "status": "pending",
+          "priority": "high",
+          "id": "2"
+        },
+        {
+          "content": "Create auth feature (JWT, login/logout, token management)",
+          "status": "pending",
+          "priority": "high",
+          "id": "3"
+        },
+        {
+          "content": "Keep users feature (user model, service, schemas)",
+          "status": "pending",
+          "priority": "high",
+          "id": "4"
+        },
+        {
+          "content": "Create molecules/entities/user.py (User domain entity)",
+          "status": "pending",
+          "priority": "high",
+          "id": "5"
+        },
+        {
+          "content": "Create molecules/workflows/auth_workflow.py (login/register orchestration)",
+          "status": "pending",
+          "priority": "high",
+          "id": "6"
+        },
+        {
+          "content": "Create generic settings template without domain-specific values",
+          "status": "pending",
+          "priority": "high",
+          "id": "7"
+        },
+        {
+          "content": "Build AtomicLoader and plugin system",
+          "status": "pending",
+          "priority": "high",
+          "id": "8"
+        },
+        {
+          "content": "Extract testing framework and utilities",
+          "status": "pending",
+          "priority": "high",
+          "id": "9"
+        },
+        {
+          "content": "Create CLI tools for project initialization and validation",
+          "status": "pending",
+          "priority": "medium",
+          "id": "10"
+        },
+        {
+          "content": "Update pyproject.toml for pattern-stack package",
+          "status": "pending",
+          "priority": "high",
+          "id": "11"
+        }
+      ]
+    }
+  }
+]

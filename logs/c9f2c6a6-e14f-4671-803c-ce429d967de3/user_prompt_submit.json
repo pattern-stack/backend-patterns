@@ -1,0 +1,16 @@
+[
+  {
+    "session_id": "c9f2c6a6-e14f-4671-803c-ce429d967de3",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c9f2c6a6-e14f-4671-803c-ce429d967de3.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "Have the linear manager review our linear space-  i've created a brand new team for pattern-stack backend. backend-patterns. Summarize findings and update any CLAUDE or files in .claude accordingly"
+  },
+  {
+    "session_id": "c9f2c6a6-e14f-4671-803c-ce429d967de3",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c9f2c6a6-e14f-4671-803c-ce429d967de3.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "thats including things specific to the podcasting app - this is a general backend-pattersn repo"
+  }
+]

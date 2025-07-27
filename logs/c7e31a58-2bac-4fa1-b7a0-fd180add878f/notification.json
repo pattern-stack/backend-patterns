@@ -1,0 +1,9 @@
+[
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "Notification",
+    "message": "Claude needs your permission to use "
+  }
+]
