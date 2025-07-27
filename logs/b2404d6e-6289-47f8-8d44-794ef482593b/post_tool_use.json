@@ -1,0 +1,56 @@
+[
+  {
+    "session_id": "b2404d6e-6289-47f8-8d44-794ef482593b",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/b2404d6e-6289-47f8-8d44-794ef482593b.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "pwd",
+      "description": "Get current working directory"
+    },
+    "tool_response": {
+      "stdout": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+      "stderr": "",
+      "interrupted": false,
+      "isImage": false
+    }
+  },
+  {
+    "session_id": "b2404d6e-6289-47f8-8d44-794ef482593b",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/b2404d6e-6289-47f8-8d44-794ef482593b.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/.claude/settings.json"
+    },
+    "tool_response": {
+      "type": "text",
+      "file": {
+        "filePath": "/Users/doug/Dug/projects/PatternStack/backend-patterns/.claude/settings.json",
+        "content": "{\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"matcher\": \"\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"uv run /Users/doug/Dug/projects/PodPal/.claude/hooks/pre_tool_use.py\"\n          },\n          {\n            \"type\": \"command\",\n            \"command\": \"uv run /Users/doug/Dug/projects/PodPal/.claude/hooks/send_event.py --source-app podcast-partner --event-type PreToolUse --summarize\"\n          }\n        ]\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"uv run /Users/doug/Dug/projects/PodPal/.claude/hooks/post_tool_use.py\"\n          },\n          {\n            \"type\": \"command\",\n            \"command\": \"uv run /Users/doug/Dug/projects/PodPal/.claude/hooks/send_event.py --source-app podcast-partner --event-type PostToolUse --summarize\"\n          }\n        ]\n      }\n    ],\n    \"Notification\": [\n      {\n        \"matcher\": \"\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"uv run /Users/doug/Dug/projects/PodPal/.claude/hooks/notification.py --notify \"\n          },\n          {\n            \"type\": \"command\",\n            \"command\": \"uv run /Users/doug/Dug/projects/PodPal/.claude/hooks/send_event.py --source-app podcast-partner --event-type Notification --summarize\"\n          }\n        ]\n      }\n    ],\n    \"Stop\": [\n      {\n        \"matcher\": \"\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"uv run /Users/doug/Dug/projects/PodPal/.claude/hooks/stop.py --chat\"\n          },\n          {\n            \"type\": \"command\",\n            \"command\": \"uv run /Users/doug/Dug/projects/PodPal/.claude/hooks/send_event.py --source-app podcast-partner --event-type Stop --add-chat\"\n          }\n        ]\n      }\n    ],\n    \"SubagentStop\": [\n      {\n        \"matcher\": \"\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"uv run /Users/doug/Dug/projects/PodPal/.claude/hooks/subagent_stop.py\"\n          },\n          {\n            \"type\": \"command\",\n            \"command\": \"uv run /Users/doug/Dug/projects/PodPal/.claude/hooks/send_event.py --source-app podcast-partner --event-type SubagentStop\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"matcher\": \"\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"uv run /Users/doug/Dug/projects/PodPal/.claude/hooks/send_event.py --source-app podcast-partner --event-type PreCompact\"\n          }\n        ]\n      }\n    ],\n    \"UserPromptSubmit\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"uv run /Users/doug/Dug/projects/PodPal/.claude/hooks/user_prompt_submit.py --log-only\"\n          },\n          {\n            \"type\": \"command\",\n            \"command\": \"uv run /Users/doug/Dug/projects/PodPal/.claude/hooks/send_event.py --source-app podcast-partner --event-type UserPromptSubmit --summarize\"\n          }\n        ]\n      }\n    ]\n  }\n}",
+        "numLines": 104,
+        "startLine": 1,
+        "totalLines": 104
+      }
+    }
+  },
+  {
+    "session_id": "b2404d6e-6289-47f8-8d44-794ef482593b",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/b2404d6e-6289-47f8-8d44-794ef482593b.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cp /Users/doug/Dug/projects/PatternStack/backend-patterns/.claude/settings.json /Users/doug/Dug/projects/PatternStack/backend-patterns/.claude/settings.json.backup",
+      "description": "Create backup of settings.json"
+    },
+    "tool_response": {
+      "stdout": "",
+      "stderr": "",
+      "interrupted": false,
+      "isImage": false
+    }
+  }
+]

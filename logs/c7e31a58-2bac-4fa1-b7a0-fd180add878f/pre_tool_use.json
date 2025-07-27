@@ -1,0 +1,830 @@
+[
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "TodoWrite",
+    "tool_input": {
+      "todos": [
+        {
+          "content": "Read architecture-packaged.md and architecture.md documents",
+          "status": "pending",
+          "priority": "high",
+          "id": "1"
+        },
+        {
+          "content": "Analyze existing app structure and identify FantasyHoops-specific code",
+          "status": "pending",
+          "priority": "high",
+          "id": "2"
+        },
+        {
+          "content": "Review test framework structure for packaging",
+          "status": "pending",
+          "priority": "medium",
+          "id": "3"
+        },
+        {
+          "content": "Identify hardcoded paths and configuration issues",
+          "status": "pending",
+          "priority": "high",
+          "id": "4"
+        },
+        {
+          "content": "Find architectural inconsistencies between docs and implementation",
+          "status": "pending",
+          "priority": "high",
+          "id": "5"
+        },
+        {
+          "content": "Create comprehensive package preparation plan",
+          "status": "pending",
+          "priority": "high",
+          "id": "6"
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "TodoWrite",
+    "tool_input": {
+      "todos": [
+        {
+          "content": "Read architecture-packaged.md and architecture.md documents",
+          "status": "in_progress",
+          "priority": "high",
+          "id": "1"
+        },
+        {
+          "content": "Analyze existing app structure and identify FantasyHoops-specific code",
+          "status": "pending",
+          "priority": "high",
+          "id": "2"
+        },
+        {
+          "content": "Review test framework structure for packaging",
+          "status": "pending",
+          "priority": "medium",
+          "id": "3"
+        },
+        {
+          "content": "Identify hardcoded paths and configuration issues",
+          "status": "pending",
+          "priority": "high",
+          "id": "4"
+        },
+        {
+          "content": "Find architectural inconsistencies between docs and implementation",
+          "status": "pending",
+          "priority": "high",
+          "id": "5"
+        },
+        {
+          "content": "Create comprehensive package preparation plan",
+          "status": "pending",
+          "priority": "high",
+          "id": "6"
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/.claude/ai-docs/architecture-packaged.md"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/.claude/ai-docs/architecture.md"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "LS",
+    "tool_input": {
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "TodoWrite",
+    "tool_input": {
+      "todos": [
+        {
+          "content": "Read architecture-packaged.md and architecture.md documents",
+          "status": "completed",
+          "priority": "high",
+          "id": "1"
+        },
+        {
+          "content": "Analyze existing app structure and identify FantasyHoops-specific code",
+          "status": "in_progress",
+          "priority": "high",
+          "id": "2"
+        },
+        {
+          "content": "Review test framework structure for packaging",
+          "status": "pending",
+          "priority": "medium",
+          "id": "3"
+        },
+        {
+          "content": "Identify hardcoded paths and configuration issues",
+          "status": "pending",
+          "priority": "high",
+          "id": "4"
+        },
+        {
+          "content": "Find architectural inconsistencies between docs and implementation",
+          "status": "pending",
+          "priority": "high",
+          "id": "5"
+        },
+        {
+          "content": "Create comprehensive package preparation plan",
+          "status": "pending",
+          "priority": "high",
+          "id": "6"
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Grep",
+    "tool_input": {
+      "pattern": "(?i)fantasy|hoops|player|team|league|season|draft|trade",
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app",
+      "output_mode": "files_with_matches"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app/atoms/config/settings.py"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app/main.py"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "LS",
+    "tool_input": {
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/tests"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "LS",
+    "tool_input": {
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/pyproject.toml"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/Makefile"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Glob",
+    "tool_input": {
+      "pattern": "**/docker-compose*",
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Glob",
+    "tool_input": {
+      "pattern": "alembic.ini",
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/tests/settings.py"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Glob",
+    "tool_input": {
+      "pattern": "**/features/players/*.py",
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "TodoWrite",
+    "tool_input": {
+      "todos": [
+        {
+          "content": "Read architecture-packaged.md and architecture.md documents",
+          "status": "completed",
+          "priority": "high",
+          "id": "1"
+        },
+        {
+          "content": "Analyze existing app structure and identify FantasyHoops-specific code",
+          "status": "completed",
+          "priority": "high",
+          "id": "2"
+        },
+        {
+          "content": "Review test framework structure for packaging",
+          "status": "in_progress",
+          "priority": "medium",
+          "id": "3"
+        },
+        {
+          "content": "Identify hardcoded paths and configuration issues",
+          "status": "pending",
+          "priority": "high",
+          "id": "4"
+        },
+        {
+          "content": "Find architectural inconsistencies between docs and implementation",
+          "status": "pending",
+          "priority": "high",
+          "id": "5"
+        },
+        {
+          "content": "Create comprehensive package preparation plan",
+          "status": "pending",
+          "priority": "high",
+          "id": "6"
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/tests/base.py"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/tests/conftest.py",
+      "limit": 100
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "TodoWrite",
+    "tool_input": {
+      "todos": [
+        {
+          "content": "Read architecture-packaged.md and architecture.md documents",
+          "status": "completed",
+          "priority": "high",
+          "id": "1"
+        },
+        {
+          "content": "Analyze existing app structure and identify FantasyHoops-specific code",
+          "status": "completed",
+          "priority": "high",
+          "id": "2"
+        },
+        {
+          "content": "Review test framework structure for packaging",
+          "status": "completed",
+          "priority": "medium",
+          "id": "3"
+        },
+        {
+          "content": "Identify hardcoded paths and configuration issues",
+          "status": "in_progress",
+          "priority": "high",
+          "id": "4"
+        },
+        {
+          "content": "Find architectural inconsistencies between docs and implementation",
+          "status": "pending",
+          "priority": "high",
+          "id": "5"
+        },
+        {
+          "content": "Create comprehensive package preparation plan",
+          "status": "pending",
+          "priority": "high",
+          "id": "6"
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Grep",
+    "tool_input": {
+      "pattern": "/Users/|/home/|localhost:|127\\.0\\.0\\.1:|hardcoded|fantasy_user|fantasy_pass|fantasy_basketball",
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+      "output_mode": "content",
+      "-n": true,
+      "head_limit": 50
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Grep",
+    "tool_input": {
+      "pattern": "fantasy_user|fantasy_pass|fantasy_basketball|localhost:5432|localhost:8000|localhost:3000",
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app",
+      "output_mode": "content",
+      "-n": true
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Grep",
+    "tool_input": {
+      "pattern": "fantasy_user|fantasy_pass|fantasy_basketball",
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/Makefile",
+      "output_mode": "content",
+      "-n": true
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Grep",
+    "tool_input": {
+      "pattern": "NBA|basketball|hoops|Fantasy Hoops|fantasy|league|draft|trade|season|jersey",
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app",
+      "output_mode": "content",
+      "-n": true,
+      "head_limit": 30
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Grep",
+    "tool_input": {
+      "pattern": "NBA|basketball|hoops|Fantasy|fantasy|league|draft|trade|season|jersey",
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/tests/settings.py",
+      "output_mode": "content",
+      "-n": true
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Grep",
+    "tool_input": {
+      "pattern": "player|team|league|draft|trade|season",
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/alembic/versions",
+      "output_mode": "content",
+      "-n": true,
+      "head_limit": 20
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "TodoWrite",
+    "tool_input": {
+      "todos": [
+        {
+          "content": "Read architecture-packaged.md and architecture.md documents",
+          "status": "completed",
+          "priority": "high",
+          "id": "1"
+        },
+        {
+          "content": "Analyze existing app structure and identify FantasyHoops-specific code",
+          "status": "completed",
+          "priority": "high",
+          "id": "2"
+        },
+        {
+          "content": "Review test framework structure for packaging",
+          "status": "completed",
+          "priority": "medium",
+          "id": "3"
+        },
+        {
+          "content": "Identify hardcoded paths and configuration issues",
+          "status": "completed",
+          "priority": "high",
+          "id": "4"
+        },
+        {
+          "content": "Find architectural inconsistencies between docs and implementation",
+          "status": "in_progress",
+          "priority": "high",
+          "id": "5"
+        },
+        {
+          "content": "Create comprehensive package preparation plan",
+          "status": "pending",
+          "priority": "high",
+          "id": "6"
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "LS",
+    "tool_input": {
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app/features"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "LS",
+    "tool_input": {
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app/molecules"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app/organisms/api/v1/players.py",
+      "limit": 50
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Glob",
+    "tool_input": {
+      "pattern": "**/players/**/*.py",
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "LS",
+    "tool_input": {
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app/atoms/jobs"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/app/atoms/jobs/models.py",
+      "limit": 50
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Glob",
+    "tool_input": {
+      "pattern": "**/linters/atomic_linter.py",
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Glob",
+    "tool_input": {
+      "pattern": "**/tools/**/*.py",
+      "path": "/Users/doug/Dug/projects/PatternStack/backend-patterns"
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/tests/test_atomic_validator.py",
+      "limit": 50
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/tests/utils.py",
+      "limit": 100
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "TodoWrite",
+    "tool_input": {
+      "todos": [
+        {
+          "content": "Read architecture-packaged.md and architecture.md documents",
+          "status": "completed",
+          "priority": "high",
+          "id": "1"
+        },
+        {
+          "content": "Analyze existing app structure and identify FantasyHoops-specific code",
+          "status": "completed",
+          "priority": "high",
+          "id": "2"
+        },
+        {
+          "content": "Review test framework structure for packaging",
+          "status": "completed",
+          "priority": "medium",
+          "id": "3"
+        },
+        {
+          "content": "Identify hardcoded paths and configuration issues",
+          "status": "completed",
+          "priority": "high",
+          "id": "4"
+        },
+        {
+          "content": "Find architectural inconsistencies between docs and implementation",
+          "status": "completed",
+          "priority": "high",
+          "id": "5"
+        },
+        {
+          "content": "Create comprehensive package preparation plan",
+          "status": "in_progress",
+          "priority": "high",
+          "id": "6"
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "ExitPlanMode",
+    "tool_input": {
+      "plan": "## Pattern Stack Package Preparation Plan\n\nBased on my deep analysis of the architecture plans and existing application, here's a comprehensive plan to prepare Pattern Stack as a deployable package:\n\n### Key Findings\n\n#### 1. FantasyHoops-Specific Code\n- **Settings**: Default database URL uses `fantasy_user:fantasy_pass@localhost:5432/fantasy_basketball`\n- **App Name**: \"Fantasy Hoops\" in settings.py\n- **NBA API Configuration**: NBA-specific settings in config\n- **Domain Models**: References to NBA player IDs, teams, leagues, seasons, trades\n- **Test Data**: League defaults and NBA API mocks\n- **Makefile**: Hardcoded `fantasy_user` and `fantasy_basketball` in db-shell command\n\n#### 2. Architectural Inconsistencies\n- **Missing Features**: Players feature is referenced but not implemented in app/features/\n- **Misplaced Code**: Jobs module is in atoms layer instead of features layer (contains models & schemas)\n- **Missing Molecules**: Players molecules referenced in tests but not implemented\n- **Import Violations**: organisms/api/v1/players.py imports from non-existent features.players\n- **Incomplete Structure**: No entities/apis/workflows subdirectories in molecules as per v2.1 architecture\n\n#### 3. Hardcoded Paths & Configuration\n- Default localhost URLs (localhost:3000, localhost:8000, localhost:5432)\n- Hardcoded database credentials in settings\n- Email addresses like \"guest@fantasyhoops.com\"\n\n### Package Preparation Steps\n\n#### Phase 1: Clean Architecture Implementation\n1. **Move Jobs to Features Layer**\n   - Create app/features/jobs/ directory\n   - Move models.py, schemas.py, enums.py from atoms/jobs/\n   - Create service.py for job data operations\n   - Update all imports\n\n2. **Create Missing Features Structure**\n   - Implement app/features/players/ with models, schemas, service\n   - Add any other referenced but missing features\n\n3. **Restructure Molecules Layer**\n   - Create molecules/entities/, molecules/apis/, molecules/workflows/\n   - Move auth dependencies to appropriate subdirectory\n   - Implement missing player entity and API facade\n\n4. **Add Architecture Validator**\n   - Create tools/linters/atomic_linter.py from test utils\n   - Make it a standalone tool for the package\n\n#### Phase 2: Remove Domain-Specific Code\n1. **Generalize Settings**\n   - Replace fantasy_basketball references with generic placeholders\n   - Use environment-based defaults instead of hardcoded values\n   - Create settings template for package users\n\n2. **Extract Domain Models**\n   - Move NBA/basketball specific types to example domain\n   - Create generic base types for the package\n   - Document how to extend for specific domains\n\n3. **Clean Test Framework**\n   - Remove basketball-specific test data\n   - Create generic test factories and fixtures\n   - Move domain examples to separate example directory\n\n#### Phase 3: Create Plugin Architecture\n1. **Implement Atom Loading System**\n   - Create pattern_stack/core/loader.py\n   - Implement domain registry and validation\n   - Add plugin discovery mechanism\n\n2. **Package Structure**\n   ```\n   pattern-stack/\n   \u251c\u2500\u2500 pattern_stack/\n   \u2502   \u251c\u2500\u2500 core/           # AtomicLoader, registry, validator\n   \u2502   \u251c\u2500\u2500 atoms/          # Base atoms (core, data, security, validators)\n   \u2502   \u251c\u2500\u2500 testing/        # Test framework and utilities\n   \u2502   \u2514\u2500\u2500 cli/            # Pattern Stack CLI tools\n   \u251c\u2500\u2500 examples/\n   \u2502   \u2514\u2500\u2500 fantasy_hoops/  # Current app as example implementation\n   \u2514\u2500\u2500 docs/\n       \u251c\u2500\u2500 architecture/   # Architecture documentation\n       \u2514\u2500\u2500 tutorials/      # How to build with Pattern Stack\n   ```\n\n3. **Configuration System**\n   - Create pattern-stack.yaml schema\n   - Implement configuration loader\n   - Add project initialization CLI\n\n#### Phase 4: Testing & Validation\n1. **Comprehensive Test Suite**\n   - Architecture validation tests\n   - Plugin loading tests\n   - Configuration tests\n   - Example app tests\n\n2. **Documentation**\n   - API documentation for each layer\n   - Migration guide from current structure\n   - Plugin development guide\n\n#### Phase 5: Package Distribution\n1. **Update pyproject.toml**\n   - Change name from \"fantasyhoops\" to \"pattern-stack\"\n   - Update description and metadata\n   - Define optional dependencies for addons\n\n2. **Create Entry Points**\n   - CLI commands for project initialization\n   - Architecture validation command\n   - Migration assistance tools\n\n3. **Example Projects**\n   - Convert current app to example\n   - Create minimal starter template\n   - Add domain-specific examples\n\nThis plan will transform the current FantasyHoops application into a reusable Pattern Stack framework while preserving the comprehensive testing infrastructure and architectural patterns."
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "TodoWrite",
+    "tool_input": {
+      "todos": [
+        {
+          "content": "Create package structure (pattern_stack/core, atoms, testing, cli)",
+          "status": "pending",
+          "priority": "high",
+          "id": "1"
+        },
+        {
+          "content": "Extract and generalize auth implementation (users feature through organisms)",
+          "status": "pending",
+          "priority": "high",
+          "id": "2"
+        },
+        {
+          "content": "Create generic settings template without domain-specific values",
+          "status": "pending",
+          "priority": "high",
+          "id": "3"
+        },
+        {
+          "content": "Build AtomicLoader and plugin system",
+          "status": "pending",
+          "priority": "high",
+          "id": "4"
+        },
+        {
+          "content": "Extract testing framework and utilities",
+          "status": "pending",
+          "priority": "high",
+          "id": "5"
+        },
+        {
+          "content": "Create CLI tools for project initialization and validation",
+          "status": "pending",
+          "priority": "medium",
+          "id": "6"
+        },
+        {
+          "content": "Update pyproject.toml for pattern-stack package",
+          "status": "pending",
+          "priority": "high",
+          "id": "7"
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "TodoWrite",
+    "tool_input": {
+      "todos": [
+        {
+          "content": "Create package structure (pattern_stack/core, atoms, testing, cli)",
+          "status": "pending",
+          "priority": "high",
+          "id": "1"
+        },
+        {
+          "content": "Create auth feature (JWT, login/logout, token management)",
+          "status": "pending",
+          "priority": "high",
+          "id": "2"
+        },
+        {
+          "content": "Keep users feature (user model, service, schemas)",
+          "status": "pending",
+          "priority": "high",
+          "id": "3"
+        },
+        {
+          "content": "Create molecules/entities/user.py (User domain entity)",
+          "status": "pending",
+          "priority": "high",
+          "id": "4"
+        },
+        {
+          "content": "Create molecules/workflows/auth_workflow.py (login/register orchestration)",
+          "status": "pending",
+          "priority": "high",
+          "id": "5"
+        },
+        {
+          "content": "Create generic settings template without domain-specific values",
+          "status": "pending",
+          "priority": "high",
+          "id": "6"
+        },
+        {
+          "content": "Build AtomicLoader and plugin system",
+          "status": "pending",
+          "priority": "high",
+          "id": "7"
+        },
+        {
+          "content": "Extract testing framework and utilities",
+          "status": "pending",
+          "priority": "high",
+          "id": "8"
+        },
+        {
+          "content": "Create CLI tools for project initialization and validation",
+          "status": "pending",
+          "priority": "medium",
+          "id": "9"
+        },
+        {
+          "content": "Update pyproject.toml for pattern-stack package",
+          "status": "pending",
+          "priority": "high",
+          "id": "10"
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "c7e31a58-2bac-4fa1-b7a0-fd180add878f",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/c7e31a58-2bac-4fa1-b7a0-fd180add878f.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "/Users/doug/Dug/projects/PatternStack/backend-patterns/.claude/specs/pattern-stack-package-plan.md",
+      "content": "# Pattern Stack Package Plan\n\n## Overview\n\nThis document outlines the plan to transform the current FantasyHoops application into a reusable Pattern Stack framework package. The package will provide the Atomic Architecture framework, a complete authentication system, and comprehensive testing utilities.\n\n## Package Structure\n\n```\npattern-stack/\n\u251c\u2500\u2500 pattern_stack/\n\u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u251c\u2500\u2500 core/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 loader.py        # AtomicLoader for plugin discovery\n\u2502   \u2502   \u251c\u2500\u2500 registry.py      # Domain registry\n\u2502   \u2502   \u2514\u2500\u2500 validator.py     # Architecture validation\n\u2502   \u251c\u2500\u2500 atoms/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 shared/          # Core dependencies\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 settings.py  # Generic application settings\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 events.py    # Event system\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 infra.py     # Infrastructure utilities\n\u2502   \u2502   \u251c\u2500\u2500 data/            # Database layer\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 base.py      # SQLAlchemy Base\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 session.py   # Session management\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 mixins.py    # Reusable model mixins\n\u2502   \u2502   \u251c\u2500\u2500 models/          # Shared domain types\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 enums.py     # Generic enums\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 types.py     # Base type definitions\n\u2502   \u2502   \u251c\u2500\u2500 security/        # Security utilities\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 auth.py      # Authentication helpers\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 hashing.py   # Password hashing\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 tokens.py    # JWT utilities\n\u2502   \u2502   \u251c\u2500\u2500 validators/      # Reusable validators\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 common.py    # Common field validators\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 auth.py      # Auth-specific validators\n\u2502   \u2502   \u2514\u2500\u2500 api/             # API utilities\n\u2502   \u2502       \u251c\u2500\u2500 pagination.py\n\u2502   \u2502       \u251c\u2500\u2500 responses.py\n\u2502   \u2502       \u251c\u2500\u2500 exceptions.py\n\u2502   \u2502       \u2514\u2500\u2500 versioning.py\n\u2502   \u251c\u2500\u2500 features/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 users/           # User data management\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 models.py    # User model\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 schemas.py   # User schemas\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 service.py   # User CRUD operations\n\u2502   \u2502   \u2514\u2500\u2500 auth/            # Authentication infrastructure\n\u2502   \u2502       \u251c\u2500\u2500 __init__.py\n\u2502   \u2502       \u251c\u2500\u2500 models.py    # RefreshToken model (if needed)\n\u2502   \u2502       \u251c\u2500\u2500 schemas.py   # Token, LoginRequest schemas\n\u2502   \u2502       \u2514\u2500\u2500 service.py   # JWT operations, token management\n\u2502   \u251c\u2500\u2500 molecules/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 entities/        # Domain entities\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 user.py      # User domain entity\n\u2502   \u2502   \u251c\u2500\u2500 workflows/       # Business workflows\n\u2502   \u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2502   \u2514\u2500\u2500 auth_workflow.py  # Login/register orchestration\n\u2502   \u2502   \u2514\u2500\u2500 apis/            # API facades with permissions\n\u2502   \u2502       \u251c\u2500\u2500 __init__.py\n\u2502   \u2502       \u251c\u2500\u2500 user_api.py  # User operations with permissions\n\u2502   \u2502       \u2514\u2500\u2500 auth_api.py  # Auth operations with permissions\n\u2502   \u251c\u2500\u2500 organisms/\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u2514\u2500\u2500 api/\n\u2502   \u2502       \u251c\u2500\u2500 __init__.py\n\u2502   \u2502       \u251c\u2500\u2500 deps.py      # Dependency injection\n\u2502   \u2502       \u2514\u2500\u2500 v1/\n\u2502   \u2502           \u251c\u2500\u2500 __init__.py\n\u2502   \u2502           \u251c\u2500\u2500 router.py\n\u2502   \u2502           \u251c\u2500\u2500 auth.py   # Auth endpoints\n\u2502   \u2502           \u2514\u2500\u2500 users.py  # User endpoints\n\u2502   \u251c\u2500\u2500 testing/             # Test framework\n\u2502   \u2502   \u251c\u2500\u2500 __init__.py\n\u2502   \u2502   \u251c\u2500\u2500 base.py          # BaseServiceTest, BaseAPITest\n\u2502   \u2502   \u251c\u2500\u2500 fixtures.py      # Common test fixtures\n\u2502   \u2502   \u251c\u2500\u2500 factories.py     # Generic test factories\n\u2502   \u2502   \u2514\u2500\u2500 utils.py         # Test utilities\n\u2502   \u2514\u2500\u2500 cli/                 # CLI tools\n\u2502       \u251c\u2500\u2500 __init__.py\n\u2502       \u251c\u2500\u2500 init.py          # Project initialization\n\u2502       \u251c\u2500\u2500 validate.py      # Architecture validation\n\u2502       \u2514\u2500\u2500 migrate.py       # Migration helpers\n\u251c\u2500\u2500 pyproject.toml\n\u251c\u2500\u2500 README.md\n\u2514\u2500\u2500 LICENSE\n```\n\n## Architecture Details\n\n### Features Layer Separation\n\n#### Users Feature (Data Only)\n```python\n# features/users/service.py\nclass UserService:\n    \"\"\"Pure data operations for users.\"\"\"\n    \n    async def create(self, db: AsyncSession, user_data: UserCreate) -> User:\n        \"\"\"Create user with hashed password.\"\"\"\n        \n    async def get(self, db: AsyncSession, user_id: UUID) -> Optional[User]:\n        \"\"\"Get user by ID.\"\"\"\n        \n    async def get_by_email(self, db: AsyncSession, email: str) -> Optional[User]:\n        \"\"\"Get user by email.\"\"\"\n        \n    async def update(self, db: AsyncSession, user: User, update_data: UserUpdate) -> User:\n        \"\"\"Update user data.\"\"\"\n        \n    async def verify_password(self, plain_password: str, hashed_password: str) -> bool:\n        \"\"\"Verify password against hash.\"\"\"\n```\n\n#### Auth Feature (JWT Only)\n```python\n# features/auth/service.py\nclass AuthService:\n    \"\"\"Pure JWT and token operations.\"\"\"\n    \n    def create_access_token(self, user_id: UUID) -> str:\n        \"\"\"Generate JWT access token.\"\"\"\n        \n    def create_refresh_token(self, user_id: UUID) -> str:\n        \"\"\"Generate JWT refresh token.\"\"\"\n        \n    def verify_token(self, token: str) -> Optional[TokenData]:\n        \"\"\"Verify and decode JWT token.\"\"\"\n        \n    async def revoke_token(self, db: AsyncSession, token: str) -> None:\n        \"\"\"Revoke a token (if using blacklist).\"\"\"\n```\n\n### Molecules Layer Composition\n\n#### User Entity\n```python\n# molecules/entities/user.py\nclass User:\n    \"\"\"Domain entity composing user and auth services.\"\"\"\n    \n    def __init__(self, db: AsyncSession):\n        self.db = db\n        self._user_service = UserService()\n        self._auth_service = AuthService()\n    \n    async def get_with_active_sessions(self, user_id: UUID) -> UserWithSessions:\n        \"\"\"Get user with their active auth sessions.\"\"\"\n        \n    async def update_password(self, user_id: UUID, old_password: str, new_password: str) -> None:\n        \"\"\"Update password with verification.\"\"\"\n```\n\n#### Auth Workflow\n```python\n# molecules/workflows/auth_workflow.py\nclass AuthWorkflow:\n    \"\"\"Orchestrate authentication flows.\"\"\"\n    \n    async def login(\n        self, \n        db: AsyncSession, \n        username: str, \n        password: str\n    ) -> LoginResponse:\n        \"\"\"Complete login flow.\"\"\"\n        # 1. Get user from UserService\n        # 2. Verify password\n        # 3. Generate tokens with AuthService\n        # 4. Return user + tokens\n        \n    async def register(\n        self,\n        db: AsyncSession,\n        user_data: UserCreate\n    ) -> RegisterResponse:\n        \"\"\"Complete registration flow.\"\"\"\n        # 1. Validate unique email/username\n        # 2. Create user with UserService\n        # 3. Generate welcome tokens with AuthService\n        # 4. Return new user + tokens\n        \n    async def refresh_tokens(\n        self,\n        db: AsyncSession,\n        refresh_token: str\n    ) -> TokenResponse:\n        \"\"\"Refresh access token.\"\"\"\n```\n\n## Key Changes from Current Code\n\n### 1. Remove Domain-Specific References\n\n**Settings.py changes:**\n```python\n# FROM:\nDATABASE_URL = \"postgresql+asyncpg://fantasy_user:fantasy_pass@localhost:5432/fantasy_basketball\"\nAPP_NAME = \"Fantasy Hoops\"\nNBA_API_BASE_URL = \"https://api.sportsdata.io/v3/nba\"\n\n# TO:\nDATABASE_URL = \"postgresql+asyncpg://user:pass@localhost:5432/dbname\"\nAPP_NAME = \"Pattern Stack Application\"\n# Remove all NBA/sports specific settings\n```\n\n**Remove from atoms/models/types.py:**\n- NBAPlayerId\n- NBATeamId\n- NBAGameId\n- LeagueId (unless made generic)\n- SeasonId (unless made generic)\n\n### 2. Generic Test Data\n\n**Update test_settings.py:**\n```python\n# FROM:\nDEFAULT_TEST_LEAGUE_NAME = \"Test League\"\nMOCK_NBA_API_PATH = \"app.atoms.external.nba_api.NBAAPIClient\"\n\n# TO:\n# Remove all domain-specific test settings\n```\n\n### 3. Clean Example References\n\n**Update all hardcoded emails:**\n- `guest@fantasyhoops.com` \u2192 `guest@example.com`\n\n**Update Makefile:**\n- Remove hardcoded `fantasy_user` and `fantasy_basketball` references\n- Make database commands generic\n\n## Testing Framework\n\n### Included Test Utilities\n\n```python\n# pattern_stack/testing/base.py\nclass BaseServiceTest:\n    \"\"\"Base class for service layer tests.\"\"\"\n    \nclass BaseAPITest:\n    \"\"\"Base class for API endpoint tests.\"\"\"\n\n# pattern_stack/testing/utils.py\nclass AtomicArchitectureValidator:\n    \"\"\"Validate architecture rules.\"\"\"\n```\n\n### Test Structure Template\n```\ntests/\n\u251c\u2500\u2500 features/\n\u2502   \u251c\u2500\u2500 test_user_service.py\n\u2502   \u2514\u2500\u2500 test_auth_service.py\n\u251c\u2500\u2500 molecules/\n\u2502   \u251c\u2500\u2500 test_user_entity.py\n\u2502   \u2514\u2500\u2500 test_auth_workflow.py\n\u2514\u2500\u2500 organisms/\n    \u2514\u2500\u2500 test_auth_endpoints.py\n```\n\n## Plugin System\n\n### AtomicLoader\n```python\n# pattern_stack/core/loader.py\nclass AtomicLoader:\n    \"\"\"Load and validate atomic components.\"\"\"\n    \n    def __init__(self, config_path: str = \"pattern-stack.yaml\"):\n        self._load_config()\n        self._discover_atoms()\n        self._validate_architecture()\n```\n\n### Configuration Schema\n```yaml\n# pattern-stack.yaml\nname: my-app\nversion: 1.0.0\npattern_stack:\n  version: 3.0.0\n  base_atoms:\n    - auth\n    - api\n  custom_atoms:\n    - path: ./my_atoms\n```\n\n## CLI Tools\n\n### Project Initialization\n```bash\npattern-stack init my-project\n# Creates project structure with auth enabled by default\n```\n\n### Architecture Validation\n```bash\npattern-stack validate\n# Validates import rules and architecture compliance\n```\n\n## Package Metadata\n\n**pyproject.toml updates:**\n```toml\n[project]\nname = \"pattern-stack\"\nversion = \"3.0.0\"\ndescription = \"Atomic Architecture framework for Python web applications\"\nauthors = [{name = \"Your Name\", email = \"your.email@example.com\"}]\n\n[project.optional-dependencies]\ndev = [\n    # Current dev dependencies\n]\npostgres = [\n    \"asyncpg>=0.30.0\",\n    \"psycopg2>=2.9.10\",\n]\nredis = [\n    \"redis>=5.0.0\",\n]\n\n[project.scripts]\npattern-stack = \"pattern_stack.cli:main\"\n```\n\n## Migration Path\n\nFor existing projects using the current structure:\n1. Update imports from `app.*` to `pattern_stack.*`\n2. Move custom features to project-specific directory\n3. Update settings to use environment variables\n4. Run architecture validator to find issues\n\n## Deliverables\n\n1. **Core Package**: Framework with auth implementation\n2. **Documentation**: Architecture guide and API docs\n3. **Testing Utilities**: Reusable test base classes\n4. **CLI Tools**: Project management commands\n5. **Migration Guide**: For existing projects\n\n## Success Criteria\n\n- [ ] Package installs cleanly with `pip install pattern-stack`\n- [ ] Auth system works out of the box\n- [ ] Architecture validator catches violations\n- [ ] Test utilities simplify testing\n- [ ] Clear separation between framework and domain"
+    }
+  }
+]

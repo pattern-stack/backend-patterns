@@ -1,0 +1,9 @@
+[
+  {
+    "session_id": "b2404d6e-6289-47f8-8d44-794ef482593b",
+    "transcript_path": "/Users/doug/.claude/projects/-Users-doug-Dug-projects-PatternStack-backend-patterns/b2404d6e-6289-47f8-8d44-794ef482593b.jsonl",
+    "cwd": "/Users/doug/Dug/projects/PatternStack/backend-patterns",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+  }
+]
