@@ -1,0 +1,34 @@
+# <type>(<scope>): <subject>
+# |<----  Using a maximum of 50 characters  ---->|
+
+# Explain why this change is being made
+# |<----   Try to limit each line to 72 characters   ---->|
+
+# Provide links or keys to any relevant tickets, articles or resources
+# Example: Linear: CORE-001
+
+# --- COMMIT END ---
+# Type can be:
+#   feat     (new feature)
+#   fix      (bug fix)
+#   refactor (refactoring code)
+#   style    (formatting, missing semicolons, etc; no code change)
+#   docs     (changes to documentation)
+#   test     (adding or refactoring tests; no production code change)
+#   chore    (updating build tasks, package manager configs, etc)
+#   perf     (performance improvements)
+#   ci       (changes to CI configuration)
+#
+# Scope should be one of:
+#   atoms     (changes to atoms layer)
+#   features  (changes to features layer)
+#   molecules (changes to molecules layer)
+#   organisms (changes to organisms layer)
+#   cli       (CLI tools)
+#   tests     (test infrastructure)
+#   docs      (documentation)
+#   build     (build/packaging)
+#
+# Subject should use imperative tone: "change" not "changed" nor "changes"
+# Don't capitalize first letter
+# No period at the end
