@@ -64,3 +64,6 @@ coverage.xml
 # dotenv
 .env
 .env.*
+
+# Logs
+logs/
