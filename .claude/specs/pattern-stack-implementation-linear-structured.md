@@ -1,0 +1,746 @@
+# Pattern Stack Implementation - Linear Project Structure
+
+## Linear Project Configuration
+
+### Project Details
+- **Project Code**: PATTERN-STACK
+- **Project Name**: Pattern Stack Framework Implementation
+- **Description**: Extract reusable Atomic Architecture framework from FantasyHoops
+- **Status**: Active
+- **Lead**: TBD
+- **Duration**: 8-10 weeks (estimated)
+
+### Team
+- **BE**: Backend Team (all Pattern Stack framework work)
+- Note: All issues are assigned to Backend team with labels for work categorization
+
+### Labels/Tags
+- `infrastructure` - CI/CD, build tools, deployment
+- `migration` - Code migration from existing app
+- `core` - Core framework functionality
+- `auth` - Authentication system
+- `testing` - Testing infrastructure
+- `cli` - Command-line interface
+- `api` - API layer
+- `cleanup` - Code cleanup and refactoring
+- `docs` - Documentation
+- `critical-path` - Blocking other work
+- `performance` - Performance-critical components
+
+### Milestones
+
+#### Milestone: Phase 0 - CI/CD Foundation
+- **Code**: M0-CICD
+- **Target**: Week 1
+- **Description**: Establish CI/CD infrastructure (BLOCKER)
+
+#### Milestone: Phase 1 - Package Identity
+- **Code**: M1-IDENTITY
+- **Target**: Week 2
+- **Description**: Package restructuring and core setup
+
+#### Milestone: Phase 2 - Atoms Migration
+- **Code**: M2-ATOMS
+- **Target**: Week 3-4
+- **Description**: Migrate and complete atoms layer
+
+#### Milestone: Phase 3 - Features & Molecules
+- **Code**: M3-FEATURES
+- **Target**: Week 5-6
+- **Description**: Complete features and molecules layers
+
+#### Milestone: Phase 4 - Organisms & CLI
+- **Code**: M4-ORGANISMS
+- **Target**: Week 7
+- **Description**: Complete organisms layer and CLI
+
+#### Milestone: Phase 5 - Testing & Polish
+- **Code**: M5-TESTING
+- **Target**: Week 8
+- **Description**: Testing infrastructure and final cleanup
+
+#### Milestone: Phase 6 - Documentation
+- **Code**: M6-DOCS
+- **Target**: Week 9-10
+- **Description**: Documentation and examples
+
+---
+
+## Linear Epic Structure
+
+### EPIC: CI/CD Infrastructure Setup
+- **Epic Code**: EPIC-001
+- **Title**: Establish CI/CD Pipeline and Performance Benchmarking
+- **Milestone**: M0-CICD
+- **Team**: BE
+- **Labels**: `infrastructure`, `critical-path`
+- **Priority**: Urgent
+- **Size**: L (5-8 days)
+- **Description**: Set up GitHub Actions CI/CD pipeline with testing, linting, type checking, and performance benchmarking. This is a blocker for all other work.
+
+#### Issues:
+
+##### ISSUE: GitHub Actions CI Pipeline
+- **Issue Code**: BE-001
+- **Epic**: EPIC-001
+- **Title**: Set up GitHub Actions CI/CD Pipeline
+- **Team**: BE
+- **Labels**: `infrastructure`, `critical-path`
+- **Priority**: Urgent
+- **Estimate**: 3 days
+- **Acceptance Criteria**:
+  - [ ] GitHub Actions workflow created
+  - [ ] Test job with coverage enforcement (80%)
+  - [ ] Code quality checks (ruff, mypy)
+  - [ ] Architecture validation integrated
+  - [ ] Branch protection rules configured
+
+##### ISSUE: Performance Benchmarking System
+- **Issue Code**: BE-002
+- **Epic**: EPIC-001
+- **Title**: Implement Performance Benchmarking Infrastructure
+- **Team**: BE
+- **Labels**: `infrastructure`, `performance`, `testing`
+- **Priority**: High
+- **Estimate**: 2 days
+- **Acceptance Criteria**:
+  - [ ] Benchmarking framework implemented
+  - [ ] CI integration for performance regression detection
+  - [ ] Example benchmarks created
+  - [ ] Documentation for benchmark writing
+
+##### ISSUE: Makefile CI Support
+- **Issue Code**: BE-003
+- **Epic**: EPIC-001
+- **Title**: Update Makefile for CI/CD Support
+- **Team**: BE
+- **Labels**: `infrastructure`
+- **Priority**: High
+- **Estimate**: 1 day
+- **Acceptance Criteria**:
+  - [ ] CI/CD make targets added
+  - [ ] Benchmark targets implemented
+  - [ ] All targets use `uv run`
+  - [ ] Pre-push hooks configured
+
+---
+
+### EPIC: Package Identity and Structure
+- **Epic Code**: EPIC-002
+- **Title**: Rename and Restructure Package to Pattern Stack
+- **Milestone**: M1-IDENTITY
+- **Team**: BE
+- **Labels**: `core`, `migration`
+- **Priority**: High
+- **Size**: M (3-5 days)
+- **Description**: Transform the package from fantasyhoops to pattern-stack, including directory restructuring and core framework setup.
+
+#### Issues:
+
+##### ISSUE: Package Rename
+- **Issue Code**: BE-004
+- **Epic**: EPIC-002
+- **Title**: Rename Package to pattern-stack
+- **Team**: BE
+- **Labels**: `core`, `migration`
+- **Priority**: High
+- **Estimate**: 1 day
+- **Acceptance Criteria**:
+  - [ ] pyproject.toml updated with new name
+  - [ ] Domain-specific metadata removed
+  - [ ] CLI entry point configured
+  - [ ] Package builds correctly
+
+##### ISSUE: Directory Restructuring
+- **Issue Code**: BE-005
+- **Epic**: EPIC-002
+- **Title**: Restructure app/ to pattern_stack/
+- **Team**: BE
+- **Labels**: `core`, `migration`
+- **Priority**: High
+- **Estimate**: 2 days
+- **Dependencies**: BE-004
+- **Acceptance Criteria**:
+  - [ ] All directories moved to pattern_stack/
+  - [ ] All imports updated throughout codebase
+  - [ ] Tests passing with new structure
+  - [ ] No broken references
+
+##### ISSUE: Core Framework Directory
+- **Issue Code**: BE-006
+- **Epic**: EPIC-002
+- **Title**: Create Core Framework Components
+- **Team**: BE
+- **Labels**: `core`
+- **Priority**: Medium
+- **Estimate**: 2 days
+- **Dependencies**: BE-005
+- **Acceptance Criteria**:
+  - [ ] AtomicLoader implemented
+  - [ ] Domain Registry created
+  - [ ] Architecture Validator moved to core
+  - [ ] >90% test coverage
+
+---
+
+### EPIC: Root Application Migration
+- **Epic Code**: EPIC-003
+- **Title**: Migrate Root Application Structure
+- **Milestone**: M1-IDENTITY
+- **Team**: BE
+- **Labels**: `migration`, `cleanup`
+- **Priority**: High
+- **Size**: S (1-2 days)
+- **Description**: Clean up root application files and resolve duplications.
+
+#### Issues:
+
+##### ISSUE: Migrate Root main.py
+- **Issue Code**: BE-007
+- **Epic**: EPIC-003
+- **Title**: Migrate and Clean Root Application Entry Point
+- **Team**: BE
+- **Labels**: `migration`, `cleanup`
+- **Priority**: High
+- **Estimate**: 1 day
+- **Acceptance Criteria**:
+  - [ ] Canonical main.py version selected
+  - [ ] Fantasy-specific content removed
+  - [ ] Application starts correctly
+  - [ ] Health check endpoint works
+
+##### ISSUE: Root Package Metadata
+- **Issue Code**: BE-008
+- **Epic**: EPIC-003
+- **Title**: Clean Root Package Metadata
+- **Team**: BE
+- **Labels**: `migration`, `cleanup`
+- **Priority**: Medium
+- **Estimate**: 0.5 days
+- **Acceptance Criteria**:
+  - [ ] py.typed marker in correct location
+  - [ ] Duplicate files removed
+  - [ ] Package structure verified
+
+---
+
+### EPIC: Atoms Layer Migration
+- **Epic Code**: EPIC-004
+- **Title**: Migrate Existing Atoms Components
+- **Milestone**: M2-ATOMS
+- **Team**: BE
+- **Labels**: `migration`, `core`
+- **Priority**: High
+- **Size**: XL (8-10 days)
+- **Description**: Migrate all existing atoms components, removing domain-specific code and generalizing for framework use.
+
+#### Issues:
+
+##### ISSUE: Migrate atoms/api
+- **Issue Code**: BE-009
+- **Epic**: EPIC-004
+- **Title**: Migrate and Generalize API Atoms
+- **Team**: BE
+- **Labels**: `migration`, `api`, `core`
+- **Priority**: High
+- **Estimate**: 2 days
+- **Acceptance Criteria**:
+  - [ ] Tests written first (TDD)
+  - [ ] Fantasy-specific code removed
+  - [ ] Generic error handling
+  - [ ] Performance benchmarks established
+  - [ ] >90% coverage
+
+##### ISSUE: Migrate atoms/data
+- **Issue Code**: BE-010
+- **Epic**: EPIC-004
+- **Title**: Migrate Database and Data Atoms
+- **Team**: BE
+- **Labels**: `migration`, `core`
+- **Priority**: High
+- **Estimate**: 2 days
+- **Acceptance Criteria**:
+  - [ ] Tests written first
+  - [ ] Generic database utilities
+  - [ ] Domain-agnostic mixins
+  - [ ] Performance benchmarks for DB ops
+  - [ ] >90% coverage
+
+##### ISSUE: Migrate atoms/shared
+- **Issue Code**: BE-011
+- **Epic**: EPIC-004
+- **Title**: Migrate Shared Atoms Components
+- **Team**: BE
+- **Labels**: `migration`, `core`
+- **Priority**: Medium
+- **Estimate**: 1.5 days
+- **Acceptance Criteria**:
+  - [ ] Event system migrated
+  - [ ] Config loader enhanced
+  - [ ] Logging integration added
+  - [ ] Common decorators implemented
+
+##### ISSUE: Migrate atoms/validators
+- **Issue Code**: BE-012
+- **Epic**: EPIC-004
+- **Title**: Migrate Validation Atoms
+- **Team**: BE
+- **Labels**: `migration`, `core`
+- **Priority**: Medium
+- **Estimate**: 1 day
+- **Acceptance Criteria**:
+  - [ ] Domain-agnostic validators
+  - [ ] Common validators added
+  - [ ] Usage patterns documented
+
+##### ISSUE: Clean atoms/config
+- **Issue Code**: BE-013
+- **Epic**: EPIC-004
+- **Title**: Clean Configuration Settings
+- **Team**: BE
+- **Labels**: `migration`, `cleanup`
+- **Priority**: High
+- **Estimate**: 1 day
+- **Acceptance Criteria**:
+  - [ ] Fantasy-specific settings removed
+  - [ ] Generic framework defaults
+  - [ ] Environment validation tests
+
+##### ISSUE: Handle Duplications
+- **Issue Code**: BE-014
+- **Epic**: EPIC-004
+- **Title**: Resolve Atoms Layer Duplications
+- **Team**: BE
+- **Labels**: `migration`, `cleanup`
+- **Priority**: Medium
+- **Estimate**: 0.5 days
+- **Dependencies**: BE-010
+- **Acceptance Criteria**:
+  - [ ] database.py duplication resolved
+  - [ ] All imports updated
+  - [ ] Functionality preserved
+
+---
+
+### EPIC: Security and Auth Implementation
+- **Epic Code**: EPIC-005
+- **Title**: Implement Security Atoms and Auth Features
+- **Milestone**: M2-ATOMS
+- **Team**: BE
+- **Labels**: `auth`, `core`, `security`
+- **Priority**: High
+- **Size**: L (5-8 days)
+- **Description**: Build complete authentication and security system for the framework.
+
+#### Issues:
+
+##### ISSUE: Security Atoms
+- **Issue Code**: BE-015
+- **Epic**: EPIC-005
+- **Title**: Implement atoms/security Components
+- **Team**: BE
+- **Labels**: `auth`, `security`, `core`
+- **Priority**: High
+- **Estimate**: 2 days
+- **Acceptance Criteria**:
+  - [ ] Password hashing with bcrypt (<200ms)
+  - [ ] JWT token generation (<10ms)
+  - [ ] Permission decorators
+  - [ ] >90% test coverage
+
+##### ISSUE: Auth Feature
+- **Issue Code**: BE-016
+- **Epic**: EPIC-005
+- **Title**: Implement features/auth Components
+- **Team**: BE
+- **Labels**: `auth`, `core`
+- **Priority**: High
+- **Estimate**: 2 days
+- **Dependencies**: BE-015
+- **Acceptance Criteria**:
+  - [ ] Auth models and schemas
+  - [ ] Login/logout service
+  - [ ] Token refresh logic
+  - [ ] Performance benchmarks
+
+##### ISSUE: User Management
+- **Issue Code**: BE-017
+- **Epic**: EPIC-005
+- **Title**: Clean and Complete features/users
+- **Team**: BE
+- **Labels**: `auth`, `core`
+- **Priority**: High
+- **Estimate**: 2 days
+- **Acceptance Criteria**:
+  - [ ] Generic user model
+  - [ ] Complete CRUD operations
+  - [ ] User schemas
+  - [ ] Soft delete support
+
+---
+
+### EPIC: Molecules Layer Implementation
+- **Epic Code**: EPIC-006
+- **Title**: Build Molecules Layer with Workflows and APIs
+- **Milestone**: M3-FEATURES
+- **Team**: BE
+- **Labels**: `core`
+- **Priority**: Medium
+- **Size**: L (5-8 days)
+- **Description**: Implement the molecules layer with business logic orchestration.
+
+#### Issues:
+
+##### ISSUE: Migrate Auth Dependencies
+- **Issue Code**: BE-018
+- **Epic**: EPIC-006
+- **Title**: Migrate molecules/auth Dependencies
+- **Team**: BE
+- **Labels**: `migration`, `auth`
+- **Priority**: High
+- **Estimate**: 1.5 days
+- **Acceptance Criteria**:
+  - [ ] Real JWT validation
+  - [ ] Mock user removed
+  - [ ] Proper session management
+
+##### ISSUE: Molecules Structure
+- **Issue Code**: BE-019
+- **Epic**: EPIC-006
+- **Title**: Create Molecules Layer Structure
+- **Team**: BE
+- **Labels**: `core`
+- **Priority**: Medium
+- **Estimate**: 1 day
+- **Dependencies**: BE-018
+- **Acceptance Criteria**:
+  - [ ] entities/ workflows/ apis/ structure
+  - [ ] Base classes created
+  - [ ] Examples provided
+
+##### ISSUE: Auth Workflows
+- **Issue Code**: BE-020
+- **Epic**: EPIC-006
+- **Title**: Implement Authentication Workflows
+- **Team**: BE
+- **Labels**: `auth`, `core`
+- **Priority**: High
+- **Estimate**: 2 days
+- **Dependencies**: BE-019
+- **Acceptance Criteria**:
+  - [ ] Login workflow with events
+  - [ ] Registration workflow
+  - [ ] Token refresh workflow
+  - [ ] >90% test coverage
+
+##### ISSUE: API Facades
+- **Issue Code**: BE-021
+- **Epic**: EPIC-006
+- **Title**: Implement Entity and API Layers
+- **Team**: BE
+- **Labels**: `core`, `api`
+- **Priority**: Medium
+- **Estimate**: 2 days
+- **Dependencies**: BE-019
+- **Acceptance Criteria**:
+  - [ ] User entity with business logic
+  - [ ] Permission-aware API facades
+  - [ ] Error handling
+  - [ ] >90% coverage
+
+---
+
+### EPIC: CLI and API Implementation
+- **Epic Code**: EPIC-007
+- **Title**: Build CLI Tools and Clean API Layer
+- **Milestone**: M4-ORGANISMS
+- **Team**: BE
+- **Labels**: `cli`, `api`
+- **Priority**: High
+- **Size**: L (5-8 days)
+- **Description**: Create developer CLI tools and clean up the API layer.
+
+#### Issues:
+
+##### ISSUE: CLI Implementation
+- **Issue Code**: BE-022
+- **Epic**: EPIC-007
+- **Title**: Implement Pattern Stack CLI
+- **Team**: BE
+- **Labels**: `cli`, `core`
+- **Priority**: High
+- **Estimate**: 3 days
+- **Acceptance Criteria**:
+  - [ ] Main CLI with Click
+  - [ ] init command for scaffolding
+  - [ ] validate command for architecture
+  - [ ] migrate command for database
+  - [ ] Comprehensive tests
+
+##### ISSUE: API Cleanup
+- **Issue Code**: BE-023
+- **Epic**: EPIC-007
+- **Title**: Clean organisms/api Layer
+- **Team**: BE
+- **Labels**: `api`, `cleanup`
+- **Priority**: High
+- **Estimate**: 2 days
+- **Dependencies**: BE-021
+- **Acceptance Criteria**:
+  - [ ] Domain-specific endpoints removed
+  - [ ] Auth endpoints implemented
+  - [ ] User endpoints with permissions
+  - [ ] >90% test coverage
+
+##### ISSUE: API Migration
+- **Issue Code**: BE-024
+- **Epic**: EPIC-007
+- **Title**: Complete API Layer Migration
+- **Team**: BE
+- **Labels**: `migration`, `api`
+- **Priority**: High
+- **Estimate**: 1 day
+- **Dependencies**: BE-023
+- **Acceptance Criteria**:
+  - [ ] Router configuration cleaned
+  - [ ] Dependencies updated
+  - [ ] API performance benchmarks
+
+---
+
+### EPIC: Testing Infrastructure
+- **Epic Code**: EPIC-008
+- **Title**: Build Framework Testing Infrastructure
+- **Milestone**: M5-TESTING
+- **Team**: BE
+- **Labels**: `testing`, `core`
+- **Priority**: Medium
+- **Size**: M (3-5 days)
+- **Description**: Create reusable testing utilities and migrate existing test infrastructure.
+
+#### Issues:
+
+##### ISSUE: Testing Package
+- **Issue Code**: BE-025
+- **Epic**: EPIC-008
+- **Title**: Create pattern_stack/testing Package
+- **Team**: BE
+- **Labels**: `testing`, `core`
+- **Priority**: Medium
+- **Estimate**: 2 days
+- **Acceptance Criteria**:
+  - [ ] Base test classes
+  - [ ] Test factories
+  - [ ] Fixture utilities
+  - [ ] Documentation
+
+##### ISSUE: Test Migration
+- **Issue Code**: BE-026
+- **Epic**: EPIC-008
+- **Title**: Migrate Test Infrastructure
+- **Team**: BE
+- **Labels**: `migration`, `testing`
+- **Priority**: Medium
+- **Estimate**: 2 days
+- **Dependencies**: BE-025
+- **Acceptance Criteria**:
+  - [ ] Base test classes migrated
+  - [ ] Fixtures cleaned up
+  - [ ] Domain tests removed
+  - [ ] Test configuration updated
+
+##### ISSUE: Architecture Testing
+- **Issue Code**: BE-027
+- **Epic**: EPIC-008
+- **Title**: Create Architecture Testing Tools
+- **Team**: BE
+- **Labels**: `testing`, `core`
+- **Priority**: Medium
+- **Estimate**: 1.5 days
+- **Acceptance Criteria**:
+  - [ ] Pytest plugin for validation
+  - [ ] Project analyzer
+  - [ ] Customizable rules
+  - [ ] CI integration
+
+---
+
+### EPIC: Database Migration
+- **Epic Code**: EPIC-009
+- **Title**: Clean Database Migrations and Configuration
+- **Milestone**: M3-FEATURES
+- **Team**: BE
+- **Labels**: `migration`, `cleanup`
+- **Priority**: High
+- **Size**: S (1-2 days)
+- **Description**: Remove domain-specific migrations and create fresh framework base.
+
+#### Issues:
+
+##### ISSUE: Alembic Migration
+- **Issue Code**: BE-028
+- **Epic**: EPIC-009
+- **Title**: Clean and Reset Alembic Migrations
+- **Team**: BE
+- **Labels**: `migration`, `cleanup`
+- **Priority**: High
+- **Estimate**: 1 day
+- **Acceptance Criteria**:
+  - [ ] All domain migrations removed
+  - [ ] Fresh base migration created
+  - [ ] Alembic config updated
+  - [ ] Migration tests pass
+
+---
+
+### EPIC: Final Cleanup and Documentation
+- **Epic Code**: EPIC-010
+- **Title**: Remove Domain Code and Create Documentation
+- **Milestone**: M6-DOCS
+- **Team**: BE
+- **Labels**: `cleanup`, `docs`
+- **Priority**: Medium
+- **Size**: L (5-8 days)
+- **Description**: Final cleanup pass and comprehensive documentation creation.
+
+#### Issues:
+
+##### ISSUE: Domain Cleanup
+- **Issue Code**: BE-029
+- **Epic**: EPIC-010
+- **Title**: Remove All Domain-Specific Code
+- **Team**: BE
+- **Labels**: `cleanup`
+- **Priority**: High
+- **Estimate**: 2 days
+- **Acceptance Criteria**:
+  - [ ] No fantasy/NBA references
+  - [ ] Generic database names
+  - [ ] Clean configuration
+  - [ ] All tests pass
+
+##### ISSUE: Documentation
+- **Issue Code**: BE-030
+- **Epic**: EPIC-010
+- **Title**: Create Framework Documentation
+- **Team**: BE
+- **Labels**: `docs`
+- **Priority**: Medium
+- **Estimate**: 3 days
+- **Acceptance Criteria**:
+  - [ ] README.md updated
+  - [ ] Architecture guide
+  - [ ] API reference
+  - [ ] CLI documentation
+
+##### ISSUE: Examples
+- **Issue Code**: BE-031
+- **Epic**: EPIC-010
+- **Title**: Create Example Projects and Templates
+- **Team**: BE
+- **Labels**: `docs`
+- **Priority**: Medium
+- **Estimate**: 2 days
+- **Dependencies**: BE-030
+- **Acceptance Criteria**:
+  - [ ] Basic example app
+  - [ ] Project templates
+  - [ ] Tutorial guides
+  - [ ] CI/CD templates
+
+---
+
+## Issue Sizing Guidelines
+
+### Small (S) - 0.5-1 day
+- Simple file moves or renames
+- Configuration updates
+- Small bug fixes
+- Documentation updates
+
+### Medium (M) - 1-2 days
+- Single component implementation
+- Moderate refactoring
+- Test suite creation
+- Integration work
+
+### Large (L) - 3-5 days
+- Complex feature implementation
+- Major refactoring
+- Cross-cutting concerns
+- Performance optimization
+
+### Extra Large (XL) - 5+ days
+- Should be broken down into smaller issues
+- Only for tracking purposes
+
+---
+
+## Linear Workflow States
+
+1. **Backlog** - Not yet started
+2. **Todo** - Ready to start
+3. **In Progress** - Active development
+4. **In Review** - PR submitted
+5. **Done** - Merged to main
+
+---
+
+## Dependencies Graph
+
+```
+EPIC-001 (CI/CD) 
+    ↓
+EPIC-002 (Package Identity) ← EPIC-003 (Root Migration)
+    ↓
+EPIC-004 (Atoms Migration) → EPIC-005 (Security/Auth)
+    ↓                           ↓
+EPIC-009 (Database)          EPIC-006 (Molecules)
+    ↓                           ↓
+EPIC-008 (Testing)           EPIC-007 (CLI/API)
+    ↓                           ↓
+    └─────── EPIC-010 (Cleanup/Docs) ←────┘
+```
+
+---
+
+## Success Metrics
+
+- **Code Coverage**: Maintain >90% on all new code
+- **Performance**: No regressions from benchmarks
+- **Architecture**: 100% compliance with atomic architecture
+- **Documentation**: 100% of public APIs documented
+- **CI/CD**: All checks passing on every PR
+
+---
+
+## Risk Mitigation
+
+### High-Risk Items:
+1. **EPIC-001**: CI/CD setup - blocks everything else
+2. **EPIC-004**: Atoms migration - core functionality
+3. **EPIC-005**: Auth system - security critical
+
+### Mitigation Strategies:
+- Start high-risk items first
+- Pair programming on critical components
+- Extensive test coverage
+- Performance benchmarks from day 1
+- Regular architecture validation
+
+---
+
+## Notes for Linear Setup
+
+1. Create all epics first with proper milestone assignments
+2. Create issues in dependency order
+3. Add team assignments based on expertise
+4. Set up automation rules for:
+   - Auto-close issues when PR merges
+   - Auto-move to "In Review" when PR opens
+   - Notifications for blocked issues
+5. Create views for:
+   - Critical path items
+   - Migration work
+   - By team
+   - By milestone
