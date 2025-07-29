@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "linear": {
+      "command": "node",
+      "args": ["./mcp-linear/dist/index.js"],
+      "env": {
+        "LINEAR_API_TOKEN": "lin_api_XXsY5q2vD8BCLnNESYp0yWjC7nM1WS4U1GGrQrxq"
+      }
+    }
+  }
+}
