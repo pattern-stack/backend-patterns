@@ -13,6 +13,8 @@ on:
 env:
   UV_VERSION: "0.4.18"
   UV_CACHE_DIR: /tmp/.uv-cache
+  PYTHONUNBUFFERED: "1"
+  FORCE_COLOR: "1"
 
 jobs:
   test:
@@ -45,13 +47,31 @@ jobs:
       
       - name: Run tests with coverage
         run: |
-          uv run pytest --cov=pattern_stack --cov-report=xml --cov-report=term
+          uv run pytest --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html
       
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v3
+        uses: codecov/codecov-action@v4
         with:
           file: ./coverage.xml
           fail_ci_if_error: false
+          token: ${{ secrets.CODECOV_TOKEN }}
+      
+      - name: Upload coverage reports
+        uses: actions/upload-artifact@v3
+        with:
+          name: coverage-${{ matrix.python-version }}
+          path: htmlcov/
+      
+      - name: Generate coverage summary
+        if: matrix.python-version == '3.11'
+        run: |
+          echo "## Test Coverage Report" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Python ${{ matrix.python-version }} Coverage:" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          uv run coverage report >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
 
   lint:
     name: Lint and Format
@@ -136,5 +156,92 @@ jobs:
       
       - name: Run architecture validation
         run: |
-          # TODO: Add architecture validation command once implemented
-          echo "Architecture validation will be implemented"
+          uv run python -m pattern_stack.cli.validate --verbose
+  
+  benchmark:
+    name: Performance Benchmarks
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: |
+            **/pyproject.toml
+            **/uv.lock
+      
+      - name: Install dependencies
+        run: |
+          uv sync --extra test
+      
+      - name: Run performance benchmarks
+        run: |
+          uv run pytest tests/test_performance_benchmarks.py -v --benchmark-only --benchmark-json=benchmark_results.json
+      
+      - name: Store benchmark results
+        uses: actions/upload-artifact@v3
+        with:
+          name: benchmark-results
+          path: benchmark_results.json
+      
+      - name: Compare benchmarks with main
+        if: github.event_name == 'pull_request'
+        run: |
+          # Fetch main branch
+          git fetch origin main:main
+          
+          # Run benchmarks on main branch
+          git checkout main
+          uv sync --extra test
+          uv run pytest tests/test_performance_benchmarks.py --benchmark-only --benchmark-json=benchmark_main.json || true
+          
+          # Switch back to PR branch
+          git checkout -
+          
+          # Compare results (if main benchmarks exist)
+          if [ -f benchmark_main.json ]; then
+            uv run pytest-benchmark compare benchmark_main.json benchmark_results.json --csv=benchmark_comparison.csv || true
+            if [ -f benchmark_comparison.csv ]; then
+              echo "## Performance Benchmark Comparison" >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
+              echo "Results comparing this PR against main branch:" >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
+              echo '```' >> $GITHUB_STEP_SUMMARY
+              cat benchmark_comparison.csv >> $GITHUB_STEP_SUMMARY
+              echo '```' >> $GITHUB_STEP_SUMMARY
+            fi
+          fi
+  
+  # This job ensures all required checks pass
+  # It's used as the single required status check for branch protection
+  ci-success:
+    name: CI Success
+    needs: [test, lint, type-check, architecture-check]
+    runs-on: ubuntu-latest
+    if: always()
+    
+    steps:
+      - name: Check all job statuses
+        run: |
+          if [[ "${{ needs.test.result }}" != "success" || \
+                "${{ needs.lint.result }}" != "success" || \
+                "${{ needs.type-check.result }}" != "success" || \
+                "${{ needs.architecture-check.result }}" != "success" ]]; then
+            echo "One or more required jobs failed!"
+            echo "Test: ${{ needs.test.result }}"
+            echo "Lint: ${{ needs.lint.result }}"
+            echo "Type Check: ${{ needs.type-check.result }}"
+            echo "Architecture Check: ${{ needs.architecture-check.result }}"
+            exit 1
+          fi
+          echo "All required CI checks passed!"

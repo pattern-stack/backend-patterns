@@ -1,7 +1,7 @@
 # Use uv run for all Python commands
 PYTHON := uv run
 
-.PHONY: help test test-unit test-integration test-benchmark test-watch test-fast test-parallel test-failed-first coverage-report lint format typecheck atomic-lint type-check type-check-strict pre-commit-install pre-commit-run install-dev clean quality-check docker-build docker-up docker-down docker-test docker-shell db-up db-down db-reset migrate migration db-shell
+.PHONY: help test test-unit test-integration test-benchmark test-watch test-fast test-parallel test-failed-first coverage-report lint format typecheck atomic-lint type-check type-check-strict validate pre-commit-install pre-commit-run install-dev clean quality-check ci docker-build docker-up docker-down docker-test docker-shell db-up db-down db-reset migrate migration db-shell
 
 help:
 	@echo "Available commands:"
@@ -21,9 +21,11 @@ help:
 	@echo "  make type-check    - Run MyPy type checking"
 	@echo "  make type-check-strict - Run MyPy with stricter settings"
 	@echo "  make atomic-lint   - Run atomic architecture linter"
+	@echo "  make validate      - Run architecture validation"
 	@echo "  make pre-commit-install - Install pre-commit hooks"
 	@echo "  make pre-commit-run - Run all pre-commit hooks"
 	@echo "  make quality-check - Run all quality checks (lint, type-check, atomic-lint)"
+	@echo "  make ci            - Run all CI checks locally"
 	@echo "  make clean         - Clean temporary files"
 	@echo ""
 	@echo "Docker commands:"
@@ -109,6 +111,9 @@ type-check-strict:
 atomic-lint:
 	$(PYTHON) -m tools.linters.cli app
 
+validate:
+	$(PYTHON) -m pattern_stack.cli.validate --verbose
+
 pre-commit-install:
 	$(PYTHON) -m pre_commit install
 	@echo "Pre-commit hooks installed successfully!"
@@ -118,6 +123,9 @@ pre-commit-run:
 
 quality-check: lint type-check atomic-lint
 	@echo "All quality checks passed!"
+
+ci: lint type-check validate test
+	@echo "All CI checks passed!"
 
 clean:
 	find . -type d -name "__pycache__" -exec rm -rf {} +
