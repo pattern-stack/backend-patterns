@@ -42,7 +42,7 @@ help:
 	@echo "  make db-shell      - Open PostgreSQL shell"
 
 install-dev:
-	uv pip install -e ".[dev]"
+	uv sync --extra dev --extra test
 	$(PYTHON) -m pre_commit install
 
 test:
