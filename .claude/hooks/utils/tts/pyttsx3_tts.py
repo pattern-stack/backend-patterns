@@ -6,8 +6,9 @@
 # ]
 # ///
 
-import sys
 import random
+import sys
+
 
 def main():
     """
@@ -26,20 +27,20 @@ def main():
     - Configurable voice settings
     - Immediate audio playback
     """
-    
+
     try:
         import pyttsx3
-        
+
         # Initialize TTS engine
         engine = pyttsx3.init()
-        
+
         # Configure engine settings
-        engine.setProperty('rate', 180)    # Speech rate (words per minute)
-        engine.setProperty('volume', 0.8)  # Volume (0.0 to 1.0)
-        
+        engine.setProperty("rate", 180)    # Speech rate (words per minute)
+        engine.setProperty("volume", 0.8)  # Volume (0.0 to 1.0)
+
         print("🎙️  pyttsx3 TTS")
         print("=" * 15)
-        
+
         # Get text from command line argument or use default
         if len(sys.argv) > 1:
             text = " ".join(sys.argv[1:])  # Join all arguments as text
@@ -53,16 +54,16 @@ def main():
                 "Ready for next task!"
             ]
             text = random.choice(completion_messages)
-        
+
         print(f"🎯 Text: {text}")
         print("🔊 Speaking...")
-        
+
         # Speak the text
         engine.say(text)
         engine.runAndWait()
-        
+
         print("✅ Playback complete!")
-        
+
     except ImportError:
         print("❌ Error: pyttsx3 package not installed")
         print("This script uses UV to auto-install dependencies.")
