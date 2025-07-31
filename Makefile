@@ -1,12 +1,13 @@
 # Use uv run for all Python commands
 PYTHON := uv run
 
-.PHONY: help test test-unit test-integration test-benchmark test-watch test-fast test-parallel test-failed-first coverage-report lint format typecheck atomic-lint type-check type-check-strict validate pre-commit-install pre-commit-run install-dev clean quality-check ci docker-build docker-up docker-down docker-test docker-shell db-up db-down db-reset migrate migration db-shell
+.PHONY: help test test-unit test-integration test-benchmark test-watch test-fast test-parallel test-failed-first coverage-report lint format typecheck atomic-lint type-check type-check-strict validate pre-commit-install pre-commit-run install-dev clean quality-check ci ci-docker ci-docker-build ci-docker-run ci-docker-shell ci-docker-clean docker-build docker-up docker-down docker-test docker-shell db-up db-down db-reset migrate migration db-shell
 
 help:
 	@echo "Available commands:"
 	@echo "  make install-dev    - Install development dependencies"
-	@echo "  make test          - Run all tests"
+	@echo "  make test          - Run all tests with 80% coverage requirement"
+	@echo "  make test-ci      - Run tests exactly as in GitHub Actions CI"
 	@echo "  make test-unit     - Run unit tests only"
 	@echo "  make test-integration - Run integration tests only"
 	@echo "  make test-watch    - Run tests in watch mode"
@@ -28,6 +29,13 @@ help:
 	@echo "  make ci            - Run all CI checks locally"
 	@echo "  make clean         - Clean temporary files"
 	@echo ""
+	@echo "CI Docker commands (exactly mimics GitHub Actions):"
+	@echo "  make ci-docker     - Run complete CI pipeline in Docker"
+	@echo "  make ci-docker-matrix - Test on Python 3.11 & 3.12 (like GH Actions)"
+	@echo "  make ci-docker-build - Build CI Docker images"
+	@echo "  make ci-docker-shell - Open shell in CI container"
+	@echo "  make ci-docker-clean - Clean CI Docker resources"
+	@echo ""
 	@echo "Docker commands:"
 	@echo "  make docker-build  - Build Docker images"
 	@echo "  make docker-up     - Start all services"
@@ -48,7 +56,13 @@ install-dev:
 	$(PYTHON) -m pre_commit install
 
 test:
-	$(PYTHON) pytest
+	$(PYTHON) pytest --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html --cov-fail-under=80
+
+test-ci:
+	@echo "Running tests exactly as in CI..."
+	$(PYTHON) pytest --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html
+	@echo "Generating coverage summary..."
+	$(PYTHON) coverage report
 
 test-unit:
 	$(PYTHON) pytest -m unit --cov-fail-under=0
@@ -103,10 +117,10 @@ typecheck:
 	$(PYTHON) mypy app
 
 type-check:
-	$(PYTHON) mypy app tools
+	$(PYTHON) mypy app pattern_stack
 
 type-check-strict:
-	$(PYTHON) mypy app tools --strict --warn-return-any --disallow-any-explicit
+	$(PYTHON) mypy app pattern_stack --strict --warn-return-any --disallow-any-explicit
 
 atomic-lint:
 	$(PYTHON) -m tools.linters.cli app
@@ -186,3 +200,53 @@ migration:
 
 db-shell:
 	docker-compose exec postgres psql -U fantasy_user -d fantasy_basketball
+
+# CI Docker commands - exactly mimics GitHub Actions
+ci-docker-build:
+	@echo "Building CI Docker images..."
+	docker-compose -f docker-compose.ci.yml build
+
+ci-docker-run:
+	@echo "=== Running CI Pipeline in Docker (mimics GitHub Actions) ==="
+	@echo ""
+	@echo "1. Linting and Formatting..."
+	@uv run ruff check .
+	@uv run ruff format --check .
+	@echo "✓ Linting passed"
+	@echo ""
+	@echo "2. Type Checking..."
+	@uv run mypy pattern_stack
+	@echo "✓ Type checking passed"
+	@echo ""
+	@echo "3. Architecture Validation..."
+	@uv run python -m pattern_stack.cli.validate --verbose
+	@echo "✓ Architecture validation passed"
+	@echo ""
+	@echo "4. Running Tests with Coverage..."
+	@uv run pytest --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html
+	@echo ""
+	@echo "5. Generating Coverage Summary..."
+	@uv run coverage report
+	@echo ""
+	@echo "=== All CI checks passed! ==="
+
+ci-docker: ci-docker-build
+	@echo "Running CI pipeline in Docker container..."
+	docker-compose -f docker-compose.ci.yml run --rm ci-runner
+
+ci-docker-matrix: ci-docker-build
+	@echo "Running tests on multiple Python versions (like GitHub Actions matrix)..."
+	@echo "Testing Python 3.11..."
+	docker-compose -f docker-compose.ci.yml run --rm test-py311
+	@echo ""
+	@echo "Testing Python 3.12..."
+	docker-compose -f docker-compose.ci.yml run --rm test-py312
+
+ci-docker-shell: ci-docker-build
+	@echo "Opening shell in CI container..."
+	docker-compose -f docker-compose.ci.yml run --rm ci-runner /bin/bash
+
+ci-docker-clean:
+	@echo "Cleaning CI Docker resources..."
+	docker-compose -f docker-compose.ci.yml down -v
+	docker rmi pattern-stack-ci:latest pattern-stack-ci:py311 pattern-stack-ci:py312 || true
