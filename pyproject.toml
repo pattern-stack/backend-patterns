@@ -120,6 +120,7 @@ exclude_lines = [
 target-version = "py311"
 line-length = 88
 fix = true
+exclude = [".claude"]
 
 [tool.ruff.lint]
 select = [
