@@ -1,5 +1,8 @@
 # Pattern Stack Backend - Claude Context
 
+## Core Development Principles
+**IMPORTANT**: All work in this codebase follows the principles defined in `.claude/patterns/core-principles.md`. These principles guide commit practices, agent collaboration, architecture decisions, and quality standards. Read and internalize these principles before any work.
+
 ## Project Overview
 **Project**: Pattern Stack - A reusable Atomic Architecture framework extracted from FantasyHoops
 **Repository**: backend-patterns
