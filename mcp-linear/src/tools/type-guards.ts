@@ -844,6 +844,7 @@ export function isCreateLabelArgs(args: unknown): args is {
   color?: string;
   description?: string;
   teamId?: string;
+  parentId?: string;
 } {
   return (
     typeof args === 'object' &&
@@ -852,7 +853,8 @@ export function isCreateLabelArgs(args: unknown): args is {
     typeof (args as { name: string }).name === 'string' &&
     (!('color' in args) || typeof (args as { color: string }).color === 'string') &&
     (!('description' in args) || typeof (args as { description: string }).description === 'string') &&
-    (!('teamId' in args) || typeof (args as { teamId: string }).teamId === 'string')
+    (!('teamId' in args) || typeof (args as { teamId: string }).teamId === 'string') &&
+    (!('parentId' in args) || typeof (args as { parentId: string }).parentId === 'string')
   );
 }
 
