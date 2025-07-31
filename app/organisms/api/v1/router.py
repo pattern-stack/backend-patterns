@@ -34,12 +34,9 @@ def create_v1_router() -> APIRouter:
         }
 
     # Include domain routers
-    from app.organisms.api.v1.players import router as players_router
-    router.include_router(players_router)
-
-    # Future domain router placeholders (maintain alphabetical order)
-    # router.include_router(leagues_router, prefix="/leagues", tags=["leagues"])
-    # router.include_router(teams_router, prefix="/teams", tags=["teams"])
+    # Note: Add your domain-specific routers here
+    # Example:
+    # from app.organisms.api.v1.users import router as users_router
     # router.include_router(users_router, prefix="/users", tags=["users"])
 
     return router
