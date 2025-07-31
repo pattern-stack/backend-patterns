@@ -1203,6 +1203,7 @@ export class LinearService {
     color?: string;
     description?: string;
     teamId?: string;
+    parentId?: string;
   }) {
     try {
       const result = await this.client.createIssueLabel({
@@ -1210,6 +1211,7 @@ export class LinearService {
         color: args.color,
         description: args.description,
         teamId: args.teamId,
+        parentId: args.parentId,
       });
 
       if (result.success && result.issueLabel) {

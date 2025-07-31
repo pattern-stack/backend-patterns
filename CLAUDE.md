@@ -6,13 +6,25 @@
 **Status**: Initial packaging phase (branch: initial-packaging)
 **Purpose**: Creating a general-purpose backend framework following Atomic Architecture principles
 
-## Linear Project Management Status
+## Linear Project Management Configuration
 
-### Current State (as of 2025-07-27)
-- **Linear Team**: backend-patterns - Created but EMPTY
-- **GitHub Issues**: None created
-- **Project Tracking**: Not yet implemented
-- **Linear Integration**: Planned but not active
+### Linear Project Details
+- **Project Name**: pattern-stack
+- **Team**: backend-patterns
+- **Repository**: backend-patterns
+- **Primary Focus**: Building reusable Atomic Architecture framework
+
+### How to Search for Issues
+When searching for issues in Linear, ALWAYS:
+1. Look for project "pattern-stack" or team "backend-patterns"
+2. Use team identifier: backend-patterns
+3. Search within the pattern-stack project context
+4. Filter by appropriate labels and states based on the task
+
+### Current State (as of 2025-07-30)
+- **Linear Team**: backend-patterns
+- **Project**: pattern-stack (active development)
+- **Linear Integration**: Active and configured
 
 ### Architecture Summary
 

@@ -27,6 +27,10 @@ export const createLabelTool: MCPToolDefinition = {
         type: 'string',
         description: 'The ID of the team this label belongs to (optional, creates workspace label if not provided)',
       },
+      parentId: {
+        type: 'string',
+        description: 'The ID of the parent label to create this label under (for label groups)',
+      },
     },
     required: ['name'],
   },

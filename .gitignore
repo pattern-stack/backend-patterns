@@ -67,3 +67,6 @@ coverage.xml
 
 # Logs
 logs/
+
+# Claude local overrides
+.claude/local/
