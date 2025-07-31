@@ -58,9 +58,8 @@ class TestRouterConfiguration:
         # Should have health endpoint
         assert any("health" in route for route in routes)
 
-        # Should have player routes included
-        # Check that player routes exist (they'll be prefixed in the actual router)
-        assert any("/players" in route for route in routes)
+        # Note: Add tests for your domain-specific routes here
+        # Example: assert any("/users" in route for route in routes)
 
 
 class TestHealthEndpoint:
@@ -103,52 +102,11 @@ class TestAPIVersioning:
         response = main_client.get("/api/v1/health")
         assert response.status_code == 200
 
-        # Test that routes without v1 prefix don't work
+        # Test that main app also has a root health endpoint
         response = main_client.get("/health")
-        assert response.status_code != 200  # Should be 404 or redirect
+        assert response.status_code == 200  # Main app has its own health endpoint
 
 
-class TestPlayerRoutesIntegration:
-    """Test that player routes are properly integrated."""
-
-    def test_players_routes_accessible(self, test_client: TestClient):
-        """Test that player routes are accessible through v1 router."""
-        # Test list players endpoint (should work without auth as guest)
-        response = test_client.get("/api/v1/players")
-        assert response.status_code == 200
-        data = response.json()
-        assert "items" in data
-        assert "total" in data
-
-    def test_players_routes_from_main_app(self, main_client: TestClient):
-        """Test player routes are accessible from main app."""
-        response = main_client.get("/api/v1/players")
-        assert response.status_code == 200
-
-    def test_all_player_endpoints_registered(self, test_client: TestClient):
-        """Test that all player endpoints are registered."""
-        # Test various player endpoints return expected status codes
-        # (not 404 which would indicate route not found)
-
-        # GET endpoints should work without auth
-        response = test_client.get("/api/v1/players")
-        assert response.status_code != 404
-
-        response = test_client.get("/api/v1/players/1")
-        assert response.status_code != 404  # Will be 404 for player not found, not route
-
-        response = test_client.get("/api/v1/players/nba/12345")
-        assert response.status_code != 404
-
-        # POST/PUT/DELETE should give 403 (auth required) not 404
-        response = test_client.post("/api/v1/players", json={})
-        assert response.status_code in [403, 422]  # Auth or validation error, not 404
-
-        response = test_client.put("/api/v1/players/1", json={})
-        assert response.status_code == 403  # Auth required
-
-        response = test_client.delete("/api/v1/players/1")
-        assert response.status_code == 403  # Auth required
 
 
 class TestRouterInclusion:
@@ -168,17 +126,9 @@ class TestRouterInclusion:
         # Get OpenAPI schema which includes tags
         openapi_schema = test_app.openapi()
 
-        # Check that player endpoints have "players" tag
+        # Check that health endpoint exists
         paths = openapi_schema.get("paths", {})
-        player_paths = [p for p in paths if "/players" in p]
-
-        assert len(player_paths) > 0
-
-        # Verify at least one player endpoint has the "players" tag
-        for path in player_paths:
-            for method in paths[path].values():
-                if isinstance(method, dict) and "tags" in method:
-                    assert "players" in method["tags"]
+        assert "/api/v1/health" in paths
 
 
 class TestErrorHandling:
@@ -223,13 +173,15 @@ class TestOpenAPIIntegration:
 
         # Verify key endpoints are documented
         assert "/api/v1/health" in schema["paths"]
-        assert "/api/v1/players" in schema["paths"]
-        assert "/api/v1/players/{player_id}" in schema["paths"]
 
     def test_openapi_tags(self, test_app: FastAPI):
         """Test that OpenAPI schema has proper tags."""
-        schema = test_app.openapi()
+        # Get schema to ensure it's generated properly
+        test_app.openapi()
 
-        if "tags" in schema:
-            tag_names = [tag["name"] for tag in schema["tags"]]
-            assert "players" in tag_names
+        # Note: Add assertions for your domain-specific tags here
+        # Example:
+        # schema = test_app.openapi()
+        # if "tags" in schema:
+        #     tag_names = [tag["name"] for tag in schema["tags"]]
+        #     assert "users" in tag_names

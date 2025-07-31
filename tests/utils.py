@@ -27,7 +27,7 @@ class AtomicArchitectureValidator:
     @classmethod
     def validate_imports(cls, file_path: str) -> list[str]:
         """Validate that a file follows atomic architecture import rules."""
-        violations = []
+        violations: list[str] = []
 
         layer = cls.get_layer_from_path(file_path)
         if not layer:

@@ -113,17 +113,20 @@ def sync_engine(database_url: str):
         echo=False,
     )
 
-    Base.metadata.create_all(bind=engine)
+    # Don't create tables here - let async_engine handle it
+    # Base.metadata.create_all(bind=engine)
 
     yield engine
 
-    Base.metadata.drop_all(bind=engine)
+    # Don't drop tables here - let async_engine handle it
+    # Base.metadata.drop_all(bind=engine)
     engine.dispose()
 
 
 @pytest.fixture(scope="function")
-def sync_session(sync_engine) -> Generator[Session, None, None]:
+def sync_session(async_engine, sync_engine) -> Generator[Session, None, None]:
     """Create a sync session for testing non-async code."""
+    # Depend on async_engine to ensure tables are created
     session_local = sessionmaker(bind=sync_engine, expire_on_commit=False)
 
     session = session_local()
