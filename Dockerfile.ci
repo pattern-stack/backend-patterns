@@ -1,0 +1,37 @@
+# CI Environment - Matches GitHub Actions Ubuntu runner
+ARG PYTHON_VERSION=3.11
+FROM python:${PYTHON_VERSION}-slim
+
+# Install system dependencies (matches GitHub Actions Ubuntu latest)
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    curl \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install uv (same version as CI)
+ENV UV_VERSION=0.4.18
+RUN curl -LsSf https://astral.sh/uv/${UV_VERSION}/install.sh | sh
+ENV PATH="/root/.cargo/bin:${PATH}"
+
+# Set up working directory
+WORKDIR /app
+
+# Copy dependency files first for better caching
+COPY pyproject.toml uv.lock ./
+
+# Install dependencies
+RUN uv sync --frozen --extra dev --extra test
+
+# Copy the rest of the application
+COPY . .
+
+# Copy CI runner script
+COPY scripts/ci-runner.sh /usr/local/bin/ci-runner
+RUN chmod +x /usr/local/bin/ci-runner
+
+# Ensure pattern_stack is in Python path
+ENV PYTHONPATH=/app:${PYTHONPATH}
+
+# Default command - run full CI pipeline
+CMD ["/usr/local/bin/ci-runner"]

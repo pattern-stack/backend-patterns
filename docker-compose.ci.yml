@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  # CI Runner - mimics GitHub Actions environment
+  ci-runner:
+    build:
+      context: .
+      dockerfile: Dockerfile.ci
+    image: pattern-stack-ci:latest
+    container_name: pattern-stack-ci-runner
+    environment:
+      - PYTHONUNBUFFERED=1
+      - FORCE_COLOR=1
+      - CI=true
+    volumes:
+      - .:/app
+      - ci-cache:/root/.cache
+    working_dir: /app
+    command: /usr/local/bin/ci-runner
+
+  # Test different Python versions
+  test-py311:
+    build:
+      context: .
+      dockerfile: Dockerfile.ci
+      args:
+        PYTHON_VERSION: "3.11"
+    image: pattern-stack-ci:py311
+    container_name: pattern-stack-test-py311
+    environment:
+      - PYTHONUNBUFFERED=1
+      - FORCE_COLOR=1
+    volumes:
+      - .:/app
+      - ci-cache-py311:/root/.cache
+    working_dir: /app
+    command: /bin/bash -c "uv run pytest --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html"
+
+  test-py312:
+    build:
+      context: .
+      dockerfile: Dockerfile.ci
+      args:
+        PYTHON_VERSION: "3.12"
+    image: pattern-stack-ci:py312
+    container_name: pattern-stack-test-py312
+    environment:
+      - PYTHONUNBUFFERED=1
+      - FORCE_COLOR=1
+    volumes:
+      - .:/app
+      - ci-cache-py312:/root/.cache
+    working_dir: /app
+    command: /bin/bash -c "uv run pytest --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html"
+
+volumes:
+  ci-cache:
+  ci-cache-py311:
+  ci-cache-py312:
