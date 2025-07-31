@@ -14,39 +14,39 @@ from typing import NoReturn
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
-from tests.utils import AtomicArchitectureValidator
+from tests.utils import AtomicArchitectureValidator  # noqa: E402
 
 
 def validate_architecture(root_path: Path) -> tuple[list[str], int]:
     """Validate architecture for all Python files in the given directory.
-    
+
     Args:
         root_path: Root directory to scan for Python files
-        
+
     Returns:
         Tuple of (violations list, violation count)
     """
-    violations = []
+    violations: list[str] = []
     file_count = 0
-    
+
     # Find all Python files in app directory
     app_path = root_path / "app"
     if not app_path.exists():
         print(f"Error: app directory not found at {app_path}")
         return violations, 0
-    
+
     for py_file in app_path.rglob("*.py"):
         # Skip __pycache__ and migration files
         if "__pycache__" in str(py_file) or "migrations" in str(py_file):
             continue
-            
+
         file_count += 1
         file_violations = AtomicArchitectureValidator.validate_imports(str(py_file))
-        
+
         if file_violations:
             violations.append(f"\n{py_file}:")
             violations.extend(f"  - {v}" for v in file_violations)
-    
+
     return violations, file_count
 
 
@@ -58,37 +58,37 @@ def main() -> NoReturn:
         epilog="""
 Architecture Rules:
   - Atoms can only import from atoms
-  - Features can import from atoms and other features  
+  - Features can import from atoms and other features
   - Molecules can import from atoms, features, and other molecules
   - Organisms can import from any layer
   - No circular dependencies between layers
   - Each layer must maintain its specific responsibility
         """
     )
-    
+
     parser.add_argument(
         "--root",
         type=Path,
         default=Path.cwd(),
         help="Root directory of the project (default: current directory)"
     )
-    
+
     parser.add_argument(
         "--verbose",
         "-v",
         action="store_true",
         help="Show verbose output including files checked"
     )
-    
+
     args = parser.parse_args()
-    
+
     # Validate the architecture
     print("Validating Atomic Architecture boundaries...")
     violations, file_count = validate_architecture(args.root)
-    
+
     if args.verbose:
         print(f"Checked {file_count} Python files")
-    
+
     if violations:
         print("\n" + "="*60)
         print("ARCHITECTURE VIOLATIONS FOUND:")
