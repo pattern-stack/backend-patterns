@@ -129,7 +129,7 @@ class TestDatabaseFixtures:
 
     @pytest.mark.unit
     async def test_async_and_sync_fixtures_work_independently(
-        self, async_session, sync_session
+        self, async_engine, async_session, sync_engine, sync_session
     ):
         """Test that async and sync fixtures work independently in the same test."""
         # Create a user in async session
