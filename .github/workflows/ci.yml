@@ -49,12 +49,7 @@ jobs:
         run: |
           uv run pytest --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html
       
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v4
-        with:
-          file: ./coverage.xml
-          fail_ci_if_error: false
-          token: ${{ secrets.CODECOV_TOKEN }}
+      # Codecov upload removed - using built-in coverage reporting instead
       
       - name: Upload coverage reports
         uses: actions/upload-artifact@v3
