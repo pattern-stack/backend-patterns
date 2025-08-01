@@ -3,7 +3,7 @@
 import pytest
 from faker import Faker
 
-from app.features.users.models import User
+from pattern_stack.features.users.models import User
 from tests.factories import BaseFactory, TimestampedFactory, fake
 from tests.features.users.factories import UserFactory
 from tests.settings import test_settings

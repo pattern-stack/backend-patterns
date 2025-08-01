@@ -1,6 +1,6 @@
 import factory
 
-from app.features.users.models import User
+from pattern_stack.features.users.models import User
 from tests.factories import TimestampedFactory, fake
 from tests.settings import test_settings
 

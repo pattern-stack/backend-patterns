@@ -4,7 +4,7 @@ import pytest
 from passlib.context import CryptContext
 from sqlalchemy import select
 
-from app.features.users.models import User
+from pattern_stack.features.users.models import User
 from tests.features.users.factories import UserFactory
 
 
@@ -145,7 +145,7 @@ class TestPerformanceBenchmarks:
     @pytest.mark.benchmark(group="config", min_rounds=1000)
     def test_settings_access_performance(self, benchmark):
         """Benchmark settings access performance."""
-        from app.atoms.config import settings
+        from pattern_stack.atoms.config import settings
 
         def access_settings():
             return settings.DATABASE_URL
@@ -159,7 +159,7 @@ class TestPerformanceBenchmarks:
     @pytest.mark.benchmark(group="config", min_rounds=100)
     def test_settings_initialization_performance(self, benchmark):
         """Benchmark settings initialization performance."""
-        from app.atoms.config.settings import Settings
+        from pattern_stack.atoms.config.settings import Settings
 
         def create_settings():
             return Settings()

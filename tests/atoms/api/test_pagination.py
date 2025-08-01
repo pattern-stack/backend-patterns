@@ -3,7 +3,7 @@
 import pytest
 from sqlalchemy import column, select, table
 
-from app.atoms.api.pagination import PaginationParams, paginate_query
+from pattern_stack.atoms.api.pagination import PaginationParams, paginate_query
 
 
 @pytest.mark.unit

@@ -9,8 +9,8 @@ from sqlalchemy import String, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.atoms.data import Base
-from app.atoms.data.mixins import SoftDeleteMixin, TimestampMixin, UUIDMixin
+from pattern_stack.atoms.data import Base
+from pattern_stack.atoms.data.mixins import SoftDeleteMixin, TimestampMixin, UUIDMixin
 
 
 class TestUUIDMixin:

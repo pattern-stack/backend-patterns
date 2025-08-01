@@ -38,14 +38,14 @@ repos:
           - types-passlib
           - types-python-jose
         args: [--config-file=pyproject.toml]
-        files: ^(pattern_stack|app)/
+        files: ^pattern_stack/
         exclude: ^(tests|alembic|migrations)/
 
   - repo: local
     hooks:
       - id: architecture-check
         name: Check architecture boundaries
-        entry: python -m pattern_stack.cli.validate
+        entry: python -m pattern_stack.organisms.cli.validate
         language: system
         pass_filenames: false
         always_run: true

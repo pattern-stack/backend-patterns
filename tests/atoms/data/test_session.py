@@ -5,14 +5,14 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.atoms.data.session import create_session, get_db
+from pattern_stack.atoms.data.session import create_session, get_db
 
 
 @pytest.mark.unit
 class TestSessionManagement:
     """Test session management functions."""
 
-    @patch("app.atoms.data.session._get_session_factory")
+    @patch("pattern_stack.atoms.data.session._get_session_factory")
     async def test_get_db_success(self, mock_session_factory):
         """Test successful session creation and cleanup."""
         mock_session = AsyncMock(spec=AsyncSession)
@@ -28,7 +28,7 @@ class TestSessionManagement:
         # Verify rollback was not called (no exception)
         mock_session.rollback.assert_not_called()
 
-    @patch("app.atoms.data.session._get_session_factory")
+    @patch("pattern_stack.atoms.data.session._get_session_factory")
     async def test_create_session(self, mock_session_factory):
         """Test standalone session creation."""
         mock_session = MagicMock(spec=AsyncSession)
@@ -39,11 +39,11 @@ class TestSessionManagement:
         assert session is mock_session
         mock_session_factory.assert_called_once()
 
-    @patch("app.atoms.data.session.get_engine")
-    @patch("app.atoms.data.session.async_sessionmaker")
+    @patch("pattern_stack.atoms.data.session.get_engine")
+    @patch("pattern_stack.atoms.data.session.async_sessionmaker")
     def test_session_factory_configuration(self, mock_sessionmaker, mock_get_engine):
         """Test that session factory is configured correctly."""
-        from app.atoms.data.session import _get_session_factory
+        from pattern_stack.atoms.data.session import _get_session_factory
 
         mock_engine = MagicMock()
         mock_get_engine.return_value = mock_engine

@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.atoms.shared.events import (
+from pattern_stack.atoms.shared.events import (
     Event,
     EventBus,
     EventTypes,

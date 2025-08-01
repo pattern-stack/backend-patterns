@@ -5,7 +5,7 @@ import factory
 from faker import Faker
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.atoms.database import Base
+from pattern_stack.atoms.database import Base
 
 fake = Faker()
 

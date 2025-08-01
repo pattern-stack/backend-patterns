@@ -5,7 +5,7 @@ import os
 from passlib.context import CryptContext
 
 # Import centralized settings
-from app.atoms.config import settings
+from pattern_stack.atoms.config import settings
 
 
 class TestSettings:

@@ -8,7 +8,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.organisms.api.v1.router import create_v1_router, v1_router
+from pattern_stack.organisms.api.v1.router import create_v1_router, v1_router
 from main import app
 
 pytestmark = pytest.mark.integration
@@ -115,7 +115,7 @@ class TestRouterInclusion:
     def test_future_routers_placeholder(self):
         """Test that router has placeholders for future domains."""
         # Check the router module for evidence of planning
-        import app.organisms.api.v1.router as router_module
+        import pattern_stack.organisms.api.v1.router as router_module
 
         # Verify the module has comments about future routers
         source = router_module.__file__

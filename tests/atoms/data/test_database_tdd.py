@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.atoms.data import (
+from pattern_stack.atoms.data import (
     Base,
     create_session,
     get_db,
@@ -24,7 +24,7 @@ class TestDatabaseEngine:
 
     @pytest.mark.asyncio
     async def test_engine_uses_settings_configuration(self):
-        """Engine should use settings from app.atoms.config.settings."""
+        """Engine should use settings from pattern_stack.atoms.config.settings."""
         # Given: Settings are configured with specific values
         # When: Engine is created
         # Then: Engine uses those settings for pool size, echo, etc.
@@ -48,7 +48,7 @@ class TestDatabaseEngine:
     async def test_shutdown_database_closes_connections(self, async_engine):
         """shutdown_database should properly dispose of connections."""
         # For unit testing, we'll test the dispose functionality directly
-        from app.atoms.data.database import DatabaseEngine
+        from pattern_stack.atoms.data.database import DatabaseEngine
 
         db_engine = DatabaseEngine()
         # Create an engine

@@ -7,7 +7,7 @@ import pytest
 import yaml
 from pydantic import BaseModel, ValidationError
 
-from app.atoms.shared.config_loader import (
+from pattern_stack.atoms.shared.config_loader import (
     ConfigLoader,
     get_config_loader,
     reset_config_loader,
@@ -42,7 +42,7 @@ class TestConfigLoader:
         """Test initialization with default base path."""
         loader = ConfigLoader()
         # Should be 3 levels up from the module location
-        expected = Path(__file__).parent.parent.parent.parent / "app"
+        expected = Path(__file__).parent.parent.parent.parent / "pattern_stack"
         assert loader.base_path == expected
 
     def test_load_yaml_success(self):

@@ -7,7 +7,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import NullPool
 from testcontainers.postgres import PostgresContainer
 
-from app.atoms.database import Base
+from pattern_stack.atoms.database import Base
 
 
 @pytest.fixture(scope="session")

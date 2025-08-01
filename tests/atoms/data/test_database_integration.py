@@ -47,7 +47,7 @@ class TestDatabaseIntegration:
 
     async def test_database_tables_creation(self, async_engine: AsyncEngine):
         """Test that Base metadata creates tables correctly."""
-        from app.atoms.data.base import Base
+        from pattern_stack.atoms.data.base import Base
 
         # Create all tables
         async with async_engine.begin() as conn:

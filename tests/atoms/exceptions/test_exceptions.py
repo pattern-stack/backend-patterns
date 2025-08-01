@@ -3,7 +3,7 @@
 Following TDD approach - writing tests first for HOOP-81.
 """
 
-from app.atoms.exceptions import (
+from pattern_stack.atoms.exceptions import (
     BaseAppError,
     BusinessRuleError,
     ConflictError,

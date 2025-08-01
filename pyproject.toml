@@ -3,9 +3,9 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "fantasyhoops"
+name = "pattern-stack"
 version = "0.1.0"
-description = "Fantasy basketball companion platform with NBA data integration"
+description = "A reusable backend framework following Atomic Architecture principles"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -19,7 +19,6 @@ dependencies = [
     "jsonschema>=4.17.0",
     "aiosqlite>=0.19.0",
     "greenlet>=3.0.0",
-    "alembic>=1.11.0",
     "pydantic>=2.0.0",
     "pydantic-settings>=2.0.0",
     "httpx>=0.24.0",
@@ -33,7 +32,7 @@ dependencies = [
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["app*"]
+include = ["pattern_stack*"]
 exclude = ["alembic*", "tests*", "scripts*", "docs*"]
 
 [project.optional-dependencies]
@@ -73,7 +72,7 @@ addopts = [
     "-v",
     "--strict-markers",
     "--tb=short",
-    "--cov=app",
+    "--cov=pattern_stack",
     "--cov-report=term-missing",
     "--cov-report=html",
     "--cov-fail-under=80",
@@ -92,7 +91,7 @@ filterwarnings = [
 ]
 
 [tool.coverage.run]
-source = ["app"]
+source = ["pattern_stack"]
 relative_files = true
 omit = [
     "*/tests/*",
@@ -169,7 +168,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app"]
+known-first-party = ["pattern_stack"]
 section-order = ["future", "standard-library", "third-party", "first-party", "local-folder"]
 
 [tool.ruff.lint.flake8-tidy-imports]

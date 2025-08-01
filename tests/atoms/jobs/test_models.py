@@ -9,9 +9,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-from app.atoms.data.mixins import TimestampMixin
-from app.atoms.jobs.enums import JobStatus, JobType
-from app.atoms.jobs.models import Job
+from pattern_stack.atoms.data.mixins import TimestampMixin
+from pattern_stack.atoms.jobs.enums import JobStatus, JobType
+from pattern_stack.atoms.jobs.models import Job
 
 
 class TestJobModel:

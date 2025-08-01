@@ -9,9 +9,9 @@ from fastapi.middleware.cors import CORSMiddleware
 # Set environment before importing any app modules
 os.environ["ENVIRONMENT"] = "testing"
 
-from app.atoms.api.exception_handlers import register_exception_handlers
-from app.atoms.config.settings import get_settings
-from app.organisms.api import api_router
+from pattern_stack.atoms.api.exception_handlers import register_exception_handlers
+from pattern_stack.atoms.config.settings import get_settings
+from pattern_stack.organisms.api import api_router
 
 
 def create_test_app(**kwargs: Any) -> FastAPI:

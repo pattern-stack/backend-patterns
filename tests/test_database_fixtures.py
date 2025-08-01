@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
-from app.features.users.models import User
+from pattern_stack.features.users.models import User
 from tests.features.users.factories import UserFactory
 
 

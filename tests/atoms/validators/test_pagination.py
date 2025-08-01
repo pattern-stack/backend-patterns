@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.atoms.validators.pagination import (
+from pattern_stack.atoms.validators.pagination import (
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_SIZE,
     validate_page,

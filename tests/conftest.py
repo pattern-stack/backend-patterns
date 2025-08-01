@@ -20,8 +20,8 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 # Set test environment before any app imports
 os.environ["ENVIRONMENT"] = "testing"
 
-from app.atoms.data.session import get_db
-from app.atoms.database import Base
+from pattern_stack.atoms.data.session import get_db
+from pattern_stack.atoms.database import Base
 from tests.test_app import create_test_app
 
 
@@ -167,14 +167,14 @@ def anyio_backend():
 @pytest.fixture
 def mock_nba_api(mocker):
     """Mock external NBA API calls."""
-    return mocker.patch("app.atoms.external.nba_api.NBAAPIClient")
+    return mocker.patch("pattern_stack.atoms.external.nba_api.NBAAPIClient")
 
 
 @pytest.fixture(autouse=True)
 def reset_singletons():
     """Reset any singleton instances between tests."""
     # Reset the database engine singleton if it exists
-    from app.atoms.data.database import _db_engine
+    from pattern_stack.atoms.data.database import _db_engine
     if hasattr(_db_engine, "_engine"):
         _db_engine._engine = None
 

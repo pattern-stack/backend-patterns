@@ -48,7 +48,7 @@ class AtomicArchitectureValidator:
                 elif isinstance(node, ast.ImportFrom) and node.module:
                     module_name = node.module
 
-                if module_name and module_name.startswith("app."):
+                if module_name and module_name.startswith("pattern_stack."):
                     imported_layer = cls.get_layer_from_module(module_name)
 
                     if imported_layer:

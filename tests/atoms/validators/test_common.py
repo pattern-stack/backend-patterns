@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.atoms.validators.common import (
+from pattern_stack.atoms.validators.common import (
     validate_date_range,
     validate_email,
     validate_future_date,

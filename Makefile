@@ -97,7 +97,7 @@ test-benchmark:
 		--no-cov
 
 coverage-report:
-	$(PYTHON) pytest --cov=app --cov-report=html --cov-report=term
+	$(PYTHON) pytest --cov=pattern_stack --cov-report=html --cov-report=term
 	@echo "Opening coverage report..."
 	@if command -v open >/dev/null 2>&1; then \
 		open htmlcov/index.html; \
@@ -114,19 +114,19 @@ format:
 	$(PYTHON) ruff format .
 
 typecheck:
-	$(PYTHON) mypy app
+	$(PYTHON) mypy pattern_stack
 
 type-check:
-	$(PYTHON) mypy app pattern_stack
+	$(PYTHON) mypy pattern_stack
 
 type-check-strict:
-	$(PYTHON) mypy app pattern_stack --strict --warn-return-any --disallow-any-explicit
+	$(PYTHON) mypy pattern_stack --strict --warn-return-any --disallow-any-explicit
 
 atomic-lint:
-	$(PYTHON) -m tools.linters.cli app
+	$(PYTHON) -m tools.linters.cli pattern_stack
 
 validate:
-	$(PYTHON) -m pattern_stack.cli.validate --verbose
+	$(PYTHON) -m pattern_stack.organisms.cli.validate --verbose
 
 pre-commit-install:
 	$(PYTHON) -m pre_commit install

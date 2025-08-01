@@ -256,8 +256,8 @@ class TestUsersArchitecture:
         """Test that imports within the same feature are allowed."""
         # This test validates the architecture rules allow same-feature imports
         # Test file content would contain imports like:
-        # from app.features.users.models import User
-        # from app.features.users.schemas import UserSchema
+        # from pattern_stack.features.users.models import User
+        # from pattern_stack.features.users.schemas import UserSchema
         # A test file path would be like: "app/features/users/test_file.py"
 
         # Simulate the validation without actually creating the file

@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from app.features.users.models import User
+from pattern_stack.features.users.models import User
 from tests.features.users.factories import UserFactory
 
 

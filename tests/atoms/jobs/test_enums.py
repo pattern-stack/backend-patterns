@@ -5,7 +5,7 @@ Following TDD approach for HOOP-69.
 
 import pytest
 
-from app.atoms.jobs.enums import JobStatus, JobType
+from pattern_stack.atoms.jobs.enums import JobStatus, JobType
 
 
 class TestJobStatus:

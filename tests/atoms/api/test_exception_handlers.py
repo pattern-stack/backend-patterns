@@ -7,13 +7,13 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.atoms.api.exception_handlers import (
+from pattern_stack.atoms.api.exception_handlers import (
     base_app_error_handler,
     http_exception_handler,
     register_exception_handlers,
     validation_exception_handler,
 )
-from app.atoms.exceptions import (
+from pattern_stack.atoms.exceptions import (
     BaseAppError,
     BusinessRuleError,
     ConflictError,

@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.atoms.data.database import (
+from pattern_stack.atoms.data.database import (
     DatabaseEngine,
     get_engine,
     setup_database,
@@ -16,7 +16,7 @@ from app.atoms.data.database import (
 @pytest.fixture
 def mock_settings():
     """Mock settings for testing."""
-    with patch("app.atoms.data.database.get_settings") as mock_get_settings:
+    with patch("pattern_stack.atoms.data.database.get_settings") as mock_get_settings:
         mock_settings_obj = MagicMock()
         mock_settings_obj.DATABASE_URL = "postgresql+asyncpg://test:test@localhost/test"
         mock_settings_obj.DATABASE_POOL_SIZE = 5
@@ -222,7 +222,7 @@ class TestModuleFunctions:
         ) as mock_health_check:
             mock_health_check.return_value = True
 
-            from app.atoms.data.database import check_database_health
+            from pattern_stack.atoms.data.database import check_database_health
 
             result = await check_database_health()
 

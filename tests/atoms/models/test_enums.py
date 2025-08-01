@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.atoms.models.enums import (
+from pattern_stack.atoms.models.enums import (
     BasePosition,
     BaseRosterSlot,
     ContestType,

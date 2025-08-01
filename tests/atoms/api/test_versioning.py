@@ -3,7 +3,7 @@
 import pytest
 from fastapi import APIRouter, FastAPI
 
-from app.atoms.api.versioning import (
+from pattern_stack.atoms.api.versioning import (
     APIVersion,
     VersionedAPIRouter,
     create_versioned_app,

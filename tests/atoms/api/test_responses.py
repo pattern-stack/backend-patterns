@@ -4,7 +4,7 @@ from typing import Any, TypeVar
 
 import pytest
 
-from app.atoms.api.responses import ErrorResponse, PaginatedResponse, SuccessResponse
+from pattern_stack.atoms.api.responses import ErrorResponse, PaginatedResponse, SuccessResponse
 
 T = TypeVar("T")
 

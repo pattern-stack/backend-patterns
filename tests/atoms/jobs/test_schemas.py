@@ -9,8 +9,8 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
-from app.atoms.jobs.enums import JobStatus, JobType
-from app.atoms.jobs.schemas import (
+from pattern_stack.atoms.jobs.enums import JobStatus, JobType
+from pattern_stack.atoms.jobs.schemas import (
     JobCreate,
     JobFilter,
     JobOutput,

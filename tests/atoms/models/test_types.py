@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from app.atoms.models.types import (
+from pattern_stack.atoms.models.types import (
     ContestId,
     EntryId,
     EventId,

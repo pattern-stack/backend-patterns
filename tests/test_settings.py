@@ -23,7 +23,7 @@ class TestTestConfiguration:
         """Test that environment variables override defaults."""
         # TestSettings now uses centralized settings which are already initialized
         # So we need to test the centralized settings behavior instead
-        from app.atoms.config.settings import Settings
+        from pattern_stack.atoms.config.settings import Settings
 
         with patch.dict(
             os.environ,
@@ -53,7 +53,7 @@ class TestTestConfiguration:
 
     def test_test_db_echo_environment_parsing(self):
         """Test that TEST_DB_ECHO environment variable is parsed correctly."""
-        from app.atoms.config.settings import Settings
+        from pattern_stack.atoms.config.settings import Settings
 
         # Pydantic has strict boolean parsing
         test_cases = [

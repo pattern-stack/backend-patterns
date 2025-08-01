@@ -4,8 +4,8 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.features.users.models import User
-from app.molecules.auth.dependencies import (
+from pattern_stack.features.users.models import User
+from pattern_stack.molecules.auth.dependencies import (
     MockUser,
     UserRole,
     get_admin_user,

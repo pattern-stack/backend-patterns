@@ -3,9 +3,9 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.atoms.api.exception_handlers import register_exception_handlers
-from app.atoms.config.settings import settings
-from app.organisms.api.v1.router import create_v1_router
+from pattern_stack.atoms.api.exception_handlers import register_exception_handlers
+from pattern_stack.atoms.config.settings import settings
+from pattern_stack.organisms.api.v1.router import create_v1_router
 
 # Create FastAPI instance
 app = FastAPI(
