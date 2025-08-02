@@ -22,19 +22,10 @@ class TestUser(Base):
 class TestBaseServiceTest:
     """Test suite for BaseServiceTest class."""
 
-    def test_db_session_fixture_provides_async_session(self):
+    def test_db_session_fixture_provides_async_session(self, db_session):
         """Test that db_session fixture properly provides AsyncSession."""
-        # Create a mock async session
-        mock_session = AsyncMock(spec=AsyncSession)
-        
-        # Create instance of BaseServiceTest
-        test_instance = BaseServiceTest()
-        
-        # Call the fixture method directly
-        result = test_instance.db_session(mock_session)
-        
-        # Verify it returns the same session
-        assert result is mock_session
+        # The fixture should provide an AsyncSession
+        assert isinstance(db_session, AsyncSession)
 
     @pytest.mark.asyncio
     async def test_assert_db_object_exists_success(self):
@@ -153,28 +144,16 @@ class TestBaseServiceTest:
 class TestBaseAPITest:
     """Test suite for BaseAPITest class."""
 
-    def test_api_headers_fixture_provides_json_headers(self):
+    def test_api_headers_fixture_provides_json_headers(self, api_headers):
         """Test that api_headers fixture provides correct content-type headers."""
-        test_instance = BaseAPITest()
-        
-        result = test_instance.api_headers()
-        
         expected = {
             "Content-Type": "application/json",
             "Accept": "application/json",
         }
-        assert result == expected
+        assert api_headers == expected
 
-    def test_auth_headers_extends_api_headers(self):
+    def test_auth_headers_extends_api_headers(self, auth_headers, api_headers):
         """Test that auth_headers fixture extends api_headers with authorization."""
-        test_instance = BaseAPITest()
-        
-        # Get base headers
-        api_headers = test_instance.api_headers()
-        
-        # Get auth headers
-        auth_headers = test_instance.auth_headers(api_headers)
-        
         # Verify auth headers include all api headers plus authorization
         expected = {
             **api_headers,

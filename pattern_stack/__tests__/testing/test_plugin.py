@@ -1,13 +1,18 @@
 """Tests for the Pattern Stack pytest plugin."""
 
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from pattern_stack.testing.pytest_plugin import (
+    ArchitectureTestFile,
+    ArchitectureTestItem,
+    ArchitectureViolationError,
+    pytest_addoption,
+    pytest_collect_file,
     pytest_collection_modifyitems,
     pytest_configure,
-    pytest_runtest_call,
 )
 
 
@@ -44,127 +49,175 @@ class TestPytestConfigure:
             assert f"{marker}: {description}" in call_args[0][1]
 
 
+class TestPytestCollectFile:
+    """Test file collection hook."""
+
+    def test_collect_file_for_pattern_stack_python_files(self):
+        """Test that Python files in pattern_stack are collected."""
+        # Mock file path in pattern_stack
+        mock_path = Path("/project/pattern_stack/atoms/database.py")
+        mock_parent = MagicMock()
+
+        with patch("pattern_stack.testing.pytest_plugin.ArchitectureTestFile") as mock_test_file:
+            mock_test_file.from_parent.return_value = MagicMock()
+            
+            result = pytest_collect_file(mock_path, mock_parent)
+            
+            assert result is not None
+            mock_test_file.from_parent.assert_called_once_with(mock_parent, path=mock_path)
+
+    def test_collect_file_skips_testing_directory(self):
+        """Test that files in testing directory are skipped."""
+        mock_path = Path("/project/pattern_stack/testing/base.py")
+        mock_parent = MagicMock()
+
+        result = pytest_collect_file(mock_path, mock_parent)
+        assert result is None
+
+    def test_collect_file_skips_non_python_files(self):
+        """Test that non-Python files are skipped."""
+        mock_path = Path("/project/pattern_stack/atoms/README.md")
+        mock_parent = MagicMock()
+
+        result = pytest_collect_file(mock_path, mock_parent)
+        assert result is None
+
+    def test_collect_file_skips_pycache(self):
+        """Test that __pycache__ directories are skipped."""
+        mock_path = Path("/project/pattern_stack/__pycache__/database.py")
+        mock_parent = MagicMock()
+
+        result = pytest_collect_file(mock_path, mock_parent)
+        assert result is None
+
+
+class TestPytestAddOption:
+    """Test command line option addition."""
+
+    def test_addoption_adds_architecture_options(self):
+        """Test that architecture validation options are added."""
+        mock_parser = MagicMock()
+        
+        pytest_addoption(mock_parser)
+        
+        # Verify both options were added
+        assert mock_parser.addoption.call_count == 2
+        
+        # Check first option
+        first_call = mock_parser.addoption.call_args_list[0]
+        assert first_call[0][0] == "--validate-architecture"
+        assert first_call[1]["action"] == "store_true"
+        assert first_call[1]["default"] is False
+        
+        # Check second option
+        second_call = mock_parser.addoption.call_args_list[1]
+        assert second_call[0][0] == "--architecture-strict"
+        assert second_call[1]["action"] == "store_true"
+        assert second_call[1]["default"] is False
+
+
 class TestPytestCollectionModifyitems:
-    """Test pytest item collection modification."""
+    """Test collection modification hook."""
 
-    def test_collection_modifyitems_adds_asyncio_marker(self):
-        """Test that async test functions get asyncio marker added."""
-        # Create mock async test item
-        async def async_test():
-            pass
-
-        mock_item = MagicMock()
-        mock_item.obj = async_test
-        mock_item.get_closest_marker.return_value = None
+    def test_modifyitems_adds_architecture_marker(self):
+        """Test that architecture marker is added to ArchitectureTestItem."""
+        mock_config = MagicMock()
+        mock_config.getoption.return_value = True  # --validate-architecture enabled
+        
+        mock_item = MagicMock(spec=ArchitectureTestItem)
         mock_item.add_marker = MagicMock()
-
-        # Create mock sync test item
-        def sync_test():
-            pass
-
-        mock_sync_item = MagicMock()
-        mock_sync_item.obj = sync_test
-
-        # Call the function
-        items = [mock_item, mock_sync_item]
-        pytest_collection_modifyitems(None, None, items)
-
-        # Verify asyncio marker was added to async test
-        mock_item.get_closest_marker.assert_called_once_with("asyncio")
-        mock_item.add_marker.assert_called_once()
-        marker_call = mock_item.add_marker.call_args[0][0]
-        assert marker_call.mark.name == "asyncio"
-
-        # Verify sync test was not modified
-        mock_sync_item.add_marker.assert_not_called()
-
-    def test_collection_modifyitems_skips_if_asyncio_marker_exists(self):
-        """Test that items with existing asyncio marker are skipped."""
-        async def async_test():
-            pass
-
-        mock_item = MagicMock()
-        mock_item.obj = async_test
-        mock_item.get_closest_marker.return_value = MagicMock()  # Marker exists
-        mock_item.add_marker = MagicMock()
-
+        
         items = [mock_item]
-        pytest_collection_modifyitems(None, None, items)
+        pytest_collection_modifyitems(mock_config, items)
+        
+        # Verify architecture marker was added
+        assert mock_item.add_marker.call_count >= 1
+        marker_call = [call for call in mock_item.add_marker.call_args_list 
+                       if hasattr(call[0][0], 'mark') and call[0][0].mark.name == 'architecture']
+        assert len(marker_call) > 0
 
-        # Verify marker was not added again
-        mock_item.add_marker.assert_not_called()
+    def test_modifyitems_skips_when_validation_disabled(self):
+        """Test that architecture tests are skipped when validation is disabled."""
+        mock_config = MagicMock()
+        mock_config.getoption.return_value = False  # --validate-architecture disabled
+        
+        mock_item = MagicMock(spec=ArchitectureTestItem)
+        mock_item.add_marker = MagicMock()
+        
+        items = [mock_item]
+        pytest_collection_modifyitems(mock_config, items)
+        
+        # Verify skip marker was added
+        skip_calls = [call for call in mock_item.add_marker.call_args_list 
+                      if hasattr(call[0][0], 'mark') and call[0][0].mark.name == 'skip']
+        assert len(skip_calls) > 0
 
 
-class TestPytestRuntestCall:
-    """Test pytest test execution hooks."""
+class TestArchitectureTestFile:
+    """Test ArchitectureTestFile class."""
 
-    @patch("pattern_stack.testing.pytest_plugin.Path")
+    def test_collect_yields_architecture_test_item(self):
+        """Test that collect yields an ArchitectureTestItem."""
+        mock_parent = MagicMock()
+        mock_path = Path("/project/pattern_stack/atoms/database.py")
+        
+        test_file = ArchitectureTestFile.from_parent(mock_parent, path=mock_path)
+        test_file.path = mock_path
+        
+        items = list(test_file.collect())
+        
+        assert len(items) == 1
+        assert isinstance(items[0], ArchitectureTestItem)
+        assert "architecture_compliance_database.py" in items[0].name
+
+
+class TestArchitectureTestItem:
+    """Test ArchitectureTestItem class."""
+
     @patch("pattern_stack.testing.pytest_plugin.AtomicArchitectureValidator")
-    def test_runtest_call_validates_architecture_for_marked_tests(
-        self, mock_validator, mock_path
-    ):
-        """Test that architecture validation runs for marked tests."""
-        # Mock test item with architecture marker
-        mock_item = MagicMock()
-        mock_item.get_closest_marker.return_value = MagicMock()  # Has marker
-        mock_item.fspath = "/path/to/test_file.py"
-
-        # Mock Path.resolve
-        mock_path.return_value.resolve.return_value = "/resolved/path/to/test_file.py"
-
-        # Mock validator
-        mock_validator.validate_imports.return_value = []  # No violations
-
-        # Call the hook
-        pytest_runtest_call(mock_item)
-
-        # Verify validation was called
+    def test_runtest_passes_with_no_violations(self, mock_validator):
+        """Test that runtest passes when no violations are found."""
+        mock_validator.validate_imports.return_value = []
+        
+        mock_parent = MagicMock()
+        mock_parent.path = Path("/project/pattern_stack/atoms/database.py")
+        
+        item = ArchitectureTestItem.from_parent(mock_parent, name="test")
+        item.parent = mock_parent
+        
+        # Should not raise
+        item.runtest()
+        
         mock_validator.validate_imports.assert_called_once_with(
-            "/resolved/path/to/test_file.py"
+            "/project/pattern_stack/atoms/database.py"
         )
 
-    @patch("pattern_stack.testing.pytest_plugin.Path")
     @patch("pattern_stack.testing.pytest_plugin.AtomicArchitectureValidator")
-    def test_runtest_call_skips_tests_without_architecture_marker(
-        self, mock_validator, mock_path
-    ):
-        """Test that validation is skipped for tests without marker."""
-        # Mock test item without architecture marker
-        mock_item = MagicMock()
-        mock_item.get_closest_marker.return_value = None  # No marker
-
-        # Call the hook
-        pytest_runtest_call(mock_item)
-
-        # Verify validation was not called
-        mock_validator.validate_imports.assert_not_called()
-
-    @patch("pattern_stack.testing.pytest_plugin.Path")
-    @patch("pattern_stack.testing.pytest_plugin.AtomicArchitectureValidator")
-    def test_runtest_call_raises_on_architecture_violations(
-        self, mock_validator, mock_path
-    ):
-        """Test that validation failures raise pytest.fail."""
-        # Mock test item with architecture marker
-        mock_item = MagicMock()
-        mock_item.get_closest_marker.return_value = MagicMock()
-        mock_item.fspath = "/path/to/test_file.py"
-
-        # Mock Path.resolve
-        mock_path.return_value.resolve.return_value = "/resolved/path/to/test_file.py"
-
-        # Mock validator with violations
-        violations = [
-            "Layer 'atoms' cannot import from 'features'",
-            "Cross-feature import detected",
-        ]
+    def test_runtest_raises_with_violations(self, mock_validator):
+        """Test that runtest raises ArchitectureViolationError when violations are found."""
+        violations = ["Layer 'atoms' cannot import from 'features'"]
         mock_validator.validate_imports.return_value = violations
-
-        # Call the hook and expect pytest.fail
-        with pytest.raises(pytest.fail.Exception) as exc_info:
-            pytest_runtest_call(mock_item)
-
-        # Verify error message
-        assert "Architecture violations found" in str(exc_info.value)
+        
+        mock_parent = MagicMock()
+        mock_parent.path = Path("/project/pattern_stack/atoms/database.py")
+        
+        item = ArchitectureTestItem.from_parent(mock_parent, name="test")
+        item.parent = mock_parent
+        
+        with pytest.raises(ArchitectureViolationError) as exc_info:
+            item.runtest()
+        
+        assert "Architecture violations" in str(exc_info.value)
         assert violations[0] in str(exc_info.value)
-        assert violations[1] in str(exc_info.value)
+
+    def test_repr_failure_for_architecture_violations(self):
+        """Test that repr_failure handles ArchitectureViolationError."""
+        mock_parent = MagicMock()
+        item = ArchitectureTestItem.from_parent(mock_parent, name="test")
+        
+        error = ArchitectureViolationError("Test violation")
+        mock_excinfo = MagicMock()
+        mock_excinfo.value = error
+        
+        result = item.repr_failure(mock_excinfo)
+        assert result == "Test violation"
