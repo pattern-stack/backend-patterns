@@ -20,7 +20,7 @@ Usage:
 
 # Imports will be added as modules are implemented
 from pattern_stack.testing.base import BaseAPITest, BaseServiceTest
-# from pattern_stack.testing.factories import AsyncFactory, BaseFactory, TimestampedFactory
+from pattern_stack.testing.factories import AsyncFactory, BaseFactory, TimestampedFactory
 # from pattern_stack.testing.fixtures import db, shared_db
 # from pattern_stack.testing.architecture import (
 #     AtomicArchitectureValidator,
@@ -32,10 +32,10 @@ __all__ = [
     # Base test classes
     "BaseServiceTest",
     "BaseAPITest", 
-    # Factories (to be added)
-    # "BaseFactory",
-    # "TimestampedFactory",
-    # "AsyncFactory",
+    # Factories
+    "BaseFactory",
+    "TimestampedFactory",
+    "AsyncFactory",
     # Fixtures (to be added)
     # "db",
     # "shared_db",
