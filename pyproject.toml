@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 authors = [
-    {name = "Your Name", email = "douglas.g.mcfarlane@gmail.com"},
+    {name = "Pattern Stack Team", email = "team@pattern-stack.com"},
 ]
 dependencies = [
     "fastapi>=0.100.0",
@@ -119,7 +119,6 @@ exclude_lines = [
 target-version = "py311"
 line-length = 88
 fix = true
-exclude = [".claude"]
 
 [tool.ruff.lint]
 select = [

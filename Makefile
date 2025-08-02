@@ -200,7 +200,7 @@ migration:
 	$(PYTHON) alembic revision --autogenerate -m "$(msg)"
 
 db-shell:
-	docker-compose exec postgres psql -U fantasy_user -d fantasy_basketball
+	docker-compose exec postgres psql -U $${DB_USER:-postgres} -d $${DB_NAME:-pattern_stack}
 
 # CI Docker commands - exactly mimics GitHub Actions
 ci-docker-build:
