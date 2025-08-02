@@ -1,0 +1,60 @@
+# Pre-commit hooks for Pattern Stack
+# Runs code quality checks before each commit
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+        args: [--maxkb=500]
+      - id: check-merge-conflict
+      - id: check-json
+      - id: check-toml
+      - id: detect-private-key
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: check-case-conflict
+      - id: check-docstring-first
+      - id: debug-statements
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.7.0
+    hooks:
+      - id: ruff
+        args: [--fix, --exit-non-zero-on-fix]
+      - id: ruff-format
+
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.13.0
+    hooks:
+      - id: mypy
+        additional_dependencies:
+          - pydantic>=2.0.0
+          - sqlalchemy>=2.0.0
+          - types-pyyaml>=6.0.12
+          - types-passlib
+          - types-python-jose
+        args: [--config-file=pyproject.toml]
+        files: ^pattern_stack/
+        exclude: ^(tests|alembic|migrations)/
+
+  - repo: local
+    hooks:
+      - id: architecture-check
+        name: Check architecture boundaries
+        entry: python -m pattern_stack.organisms.cli.validate
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      
+      - id: no-commit-to-main
+        name: Prevent commits to main branch
+        entry: bash -c 'if [ "$(git rev-parse --abbrev-ref HEAD)" = "main" ]; then echo "Direct commits to main branch are not allowed. Please use a feature branch."; exit 1; fi'
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [commit]
