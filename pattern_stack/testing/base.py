@@ -16,11 +16,11 @@ T = TypeVar("T", bound=Base)
 
 class BaseServiceTest:
     """Base class for service layer tests with common patterns.
-    
+
     This class provides utilities for testing business logic and service layers
     in Pattern Stack applications. It includes database assertion helpers and
     common fixtures.
-    
+
     Example:
         class TestUserService(BaseServiceTest):
             async def test_create_user(self, db_session):
@@ -39,15 +39,15 @@ class BaseServiceTest:
         self, session: AsyncSession, model_class: type[T], **filters
     ) -> T:
         """Assert that an object exists in the database and return it.
-        
+
         Args:
             session: Database session
             model_class: The SQLAlchemy model class to query
             **filters: Field filters to apply to the query
-            
+
         Returns:
             The found database object
-            
+
         Raises:
             AssertionError: If the object is not found
         """
@@ -66,12 +66,12 @@ class BaseServiceTest:
         self, session: AsyncSession, model_class: type[T], **filters
     ) -> None:
         """Assert that an object does not exist in the database.
-        
+
         Args:
             session: Database session
             model_class: The SQLAlchemy model class to query
             **filters: Field filters to apply to the query
-            
+
         Raises:
             AssertionError: If the object is found when it shouldn't exist
         """
@@ -88,11 +88,11 @@ class BaseServiceTest:
 
 class BaseAPITest:
     """Base class for API endpoint tests with common patterns.
-    
+
     This class provides utilities for testing HTTP endpoints in Pattern Stack
     applications. It includes helper methods for validation, authentication,
     and common API testing patterns.
-    
+
     Example:
         class TestUserAPI(BaseAPITest):
             def test_create_user_validation(self, client, auth_headers):
@@ -120,11 +120,11 @@ class BaseAPITest:
 
     def assert_validation_error(self, response_json: dict, field: str) -> None:
         """Assert that a validation error exists for a specific field.
-        
+
         Args:
             response_json: The JSON response from a failed validation
             field: The field name that should have a validation error
-            
+
         Raises:
             AssertionError: If no validation error is found for the field
         """

@@ -9,10 +9,10 @@ import pytest
 
 def configure_pytest_markers():
     """Configure pytest markers for Pattern Stack testing.
-    
+
     This function registers the standard markers used across Pattern Stack
     applications. Call this in your conftest.py or pytest configuration.
-    
+
     Standard Markers:
     - unit: Fast unit tests (< 1s)
     - integration: Integration tests with external dependencies
@@ -22,17 +22,17 @@ def configure_pytest_markers():
     - security: Security-related tests
     - migration: Database migration tests
     - architecture: Architecture validation tests
-    
+
     Example:
         # In conftest.py
         from pattern_stack.testing.utils import configure_pytest_markers
         configure_pytest_markers()
-        
+
         # In test files
         @pytest.mark.unit
         def test_fast_function():
             pass
-            
+
         @pytest.mark.integration
         @pytest.mark.slow
         def test_database_operation():
@@ -54,7 +54,7 @@ PYTEST_MARKERS = """
 markers =
     unit: Fast unit tests (< 1s)
     integration: Integration tests with external dependencies
-    slow: Slow tests (> 10s) 
+    slow: Slow tests (> 10s)
     benchmark: Performance benchmark tests
     critical: Critical path tests that must always pass
     security: Security-related tests

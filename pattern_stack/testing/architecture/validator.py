@@ -11,22 +11,22 @@ from typing import ClassVar
 
 class AtomicArchitectureValidator:
     """Validator class for Atomic Architecture rules in Pattern Stack applications.
-    
+
     This validator ensures that:
     - Lower layers don't import from higher layers
     - Features don't cross-import from other features
     - Import dependencies follow the established hierarchy
-    
+
     Layer Hierarchy (lowest to highest):
     1. atoms - Core infrastructure and utilities
     2. features - Domain models and data services
-    3. molecules - Business logic orchestration  
+    3. molecules - Business logic orchestration
     4. organisms - HTTP/API layer and external interfaces
     """
 
     LAYER_HIERARCHY: ClassVar[list[str]] = [
         "atoms",
-        "features", 
+        "features",
         "molecules",
         "organisms",
     ]
@@ -34,10 +34,10 @@ class AtomicArchitectureValidator:
     @classmethod
     def get_layer_from_path(cls, file_path: str) -> str | None:
         """Extract the layer name from a file path.
-        
+
         Args:
             file_path: Path to the source file
-            
+
         Returns:
             The layer name if found, None otherwise
         """
@@ -52,10 +52,10 @@ class AtomicArchitectureValidator:
     @classmethod
     def validate_imports(cls, file_path: str) -> list[str]:
         """Validate that a file follows atomic architecture import rules.
-        
+
         Args:
             file_path: Path to the source file to validate
-            
+
         Returns:
             List of violation messages (empty if valid)
         """
@@ -107,10 +107,10 @@ class AtomicArchitectureValidator:
     @classmethod
     def get_layer_from_module(cls, module_name: str) -> str | None:
         """Extract layer from module name.
-        
+
         Args:
             module_name: Python module name (e.g., "pattern_stack.atoms.database")
-            
+
         Returns:
             The layer name if found, None otherwise
         """
@@ -125,11 +125,11 @@ class AtomicArchitectureValidator:
     @classmethod
     def is_same_feature(cls, file_path: str, module_name: str) -> bool:
         """Check if file and imported module are from the same feature.
-        
+
         Args:
             file_path: Path to the source file
             module_name: Name of the imported module
-            
+
         Returns:
             True if both are from the same feature, False otherwise
         """
@@ -155,15 +155,15 @@ class AtomicArchitectureValidator:
 
 def assert_follows_atomic_architecture(file_path: str) -> None:
     """Assert that a file follows atomic architecture rules.
-    
+
     This is the main function used in tests to validate architecture compliance.
-    
+
     Args:
         file_path: Path to the source file to validate
-        
+
     Raises:
         AssertionError: If any architecture violations are found
-        
+
     Example:
         def test_user_model_architecture():
             assert_follows_atomic_architecture("pattern_stack/features/users/models.py")

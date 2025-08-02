@@ -4,7 +4,6 @@ This plugin provides automated architecture validation and integrates
 Pattern Stack testing utilities with pytest.
 """
 
-import os
 from pathlib import Path
 from typing import Any
 
@@ -16,30 +15,18 @@ from pattern_stack.testing.architecture import AtomicArchitectureValidator
 def pytest_configure(config: Any) -> None:
     """Configure pytest with Pattern Stack markers and settings."""
     # Register custom markers
-    config.addinivalue_line(
-        "markers", "unit: Fast unit tests (< 1s)"
-    )
+    config.addinivalue_line("markers", "unit: Fast unit tests (< 1s)")
     config.addinivalue_line(
         "markers", "integration: Integration tests with external dependencies"
     )
-    config.addinivalue_line(
-        "markers", "slow: Slow tests (> 10s)"
-    )
-    config.addinivalue_line(
-        "markers", "benchmark: Performance benchmark tests"
-    )
+    config.addinivalue_line("markers", "slow: Slow tests (> 10s)")
+    config.addinivalue_line("markers", "benchmark: Performance benchmark tests")
     config.addinivalue_line(
         "markers", "critical: Critical path tests that must always pass"
     )
-    config.addinivalue_line(
-        "markers", "security: Security-related tests"
-    )
-    config.addinivalue_line(
-        "markers", "migration: Database migration tests"
-    )
-    config.addinivalue_line(
-        "markers", "architecture: Architecture validation tests"
-    )
+    config.addinivalue_line("markers", "security: Security-related tests")
+    config.addinivalue_line("markers", "migration: Database migration tests")
+    config.addinivalue_line("markers", "architecture: Architecture validation tests")
 
 
 def pytest_collect_file(file_path: Path, parent: Any) -> Any:
@@ -71,11 +58,11 @@ class ArchitectureTestItem(pytest.Item):
     def runtest(self):
         """Run architecture validation test."""
         violations = AtomicArchitectureValidator.validate_imports(str(self.parent.path))
-        
+
         if violations:
             raise ArchitectureViolationError(
-                f"Architecture violations in {self.parent.path}:\n" + 
-                "\n".join(violations)
+                f"Architecture violations in {self.parent.path}:\n"
+                + "\n".join(violations)
             )
 
     def repr_failure(self, excinfo: Any) -> str:
@@ -87,7 +74,6 @@ class ArchitectureTestItem(pytest.Item):
 
 class ArchitectureViolationError(Exception):
     """Exception raised when architecture violations are found."""
-    pass
 
 
 @pytest.fixture(scope="session")
@@ -102,13 +88,13 @@ def pytest_addoption(parser: Any) -> None:
         "--validate-architecture",
         action="store_true",
         default=False,
-        help="Enable automatic architecture validation for all source files"
+        help="Enable automatic architecture validation for all source files",
     )
     parser.addoption(
         "--architecture-strict",
-        action="store_true", 
+        action="store_true",
         default=False,
-        help="Treat architecture violations as test failures"
+        help="Treat architecture violations as test failures",
     )
 
 
@@ -118,11 +104,12 @@ def pytest_collection_modifyitems(config: Any, items: list[Any]) -> None:
     for item in items:
         if isinstance(item, ArchitectureTestItem):
             item.add_marker(pytest.mark.architecture)
-            
+
         # Skip architecture tests unless explicitly requested
-        if not config.getoption("--validate-architecture"):
-            if isinstance(item, ArchitectureTestItem):
-                item.add_marker(pytest.mark.skip(reason="Architecture validation disabled"))
+        if not config.getoption("--validate-architecture") and isinstance(item, ArchitectureTestItem):
+            item.add_marker(
+                    pytest.mark.skip(reason="Architecture validation disabled")
+                )
 
 
 # Plugin entry point for pytest

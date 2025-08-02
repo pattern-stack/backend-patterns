@@ -5,8 +5,6 @@ applications with different scopes for different testing needs.
 """
 
 import asyncio
-import os
-import sys
 from collections.abc import AsyncGenerator, Generator
 
 import pytest
@@ -45,6 +43,7 @@ def postgres_container():
 
     # Wait for container to be ready
     import time
+
     time.sleep(2)
 
     yield postgres
@@ -108,10 +107,10 @@ async def shared_async_engine(database_url: str):
 @pytest_asyncio.fixture(scope="function")
 async def db(async_engine) -> AsyncGenerator[AsyncSession, None]:
     """Function-scoped database session with complete isolation.
-    
+
     Use this fixture when you need complete test isolation and don't mind
     the performance overhead of creating/dropping tables for each test.
-    
+
     Example:
         async def test_user_creation(db):
             user = User(email="test@example.com")
@@ -132,14 +131,14 @@ async def db(async_engine) -> AsyncGenerator[AsyncSession, None]:
         await session.rollback()
 
 
-@pytest_asyncio.fixture(scope="module") 
+@pytest_asyncio.fixture(scope="module")
 async def shared_db(shared_async_engine) -> AsyncGenerator[AsyncSession, None]:
     """Module-scoped database session for performance-critical tests.
-    
+
     Use this fixture when you need better performance and can handle
     some data persistence between tests in the same module. Tests should
     clean up their own data or use transactions that get rolled back.
-    
+
     Example:
         async def test_bulk_operations(shared_db):
             # Faster for tests that create lots of data
@@ -193,7 +192,7 @@ def app(db: AsyncSession) -> FastAPI:
     """Create test app with database dependency override."""
     # Import here to avoid circular imports
     from pattern_stack.main import app as main_app
-    
+
     test_app = main_app
 
     # Override the get_db dependency
@@ -225,6 +224,7 @@ def reset_singletons():
     """Reset any singleton instances between tests."""
     # Reset the database engine singleton if it exists
     from pattern_stack.atoms.data.database import _db_engine
+
     if hasattr(_db_engine, "_engine"):
         _db_engine._engine = None
 

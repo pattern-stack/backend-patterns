@@ -5,7 +5,7 @@ principles and Pattern Stack conventions.
 
 Key Features:
 - Import dependency validation
-- Layer hierarchy enforcement  
+- Layer hierarchy enforcement
 - Cross-feature dependency detection
 - Pytest integration for automated checks
 
@@ -14,7 +14,7 @@ Usage:
         AtomicArchitectureValidator,
         assert_follows_atomic_architecture
     )
-    
+
     # In tests
     def test_architecture_compliance():
         assert_follows_atomic_architecture("path/to/file.py")
