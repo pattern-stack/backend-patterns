@@ -19,7 +19,7 @@ Usage:
 """
 
 # Imports will be added as modules are implemented
-# from pattern_stack.testing.base import BaseAPITest, BaseServiceTest
+from pattern_stack.testing.base import BaseAPITest, BaseServiceTest
 # from pattern_stack.testing.factories import AsyncFactory, BaseFactory, TimestampedFactory
 # from pattern_stack.testing.fixtures import db, shared_db
 # from pattern_stack.testing.architecture import (
@@ -29,9 +29,9 @@ Usage:
 # from pattern_stack.testing.utils import configure_pytest_markers
 
 __all__ = [
-    # Base test classes (to be added)
-    # "BaseServiceTest",
-    # "BaseAPITest", 
+    # Base test classes
+    "BaseServiceTest",
+    "BaseAPITest", 
     # Factories (to be added)
     # "BaseFactory",
     # "TimestampedFactory",
