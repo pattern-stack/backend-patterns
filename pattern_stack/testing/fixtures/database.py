@@ -225,11 +225,11 @@ def reset_singletons():
     # Reset the database engine singleton if it exists
     from pattern_stack.atoms.data.database import _db_engine
 
-    if hasattr(_db_engine, "_engine"):
-        _db_engine._engine = None
+    # Clear the engine if it exists
+    original_engine = getattr(_db_engine, '_engine', None)
+    _db_engine._engine = None
 
     yield
 
-    # Cleanup after test
-    if hasattr(_db_engine, "_engine"):
-        _db_engine._engine = None
+    # Cleanup after test - reset to None to avoid test pollution
+    _db_engine._engine = None

@@ -7,11 +7,16 @@ and provides utilities for configuring them.
 import pytest
 
 
-def configure_pytest_markers():
+def configure_pytest_markers(config=None):
     """Configure pytest markers for Pattern Stack testing.
 
     This function registers the standard markers used across Pattern Stack
     applications. Call this in your conftest.py or pytest configuration.
+
+    Args:
+        config: Optional pytest config object. If provided, markers will be
+                registered using addinivalue_line. If not provided, markers
+                are set as attributes on pytest.mark.
 
     Standard Markers:
     - unit: Fast unit tests (< 1s)
@@ -38,15 +43,25 @@ def configure_pytest_markers():
         def test_database_operation():
             pass
     """
-    # Register custom markers
-    pytest.mark.unit = pytest.mark.unit
-    pytest.mark.integration = pytest.mark.integration
-    pytest.mark.slow = pytest.mark.slow
-    pytest.mark.benchmark = pytest.mark.benchmark
-    pytest.mark.critical = pytest.mark.critical
-    pytest.mark.security = pytest.mark.security
-    pytest.mark.migration = pytest.mark.migration
-    pytest.mark.architecture = pytest.mark.architecture
+    markers = {
+        "unit": "Fast unit tests (< 1s)",
+        "integration": "Integration tests with external dependencies",
+        "slow": "Slow tests (> 10s)",
+        "benchmark": "Performance benchmark tests",
+        "critical": "Critical path tests that must always pass",
+        "security": "Security-related tests",
+        "migration": "Database migration tests",
+        "architecture": "Architecture validation tests",
+    }
+    
+    if config:
+        # Register markers with pytest config
+        for marker, description in markers.items():
+            config.addinivalue_line("markers", f"{marker}: {description}")
+    else:
+        # Register custom markers as attributes
+        for marker in markers:
+            setattr(pytest.mark, marker, getattr(pytest.mark, marker))
 
 
 # Marker definitions for pytest.ini configuration
