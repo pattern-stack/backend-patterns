@@ -106,10 +106,10 @@ def pytest_collection_modifyitems(config: Any, items: list[Any]) -> None:
             item.add_marker(pytest.mark.architecture)
 
         # Skip architecture tests unless explicitly requested
-        if not config.getoption("--validate-architecture") and isinstance(item, ArchitectureTestItem):
-            item.add_marker(
-                    pytest.mark.skip(reason="Architecture validation disabled")
-                )
+        if not config.getoption("--validate-architecture") and isinstance(
+            item, ArchitectureTestItem
+        ):
+            item.add_marker(pytest.mark.skip(reason="Architecture validation disabled"))
 
 
 # Plugin entry point for pytest

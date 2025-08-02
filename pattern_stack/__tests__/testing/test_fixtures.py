@@ -1,28 +1,12 @@
 """Tests for Pattern Stack database fixtures."""
 
-import pytest
 import asyncio
-from unittest.mock import AsyncMock, MagicMock, patch
-from sqlalchemy.ext.asyncio import AsyncSession, AsyncEngine
-from sqlalchemy.orm import Session
+
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
-from pattern_stack.testing.fixtures.database import (
-    event_loop,
-    postgres_container, 
-    database_url,
-    async_engine,
-    shared_async_engine,
-    db,
-    shared_db,
-    sync_engine,
-    sync_session,
-    app,
-    client,
-    anyio_backend,
-    reset_singletons
-)
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 
 class TestEventLoopFixture:
@@ -44,7 +28,7 @@ class TestPostgresContainerFixture:
         assert postgres_container is not None
         # We can't easily test the internal implementation without mocking,
         # but we can verify the fixture works
-        assert hasattr(postgres_container, 'get_connection_url')
+        assert hasattr(postgres_container, "get_connection_url")
 
 
 class TestDatabaseUrlFixture:
@@ -65,14 +49,13 @@ class TestAsyncEngineFixture:
         """Test that async_engine fixture creates and drops tables."""
         # The fixture should provide an async engine
         assert async_engine is not None
-        assert hasattr(async_engine, 'begin')
+        assert hasattr(async_engine, "begin")
 
     @pytest.mark.skip(reason="Module-scoped async fixtures have complex dependencies")
     async def test_shared_async_engine_fixture_module_scope(self):
         """Test that shared_async_engine fixture works with module scope."""
         # Note: Testing module-scoped async fixtures is complex due to event loop scoping
         # This fixture will be tested through actual usage
-        pass
 
 
 class TestDatabaseSessionFixtures:
@@ -83,13 +66,12 @@ class TestDatabaseSessionFixtures:
         """Test that db fixture provides function-scoped session."""
         # The fixture should provide an AsyncSession
         assert isinstance(db, AsyncSession)
-        
+
     @pytest.mark.skip(reason="Module-scoped async fixtures have complex dependencies")
     async def test_shared_db_fixture_module_scope(self):
         """Test that shared_db fixture provides module-scoped session."""
         # Note: Testing module-scoped async fixtures is complex due to event loop scoping
         # This fixture will be tested through actual usage
-        pass
 
 
 class TestSyncFixtures:
@@ -99,7 +81,7 @@ class TestSyncFixtures:
         """Test that sync_engine fixture converts async URL to sync."""
         # The fixture should provide a sync engine
         assert sync_engine is not None
-        assert hasattr(sync_engine, 'connect')
+        assert hasattr(sync_engine, "connect")
 
     def test_sync_session_fixture(self, sync_session):
         """Test that sync_session fixture creates sync session."""
@@ -114,7 +96,7 @@ class TestAppAndClientFixtures:
         """Test that app fixture overrides get_db dependency."""
         # The fixture should provide a FastAPI app
         assert isinstance(app, FastAPI)
-        
+
     def test_client_fixture_creates_test_client(self, client):
         """Test that client fixture creates TestClient."""
         # The fixture should provide a TestClient

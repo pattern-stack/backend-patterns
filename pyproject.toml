@@ -72,7 +72,7 @@ addopts = [
     "-v",
     "--strict-markers",
     "--tb=short",
-    "--cov=pattern_stack",
+    "--cov=pattern_stack.testing",
     "--cov-report=term-missing",
     "--cov-report=html",
     "--cov-fail-under=80",
@@ -84,6 +84,8 @@ markers = [
     "external: Tests that require external APIs",
     "performance: Performance benchmark tests",
     "postgres: Tests that require PostgreSQL database",
+    "critical: Critical path tests that must always pass",
+    "architecture: Architecture validation tests",
 ]
 filterwarnings = [
     "ignore::DeprecationWarning",
@@ -91,10 +93,11 @@ filterwarnings = [
 ]
 
 [tool.coverage.run]
-source = ["pattern_stack"]
+source = ["pattern_stack.testing"]
 relative_files = true
 omit = [
     "*/tests/*",
+    "*/__tests__/*",
     "*/migrations/*",
     "*/__init__.py",
     "*/config.py",

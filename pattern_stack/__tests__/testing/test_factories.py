@@ -1,14 +1,19 @@
 """Tests for Pattern Stack factory classes."""
 
-import pytest
-import factory
-from datetime import datetime
-from unittest.mock import AsyncMock, MagicMock, patch
-from sqlalchemy import Column, Integer, String, DateTime, create_engine
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
-from sqlalchemy.orm import sessionmaker, declarative_base
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock, patch
 
-from pattern_stack.testing.factories import BaseFactory, AsyncFactory, TimestampedFactory
+import factory
+import pytest
+from sqlalchemy import Column, DateTime, Integer, String
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import declarative_base
+
+from pattern_stack.testing.factories import (
+    AsyncFactory,
+    BaseFactory,
+    TimestampedFactory,
+)
 
 # Create test base for this module
 TestBase = declarative_base()
@@ -17,8 +22,9 @@ TestBase = declarative_base()
 # Test models for factory testing
 class TestUser(TestBase):
     """Test model for factory testing."""
+
     __tablename__ = "test_users"
-    
+
     id = Column(Integer, primary_key=True)
     email = Column(String(255), unique=True, nullable=False)
     name = Column(String(255), nullable=False)
@@ -26,8 +32,9 @@ class TestUser(TestBase):
 
 class TestPost(TestBase):
     """Test model with timestamps for factory testing."""
+
     __tablename__ = "test_posts"
-    
+
     id = Column(Integer, primary_key=True)
     title = Column(String(255), nullable=False)
     content = Column(String(1000), nullable=True)
@@ -38,28 +45,31 @@ class TestPost(TestBase):
 # Test factories
 class TestUserFactory(BaseFactory):
     """Test factory for TestUser model."""
+
     class Meta:
         model = TestUser
         sqlalchemy_session_persistence = "commit"
-    
+
     email = factory.Faker("email")
     name = factory.Faker("name")
 
 
 class TestAsyncUserFactory(AsyncFactory):
     """Test async factory for TestUser model."""
+
     class Meta:
         model = TestUser
-    
+
     email = factory.Faker("email")
     name = factory.Faker("name")
 
 
 class TestTimestampedPostFactory(TimestampedFactory):
     """Test timestamped factory for TestPost model."""
+
     class Meta:
         model = TestPost
-    
+
     title = factory.Faker("sentence")
     content = factory.Faker("text")
 
@@ -75,7 +85,7 @@ class TestBaseFactory:
     def test_build_batch_creates_multiple_objects(self):
         """Test build_batch creates correct number of objects without persisting."""
         objects = TestUserFactory.build_batch(3)
-        
+
         assert len(objects) == 3
         for obj in objects:
             assert isinstance(obj, TestUser)
@@ -88,7 +98,7 @@ class TestBaseFactory:
         """Test build_batch with additional keyword arguments."""
         name_override = "Test User"
         objects = TestUserFactory.build_batch(2, name=name_override)
-        
+
         assert len(objects) == 2
         for obj in objects:
             assert obj.name == name_override
@@ -98,19 +108,19 @@ class TestBaseFactory:
     async def test_create_batch_async_with_mock_session(self):
         """Test create_batch_async with mock session."""
         mock_session = AsyncMock(spec=AsyncSession)
-        
+
         # Mock the built objects
-        with patch.object(TestUserFactory, 'build') as mock_build:
+        with patch.object(TestUserFactory, "build") as mock_build:
             mock_user1 = TestUser(email="test1@example.com", name="User 1")
             mock_user2 = TestUser(email="test2@example.com", name="User 2")
             mock_build.side_effect = [mock_user1, mock_user2]
-            
+
             objects = await TestUserFactory.create_batch_async(mock_session, 2)
-            
+
             # Verify session operations
             assert mock_session.add.call_count == 2
             mock_session.commit.assert_called_once()
-            
+
             # Verify returned objects
             assert len(objects) == 2
             assert objects == [mock_user1, mock_user2]
@@ -120,15 +130,15 @@ class TestBaseFactory:
         """Test create_batch_async with additional keyword arguments."""
         mock_session = AsyncMock(spec=AsyncSession)
         name_override = "Batch User"
-        
-        with patch.object(TestUserFactory, 'build') as mock_build:
+
+        with patch.object(TestUserFactory, "build") as mock_build:
             mock_user = TestUser(email="test@example.com", name=name_override)
             mock_build.return_value = mock_user
-            
+
             objects = await TestUserFactory.create_batch_async(
                 mock_session, 1, name=name_override
             )
-            
+
             # Verify build was called with kwargs
             mock_build.assert_called_once_with(name=name_override)
             assert len(objects) == 1
@@ -145,18 +155,18 @@ class TestAsyncFactory:
     async def test_create_async_single_object(self):
         """Test create_async creates and refreshes single object."""
         mock_session = AsyncMock(spec=AsyncSession)
-        
-        with patch.object(TestAsyncUserFactory, 'build') as mock_build:
+
+        with patch.object(TestAsyncUserFactory, "build") as mock_build:
             mock_user = TestUser(email="test@example.com", name="Test User")
             mock_build.return_value = mock_user
-            
+
             result = await TestAsyncUserFactory.create_async(mock_session)
-            
+
             # Verify session operations
             mock_session.add.assert_called_once_with(mock_user)
             mock_session.commit.assert_called_once()
             mock_session.refresh.assert_called_once_with(mock_user)
-            
+
             # Verify returned object
             assert result is mock_user
 
@@ -165,15 +175,15 @@ class TestAsyncFactory:
         """Test create_async with keyword arguments."""
         mock_session = AsyncMock(spec=AsyncSession)
         email_override = "custom@example.com"
-        
-        with patch.object(TestAsyncUserFactory, 'build') as mock_build:
+
+        with patch.object(TestAsyncUserFactory, "build") as mock_build:
             mock_user = TestUser(email=email_override, name="Test User")
             mock_build.return_value = mock_user
-            
+
             result = await TestAsyncUserFactory.create_async(
                 mock_session, email=email_override
             )
-            
+
             # Verify build was called with kwargs
             mock_build.assert_called_once_with(email=email_override)
             assert result is mock_user
@@ -182,23 +192,23 @@ class TestAsyncFactory:
     async def test_create_batch_async_with_refresh(self):
         """Test create_batch_async refreshes all objects."""
         mock_session = AsyncMock(spec=AsyncSession)
-        
-        with patch.object(TestAsyncUserFactory, 'build') as mock_build:
+
+        with patch.object(TestAsyncUserFactory, "build") as mock_build:
             mock_user1 = TestUser(email="test1@example.com", name="User 1")
             mock_user2 = TestUser(email="test2@example.com", name="User 2")
             mock_build.side_effect = [mock_user1, mock_user2]
-            
+
             objects = await TestAsyncUserFactory.create_batch_async(mock_session, 2)
-            
+
             # Verify session operations
             assert mock_session.add.call_count == 2
             mock_session.commit.assert_called_once()
-            
+
             # Verify refresh was called for each object
             assert mock_session.refresh.call_count == 2
             mock_session.refresh.assert_any_call(mock_user1)
             mock_session.refresh.assert_any_call(mock_user2)
-            
+
             # Verify returned objects
             assert len(objects) == 2
             assert objects == [mock_user1, mock_user2]
@@ -210,7 +220,7 @@ class TestAsyncFactory:
     def test_async_factory_build_batch_inherited(self):
         """Test that AsyncFactory inherits build_batch from BaseFactory."""
         objects = TestAsyncUserFactory.build_batch(2)
-        
+
         assert len(objects) == 2
         for obj in objects:
             assert isinstance(obj, TestUser)
@@ -228,7 +238,7 @@ class TestTimestampedFactory:
     def test_timestamped_factory_creates_timestamps(self):
         """Test that TimestampedFactory automatically creates timestamps."""
         post = TestTimestampedPostFactory.build()
-        
+
         assert isinstance(post, TestPost)
         assert post.title is not None
         assert post.content is not None
@@ -237,10 +247,10 @@ class TestTimestampedFactory:
 
     def test_timestamped_factory_timestamps_are_recent(self):
         """Test that generated timestamps are recent."""
-        before = datetime.utcnow()
+        before = datetime.now(UTC)
         post = TestTimestampedPostFactory.build()
-        after = datetime.utcnow()
-        
+        after = datetime.now(UTC)
+
         assert before <= post.created_at <= after
         assert before <= post.updated_at <= after
 
@@ -251,7 +261,7 @@ class TestTimestampedFactory:
     def test_timestamped_factory_build_batch(self):
         """Test that TimestampedFactory can use build_batch from BaseFactory."""
         posts = TestTimestampedPostFactory.build_batch(3)
-        
+
         assert len(posts) == 3
         for post in posts:
             assert isinstance(post, TestPost)
@@ -262,7 +272,7 @@ class TestTimestampedFactory:
         """Test TimestampedFactory with custom attribute overrides."""
         custom_title = "Custom Post Title"
         post = TestTimestampedPostFactory.build(title=custom_title)
-        
+
         assert post.title == custom_title
         assert post.content is not None
         assert isinstance(post.created_at, datetime)
@@ -272,28 +282,28 @@ class TestTimestampedFactory:
     async def test_timestamped_factory_create_batch_async(self):
         """Test TimestampedFactory with async batch creation."""
         mock_session = AsyncMock(spec=AsyncSession)
-        
-        with patch.object(TestTimestampedPostFactory, 'build') as mock_build:
+
+        with patch.object(TestTimestampedPostFactory, "build") as mock_build:
             mock_post1 = TestPost(
-                title="Post 1", 
+                title="Post 1",
                 content="Content 1",
-                created_at=datetime.utcnow(),
-                updated_at=datetime.utcnow()
+                created_at=datetime.now(UTC),
+                updated_at=datetime.now(UTC),
             )
             mock_post2 = TestPost(
-                title="Post 2", 
+                title="Post 2",
                 content="Content 2",
-                created_at=datetime.utcnow(),
-                updated_at=datetime.utcnow()
+                created_at=datetime.now(UTC),
+                updated_at=datetime.now(UTC),
             )
             mock_build.side_effect = [mock_post1, mock_post2]
-            
+
             posts = await TestTimestampedPostFactory.create_batch_async(mock_session, 2)
-            
+
             # Verify session operations
             assert mock_session.add.call_count == 2
             mock_session.commit.assert_called_once()
-            
+
             # Verify returned objects
             assert len(posts) == 2
             assert posts == [mock_post1, mock_post2]

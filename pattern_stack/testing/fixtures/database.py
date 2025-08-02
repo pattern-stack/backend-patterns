@@ -226,7 +226,6 @@ def reset_singletons():
     from pattern_stack.atoms.data.database import _db_engine
 
     # Clear the engine if it exists
-    original_engine = getattr(_db_engine, '_engine', None)
     _db_engine._engine = None
 
     yield

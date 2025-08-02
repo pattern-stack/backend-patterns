@@ -53,7 +53,7 @@ def configure_pytest_markers(config=None):
         "migration": "Database migration tests",
         "architecture": "Architecture validation tests",
     }
-    
+
     if config:
         # Register markers with pytest config
         for marker, description in markers.items():

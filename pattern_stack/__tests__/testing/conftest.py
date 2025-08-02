@@ -1,8 +1,9 @@
 """Test configuration for testing framework tests."""
 
+from unittest.mock import AsyncMock
+
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
-from unittest.mock import MagicMock, AsyncMock
 
 
 @pytest.fixture
