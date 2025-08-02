@@ -45,7 +45,7 @@ repos:
     hooks:
       - id: architecture-check
         name: Check architecture boundaries
-        entry: python -m pattern_stack.organisms.cli.validate
+        entry: python -m pattern_stack.cli.validate
         language: system
         pass_filenames: false
         always_run: true

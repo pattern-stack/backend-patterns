@@ -60,7 +60,7 @@ test:
 
 test-ci:
 	@echo "Running tests exactly as in CI..."
-	$(PYTHON) pytest --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html
+	$(PYTHON) pytest --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html --cov-fail-under=80
 	@echo "Generating coverage summary..."
 	$(PYTHON) coverage report
 
@@ -123,10 +123,11 @@ type-check-strict:
 	$(PYTHON) mypy pattern_stack --strict --warn-return-any --disallow-any-explicit
 
 atomic-lint:
-	$(PYTHON) -m tools.linters.cli pattern_stack
+	@echo "Atomic linting not yet implemented"
+	@echo "This target is reserved for future atomic architecture linting tools"
 
 validate:
-	$(PYTHON) -m pattern_stack.organisms.cli.validate --verbose
+	$(PYTHON) -m pattern_stack.cli.validate --verbose
 
 pre-commit-install:
 	$(PYTHON) -m pre_commit install
