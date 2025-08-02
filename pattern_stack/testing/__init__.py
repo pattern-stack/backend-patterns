@@ -21,7 +21,7 @@ Usage:
 # Imports will be added as modules are implemented
 from pattern_stack.testing.base import BaseAPITest, BaseServiceTest
 from pattern_stack.testing.factories import AsyncFactory, BaseFactory, TimestampedFactory
-# from pattern_stack.testing.fixtures import db, shared_db
+from pattern_stack.testing.fixtures import db, shared_db
 # from pattern_stack.testing.architecture import (
 #     AtomicArchitectureValidator,
 #     assert_follows_atomic_architecture,
@@ -36,9 +36,9 @@ __all__ = [
     "BaseFactory",
     "TimestampedFactory",
     "AsyncFactory",
-    # Fixtures (to be added)
-    # "db",
-    # "shared_db",
+    # Fixtures
+    "db",
+    "shared_db",
     # Architecture validation (to be added)
     # "AtomicArchitectureValidator",
     # "assert_follows_atomic_architecture",
