@@ -4,10 +4,6 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 from unittest.mock import MagicMock, AsyncMock
 
-# Configure pytest-asyncio to use module scope for event loops
-# This allows module-scoped async fixtures to work properly
-pytest_plugins = ["pytest_asyncio"]
-
 
 @pytest.fixture
 def db_session():
@@ -31,8 +27,3 @@ def auth_headers(api_headers):
         **api_headers,
         "Authorization": "Bearer test-token",
     }
-
-
-# Import fixtures from the testing framework for the fixture tests
-# This allows test_fixtures.py to test the actual fixtures
-pytest_plugins = ["pattern_stack.testing.fixtures.database", "pattern_stack.testing.fixtures.postgres"]
