@@ -41,24 +41,38 @@ jobs:
             **/pyproject.toml
             **/uv.lock
       
+      - name: Check for Python code
+        id: check-python
+        run: |
+          if find . -name "*.py" -path "./pattern_stack/*" -o -path "./tests/*" | grep -q .; then
+            echo "has-python=true" >> $GITHUB_OUTPUT
+            echo "Python code found - will run tests"
+          else
+            echo "has-python=false" >> $GITHUB_OUTPUT
+            echo "No Python code found - skipping tests"
+          fi
+      
       - name: Install dependencies
+        if: steps.check-python.outputs.has-python == 'true'
         run: |
           uv sync --extra test
       
       - name: Run tests with coverage
+        if: steps.check-python.outputs.has-python == 'true'
         run: |
           uv run pytest --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html
       
       # Codecov upload removed - using built-in coverage reporting instead
       
       - name: Upload coverage reports
+        if: steps.check-python.outputs.has-python == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: coverage-${{ matrix.python-version }}
           path: htmlcov/
       
       - name: Generate coverage summary
-        if: matrix.python-version == '3.11'
+        if: matrix.python-version == '3.11' && steps.check-python.outputs.has-python == 'true'
         run: |
           echo "## Test Coverage Report" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -117,11 +131,24 @@ jobs:
             **/pyproject.toml
             **/uv.lock
       
+      - name: Check for Python code
+        id: check-python
+        run: |
+          if [ -d "./pattern_stack" ] && find ./pattern_stack -name "*.py" | grep -q .; then
+            echo "has-python=true" >> $GITHUB_OUTPUT
+            echo "Python code found - will run type checking"
+          else
+            echo "has-python=false" >> $GITHUB_OUTPUT
+            echo "No Python code found - skipping type checking"
+          fi
+      
       - name: Install dependencies
+        if: steps.check-python.outputs.has-python == 'true'
         run: |
           uv sync --extra dev
       
       - name: Run mypy
+        if: steps.check-python.outputs.has-python == 'true'
         run: uv run mypy pattern_stack
 
   architecture-check:
@@ -145,11 +172,24 @@ jobs:
             **/pyproject.toml
             **/uv.lock
       
+      - name: Check for Python code
+        id: check-python
+        run: |
+          if [ -d "./pattern_stack" ] && find ./pattern_stack -name "*.py" | grep -q .; then
+            echo "has-python=true" >> $GITHUB_OUTPUT
+            echo "Python code found - will run architecture validation"
+          else
+            echo "has-python=false" >> $GITHUB_OUTPUT
+            echo "No Python code found - skipping architecture validation"
+          fi
+      
       - name: Install dependencies
+        if: steps.check-python.outputs.has-python == 'true'
         run: |
           uv sync --extra test
       
       - name: Run architecture validation
+        if: steps.check-python.outputs.has-python == 'true'
         run: |
           uv run python -m pattern_stack.cli.validate --verbose
   
@@ -175,22 +215,36 @@ jobs:
             **/pyproject.toml
             **/uv.lock
       
+      - name: Check for benchmark tests
+        id: check-benchmarks
+        run: |
+          if [ -f "./tests/test_performance_benchmarks.py" ]; then
+            echo "has-benchmarks=true" >> $GITHUB_OUTPUT
+            echo "Benchmark tests found - will run performance benchmarks"
+          else
+            echo "has-benchmarks=false" >> $GITHUB_OUTPUT
+            echo "No benchmark tests found - skipping performance benchmarks"
+          fi
+      
       - name: Install dependencies
+        if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
         run: |
           uv sync --extra test
       
       - name: Run performance benchmarks
+        if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
         run: |
           uv run pytest tests/test_performance_benchmarks.py -v --benchmark-only --benchmark-json=benchmark_results.json
       
       - name: Store benchmark results
+        if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: benchmark-results
           path: benchmark_results.json
       
       - name: Compare benchmarks with main
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.check-benchmarks.outputs.has-benchmarks == 'true'
         run: |
           # Fetch main branch
           git fetch origin main:main
