@@ -201,7 +201,7 @@ class TestModuleFunctions:
     async def test_setup_database(self, mock_settings):
         """Test setup_database function."""
         with patch(
-            "app.atoms.data.database._db_engine.connect_with_retry",
+            "pattern_stack.atoms.data.database._db_engine.connect_with_retry",
             new_callable=AsyncMock,
         ) as mock_connect:
             await setup_database()
@@ -210,7 +210,7 @@ class TestModuleFunctions:
     async def test_shutdown_database(self, mock_settings):
         """Test shutdown_database function."""
         with patch(
-            "app.atoms.data.database._db_engine.dispose", new_callable=AsyncMock
+            "pattern_stack.atoms.data.database._db_engine.dispose", new_callable=AsyncMock
         ) as mock_dispose:
             await shutdown_database()
             mock_dispose.assert_called_once()
@@ -218,7 +218,7 @@ class TestModuleFunctions:
     async def test_check_database_health(self, mock_settings):
         """Test check_database_health function."""
         with patch(
-            "app.atoms.data.database._db_engine.health_check", new_callable=AsyncMock
+            "pattern_stack.atoms.data.database._db_engine.health_check", new_callable=AsyncMock
         ) as mock_health_check:
             mock_health_check.return_value = True
 
