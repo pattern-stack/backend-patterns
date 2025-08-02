@@ -63,6 +63,11 @@ jobs:
         run: |
           uv run pytest --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html --cov-fail-under=80
       
+      - name: Run architecture validation tests
+        if: steps.check-python.outputs.has-python == 'true'
+        run: |
+          uv run pytest -m architecture --verbose
+      
       # Codecov upload removed - using built-in coverage reporting instead
       
       - name: Upload coverage reports
