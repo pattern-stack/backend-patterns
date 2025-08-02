@@ -1,0 +1,218 @@
+"""Tests for Pattern Stack factory classes."""
+
+import pytest
+import factory
+from datetime import datetime
+from unittest.mock import AsyncMock, MagicMock, patch
+from sqlalchemy import Column, Integer, String, DateTime, create_engine
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.orm import sessionmaker, declarative_base
+
+from pattern_stack.testing.factories import BaseFactory, AsyncFactory, TimestampedFactory
+
+# Create test base for this module
+TestBase = declarative_base()
+
+
+# Test models for factory testing
+class TestUser(TestBase):
+    """Test model for factory testing."""
+    __tablename__ = "test_users"
+    
+    id = Column(Integer, primary_key=True)
+    email = Column(String(255), unique=True, nullable=False)
+    name = Column(String(255), nullable=False)
+
+
+class TestPost(TestBase):
+    """Test model with timestamps for factory testing."""
+    __tablename__ = "test_posts"
+    
+    id = Column(Integer, primary_key=True)
+    title = Column(String(255), nullable=False)
+    content = Column(String(1000), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    updated_at = Column(DateTime, nullable=False)
+
+
+# Test factories
+class TestUserFactory(BaseFactory):
+    """Test factory for TestUser model."""
+    class Meta:
+        model = TestUser
+        sqlalchemy_session_persistence = "commit"
+    
+    email = factory.Faker("email")
+    name = factory.Faker("name")
+
+
+class TestAsyncUserFactory(AsyncFactory):
+    """Test async factory for TestUser model."""
+    class Meta:
+        model = TestUser
+    
+    email = factory.Faker("email")
+    name = factory.Faker("name")
+
+
+class TestTimestampedPostFactory(TimestampedFactory):
+    """Test timestamped factory for TestPost model."""
+    class Meta:
+        model = TestPost
+    
+    title = factory.Faker("sentence")
+    content = factory.Faker("text")
+
+
+class TestBaseFactory:
+    """Test suite for BaseFactory class."""
+
+    def test_base_factory_is_abstract(self):
+        """Test that BaseFactory is properly configured as abstract."""
+        assert BaseFactory._meta.abstract is True
+        assert BaseFactory._meta.sqlalchemy_session_persistence == "commit"
+
+    def test_build_batch_creates_multiple_objects(self):
+        """Test build_batch creates correct number of objects without persisting."""
+        objects = TestUserFactory.build_batch(3)
+        
+        assert len(objects) == 3
+        for obj in objects:
+            assert isinstance(obj, TestUser)
+            assert obj.email is not None
+            assert obj.name is not None
+            # Objects should not have IDs since they weren't persisted
+            assert obj.id is None
+
+    def test_build_batch_with_kwargs(self):
+        """Test build_batch with additional keyword arguments."""
+        name_override = "Test User"
+        objects = TestUserFactory.build_batch(2, name=name_override)
+        
+        assert len(objects) == 2
+        for obj in objects:
+            assert obj.name == name_override
+            assert obj.email is not None  # Should still be generated
+
+    @pytest.mark.asyncio
+    async def test_create_batch_async_with_mock_session(self):
+        """Test create_batch_async with mock session."""
+        mock_session = AsyncMock(spec=AsyncSession)
+        
+        # Mock the built objects
+        with patch.object(TestUserFactory, 'build') as mock_build:
+            mock_user1 = TestUser(email="test1@example.com", name="User 1")
+            mock_user2 = TestUser(email="test2@example.com", name="User 2")
+            mock_build.side_effect = [mock_user1, mock_user2]
+            
+            objects = await TestUserFactory.create_batch_async(mock_session, 2)
+            
+            # Verify session operations
+            assert mock_session.add.call_count == 2
+            mock_session.commit.assert_called_once()
+            
+            # Verify returned objects
+            assert len(objects) == 2
+            assert objects == [mock_user1, mock_user2]
+
+    @pytest.mark.asyncio
+    async def test_create_batch_async_with_kwargs(self):
+        """Test create_batch_async with additional keyword arguments."""
+        mock_session = AsyncMock(spec=AsyncSession)
+        name_override = "Batch User"
+        
+        with patch.object(TestUserFactory, 'build') as mock_build:
+            mock_user = TestUser(email="test@example.com", name=name_override)
+            mock_build.return_value = mock_user
+            
+            objects = await TestUserFactory.create_batch_async(
+                mock_session, 1, name=name_override
+            )
+            
+            # Verify build was called with kwargs
+            mock_build.assert_called_once_with(name=name_override)
+            assert len(objects) == 1
+
+
+class TestAsyncFactory:
+    """Test suite for AsyncFactory class."""
+
+    def test_async_factory_is_abstract(self):
+        """Test that AsyncFactory is properly configured as abstract."""
+        assert AsyncFactory._meta.abstract is True
+
+    @pytest.mark.asyncio
+    async def test_create_async_single_object(self):
+        """Test create_async creates and refreshes single object."""
+        mock_session = AsyncMock(spec=AsyncSession)
+        
+        with patch.object(TestAsyncUserFactory, 'build') as mock_build:
+            mock_user = TestUser(email="test@example.com", name="Test User")
+            mock_build.return_value = mock_user
+            
+            result = await TestAsyncUserFactory.create_async(mock_session)
+            
+            # Verify session operations
+            mock_session.add.assert_called_once_with(mock_user)
+            mock_session.commit.assert_called_once()
+            mock_session.refresh.assert_called_once_with(mock_user)
+            
+            # Verify returned object
+            assert result is mock_user
+
+    @pytest.mark.asyncio
+    async def test_create_async_with_kwargs(self):
+        """Test create_async with keyword arguments."""
+        mock_session = AsyncMock(spec=AsyncSession)
+        email_override = "custom@example.com"
+        
+        with patch.object(TestAsyncUserFactory, 'build') as mock_build:
+            mock_user = TestUser(email=email_override, name="Test User")
+            mock_build.return_value = mock_user
+            
+            result = await TestAsyncUserFactory.create_async(
+                mock_session, email=email_override
+            )
+            
+            # Verify build was called with kwargs
+            mock_build.assert_called_once_with(email=email_override)
+            assert result is mock_user
+
+    @pytest.mark.asyncio
+    async def test_create_batch_async_with_refresh(self):
+        """Test create_batch_async refreshes all objects."""
+        mock_session = AsyncMock(spec=AsyncSession)
+        
+        with patch.object(TestAsyncUserFactory, 'build') as mock_build:
+            mock_user1 = TestUser(email="test1@example.com", name="User 1")
+            mock_user2 = TestUser(email="test2@example.com", name="User 2")
+            mock_build.side_effect = [mock_user1, mock_user2]
+            
+            objects = await TestAsyncUserFactory.create_batch_async(mock_session, 2)
+            
+            # Verify session operations
+            assert mock_session.add.call_count == 2
+            mock_session.commit.assert_called_once()
+            
+            # Verify refresh was called for each object
+            assert mock_session.refresh.call_count == 2
+            mock_session.refresh.assert_any_call(mock_user1)
+            mock_session.refresh.assert_any_call(mock_user2)
+            
+            # Verify returned objects
+            assert len(objects) == 2
+            assert objects == [mock_user1, mock_user2]
+
+    def test_async_factory_inherits_from_base_factory(self):
+        """Test that AsyncFactory inherits from BaseFactory."""
+        assert issubclass(AsyncFactory, BaseFactory)
+
+    def test_async_factory_build_batch_inherited(self):
+        """Test that AsyncFactory inherits build_batch from BaseFactory."""
+        objects = TestAsyncUserFactory.build_batch(2)
+        
+        assert len(objects) == 2
+        for obj in objects:
+            assert isinstance(obj, TestUser)
+            assert obj.email is not None
+            assert obj.name is not None
