@@ -216,3 +216,84 @@ class TestAsyncFactory:
             assert isinstance(obj, TestUser)
             assert obj.email is not None
             assert obj.name is not None
+
+
+class TestTimestampedFactory:
+    """Test suite for TimestampedFactory class."""
+
+    def test_timestamped_factory_is_abstract(self):
+        """Test that TimestampedFactory is properly configured as abstract."""
+        assert TimestampedFactory._meta.abstract is True
+
+    def test_timestamped_factory_creates_timestamps(self):
+        """Test that TimestampedFactory automatically creates timestamps."""
+        post = TestTimestampedPostFactory.build()
+        
+        assert isinstance(post, TestPost)
+        assert post.title is not None
+        assert post.content is not None
+        assert isinstance(post.created_at, datetime)
+        assert isinstance(post.updated_at, datetime)
+
+    def test_timestamped_factory_timestamps_are_recent(self):
+        """Test that generated timestamps are recent."""
+        before = datetime.utcnow()
+        post = TestTimestampedPostFactory.build()
+        after = datetime.utcnow()
+        
+        assert before <= post.created_at <= after
+        assert before <= post.updated_at <= after
+
+    def test_timestamped_factory_inherits_from_base(self):
+        """Test that TimestampedFactory inherits from BaseFactory."""
+        assert issubclass(TimestampedFactory, BaseFactory)
+
+    def test_timestamped_factory_build_batch(self):
+        """Test that TimestampedFactory can use build_batch from BaseFactory."""
+        posts = TestTimestampedPostFactory.build_batch(3)
+        
+        assert len(posts) == 3
+        for post in posts:
+            assert isinstance(post, TestPost)
+            assert isinstance(post.created_at, datetime)
+            assert isinstance(post.updated_at, datetime)
+
+    def test_timestamped_factory_with_custom_attributes(self):
+        """Test TimestampedFactory with custom attribute overrides."""
+        custom_title = "Custom Post Title"
+        post = TestTimestampedPostFactory.build(title=custom_title)
+        
+        assert post.title == custom_title
+        assert post.content is not None
+        assert isinstance(post.created_at, datetime)
+        assert isinstance(post.updated_at, datetime)
+
+    @pytest.mark.asyncio
+    async def test_timestamped_factory_create_batch_async(self):
+        """Test TimestampedFactory with async batch creation."""
+        mock_session = AsyncMock(spec=AsyncSession)
+        
+        with patch.object(TestTimestampedPostFactory, 'build') as mock_build:
+            mock_post1 = TestPost(
+                title="Post 1", 
+                content="Content 1",
+                created_at=datetime.utcnow(),
+                updated_at=datetime.utcnow()
+            )
+            mock_post2 = TestPost(
+                title="Post 2", 
+                content="Content 2",
+                created_at=datetime.utcnow(),
+                updated_at=datetime.utcnow()
+            )
+            mock_build.side_effect = [mock_post1, mock_post2]
+            
+            posts = await TestTimestampedPostFactory.create_batch_async(mock_session, 2)
+            
+            # Verify session operations
+            assert mock_session.add.call_count == 2
+            mock_session.commit.assert_called_once()
+            
+            # Verify returned objects
+            assert len(posts) == 2
+            assert posts == [mock_post1, mock_post2]
