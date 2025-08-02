@@ -26,7 +26,7 @@ from pattern_stack.testing.fixtures import db, shared_db
 #     AtomicArchitectureValidator,
 #     assert_follows_atomic_architecture,
 # )
-# from pattern_stack.testing.utils import configure_pytest_markers
+from pattern_stack.testing.utils import configure_pytest_markers
 
 __all__ = [
     # Base test classes
@@ -42,8 +42,8 @@ __all__ = [
     # Architecture validation (to be added)
     # "AtomicArchitectureValidator",
     # "assert_follows_atomic_architecture",
-    # Utilities (to be added)
-    # "configure_pytest_markers",
+    # Utilities
+    "configure_pytest_markers",
 ]
 
 __version__ = "0.1.0"
