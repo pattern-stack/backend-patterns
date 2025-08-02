@@ -22,10 +22,10 @@ Usage:
 from pattern_stack.testing.base import BaseAPITest, BaseServiceTest
 from pattern_stack.testing.factories import AsyncFactory, BaseFactory, TimestampedFactory
 from pattern_stack.testing.fixtures import db, shared_db
-# from pattern_stack.testing.architecture import (
-#     AtomicArchitectureValidator,
-#     assert_follows_atomic_architecture,
-# )
+from pattern_stack.testing.architecture import (
+    AtomicArchitectureValidator,
+    assert_follows_atomic_architecture,
+)
 from pattern_stack.testing.utils import configure_pytest_markers
 
 __all__ = [
@@ -39,14 +39,14 @@ __all__ = [
     # Fixtures
     "db",
     "shared_db",
-    # Architecture validation (to be added)
-    # "AtomicArchitectureValidator",
-    # "assert_follows_atomic_architecture",
+    # Architecture validation
+    "AtomicArchitectureValidator",
+    "assert_follows_atomic_architecture",
     # Utilities
     "configure_pytest_markers",
 ]
 
 __version__ = "0.1.0"
 
-# Pytest plugin registration (to be added)
-# pytest_plugins = ["pattern_stack.testing.pytest_plugin"]
+# Pytest plugin registration
+pytest_plugins = ["pattern_stack.testing.pytest_plugin"]
