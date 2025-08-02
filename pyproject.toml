@@ -101,6 +101,8 @@ omit = [
     "*/migrations/*",
     "*/__init__.py",
     "*/config.py",
+    "pattern_stack/testing/fixtures/database.py",
+    "pattern_stack/testing/fixtures/postgres.py",
 ]
 
 [tool.coverage.report]
