@@ -148,3 +148,127 @@ class TestBaseServiceTest:
         # Verify result
         assert result is mock_user
         mock_session.execute.assert_called_once()
+
+
+class TestBaseAPITest:
+    """Test suite for BaseAPITest class."""
+
+    def test_api_headers_fixture_provides_json_headers(self):
+        """Test that api_headers fixture provides correct content-type headers."""
+        test_instance = BaseAPITest()
+        
+        result = test_instance.api_headers()
+        
+        expected = {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        }
+        assert result == expected
+
+    def test_auth_headers_extends_api_headers(self):
+        """Test that auth_headers fixture extends api_headers with authorization."""
+        test_instance = BaseAPITest()
+        
+        # Get base headers
+        api_headers = test_instance.api_headers()
+        
+        # Get auth headers
+        auth_headers = test_instance.auth_headers(api_headers)
+        
+        # Verify auth headers include all api headers plus authorization
+        expected = {
+            **api_headers,
+            "Authorization": "Bearer test-token",
+        }
+        assert auth_headers == expected
+
+    def test_assert_validation_error_with_list_format(self):
+        """Test assert_validation_error with FastAPI list format errors."""
+        test_instance = BaseAPITest()
+        
+        # Mock response JSON in FastAPI format
+        response_json = {
+            "detail": [
+                {
+                    "loc": ["email"],
+                    "msg": "field required",
+                    "type": "value_error.missing"
+                },
+                {
+                    "loc": ["name"],
+                    "msg": "field required",
+                    "type": "value_error.missing"
+                }
+            ]
+        }
+        
+        # Should not raise for existing field
+        test_instance.assert_validation_error(response_json, "email")
+        
+        # Should raise for non-existing field
+        with pytest.raises(AssertionError) as exc_info:
+            test_instance.assert_validation_error(response_json, "age")
+        
+        assert "No validation error found for field: age" in str(exc_info.value)
+
+    def test_assert_validation_error_with_string_format(self):
+        """Test assert_validation_error with string format errors."""
+        test_instance = BaseAPITest()
+        
+        # Mock response JSON with string error
+        response_json = {
+            "detail": "Invalid email format provided for field email"
+        }
+        
+        # Should not raise for field mentioned in string
+        test_instance.assert_validation_error(response_json, "email")
+        
+        # Should raise for field not mentioned
+        with pytest.raises(AssertionError) as exc_info:
+            test_instance.assert_validation_error(response_json, "name")
+        
+        assert "Field 'name' not mentioned in error" in str(exc_info.value)
+
+    def test_assert_validation_error_no_detail(self):
+        """Test assert_validation_error when response has no detail field."""
+        test_instance = BaseAPITest()
+        
+        # Mock response JSON without detail
+        response_json = {"message": "Something went wrong"}
+        
+        # Should raise AssertionError due to missing detail
+        with pytest.raises(AssertionError):
+            test_instance.assert_validation_error(response_json, "email")
+
+    def test_assert_validation_error_with_nested_field_location(self):
+        """Test assert_validation_error with nested field locations."""
+        test_instance = BaseAPITest()
+        
+        # Mock response JSON with nested field location
+        response_json = {
+            "detail": [
+                {
+                    "loc": ["user", "email"],
+                    "msg": "field required",
+                    "type": "value_error.missing"
+                }
+            ]
+        }
+        
+        # Should match the first element of loc
+        test_instance.assert_validation_error(response_json, "user")
+        
+        # Should not match deeper nested fields
+        with pytest.raises(AssertionError):
+            test_instance.assert_validation_error(response_json, "email")
+
+    def test_assert_validation_error_empty_detail_list(self):
+        """Test assert_validation_error with empty detail list."""
+        test_instance = BaseAPITest()
+        
+        # Mock response JSON with empty detail list
+        response_json = {"detail": []}
+        
+        # Should raise AssertionError for any field
+        with pytest.raises(AssertionError):
+            test_instance.assert_validation_error(response_json, "email")
