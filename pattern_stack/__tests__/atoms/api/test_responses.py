@@ -3,6 +3,7 @@
 import json
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 
 import pytest
 from pydantic import BaseModel
@@ -35,7 +36,7 @@ class TestModel(BaseModel):
 class TestAPIResponse:
     """Test base API response model."""
 
-    def test_api_response_creation(self):
+    def test_api_response_creation(self) -> None:
         """Test basic API response creation."""
         response = APIResponse(
             success=True, message="Operation successful", data={"id": 1, "name": "Test"}
@@ -47,7 +48,7 @@ class TestAPIResponse:
         assert response.timestamp is not None
         assert isinstance(response.timestamp, datetime)
 
-    def test_api_response_serialization(self):
+    def test_api_response_serialization(self) -> None:
         """Test API response JSON serialization."""
         now = datetime.now(UTC)
         response = APIResponse(
@@ -67,7 +68,7 @@ class TestAPIResponse:
 class TestSuccessResponse:
     """Test success response model."""
 
-    def test_success_response_defaults(self):
+    def test_success_response_defaults(self) -> None:
         """Test success response default values."""
         response = SuccessResponse(data={"result": "ok"})
 
@@ -75,7 +76,7 @@ class TestSuccessResponse:
         assert response.message == "Operation completed successfully"
         assert response.data == {"result": "ok"}
 
-    def test_success_response_custom_message(self):
+    def test_success_response_custom_message(self) -> None:
         """Test success response with custom message."""
         response = SuccessResponse(data={"id": 1}, message="User created successfully")
 
@@ -86,7 +87,7 @@ class TestSuccessResponse:
 class TestErrorResponse:
     """Test error response model."""
 
-    def test_error_response_defaults(self):
+    def test_error_response_defaults(self) -> None:
         """Test error response default values."""
         response = ErrorResponse(message="Something went wrong")
 
@@ -94,7 +95,7 @@ class TestErrorResponse:
         assert response.message == "Something went wrong"
         assert response.data is None
 
-    def test_error_response_with_error_code(self):
+    def test_error_response_with_error_code(self) -> None:
         """Test error response with error code."""
         response = ErrorResponse(
             message="Validation failed", error_code="VALIDATION_ERROR"
@@ -103,7 +104,7 @@ class TestErrorResponse:
         assert response.success is False
         assert response.error_code == "VALIDATION_ERROR"
 
-    def test_error_response_with_details(self):
+    def test_error_response_with_details(self) -> None:
         """Test error response with error details."""
         details = {"field": "email", "issue": "Invalid format"}
         response = ErrorResponse(message="Validation failed", details=details)
@@ -114,7 +115,7 @@ class TestErrorResponse:
 class TestPaginatedResponse:
     """Test paginated response model."""
 
-    def test_paginated_response_creation(self):
+    def test_paginated_response_creation(self) -> None:
         """Test paginated response creation."""
         items = [{"id": 1}, {"id": 2}]
         meta = {"current_page": 1, "per_page": 10, "total_items": 2, "total_pages": 1}
@@ -125,7 +126,7 @@ class TestPaginatedResponse:
         assert response.items == items
         assert response.meta == meta
 
-    def test_paginated_response_with_links(self):
+    def test_paginated_response_with_links(self) -> None:
         """Test paginated response with navigation links."""
         items = [{"id": 1}]
         meta = {"current_page": 1, "per_page": 10, "total_items": 1, "total_pages": 1}
@@ -139,7 +140,7 @@ class TestPaginatedResponse:
 class TestResponseCreationFunctions:
     """Test response creation utility functions."""
 
-    def test_create_success_response_basic(self):
+    def test_create_success_response_basic(self) -> None:
         """Test basic success response creation."""
         data = {"id": 1, "name": "Test"}
         response = create_success_response(data)
@@ -149,7 +150,7 @@ class TestResponseCreationFunctions:
         assert response["data"] == data
         assert "timestamp" in response
 
-    def test_create_success_response_with_message(self):
+    def test_create_success_response_with_message(self) -> None:
         """Test success response creation with custom message."""
         data = {"result": "processed"}
         message = "Data processed successfully"
@@ -158,7 +159,7 @@ class TestResponseCreationFunctions:
 
         assert response["message"] == message
 
-    def test_create_error_response_basic(self):
+    def test_create_error_response_basic(self) -> None:
         """Test basic error response creation."""
         message = "Operation failed"
         response = create_error_response(message)
@@ -168,7 +169,7 @@ class TestResponseCreationFunctions:
         assert response["message"] == message
         assert "timestamp" in response
 
-    def test_create_error_response_with_details(self):
+    def test_create_error_response_with_details(self) -> None:
         """Test error response creation with details."""
         message = "Validation error"
         details = {"field": "email", "error": "Invalid format"}
@@ -181,7 +182,7 @@ class TestResponseCreationFunctions:
         assert response["details"] == details
         assert response["error_code"] == error_code
 
-    def test_create_paginated_response(self):
+    def test_create_paginated_response(self) -> None:
         """Test paginated response creation."""
         items = [{"id": 1}, {"id": 2}]
         meta = {"current_page": 1, "total_items": 2}
@@ -196,7 +197,7 @@ class TestResponseCreationFunctions:
 class TestResponseSerialization:
     """Test response data serialization."""
 
-    def test_serialize_response_data_basic_types(self):
+    def test_serialize_response_data_basic_types(self) -> None:
         """Test serialization of basic Python types."""
         data = {
             "string": "test",
@@ -212,7 +213,7 @@ class TestResponseSerialization:
 
         assert serialized == data  # Basic types should pass through unchanged
 
-    def test_serialize_response_data_datetime(self):
+    def test_serialize_response_data_datetime(self) -> None:
         """Test serialization of datetime objects."""
         now = datetime.now(UTC)
         data = {"created_at": now}
@@ -222,7 +223,7 @@ class TestResponseSerialization:
         assert isinstance(serialized["created_at"], str)
         assert now.isoformat() in serialized["created_at"]
 
-    def test_serialize_response_data_decimal(self):
+    def test_serialize_response_data_decimal(self) -> None:
         """Test serialization of Decimal objects."""
         data = {"price": Decimal("19.99")}
 
@@ -230,7 +231,7 @@ class TestResponseSerialization:
 
         assert serialized["price"] == "19.99"
 
-    def test_serialize_response_data_pydantic_model(self):
+    def test_serialize_response_data_pydantic_model(self) -> None:
         """Test serialization of Pydantic models."""
         model = TestModel(
             id=1, name="Test Item", created_at=datetime.now(UTC), price=Decimal("29.99")
@@ -244,7 +245,7 @@ class TestResponseSerialization:
         assert isinstance(serialized["created_at"], str)
         assert serialized["price"] == "29.99"
 
-    def test_serialize_response_data_nested_structures(self):
+    def test_serialize_response_data_nested_structures(self) -> None:
         """Test serialization of nested data structures."""
         data = {
             "items": [
@@ -265,7 +266,7 @@ class TestResponseSerialization:
         assert serialized["meta"]["total_value"] == "25.75"
 
     @pytest.mark.benchmark
-    def test_serialize_response_data_performance(self, benchmark):
+    def test_serialize_response_data_performance(self, benchmark: Any) -> None:
         """Test response serialization performance benchmark."""
         # Create complex nested data structure
         items = []
@@ -292,8 +293,10 @@ class TestResponseSerialization:
             },
         }
 
-        def serialize_operation():
-            return serialize_response_data(data)
+        def serialize_operation() -> dict[str, Any]:
+            result = serialize_response_data(data)
+            assert isinstance(result, dict)
+            return result
 
         result = benchmark(serialize_operation)
 
@@ -305,22 +308,23 @@ class TestResponseSerialization:
 class TestDateTimeFormatting:
     """Test datetime formatting utilities."""
 
-    def test_format_datetime_utc(self):
+    def test_format_datetime_utc(self) -> None:
         """Test UTC datetime formatting."""
         dt = datetime(2023, 12, 25, 10, 30, 45, tzinfo=UTC)
         formatted = format_datetime(dt)
 
         assert formatted == "2023-12-25T10:30:45+00:00"
 
-    def test_format_datetime_naive(self):
+    def test_format_datetime_naive(self) -> None:
         """Test naive datetime formatting (assumes UTC)."""
         dt = datetime(2023, 12, 25, 10, 30, 45, tzinfo=UTC)
         formatted = format_datetime(dt)
 
         # Should treat as UTC
+        assert formatted is not None
         assert "2023-12-25T10:30:45" in formatted
 
-    def test_format_datetime_none(self):
+    def test_format_datetime_none(self) -> None:
         """Test datetime formatting with None value."""
         assert format_datetime(None) is None
 
@@ -328,14 +332,14 @@ class TestDateTimeFormatting:
 class TestDecimalFormatting:
     """Test decimal formatting utilities."""
 
-    def test_format_decimal_basic(self):
+    def test_format_decimal_basic(self) -> None:
         """Test basic decimal formatting."""
         decimal_val = Decimal("19.99")
         formatted = format_decimal(decimal_val)
 
         assert formatted == "19.99"
 
-    def test_format_decimal_precision(self):
+    def test_format_decimal_precision(self) -> None:
         """Test decimal formatting with different precisions."""
         # High precision decimal
         decimal_val = Decimal("19.999999")
@@ -343,11 +347,11 @@ class TestDecimalFormatting:
 
         assert formatted == "19.999999"
 
-    def test_format_decimal_none(self):
+    def test_format_decimal_none(self) -> None:
         """Test decimal formatting with None value."""
         assert format_decimal(None) is None
 
-    def test_format_decimal_integer_like(self):
+    def test_format_decimal_integer_like(self) -> None:
         """Test decimal formatting for integer-like values."""
         decimal_val = Decimal("100")
         formatted = format_decimal(decimal_val)
@@ -358,7 +362,7 @@ class TestDecimalFormatting:
 class TestResponseFormatter:
     """Test response formatter class."""
 
-    def test_response_formatter_initialization(self):
+    def test_response_formatter_initialization(self) -> None:
         """Test response formatter initialization."""
         formatter = ResponseFormatter()
 
@@ -366,7 +370,7 @@ class TestResponseFormatter:
         assert hasattr(formatter, "format_success")
         assert hasattr(formatter, "format_error")
 
-    def test_response_formatter_success(self):
+    def test_response_formatter_success(self) -> None:
         """Test response formatter success formatting."""
         formatter = ResponseFormatter()
         data = {"id": 1, "name": "Test"}
@@ -377,7 +381,7 @@ class TestResponseFormatter:
         assert formatted["message"] == "Success message"
         assert formatted["data"] == data
 
-    def test_response_formatter_error(self):
+    def test_response_formatter_error(self) -> None:
         """Test response formatter error formatting."""
         formatter = ResponseFormatter()
 
@@ -387,7 +391,7 @@ class TestResponseFormatter:
         assert formatted["message"] == "Error message"
         assert formatted.get("error_code") == "ERROR_CODE"
 
-    def test_response_formatter_custom_serialization(self):
+    def test_response_formatter_custom_serialization(self) -> None:
         """Test response formatter with custom serialization."""
         formatter = ResponseFormatter()
 
@@ -403,7 +407,7 @@ class TestResponseFormatter:
 class TestJSONResponseEncoder:
     """Test JSON response encoder."""
 
-    def test_json_encoder_datetime(self):
+    def test_json_encoder_datetime(self) -> None:
         """Test JSON encoder with datetime objects."""
         encoder = JSONResponseEncoder()
         dt = datetime(2023, 12, 25, 10, 30, 45, tzinfo=UTC)
@@ -413,7 +417,7 @@ class TestJSONResponseEncoder:
         assert isinstance(encoded, str)
         assert "2023-12-25T10:30:45" in encoded
 
-    def test_json_encoder_decimal(self):
+    def test_json_encoder_decimal(self) -> None:
         """Test JSON encoder with decimal objects."""
         encoder = JSONResponseEncoder()
         decimal_val = Decimal("19.99")
@@ -422,7 +426,7 @@ class TestJSONResponseEncoder:
 
         assert encoded == "19.99"
 
-    def test_json_encoder_unsupported_type(self):
+    def test_json_encoder_unsupported_type(self) -> None:
         """Test JSON encoder with unsupported type."""
         encoder = JSONResponseEncoder()
 
@@ -433,7 +437,7 @@ class TestJSONResponseEncoder:
 class TestResponseIntegration:
     """Test response integration scenarios."""
 
-    def test_response_with_fastapi_response(self):
+    def test_response_with_fastapi_response(self) -> None:
         """Test integration with FastAPI Response objects."""
         data = {"message": "Hello World"}
         response_data = create_success_response(data)
@@ -444,7 +448,7 @@ class TestResponseIntegration:
         assert "success" in json_str
         assert "Hello World" in json_str
 
-    def test_response_consistency_across_endpoints(self):
+    def test_response_consistency_across_endpoints(self) -> None:
         """Test response format consistency."""
         # All responses should have consistent structure
         success_resp = create_success_response({"id": 1})
@@ -460,7 +464,7 @@ class TestResponseIntegration:
         assert success_resp["success"] is True
         assert error_resp["success"] is False
 
-    def test_response_localization_support(self):
+    def test_response_localization_support(self) -> None:
         """Test response structure supports localization."""
         # Response structure should support multiple languages
         response = create_success_response(

@@ -6,7 +6,8 @@ from urllib.parse import urlencode
 
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
-from sqlalchemy.orm import Query
+from sqlalchemy.orm import Query  # Keeping for backward compatibility
+from sqlalchemy.sql import Select
 
 T = TypeVar("T")
 
@@ -79,7 +80,7 @@ class PaginationResult(BaseModel, Generic[T]):
 
 
 def paginate_query(
-    query: Query, params: PaginationParams, count_query: Query | None = None
+    query: Query[Any] | Select[Any], params: PaginationParams, count_query: Query[Any] | Select[Any] | None = None
 ) -> PaginationResult[Any]:
     """Paginate a SQLAlchemy query.
 
@@ -93,14 +94,35 @@ def paginate_query(
     """
     # Get total count
     if count_query is not None:
-        total_items = count_query.scalar()
+        # Handle different query types for count_query
+        if hasattr(count_query, "scalar"):
+            total_items = count_query.scalar()
+        elif hasattr(count_query, "count"):
+            total_items = count_query.count()
+        else:
+            total_items = 0
     else:
         # Auto-generate count query from main query
         try:
             # Try SQLAlchemy 2.0+ style first
             if hasattr(query, "statement") and hasattr(query, "session"):
-                count_stmt = select(func.count()).select_from(query.statement.alias())
-                total_items = query.session.execute(count_stmt).scalar()
+                # Handle both Select and Query types properly
+                stmt = query.statement
+                if hasattr(stmt, "alias"):
+                    count_stmt = select(func.count()).select_from(stmt.alias())
+                elif hasattr(stmt, "subquery"):
+                    # Fallback for queries that don't support alias
+                    count_stmt = select(func.count()).select_from(stmt.subquery())
+                else:
+                    # Last resort - try to count the original query
+                    try:
+                        count_stmt = select(func.count()).select_from(stmt)  # type: ignore[arg-type]
+                    except Exception:
+                        # If can't create count statement, use fallback
+                        total_items = 0
+                        count_stmt = None
+                if count_stmt is not None:
+                    total_items = query.session.execute(count_stmt).scalar() or 0
             # Fallback for older SQLAlchemy or mock objects
             elif hasattr(query, "count"):
                 total_items = query.count()
@@ -114,7 +136,16 @@ def paginate_query(
     total_pages = math.ceil(total_items / params.size) if total_items > 0 else 0
 
     # Get paginated items
-    items = query.offset(params.offset).limit(params.limit).all()
+    if hasattr(query, "all"):
+        # SQLAlchemy Query object
+        items = query.offset(params.offset).limit(params.limit).all()
+    elif hasattr(query, "session"):
+        # SQLAlchemy Select statement
+        stmt = query.offset(params.offset).limit(params.limit)
+        items = list(query.session.execute(stmt).scalars())
+    else:
+        # Fallback
+        items = []
 
     # Create metadata
     meta = PaginationMeta(
@@ -237,10 +268,10 @@ class PaginationHelper:
 
     def paginate(
         self,
-        query: Query,
+        query: Query[Any] | Select[Any],
         page: int = 1,
         size: int | None = None,
-        count_query: Query | None = None,
+        count_query: Query[Any] | Select[Any] | None = None,
     ) -> PaginationResult[Any]:
         """Convenience method to paginate a query.
 

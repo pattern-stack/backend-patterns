@@ -1,5 +1,7 @@
 """Tests for API exceptions."""
 
+from typing import Any, cast
+
 from fastapi import HTTPException, status
 from pydantic import ValidationError
 
@@ -23,7 +25,7 @@ from pattern_stack.atoms.api.exceptions import (
 class TestAPIException:
     """Test custom API exception base class."""
 
-    def test_api_exception_creation(self):
+    def test_api_exception_creation(self) -> None:
         """Test basic API exception creation."""
         exception = APIException(
             message="Test error",
@@ -36,7 +38,7 @@ class TestAPIException:
         assert exception.error_code == "TEST_ERROR"
         assert exception.details is None
 
-    def test_api_exception_with_details(self):
+    def test_api_exception_with_details(self) -> None:
         """Test API exception with additional details."""
         details = {"field": "value", "context": "test"}
         exception = APIException(
@@ -48,7 +50,7 @@ class TestAPIException:
 
         assert exception.details == details
 
-    def test_api_exception_str_representation(self):
+    def test_api_exception_str_representation(self) -> None:
         """Test string representation of API exception."""
         exception = APIException(
             message="Test error",
@@ -65,7 +67,7 @@ class TestAPIException:
 class TestSpecificExceptions:
     """Test specific exception types."""
 
-    def test_bad_request_exception(self):
+    def test_bad_request_exception(self) -> None:
         """Test BadRequestException default values."""
         exception = BadRequestException("Invalid request")
 
@@ -73,7 +75,7 @@ class TestSpecificExceptions:
         assert exception.status_code == status.HTTP_400_BAD_REQUEST
         assert exception.error_code == "BAD_REQUEST"
 
-    def test_unauthorized_exception(self):
+    def test_unauthorized_exception(self) -> None:
         """Test UnauthorizedException default values."""
         exception = UnauthorizedException("Authentication required")
 
@@ -81,7 +83,7 @@ class TestSpecificExceptions:
         assert exception.status_code == status.HTTP_401_UNAUTHORIZED
         assert exception.error_code == "UNAUTHORIZED"
 
-    def test_forbidden_exception(self):
+    def test_forbidden_exception(self) -> None:
         """Test ForbiddenException default values."""
         exception = ForbiddenException("Access denied")
 
@@ -89,7 +91,7 @@ class TestSpecificExceptions:
         assert exception.status_code == status.HTTP_403_FORBIDDEN
         assert exception.error_code == "FORBIDDEN"
 
-    def test_not_found_exception(self):
+    def test_not_found_exception(self) -> None:
         """Test NotFoundException default values."""
         exception = NotFoundException("Resource not found")
 
@@ -97,7 +99,7 @@ class TestSpecificExceptions:
         assert exception.status_code == status.HTTP_404_NOT_FOUND
         assert exception.error_code == "NOT_FOUND"
 
-    def test_conflict_exception(self):
+    def test_conflict_exception(self) -> None:
         """Test ConflictException default values."""
         exception = ConflictException("Resource already exists")
 
@@ -105,7 +107,7 @@ class TestSpecificExceptions:
         assert exception.status_code == status.HTTP_409_CONFLICT
         assert exception.error_code == "CONFLICT"
 
-    def test_unprocessable_entity_exception(self):
+    def test_unprocessable_entity_exception(self) -> None:
         """Test UnprocessableEntityException default values."""
         exception = UnprocessableEntityException("Invalid data")
 
@@ -113,7 +115,7 @@ class TestSpecificExceptions:
         assert exception.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
         assert exception.error_code == "UNPROCESSABLE_ENTITY"
 
-    def test_internal_server_error_exception(self):
+    def test_internal_server_error_exception(self) -> None:
         """Test InternalServerErrorException default values."""
         exception = InternalServerErrorException("Server error")
 
@@ -121,7 +123,7 @@ class TestSpecificExceptions:
         assert exception.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
         assert exception.error_code == "INTERNAL_SERVER_ERROR"
 
-    def test_validation_exception(self):
+    def test_validation_exception(self) -> None:
         """Test ValidationException with validation errors."""
         errors = [
             {"field": "email", "message": "Invalid email format"},
@@ -138,7 +140,7 @@ class TestSpecificExceptions:
 class TestErrorResponseCreation:
     """Test error response creation utilities."""
 
-    def test_create_error_response_basic(self):
+    def test_create_error_response_basic(self) -> None:
         """Test basic error response creation."""
         response = create_error_response(
             message="Test error",
@@ -151,7 +153,7 @@ class TestErrorResponseCreation:
         }
         assert response == expected
 
-    def test_create_error_response_with_details(self):
+    def test_create_error_response_with_details(self) -> None:
         """Test error response creation with details."""
         details = {"field": "value"}
         response = create_error_response(
@@ -171,7 +173,7 @@ class TestErrorResponseCreation:
         }
         assert response == expected
 
-    def test_create_error_response_with_errors(self):
+    def test_create_error_response_with_errors(self) -> None:
         """Test error response creation with validation errors."""
         errors = [{"field": "email", "message": "Invalid"}]
         response = create_error_response(
@@ -195,7 +197,7 @@ class TestErrorResponseCreation:
 class TestExceptionHandlers:
     """Test exception handler utilities."""
 
-    def test_handle_api_exception(self):
+    def test_handle_api_exception(self) -> None:
         """Test handling of custom API exceptions."""
         exception = BadRequestException("Invalid request", details={"field": "value"})
         http_exception = handle_api_exception(exception)
@@ -203,17 +205,15 @@ class TestExceptionHandlers:
         assert isinstance(http_exception, HTTPException)
         assert http_exception.status_code == status.HTTP_400_BAD_REQUEST
 
-        expected_detail = {
-            "error": {
-                "message": "Invalid request",
-                "code": "BAD_REQUEST",
-                "status_code": 400,
-                "details": {"field": "value"},
-            }
-        }
-        assert http_exception.detail == expected_detail
+        # The handler always returns a dict for detail
+        detail = cast("dict[str, Any]", http_exception.detail)
+        assert "error" in detail
+        assert detail["error"]["message"] == "Invalid request"
+        assert detail["error"]["code"] == "BAD_REQUEST"
+        assert detail["error"]["status_code"] == 400
+        assert detail["error"]["details"] == {"field": "value"}
 
-    def test_handle_pydantic_validation_error(self):
+    def test_handle_pydantic_validation_error(self) -> None:
         """Test handling of Pydantic validation errors."""
         # Create a mock validation error
         from pydantic import BaseModel, field_validator
@@ -223,7 +223,7 @@ class TestExceptionHandlers:
 
             @field_validator("email")
             @classmethod
-            def validate_email(cls, v):
+            def validate_email(cls, v: str) -> str:
                 if "@" not in v:
                     raise ValueError("Invalid email format")
                 return v
@@ -235,10 +235,11 @@ class TestExceptionHandlers:
 
             assert isinstance(http_exception, HTTPException)
             assert http_exception.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
-            assert "error" in http_exception.detail
-            assert http_exception.detail["error"]["code"] == "VALIDATION_ERROR"
+            detail = cast("dict[str, Any]", http_exception.detail)
+            assert "error" in detail
+            assert detail["error"]["code"] == "VALIDATION_ERROR"
 
-    def test_handle_unexpected_error(self):
+    def test_handle_unexpected_error(self) -> None:
         """Test handling of unexpected errors."""
         error = ValueError("Unexpected error")
         http_exception = handle_unexpected_error(error)
@@ -246,16 +247,14 @@ class TestExceptionHandlers:
         assert isinstance(http_exception, HTTPException)
         assert http_exception.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
 
-        expected_detail = {
-            "error": {
-                "message": "An unexpected error occurred",
-                "code": "INTERNAL_SERVER_ERROR",
-                "status_code": 500,
-            }
-        }
-        assert http_exception.detail == expected_detail
+        # The handler always returns a dict for detail
+        detail = cast("dict[str, Any]", http_exception.detail)
+        assert "error" in detail
+        assert detail["error"]["message"] == "An unexpected error occurred"
+        assert detail["error"]["code"] == "INTERNAL_SERVER_ERROR"
+        assert detail["error"]["status_code"] == 500
 
-    def test_handle_unexpected_error_debug_mode(self):
+    def test_handle_unexpected_error_debug_mode(self) -> None:
         """Test handling of unexpected errors in debug mode."""
         error = ValueError("Unexpected error")
         http_exception = handle_unexpected_error(error, debug=True)
@@ -264,7 +263,7 @@ class TestExceptionHandlers:
         assert http_exception.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
 
         # In debug mode, should include error details
-        detail = http_exception.detail
+        detail = cast("dict[str, Any]", http_exception.detail)
         assert "error" in detail
         assert detail["error"]["code"] == "INTERNAL_SERVER_ERROR"
         assert "details" in detail["error"]
@@ -274,7 +273,7 @@ class TestExceptionHandlers:
 class TestExceptionIntegration:
     """Test exception integration scenarios."""
 
-    def test_exception_chaining(self):
+    def test_exception_chaining(self) -> None:
         """Test exception chaining and cause tracking."""
         original_error = ValueError("Original error")
         api_exception = BadRequestException("Wrapped error")
@@ -282,7 +281,7 @@ class TestExceptionIntegration:
 
         assert api_exception.__cause__ is original_error
 
-    def test_custom_error_codes(self):
+    def test_custom_error_codes(self) -> None:
         """Test custom error codes for domain-specific errors."""
         exception = APIException(
             message="Custom domain error",
@@ -292,7 +291,7 @@ class TestExceptionIntegration:
 
         assert exception.error_code == "CUSTOM_DOMAIN_ERROR"
 
-    def test_multilingual_error_messages(self):
+    def test_multilingual_error_messages(self) -> None:
         """Test support for multilingual error messages."""
         # This test ensures the structure supports localization
         exception = BadRequestException("Invalid request")

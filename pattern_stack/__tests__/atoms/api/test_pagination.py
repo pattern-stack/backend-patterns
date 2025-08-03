@@ -1,5 +1,6 @@
 """Tests for API pagination utilities."""
 
+from typing import Any
 from unittest.mock import Mock
 
 import pytest
@@ -17,7 +18,7 @@ from pattern_stack.atoms.api.pagination import (
 class TestPaginationParams:
     """Test pagination parameters model."""
 
-    def test_pagination_params_defaults(self):
+    def test_pagination_params_defaults(self) -> None:
         """Test default pagination parameters."""
         params = PaginationParams()
 
@@ -25,7 +26,7 @@ class TestPaginationParams:
         assert params.size == 20
         assert params.max_size == 100
 
-    def test_pagination_params_custom_values(self):
+    def test_pagination_params_custom_values(self) -> None:
         """Test custom pagination parameters."""
         params = PaginationParams(page=2, size=50, max_size=200)
 
@@ -33,33 +34,33 @@ class TestPaginationParams:
         assert params.size == 50
         assert params.max_size == 200
 
-    def test_pagination_params_validation_page_minimum(self):
+    def test_pagination_params_validation_page_minimum(self) -> None:
         """Test validation for minimum page number."""
         from pydantic import ValidationError
 
         with pytest.raises(ValidationError):
             PaginationParams(page=0)
 
-    def test_pagination_params_validation_size_minimum(self):
+    def test_pagination_params_validation_size_minimum(self) -> None:
         """Test validation for minimum page size."""
         from pydantic import ValidationError
 
         with pytest.raises(ValidationError):
             PaginationParams(size=0)
 
-    def test_pagination_params_validation_size_maximum(self):
+    def test_pagination_params_validation_size_maximum(self) -> None:
         """Test validation for maximum page size."""
         from pydantic import ValidationError
 
         with pytest.raises(ValidationError):
             PaginationParams(size=150, max_size=100)
 
-    def test_pagination_params_offset_calculation(self):
+    def test_pagination_params_offset_calculation(self) -> None:
         """Test offset calculation property."""
         params = PaginationParams(page=3, size=10)
         assert params.offset == 20  # (3-1) * 10
 
-    def test_pagination_params_limit_property(self):
+    def test_pagination_params_limit_property(self) -> None:
         """Test limit property."""
         params = PaginationParams(size=25)
         assert params.limit == 25
@@ -68,7 +69,7 @@ class TestPaginationParams:
 class TestPaginationMeta:
     """Test pagination metadata model."""
 
-    def test_pagination_meta_creation(self):
+    def test_pagination_meta_creation(self) -> None:
         """Test pagination metadata creation."""
         meta = PaginationMeta(
             current_page=2, per_page=10, total_items=100, total_pages=10
@@ -79,7 +80,7 @@ class TestPaginationMeta:
         assert meta.total_items == 100
         assert meta.total_pages == 10
 
-    def test_pagination_meta_boolean_properties(self):
+    def test_pagination_meta_boolean_properties(self) -> None:
         """Test boolean properties of pagination metadata."""
         # First page
         meta = PaginationMeta(
@@ -102,7 +103,7 @@ class TestPaginationMeta:
         assert meta.has_previous is True
         assert meta.has_next is False
 
-    def test_pagination_meta_navigation_properties(self):
+    def test_pagination_meta_navigation_properties(self) -> None:
         """Test navigation properties of pagination metadata."""
         meta = PaginationMeta(
             current_page=5, per_page=10, total_items=100, total_pages=10
@@ -129,20 +130,20 @@ class TestPaginationMeta:
 class TestPaginationResult:
     """Test pagination result model."""
 
-    def test_pagination_result_creation(self):
+    def test_pagination_result_creation(self) -> None:
         """Test pagination result creation."""
         items = [{"id": 1}, {"id": 2}, {"id": 3}]
         meta = PaginationMeta(current_page=1, per_page=10, total_items=3, total_pages=1)
 
-        result = PaginationResult(items=items, meta=meta)
+        result: PaginationResult[dict[str, int]] = PaginationResult(items=items, meta=meta)
 
         assert result.items == items
         assert result.meta == meta
 
-    def test_pagination_result_empty(self):
+    def test_pagination_result_empty(self) -> None:
         """Test empty pagination result."""
         meta = PaginationMeta(current_page=1, per_page=10, total_items=0, total_pages=0)
-        result = PaginationResult(items=[], meta=meta)
+        result: PaginationResult[Any] = PaginationResult(items=[], meta=meta)
 
         assert result.items == []
         assert result.meta.total_items == 0
@@ -151,7 +152,7 @@ class TestPaginationResult:
 class TestPaginateQuery:
     """Test query pagination functionality."""
 
-    def test_paginate_query_basic(self):
+    def test_paginate_query_basic(self) -> None:
         """Test basic query pagination."""
         # Mock SQLAlchemy query
         mock_query = Mock()
@@ -183,7 +184,7 @@ class TestPaginateQuery:
         assert result.meta.total_pages == 5
 
     @pytest.mark.skip(reason="Fixing mock behavior - will return to this")
-    def test_paginate_query_with_auto_count(self):
+    def test_paginate_query_with_auto_count(self) -> None:
         """Test query pagination with automatic count generation."""
         # Mock SQLAlchemy query
         mock_query = Mock()
@@ -201,7 +202,7 @@ class TestPaginateQuery:
         assert result.meta.total_items == 25
         assert result.meta.total_pages == 3
 
-    def test_paginate_query_edge_cases(self):
+    def test_paginate_query_edge_cases(self) -> None:
         """Test pagination edge cases."""
         mock_query = Mock()
         mock_query.offset.return_value = mock_query
@@ -225,7 +226,7 @@ class TestPaginateQuery:
 
     @pytest.mark.skip(reason="Skip performance test for now - validation issue")
     @pytest.mark.benchmark
-    def test_paginate_query_performance(self, benchmark):
+    def test_paginate_query_performance(self, benchmark: Any) -> None:
         """Test pagination performance benchmark."""
         # Create mock data for performance test
         mock_items = [{"id": i} for i in range(1000)]
@@ -241,7 +242,7 @@ class TestPaginateQuery:
         # Use larger max_size to allow 1000 items
         params = PaginationParams(page=1, size=1000, max_size=2000)
 
-        def paginate_operation():
+        def paginate_operation() -> PaginationResult[Any]:
             return paginate_query(
                 query=mock_query, count_query=mock_count_query, params=params
             )
@@ -256,7 +257,7 @@ class TestPaginateQuery:
 class TestPaginationLinks:
     """Test pagination link generation."""
 
-    def test_create_pagination_links_basic(self):
+    def test_create_pagination_links_basic(self) -> None:
         """Test basic pagination link creation."""
         meta = PaginationMeta(
             current_page=2, per_page=10, total_items=100, total_pages=10
@@ -277,7 +278,7 @@ class TestPaginationLinks:
         assert links["prev"] == "https://api.example.com/items?page=1&size=10"
         assert links["next"] == "https://api.example.com/items?page=3&size=10"
 
-    def test_create_pagination_links_first_page(self):
+    def test_create_pagination_links_first_page(self) -> None:
         """Test pagination links for first page."""
         meta = PaginationMeta(
             current_page=1, per_page=10, total_items=100, total_pages=10
@@ -289,7 +290,7 @@ class TestPaginationLinks:
         assert "prev" not in links  # No previous page on first page
         assert "next" in links
 
-    def test_create_pagination_links_last_page(self):
+    def test_create_pagination_links_last_page(self) -> None:
         """Test pagination links for last page."""
         meta = PaginationMeta(
             current_page=10, per_page=10, total_items=100, total_pages=10
@@ -301,7 +302,7 @@ class TestPaginationLinks:
         assert "prev" in links
         assert "next" not in links  # No next page on last page
 
-    def test_create_pagination_links_with_query_params(self):
+    def test_create_pagination_links_with_query_params(self) -> None:
         """Test pagination links with existing query parameters."""
         meta = PaginationMeta(
             current_page=2, per_page=10, total_items=100, total_pages=10
@@ -320,7 +321,7 @@ class TestPaginationLinks:
 class TestPaginationInfo:
     """Test pagination information utilities."""
 
-    def test_get_pagination_info(self):
+    def test_get_pagination_info(self) -> None:
         """Test pagination information extraction."""
         params = PaginationParams(page=3, size=15)
         total_items = 100
@@ -336,7 +337,7 @@ class TestPaginationInfo:
         assert info["start_item"] == 31  # (3-1) * 15 + 1
         assert info["end_item"] == 45  # min(31 + 15 - 1, 100)
 
-    def test_get_pagination_info_edge_cases(self):
+    def test_get_pagination_info_edge_cases(self) -> None:
         """Test pagination information edge cases."""
         # Empty result set
         params = PaginationParams(page=1, size=10)
@@ -350,7 +351,7 @@ class TestPaginationInfo:
         assert info["has_previous"] is False
         assert info["has_next"] is False
 
-    def test_get_pagination_info_last_page_partial(self):
+    def test_get_pagination_info_last_page_partial(self) -> None:
         """Test pagination information for partial last page."""
         params = PaginationParams(page=3, size=10)
         total_items = 25  # Only 5 items on last page
@@ -366,7 +367,7 @@ class TestPaginationInfo:
 class TestPaginationIntegration:
     """Test pagination integration scenarios."""
 
-    def test_pagination_with_sqlalchemy_models(self):
+    def test_pagination_with_sqlalchemy_models(self) -> None:
         """Test pagination with SQLAlchemy model queries."""
         # This would typically use actual SQLAlchemy models in integration tests
         # For unit tests, we mock the behavior
@@ -390,7 +391,7 @@ class TestPaginationIntegration:
         assert len(result.items) == 2
         assert result.meta.total_items == 50
 
-    def test_pagination_consistency_across_requests(self):
+    def test_pagination_consistency_across_requests(self) -> None:
         """Test pagination consistency across multiple requests."""
         # Simulate multiple pagination requests
         params_page1 = PaginationParams(page=1, size=10)
@@ -402,7 +403,7 @@ class TestPaginationIntegration:
         # Offsets should be consecutive
         assert params_page2.offset == params_page1.offset + params_page1.size
 
-    def test_pagination_thread_safety(self):
+    def test_pagination_thread_safety(self) -> None:
         """Test that pagination parameters are thread-safe."""
         # PaginationParams should be immutable-like
         params = PaginationParams(page=1, size=10)

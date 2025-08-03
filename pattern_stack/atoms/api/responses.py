@@ -57,12 +57,15 @@ class PaginatedResponse(APIResponse):
         default=None, description="Pagination navigation links"
     )
 
-    @property
-    def data(self) -> dict[str, Any]:
-        """Compatibility property for data access."""
-        result = {"items": self.items, "meta": self.meta}
+    # Override data field to None and provide computed value
+    data: None = Field(default=None, exclude=True)
+
+    def model_dump(self, **kwargs: Any) -> dict[str, Any]:
+        """Override model_dump to include computed data field."""
+        result = super().model_dump(**kwargs)
+        result["data"] = {"items": self.items, "meta": self.meta}
         if self.links:
-            result["links"] = self.links
+            result["data"]["links"] = self.links
         return result
 
 

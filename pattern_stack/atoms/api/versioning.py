@@ -2,11 +2,17 @@
 
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from functools import total_ordering
-from typing import Any
+from typing import Any, cast
 
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
+
+
+class VersionedAPIRouter(APIRouter):
+    """Extended APIRouter with version management support."""
+    version_manager: "VersionManager"
 
 
 @total_ordering
@@ -48,7 +54,7 @@ class APIVersion(BaseModel):
         """String representation of version."""
         return self.version_string
 
-    def __lt__(self, other: "APIVersion") -> bool:
+    def __lt__(self, other: object) -> bool:
         """Less than comparison for versions."""
         if not isinstance(other, APIVersion):
             return NotImplemented
@@ -353,7 +359,7 @@ class VersionManager:
 
 
 async def version_middleware(
-    request: Request, call_next, version_manager: VersionManager
+    request: Request, call_next: Any, version_manager: VersionManager
 ) -> Any:
     """Middleware for API version resolution.
 
@@ -432,7 +438,7 @@ def create_versioned_router(
     Returns:
         Configured APIRouter with version management
     """
-    router = APIRouter(prefix=prefix)
+    router = cast("VersionedAPIRouter", APIRouter(prefix=prefix))
 
     # Create version manager
     version_manager = VersionManager(versions, default_version)
@@ -480,7 +486,7 @@ class VersionedEndpoint:
         self.deprecated = deprecated
         self.deprecation_message = deprecation_message
 
-    def __call__(self, func) -> Any:
+    def __call__(self, func: Callable[..., Any]) -> Callable[..., Any]:
         """Apply version constraints to endpoint.
 
         Args:
@@ -490,7 +496,7 @@ class VersionedEndpoint:
             Wrapped endpoint function
         """
 
-        async def wrapper(request: Request, *args, **kwargs) -> Any:
+        async def wrapper(request: Request, *args: Any, **kwargs: Any) -> Any:
             api_version = get_api_version(request)
 
             if api_version:
