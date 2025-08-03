@@ -154,6 +154,19 @@ class AtomicLoader:
             return self._loaded_modules[component.module_path]
 
         try:
+            # For plugin components, use spec-based loading for security
+            if "." in name and component.file_path:
+                spec = importlib.util.spec_from_file_location(
+                    component.module_path, component.file_path
+                )
+                if spec and spec.loader:
+                    module = importlib.util.module_from_spec(spec)
+                    sys.modules[component.module_path] = module
+                    spec.loader.exec_module(module)
+                    self._loaded_modules[component.module_path] = module
+                    return module
+            
+            # Standard import for regular components
             module = importlib.import_module(component.module_path)
             self._loaded_modules[component.module_path] = module
             return module
@@ -175,11 +188,6 @@ class AtomicLoader:
         """
         if not plugin_path.exists():
             raise LoaderError(f"Plugin path does not exist: {plugin_path}")
-
-        # Add plugin path to Python path if not already there
-        plugin_str = str(plugin_path)
-        if plugin_str not in sys.path:
-            sys.path.insert(0, plugin_str)
 
         # Discover components in the plugin
         for layer in LayerType:
@@ -304,7 +312,7 @@ class AtomicLoader:
 
         try:
             # Read the file and look for metadata
-            with open(file_path) as f:
+            with open(file_path, encoding='utf-8') as f:
                 content = f.read()
 
             # Simple extraction of docstring
