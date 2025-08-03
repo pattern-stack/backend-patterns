@@ -204,7 +204,7 @@ class TestArchitectureValidator:
                 class UserService:
                     """Correct naming."""
                     pass
-                
+
                 class WrongName:
                     """Wrong naming."""
                     pass
@@ -305,11 +305,11 @@ class TestArchitectureValidator:
         assert validator._get_module_name(import_node) == "os"
 
         # Test with ast.ImportFrom
-        from_node = ast.ImportFrom(module="pattern_stack.atoms", names=[])
+        from_node = ast.ImportFrom(module="pattern_stack.atoms", names=[], level=0)
         assert validator._get_module_name(from_node) == "pattern_stack.atoms"
 
         # Test with None module
-        from_node_none = ast.ImportFrom(module=None, names=[])
+        from_node_none = ast.ImportFrom(module=None, names=[], level=0)
         assert validator._get_module_name(from_node_none) is None
 
     def test_get_expected_pattern(self) -> None:

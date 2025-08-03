@@ -250,6 +250,11 @@ class ArchitectureValidator:
             parts = file_path.parts
             if "pattern_stack" in parts:
                 idx = parts.index("pattern_stack")
+                # Allow root-level files in pattern_stack directory
+                if idx + 1 == len(parts) - 1:
+                    # This is a file directly in pattern_stack/ - that's OK
+                    return violations
+                # Check subdirectories
                 if idx + 1 < len(parts) and parts[idx + 1] not in [
                     "__tests__",
                     "testing",

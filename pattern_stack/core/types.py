@@ -43,9 +43,9 @@ class ComponentMetadata:
     """Metadata for an atomic component."""
 
     name: str
-    layer: LayerType
+    layer: LayerType | str  # Allow string for conversion
     module_path: str
-    file_path: Path
+    file_path: Path | str  # Allow string for conversion
     version: str = "0.1.0"
     description: str = ""
     dependencies: list[str] = field(default_factory=list)
@@ -58,10 +58,10 @@ class ComponentMetadata:
             raise ValueError("Component name cannot be empty")
         # Convert string to LayerType if needed
         if isinstance(self.layer, str):
-            self.layer = LayerType(self.layer)  # type: ignore[assignment]
+            self.layer = LayerType(self.layer)
         # Convert string to Path if needed
         if isinstance(self.file_path, str):
-            self.file_path = Path(self.file_path)  # type: ignore[assignment]
+            self.file_path = Path(self.file_path)
 
 
 @dataclass
