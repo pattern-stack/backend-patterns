@@ -5,7 +5,7 @@ for creating test data in Pattern Stack applications.
 """
 
 from datetime import datetime
-from typing import Any, TypeVar
+from typing import Any
 
 import factory
 from faker import Faker
@@ -14,8 +14,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pattern_stack.atoms.database import Base
 
 fake = Faker()
-
-T = TypeVar("T", bound=Base)
 
 
 class BaseFactory(factory.alchemy.SQLAlchemyModelFactory):
@@ -39,7 +37,7 @@ class BaseFactory(factory.alchemy.SQLAlchemyModelFactory):
 
     @classmethod
     async def create_batch_async(
-        cls, session: AsyncSession, size: int, **kwargs
+        cls, session: AsyncSession, size: int, **kwargs: Any
     ) -> list[Any]:
         """Create a batch of objects asynchronously.
 
@@ -58,7 +56,7 @@ class BaseFactory(factory.alchemy.SQLAlchemyModelFactory):
         return objects
 
     @classmethod
-    def build_batch(cls, size: int, **kwargs) -> list[Any]:
+    def build_batch(cls, size: int, **kwargs: Any) -> list[Any]:
         """Build a batch of objects without persisting.
 
         Args:
@@ -95,7 +93,7 @@ class AsyncFactory(BaseFactory):
         abstract = True
 
     @classmethod
-    async def create_async(cls, session: AsyncSession, **kwargs) -> Any:
+    async def create_async(cls, session: AsyncSession, **kwargs: Any) -> Any:
         """Create a single object asynchronously with session refresh.
 
         Args:
@@ -113,7 +111,7 @@ class AsyncFactory(BaseFactory):
 
     @classmethod
     async def create_batch_async(
-        cls, session: AsyncSession, size: int, **kwargs
+        cls, session: AsyncSession, size: int, **kwargs: Any
     ) -> list[Any]:
         """Create a batch of objects asynchronously with session refresh.
 
@@ -156,5 +154,5 @@ class TimestampedFactory(BaseFactory):
     class Meta:
         abstract = True
 
-    created_at = factory.LazyFunction(datetime.utcnow)
-    updated_at = factory.LazyFunction(datetime.utcnow)
+    created_at = factory.LazyFunction(datetime.utcnow)  # type: ignore[attr-defined,no-untyped-call]
+    updated_at = factory.LazyFunction(datetime.utcnow)  # type: ignore[attr-defined,no-untyped-call]

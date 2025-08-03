@@ -1,6 +1,7 @@
 """Tests for the Pattern Stack pytest plugin."""
 
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -19,7 +20,7 @@ from pattern_stack.testing.pytest_plugin import (
 class TestPytestConfigure:
     """Test pytest configuration."""
 
-    def test_pytest_configure_registers_markers(self):
+    def test_pytest_configure_registers_markers(self) -> None:
         """Test that pytest_configure registers all custom markers."""
         # Mock pytest config
         mock_config = MagicMock()
@@ -52,7 +53,7 @@ class TestPytestConfigure:
 class TestPytestCollectFile:
     """Test file collection hook."""
 
-    def test_collect_file_for_pattern_stack_python_files(self):
+    def test_collect_file_for_pattern_stack_python_files(self) -> None:
         """Test that Python files in pattern_stack are collected."""
         # Mock file path in pattern_stack
         mock_path = Path("/project/pattern_stack/atoms/database.py")
@@ -70,7 +71,7 @@ class TestPytestCollectFile:
                 mock_parent, path=mock_path
             )
 
-    def test_collect_file_skips_testing_directory(self):
+    def test_collect_file_skips_testing_directory(self) -> None:
         """Test that files in testing directory are skipped."""
         mock_path = Path("/project/pattern_stack/testing/base.py")
         mock_parent = MagicMock()
@@ -78,7 +79,7 @@ class TestPytestCollectFile:
         result = pytest_collect_file(mock_path, mock_parent)
         assert result is None
 
-    def test_collect_file_skips_non_python_files(self):
+    def test_collect_file_skips_non_python_files(self) -> None:
         """Test that non-Python files are skipped."""
         mock_path = Path("/project/pattern_stack/atoms/README.md")
         mock_parent = MagicMock()
@@ -86,7 +87,7 @@ class TestPytestCollectFile:
         result = pytest_collect_file(mock_path, mock_parent)
         assert result is None
 
-    def test_collect_file_skips_pycache(self):
+    def test_collect_file_skips_pycache(self) -> None:
         """Test that __pycache__ directories are skipped."""
         mock_path = Path("/project/pattern_stack/__pycache__/database.py")
         mock_parent = MagicMock()
@@ -98,7 +99,7 @@ class TestPytestCollectFile:
 class TestPytestAddOption:
     """Test command line option addition."""
 
-    def test_addoption_adds_architecture_options(self):
+    def test_addoption_adds_architecture_options(self) -> None:
         """Test that architecture validation options are added."""
         mock_parser = MagicMock()
 
@@ -123,7 +124,7 @@ class TestPytestAddOption:
 class TestPytestCollectionModifyitems:
     """Test collection modification hook."""
 
-    def test_modifyitems_adds_architecture_marker(self):
+    def test_modifyitems_adds_architecture_marker(self) -> None:
         """Test that architecture marker is added to ArchitectureTestItem."""
         mock_config = MagicMock()
         mock_config.getoption.return_value = True  # --validate-architecture enabled
@@ -143,7 +144,7 @@ class TestPytestCollectionModifyitems:
         ]
         assert len(marker_call) > 0
 
-    def test_modifyitems_skips_when_validation_disabled(self):
+    def test_modifyitems_skips_when_validation_disabled(self) -> None:
         """Test that architecture tests are skipped when validation is disabled."""
         mock_config = MagicMock()
         mock_config.getoption.return_value = False  # --validate-architecture disabled
@@ -166,7 +167,7 @@ class TestPytestCollectionModifyitems:
 class TestArchitectureTestFile:
     """Test ArchitectureTestFile class."""
 
-    def test_collect_yields_architecture_test_item(self):
+    def test_collect_yields_architecture_test_item(self) -> None:
         """Test that collect yields an ArchitectureTestItem."""
         mock_parent = MagicMock()
         mock_path = Path("/project/pattern_stack/atoms/database.py")
@@ -185,7 +186,7 @@ class TestArchitectureTestItem:
     """Test ArchitectureTestItem class."""
 
     @patch("pattern_stack.testing.pytest_plugin.AtomicArchitectureValidator")
-    def test_runtest_passes_with_no_violations(self, mock_validator):
+    def test_runtest_passes_with_no_violations(self, mock_validator: Any) -> None:
         """Test that runtest passes when no violations are found."""
         mock_validator.validate_imports.return_value = []
 
@@ -203,7 +204,7 @@ class TestArchitectureTestItem:
         )
 
     @patch("pattern_stack.testing.pytest_plugin.AtomicArchitectureValidator")
-    def test_runtest_raises_with_violations(self, mock_validator):
+    def test_runtest_raises_with_violations(self, mock_validator: Any) -> None:
         """Test that runtest raises ArchitectureViolationError when violations are found."""
         violations = ["Layer 'atoms' cannot import from 'features'"]
         mock_validator.validate_imports.return_value = violations
@@ -220,7 +221,7 @@ class TestArchitectureTestItem:
         assert "Architecture violations" in str(exc_info.value)
         assert violations[0] in str(exc_info.value)
 
-    def test_repr_failure_for_architecture_violations(self):
+    def test_repr_failure_for_architecture_violations(self) -> None:
         """Test that repr_failure handles ArchitectureViolationError."""
         mock_parent = MagicMock()
         item = ArchitectureTestItem.from_parent(mock_parent, name="test")

@@ -4,7 +4,7 @@ This module provides foundational test classes that implement common testing pat
 for different layers of the atomic architecture.
 """
 
-from typing import TypeVar
+from typing import Any, TypeVar
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,7 +36,7 @@ class BaseServiceTest:
         return async_session
 
     async def assert_db_object_exists(
-        self, session: AsyncSession, model_class: type[T], **filters
+        self, session: AsyncSession, model_class: type[T], **filters: Any
     ) -> T:
         """Assert that an object exists in the database and return it.
 
@@ -63,7 +63,7 @@ class BaseServiceTest:
         return obj
 
     async def assert_db_object_not_exists(
-        self, session: AsyncSession, model_class: type[T], **filters
+        self, session: AsyncSession, model_class: type[T], **filters: Any
     ) -> None:
         """Assert that an object does not exist in the database.
 
@@ -118,7 +118,9 @@ class BaseAPITest:
             "Authorization": "Bearer test-token",
         }
 
-    def assert_validation_error(self, response_json: dict, field: str) -> None:
+    def assert_validation_error(
+        self, response_json: dict[str, Any], field: str
+    ) -> None:
         """Assert that a validation error exists for a specific field.
 
         Args:

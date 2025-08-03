@@ -6,13 +6,19 @@ applications with different scopes for different testing needs.
 
 import asyncio
 from collections.abc import AsyncGenerator, Generator
+from typing import Any
 
 import pytest
 import pytest_asyncio
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool
 from testcontainers.postgres import PostgresContainer
@@ -22,7 +28,7 @@ from pattern_stack.atoms.database import Base
 
 
 @pytest.fixture(scope="session")
-def event_loop() -> Generator:
+def event_loop() -> Generator[asyncio.AbstractEventLoop, None, None]:
     """Create an instance of the default event loop for the test session."""
     loop = asyncio.get_event_loop_policy().new_event_loop()
     yield loop
@@ -30,7 +36,7 @@ def event_loop() -> Generator:
 
 
 @pytest.fixture(scope="session")
-def postgres_container():
+def postgres_container() -> Generator[PostgresContainer, None, None]:
     """Create a PostgreSQL container for the test session."""
     postgres = PostgresContainer(
         image="postgres:15-alpine",
@@ -52,16 +58,16 @@ def postgres_container():
 
 
 @pytest.fixture(scope="session")
-def database_url(postgres_container) -> str:
+def database_url(postgres_container: PostgresContainer) -> str:
     """Get the database URL from the container."""
     # Get connection URL and convert to asyncpg format
-    url = postgres_container.get_connection_url()
+    url: str = postgres_container.get_connection_url()
     # Replace psycopg2 with asyncpg driver
     return url.replace("postgresql+psycopg2://", "postgresql+asyncpg://")
 
 
 @pytest_asyncio.fixture(scope="function")
-async def async_engine(database_url: str):
+async def async_engine(database_url: str) -> AsyncGenerator[AsyncEngine, None]:
     """Create an async engine for testing with proper isolation (function scope)."""
     engine = create_async_engine(
         database_url,
@@ -83,7 +89,7 @@ async def async_engine(database_url: str):
 
 
 @pytest_asyncio.fixture(scope="module")
-async def shared_async_engine(database_url: str):
+async def shared_async_engine(database_url: str) -> AsyncGenerator[AsyncEngine, None]:
     """Create an async engine for testing with module scope for performance."""
     engine = create_async_engine(
         database_url,
@@ -105,7 +111,7 @@ async def shared_async_engine(database_url: str):
 
 
 @pytest_asyncio.fixture(scope="function")
-async def db(async_engine) -> AsyncGenerator[AsyncSession, None]:
+async def db(async_engine: AsyncEngine) -> AsyncGenerator[AsyncSession, None]:
     """Function-scoped database session with complete isolation.
 
     Use this fixture when you need complete test isolation and don't mind
@@ -118,9 +124,8 @@ async def db(async_engine) -> AsyncGenerator[AsyncSession, None]:
             await db.commit()
             # Test is completely isolated
     """
-    async_session_maker = sessionmaker(
+    async_session_maker = async_sessionmaker(
         async_engine,
-        class_=AsyncSession,
         expire_on_commit=False,
         autoflush=False,
         autocommit=False,
@@ -132,7 +137,9 @@ async def db(async_engine) -> AsyncGenerator[AsyncSession, None]:
 
 
 @pytest_asyncio.fixture(scope="module")
-async def shared_db(shared_async_engine) -> AsyncGenerator[AsyncSession, None]:
+async def shared_db(
+    shared_async_engine: AsyncEngine,
+) -> AsyncGenerator[AsyncSession, None]:
     """Module-scoped database session for performance-critical tests.
 
     Use this fixture when you need better performance and can handle
@@ -146,9 +153,8 @@ async def shared_db(shared_async_engine) -> AsyncGenerator[AsyncSession, None]:
             shared_db.add_all(users)
             await shared_db.commit()
     """
-    async_session_maker = sessionmaker(
+    async_session_maker = async_sessionmaker(
         shared_async_engine,
-        class_=AsyncSession,
         expire_on_commit=False,
         autoflush=False,
         autocommit=False,
@@ -160,7 +166,7 @@ async def shared_db(shared_async_engine) -> AsyncGenerator[AsyncSession, None]:
 
 
 @pytest.fixture(scope="function")
-def sync_engine(database_url: str):
+def sync_engine(database_url: str) -> Generator[Any, None, None]:
     """Create a sync engine for testing non-async code."""
     # Convert async URL to sync format
     sync_url = database_url.replace("postgresql+asyncpg://", "postgresql://")
@@ -176,7 +182,9 @@ def sync_engine(database_url: str):
 
 
 @pytest.fixture(scope="function")
-def sync_session(async_engine, sync_engine) -> Generator[Session, None, None]:
+def sync_session(
+    async_engine: AsyncEngine, sync_engine: Any
+) -> Generator[Session, None, None]:
     """Create a sync session for testing non-async code."""
     # Depend on async_engine to ensure tables are created
     session_local = sessionmaker(bind=sync_engine, expire_on_commit=False)
@@ -188,7 +196,7 @@ def sync_session(async_engine, sync_engine) -> Generator[Session, None, None]:
 
 
 @pytest.fixture(scope="function")
-def app(db: AsyncSession) -> FastAPI:
+def app(db: AsyncSession) -> Generator[FastAPI, None, None]:
     """Create test app with database dependency override."""
     # Import here to avoid circular imports
     from pattern_stack.main import app as main_app
@@ -214,13 +222,13 @@ def client(app: FastAPI) -> TestClient:
 
 
 @pytest.fixture
-def anyio_backend():
+def anyio_backend() -> str:
     """Configure anyio for pytest-asyncio."""
     return "asyncio"
 
 
 @pytest.fixture(autouse=True)
-def reset_singletons():
+def reset_singletons() -> Generator[None, None, None]:
     """Reset any singleton instances between tests."""
     # Reset the database engine singleton if it exists
     from pattern_stack.atoms.data.database import _db_engine

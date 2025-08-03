@@ -4,10 +4,16 @@ This module provides PostgreSQL-specific testing utilities and fixtures
 for Pattern Stack applications that require PostgreSQL features.
 """
 
+from collections.abc import AsyncGenerator, Generator
+
 import pytest
 import pytest_asyncio
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.pool import NullPool
 from testcontainers.postgres import PostgresContainer
 
@@ -15,7 +21,7 @@ from pattern_stack.atoms.database import Base
 
 
 @pytest.fixture(scope="session")
-def postgres_container():
+def postgres_container() -> Generator[PostgresContainer, None, None]:
     """Create a PostgreSQL container for testing."""
     postgres = PostgresContainer("postgres:15-alpine")
     postgres.start()
@@ -24,7 +30,9 @@ def postgres_container():
 
 
 @pytest_asyncio.fixture
-async def postgres_engine(postgres_container):
+async def postgres_engine(
+    postgres_container: PostgresContainer,
+) -> AsyncGenerator[AsyncEngine, None]:
     """Create an async engine for PostgreSQL testing."""
     # Get connection URL from container
     connection_url = postgres_container.get_connection_url()
@@ -51,11 +59,12 @@ async def postgres_engine(postgres_container):
 
 
 @pytest_asyncio.fixture
-async def postgres_session(postgres_engine):
+async def postgres_session(
+    postgres_engine: AsyncEngine,
+) -> AsyncGenerator[AsyncSession, None]:
     """Create a PostgreSQL session for testing."""
-    async_session_maker = sessionmaker(
+    async_session_maker = async_sessionmaker(
         postgres_engine,
-        class_=AsyncSession,
         expire_on_commit=False,
     )
 

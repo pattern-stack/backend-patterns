@@ -1,5 +1,6 @@
 """Tests for Pattern Stack base test classes."""
 
+from typing import Any, Dict
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -24,13 +25,13 @@ class TestUser(Base):
 class TestBaseServiceTest:
     """Test suite for BaseServiceTest class."""
 
-    def test_db_session_fixture_provides_async_session(self, db_session):
+    def test_db_session_fixture_provides_async_session(self, db_session: AsyncSession) -> None:
         """Test that db_session fixture properly provides AsyncSession."""
         # The fixture should provide an AsyncSession
         assert isinstance(db_session, AsyncSession)
 
     @pytest.mark.asyncio
-    async def test_assert_db_object_exists_success(self):
+    async def test_assert_db_object_exists_success(self) -> None:
         """Test assert_db_object_exists when object exists."""
         # Create mock session and result
         mock_session = AsyncMock(spec=AsyncSession)
@@ -56,7 +57,7 @@ class TestBaseServiceTest:
         assert hasattr(call_args, "compile")  # It's a SQLAlchemy statement
 
     @pytest.mark.asyncio
-    async def test_assert_db_object_exists_failure(self):
+    async def test_assert_db_object_exists_failure(self) -> None:
         """Test assert_db_object_exists when object doesn't exist."""
         # Create mock session and result
         mock_session = AsyncMock(spec=AsyncSession)
@@ -78,7 +79,7 @@ class TestBaseServiceTest:
         assert "email" in str(exc_info.value)
 
     @pytest.mark.asyncio
-    async def test_assert_db_object_not_exists_success(self):
+    async def test_assert_db_object_not_exists_success(self) -> None:
         """Test assert_db_object_not_exists when object doesn't exist."""
         # Create mock session and result
         mock_session = AsyncMock(spec=AsyncSession)
@@ -98,7 +99,7 @@ class TestBaseServiceTest:
         mock_session.execute.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_assert_db_object_not_exists_failure(self):
+    async def test_assert_db_object_not_exists_failure(self) -> None:
         """Test assert_db_object_not_exists when object exists."""
         # Create mock session and result
         mock_session = AsyncMock(spec=AsyncSession)
@@ -121,7 +122,7 @@ class TestBaseServiceTest:
         assert "email" in str(exc_info.value)
 
     @pytest.mark.asyncio
-    async def test_assert_db_object_exists_with_multiple_filters(self):
+    async def test_assert_db_object_exists_with_multiple_filters(self) -> None:
         """Test assert_db_object_exists with multiple filter criteria."""
         # Create mock session and result
         mock_session = AsyncMock(spec=AsyncSession)
@@ -146,7 +147,7 @@ class TestBaseServiceTest:
 class TestBaseAPITest:
     """Test suite for BaseAPITest class."""
 
-    def test_api_headers_fixture_provides_json_headers(self, api_headers):
+    def test_api_headers_fixture_provides_json_headers(self, api_headers: Dict[str, str]) -> None:
         """Test that api_headers fixture provides correct content-type headers."""
         expected = {
             "Content-Type": "application/json",
@@ -154,7 +155,7 @@ class TestBaseAPITest:
         }
         assert api_headers == expected
 
-    def test_auth_headers_extends_api_headers(self, auth_headers, api_headers):
+    def test_auth_headers_extends_api_headers(self, auth_headers: Dict[str, str], api_headers: Dict[str, str]) -> None:
         """Test that auth_headers fixture extends api_headers with authorization."""
         # Verify auth headers include all api headers plus authorization
         expected = {
@@ -163,7 +164,7 @@ class TestBaseAPITest:
         }
         assert auth_headers == expected
 
-    def test_assert_validation_error_with_list_format(self):
+    def test_assert_validation_error_with_list_format(self) -> None:
         """Test assert_validation_error with FastAPI list format errors."""
         test_instance = BaseAPITest()
 
@@ -192,7 +193,7 @@ class TestBaseAPITest:
 
         assert "No validation error found for field: age" in str(exc_info.value)
 
-    def test_assert_validation_error_with_string_format(self):
+    def test_assert_validation_error_with_string_format(self) -> None:
         """Test assert_validation_error with string format errors."""
         test_instance = BaseAPITest()
 
@@ -208,7 +209,7 @@ class TestBaseAPITest:
 
         assert "Field 'name' not mentioned in error" in str(exc_info.value)
 
-    def test_assert_validation_error_no_detail(self):
+    def test_assert_validation_error_no_detail(self) -> None:
         """Test assert_validation_error when response has no detail field."""
         test_instance = BaseAPITest()
 
@@ -219,7 +220,7 @@ class TestBaseAPITest:
         with pytest.raises(AssertionError):
             test_instance.assert_validation_error(response_json, "email")
 
-    def test_assert_validation_error_with_nested_field_location(self):
+    def test_assert_validation_error_with_nested_field_location(self) -> None:
         """Test assert_validation_error with nested field locations."""
         test_instance = BaseAPITest()
 
@@ -241,12 +242,12 @@ class TestBaseAPITest:
         with pytest.raises(AssertionError):
             test_instance.assert_validation_error(response_json, "email")
 
-    def test_assert_validation_error_empty_detail_list(self):
+    def test_assert_validation_error_empty_detail_list(self) -> None:
         """Test assert_validation_error with empty detail list."""
         test_instance = BaseAPITest()
 
         # Mock response JSON with empty detail list
-        response_json = {"detail": []}
+        response_json: Dict[str, Any] = {"detail": []}
 
         # Should raise AssertionError for any field
         with pytest.raises(AssertionError):

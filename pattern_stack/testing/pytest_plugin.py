@@ -5,9 +5,14 @@ Pattern Stack testing utilities with pytest.
 """
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Generator, Optional, Union, TYPE_CHECKING
 
 import pytest
+from _pytest.nodes import Node
+from _pytest._code.code import ExceptionInfo
+
+if TYPE_CHECKING:
+    from _pytest._code.code import TracebackStyle
 
 from pattern_stack.testing.architecture import AtomicArchitectureValidator
 
@@ -29,7 +34,7 @@ def pytest_configure(config: Any) -> None:
     config.addinivalue_line("markers", "architecture: Architecture validation tests")
 
 
-def pytest_collect_file(file_path: Path, parent: Any) -> Any:
+def pytest_collect_file(file_path: Path, parent: Any) -> Optional['ArchitectureTestFile']:
     """Collect architecture tests for source files."""
     # Only collect Python files in pattern_stack directory
     if (
@@ -45,7 +50,7 @@ def pytest_collect_file(file_path: Path, parent: Any) -> Any:
 class ArchitectureTestFile(pytest.File):
     """Custom test file for architecture validation."""
 
-    def collect(self):
+    def collect(self) -> Generator['ArchitectureTestItem', None, None]:
         """Collect architecture test items."""
         yield ArchitectureTestItem.from_parent(
             self, name=f"architecture_compliance_{self.path.name}"
@@ -55,8 +60,12 @@ class ArchitectureTestFile(pytest.File):
 class ArchitectureTestItem(pytest.Item):
     """Custom test item for architecture validation."""
 
-    def runtest(self):
+    def runtest(self) -> None:
         """Run architecture validation test."""
+        # Handle potential None parent
+        if self.parent is None:
+            raise ArchitectureViolationError("No parent node available for validation")
+        
         violations = AtomicArchitectureValidator.validate_imports(str(self.parent.path))
 
         if violations:
@@ -65,11 +74,11 @@ class ArchitectureTestItem(pytest.Item):
                 + "\n".join(violations)
             )
 
-    def repr_failure(self, excinfo: Any) -> str:
+    def repr_failure(self, excinfo: ExceptionInfo[BaseException], style: Optional[Any] = None) -> Union[str, Any]:
         """Represent test failure."""
         if isinstance(excinfo.value, ArchitectureViolationError):
             return str(excinfo.value)
-        return super().repr_failure(excinfo)
+        return super().repr_failure(excinfo, style)
 
 
 class ArchitectureViolationError(Exception):
@@ -77,7 +86,7 @@ class ArchitectureViolationError(Exception):
 
 
 @pytest.fixture(scope="session")
-def architecture_validator():
+def architecture_validator() -> AtomicArchitectureValidator:
     """Provide architecture validator instance."""
     return AtomicArchitectureValidator()
 
@@ -113,6 +122,6 @@ def pytest_collection_modifyitems(config: Any, items: list[Any]) -> None:
 
 
 # Plugin entry point for pytest
-def pytest_plugins():
+def pytest_plugins() -> list[str]:
     """Register this module as a pytest plugin."""
     return [__name__]

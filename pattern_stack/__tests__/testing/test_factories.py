@@ -50,8 +50,8 @@ class TestUserFactory(BaseFactory):
         model = TestUser
         sqlalchemy_session_persistence = "commit"
 
-    email = factory.Faker("email")
-    name = factory.Faker("name")
+    email = factory.Faker("email")  # type: ignore[attr-defined,no-untyped-call]
+    name = factory.Faker("name")  # type: ignore[attr-defined,no-untyped-call]
 
 
 class TestAsyncUserFactory(AsyncFactory):
@@ -60,8 +60,8 @@ class TestAsyncUserFactory(AsyncFactory):
     class Meta:
         model = TestUser
 
-    email = factory.Faker("email")
-    name = factory.Faker("name")
+    email = factory.Faker("email")  # type: ignore[attr-defined,no-untyped-call]
+    name = factory.Faker("name")  # type: ignore[attr-defined,no-untyped-call]
 
 
 class TestTimestampedPostFactory(TimestampedFactory):
@@ -70,19 +70,19 @@ class TestTimestampedPostFactory(TimestampedFactory):
     class Meta:
         model = TestPost
 
-    title = factory.Faker("sentence")
-    content = factory.Faker("text")
+    title = factory.Faker("sentence")  # type: ignore[attr-defined,no-untyped-call]
+    content = factory.Faker("text")  # type: ignore[attr-defined,no-untyped-call]
 
 
 class TestBaseFactory:
     """Test suite for BaseFactory class."""
 
-    def test_base_factory_is_abstract(self):
+    def test_base_factory_is_abstract(self) -> None:
         """Test that BaseFactory is properly configured as abstract."""
         assert BaseFactory._meta.abstract is True
-        assert BaseFactory._meta.sqlalchemy_session_persistence == "commit"
+        assert BaseFactory._meta.sqlalchemy_session_persistence == "commit"  # type: ignore[attr-defined]
 
-    def test_build_batch_creates_multiple_objects(self):
+    def test_build_batch_creates_multiple_objects(self) -> None:
         """Test build_batch creates correct number of objects without persisting."""
         objects = TestUserFactory.build_batch(3)
 
@@ -94,7 +94,7 @@ class TestBaseFactory:
             # Objects should not have IDs since they weren't persisted
             assert obj.id is None
 
-    def test_build_batch_with_kwargs(self):
+    def test_build_batch_with_kwargs(self) -> None:
         """Test build_batch with additional keyword arguments."""
         name_override = "Test User"
         objects = TestUserFactory.build_batch(2, name=name_override)
@@ -105,7 +105,7 @@ class TestBaseFactory:
             assert obj.email is not None  # Should still be generated
 
     @pytest.mark.asyncio
-    async def test_create_batch_async_with_mock_session(self):
+    async def test_create_batch_async_with_mock_session(self) -> None:
         """Test create_batch_async with mock session."""
         mock_session = AsyncMock(spec=AsyncSession)
 
@@ -126,7 +126,7 @@ class TestBaseFactory:
             assert objects == [mock_user1, mock_user2]
 
     @pytest.mark.asyncio
-    async def test_create_batch_async_with_kwargs(self):
+    async def test_create_batch_async_with_kwargs(self) -> None:
         """Test create_batch_async with additional keyword arguments."""
         mock_session = AsyncMock(spec=AsyncSession)
         name_override = "Batch User"
@@ -147,12 +147,12 @@ class TestBaseFactory:
 class TestAsyncFactory:
     """Test suite for AsyncFactory class."""
 
-    def test_async_factory_is_abstract(self):
+    def test_async_factory_is_abstract(self) -> None:
         """Test that AsyncFactory is properly configured as abstract."""
         assert AsyncFactory._meta.abstract is True
 
     @pytest.mark.asyncio
-    async def test_create_async_single_object(self):
+    async def test_create_async_single_object(self) -> None:
         """Test create_async creates and refreshes single object."""
         mock_session = AsyncMock(spec=AsyncSession)
 
@@ -171,7 +171,7 @@ class TestAsyncFactory:
             assert result is mock_user
 
     @pytest.mark.asyncio
-    async def test_create_async_with_kwargs(self):
+    async def test_create_async_with_kwargs(self) -> None:
         """Test create_async with keyword arguments."""
         mock_session = AsyncMock(spec=AsyncSession)
         email_override = "custom@example.com"
@@ -189,7 +189,7 @@ class TestAsyncFactory:
             assert result is mock_user
 
     @pytest.mark.asyncio
-    async def test_create_batch_async_with_refresh(self):
+    async def test_create_batch_async_with_refresh(self) -> None:
         """Test create_batch_async refreshes all objects."""
         mock_session = AsyncMock(spec=AsyncSession)
 
@@ -213,11 +213,11 @@ class TestAsyncFactory:
             assert len(objects) == 2
             assert objects == [mock_user1, mock_user2]
 
-    def test_async_factory_inherits_from_base_factory(self):
+    def test_async_factory_inherits_from_base_factory(self) -> None:
         """Test that AsyncFactory inherits from BaseFactory."""
         assert issubclass(AsyncFactory, BaseFactory)
 
-    def test_async_factory_build_batch_inherited(self):
+    def test_async_factory_build_batch_inherited(self) -> None:
         """Test that AsyncFactory inherits build_batch from BaseFactory."""
         objects = TestAsyncUserFactory.build_batch(2)
 
@@ -231,11 +231,11 @@ class TestAsyncFactory:
 class TestTimestampedFactory:
     """Test suite for TimestampedFactory class."""
 
-    def test_timestamped_factory_is_abstract(self):
+    def test_timestamped_factory_is_abstract(self) -> None:
         """Test that TimestampedFactory is properly configured as abstract."""
         assert TimestampedFactory._meta.abstract is True
 
-    def test_timestamped_factory_creates_timestamps(self):
+    def test_timestamped_factory_creates_timestamps(self) -> None:
         """Test that TimestampedFactory automatically creates timestamps."""
         post = TestTimestampedPostFactory.build()
 
@@ -245,7 +245,7 @@ class TestTimestampedFactory:
         assert isinstance(post.created_at, datetime)
         assert isinstance(post.updated_at, datetime)
 
-    def test_timestamped_factory_timestamps_are_recent(self):
+    def test_timestamped_factory_timestamps_are_recent(self) -> None:
         """Test that generated timestamps are recent."""
         before = datetime.now(UTC)
         post = TestTimestampedPostFactory.build()
@@ -266,11 +266,11 @@ class TestTimestampedFactory:
         assert before <= created_aware <= after
         assert before <= updated_aware <= after
 
-    def test_timestamped_factory_inherits_from_base(self):
+    def test_timestamped_factory_inherits_from_base(self) -> None:
         """Test that TimestampedFactory inherits from BaseFactory."""
         assert issubclass(TimestampedFactory, BaseFactory)
 
-    def test_timestamped_factory_build_batch(self):
+    def test_timestamped_factory_build_batch(self) -> None:
         """Test that TimestampedFactory can use build_batch from BaseFactory."""
         posts = TestTimestampedPostFactory.build_batch(3)
 
@@ -280,7 +280,7 @@ class TestTimestampedFactory:
             assert isinstance(post.created_at, datetime)
             assert isinstance(post.updated_at, datetime)
 
-    def test_timestamped_factory_with_custom_attributes(self):
+    def test_timestamped_factory_with_custom_attributes(self) -> None:
         """Test TimestampedFactory with custom attribute overrides."""
         custom_title = "Custom Post Title"
         post = TestTimestampedPostFactory.build(title=custom_title)
@@ -291,7 +291,7 @@ class TestTimestampedFactory:
         assert isinstance(post.updated_at, datetime)
 
     @pytest.mark.asyncio
-    async def test_timestamped_factory_create_batch_async(self):
+    async def test_timestamped_factory_create_batch_async(self) -> None:
         """Test TimestampedFactory with async batch creation."""
         mock_session = AsyncMock(spec=AsyncSession)
 
