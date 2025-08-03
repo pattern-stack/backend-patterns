@@ -37,7 +37,10 @@ class DatabaseConfig(BaseModel):
         if not v:
             raise ValueError("Database URL cannot be empty")
 
-        supported_schemes = ["postgresql", "postgresql+asyncpg", "sqlite", "sqlite+aiosqlite", "mysql", "mysql+aiomysql"]
+        supported_schemes = [
+            "postgresql", "postgresql+asyncpg", "sqlite", 
+            "sqlite+aiosqlite", "mysql", "mysql+aiomysql"
+        ]
         if not any(v.startswith(scheme) for scheme in supported_schemes):
             raise ValueError(f"Unsupported database scheme. Supported: {', '.join(supported_schemes)}")
 
@@ -79,7 +82,9 @@ class DatabaseConfig(BaseModel):
         ]
 
         if v.upper() not in valid_levels:
-            raise ValueError(f"Invalid isolation level. Valid options: {', '.join(valid_levels)}")
+            raise ValueError(
+                f"Invalid isolation level. Valid options: {', '.join(valid_levels)}"
+            )
 
         return v.upper()
 

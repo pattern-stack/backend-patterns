@@ -116,7 +116,9 @@ class TestDatabaseConfigModel:
     def test_database_type_detection(self):
         """Test database type detection methods."""
         # PostgreSQL
-        pg_config = DatabaseConfig(url="postgresql+asyncpg://user:pass@localhost/db")
+        pg_config = DatabaseConfig(
+            url="postgresql+asyncpg://user:pass@localhost/db"
+        )
         assert pg_config.is_postgresql() is True
         assert pg_config.is_sqlite() is False
         assert pg_config.is_mysql() is False

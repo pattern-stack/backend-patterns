@@ -169,10 +169,14 @@ class TestPasswordConfig:
             assert config.bcrypt_rounds == rounds
 
         # Invalid rounds
-        with pytest.raises(ValidationError, match="must be between 4 and 20"):
+        with pytest.raises(
+            ValidationError, match="must be between 4 and 20"
+        ):
             PasswordConfig(bcrypt_rounds=3)
 
-        with pytest.raises(ValidationError, match="must be between 4 and 20"):
+        with pytest.raises(
+            ValidationError, match="must be between 4 and 20"
+        ):
             PasswordConfig(bcrypt_rounds=21)
 
     def test_get_password_requirements(self):

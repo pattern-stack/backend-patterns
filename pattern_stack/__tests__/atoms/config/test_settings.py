@@ -83,7 +83,9 @@ class TestSettings:
             assert settings.LOG_LEVEL == "DEBUG"
 
         # Invalid log level
-        with patch.dict(os.environ, {"LOG_LEVEL": "INVALID"}), pytest.raises(ValidationError, match="LOG_LEVEL must be one of"):
+        with patch.dict(os.environ, {"LOG_LEVEL": "INVALID"}), pytest.raises(
+            ValidationError, match="LOG_LEVEL must be one of"
+        ):
             Settings()
 
     def test_database_url_validation(self):
@@ -110,13 +112,18 @@ class TestSettings:
         ]
 
         for url in invalid_urls:
-            with patch.dict(os.environ, {"DATABASE_URL": url}), pytest.raises(ValidationError):
+            with patch.dict(os.environ, {"DATABASE_URL": url}), pytest.raises(
+            ValidationError
+        ):
                 Settings()
 
     def test_cors_origins_parsing(self):
         """Test CORS origins parsing from string."""
         # String input
-        with patch.dict(os.environ, {"CORS_ALLOW_ORIGINS": "http://localhost:3000,http://localhost:3001"}):
+        with patch.dict(
+            os.environ, 
+            {"CORS_ALLOW_ORIGINS": "http://localhost:3000,http://localhost:3001"}
+        ):
             settings = Settings()
             assert settings.get_cors_allow_origins() == ["http://localhost:3000", "http://localhost:3001"]
 
@@ -271,7 +278,7 @@ class TestSettings:
         try:
             # Test with custom env file
             class TestSettings(Settings):
-                model_config: typing.ClassVar[dict[str, typing.Any]] = {
+                model_config = {
                     "env_file": env_file,
                     "env_file_encoding": "utf-8",
                     "case_sensitive": True,

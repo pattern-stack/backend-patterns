@@ -97,7 +97,9 @@ class Settings(BaseSettings):
 
     # File Storage Configuration
     STORAGE_TYPE: Literal["local", "s3", "gcs"] = "local"
-    STORAGE_LOCAL_PATH: Path = Field(default=Path("./storage"), description="Local storage path")
+    STORAGE_LOCAL_PATH: Path = Field(
+        default=Path("./storage"), description="Local storage path"
+    )
 
     # AWS S3 Configuration (Optional)
     AWS_ACCESS_KEY_ID: str | None = None
@@ -123,7 +125,9 @@ class Settings(BaseSettings):
     SMTP_USE_TLS: bool = True
 
     # Monitoring & Observability
-    SENTRY_DSN: str | None = Field(default=None, description="Sentry DSN for error tracking")
+    SENTRY_DSN: str | None = Field(
+        default=None, description="Sentry DSN for error tracking"
+    )
     METRICS_ENABLED: bool = Field(default=False, description="Enable metrics collection")
     HEALTH_CHECK_PATH: str = "/health"
     METRICS_PATH: str = "/metrics"
@@ -169,7 +173,11 @@ class Settings(BaseSettings):
         """Get CORS origins as a list."""
         if not self.CORS_ALLOW_ORIGINS:
             return ["*"]
-        return [origin.strip() for origin in self.CORS_ALLOW_ORIGINS.split(",") if origin.strip()]
+        return [
+            origin.strip() 
+            for origin in self.CORS_ALLOW_ORIGINS.split(",") 
+            if origin.strip()
+        ]
 
     @field_validator("PASSWORD_BCRYPT_ROUNDS")
     @classmethod
@@ -207,7 +215,10 @@ class Settings(BaseSettings):
                     "format": "[%(asctime)s] %(levelname)s in %(module)s: %(message)s",
                 },
                 "detailed": {
-                    "format": "[%(asctime)s] %(levelname)s in %(name)s [%(pathname)s:%(lineno)d]: %(message)s",
+                    "format": (
+                    "[%(asctime)s] %(levelname)s in %(name)s "
+                    "[%(pathname)s:%(lineno)d]: %(message)s"
+                ),
                 },
             },
             "handlers": {

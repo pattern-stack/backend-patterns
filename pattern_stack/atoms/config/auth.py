@@ -21,9 +21,13 @@ class JWTConfig(BaseModel):
 
     # Token Expiration
     access_token_expire_minutes: int = Field(default=30, description="Access token expiration time")
-    refresh_token_expire_minutes: int = Field(default=60 * 24 * 7, description="Refresh token expiration (7 days)")
+    refresh_token_expire_minutes: int = Field(
+        default=60 * 24 * 7, description="Refresh token expiration (7 days)"
+    )
     reset_token_expire_minutes: int = Field(default=60, description="Password reset token expiration")
-    verification_token_expire_minutes: int = Field(default=60 * 24, description="Email verification token expiration")
+    verification_token_expire_minutes: int = Field(
+        default=60 * 24, description="Email verification token expiration"
+    )
 
     # JWT Claims
     include_iat: bool = Field(default=True, description="Include 'issued at' claim")
@@ -38,7 +42,9 @@ class JWTConfig(BaseModel):
 
     # Token Storage
     store_tokens: bool = Field(default=True, description="Store active tokens for revocation")
-    token_storage_prefix: str = Field(default="jwt_token:", description="Redis key prefix for token storage")
+    token_storage_prefix: str = Field(
+        default="jwt_token:", description="Redis key prefix for token storage"
+    )
 
     @field_validator("algorithm")
     @classmethod
@@ -50,7 +56,9 @@ class JWTConfig(BaseModel):
             "ES256", "ES384", "ES512",  # ECDSA
         ]
         if v not in supported_algorithms:
-            raise ValueError(f"Unsupported algorithm. Supported: {', '.join(supported_algorithms)}")
+            raise ValueError(
+                f"Unsupported algorithm. Supported: {', '.join(supported_algorithms)}"
+            )
         return v
 
     @field_validator("access_token_expire_minutes")

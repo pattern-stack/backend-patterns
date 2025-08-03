@@ -34,15 +34,21 @@ class TestCORSConfig:
     def test_origins_string_parsing(self):
         """Test parsing origins from comma-separated string."""
         # String input
-        config = CORSConfig(allow_origins="http://localhost:3000,http://localhost:3001")
+        config = CORSConfig(
+            allow_origins="http://localhost:3000,http://localhost:3001"
+        )
         assert config.allow_origins == ["http://localhost:3000", "http://localhost:3001"]
 
         # String with spaces
-        config = CORSConfig(allow_origins="http://localhost:3000, http://localhost:3001 ")
+        config = CORSConfig(
+            allow_origins="http://localhost:3000, http://localhost:3001 "
+        )
         assert config.allow_origins == ["http://localhost:3000", "http://localhost:3001"]
 
         # Empty entries should be filtered
-        config = CORSConfig(allow_origins="http://localhost:3000,,http://localhost:3001")
+        config = CORSConfig(
+            allow_origins="http://localhost:3000,,http://localhost:3001"
+        )
         assert config.allow_origins == ["http://localhost:3000", "http://localhost:3001"]
 
     def test_max_age_validation(self):
@@ -140,7 +146,9 @@ class TestRateLimitConfig:
         assert config.per_hour == 60
 
         # Invalid: hourly < per-minute
-        with pytest.raises(ValidationError, match="should be greater than or equal to per-minute"):
+        with pytest.raises(
+            ValidationError, match="should be greater than or equal to per-minute"
+        ):
             RateLimitConfig(per_minute=100, per_hour=50)
 
     def test_day_vs_hour_validation(self):
@@ -153,7 +161,9 @@ class TestRateLimitConfig:
         assert config.per_day == 1000
 
         # Invalid: daily < hourly
-        with pytest.raises(ValidationError, match="should be greater than or equal to hourly"):
+        with pytest.raises(
+            ValidationError, match="should be greater than or equal to hourly"
+        ):
             RateLimitConfig(per_hour=2000, per_day=1000)
 
     def test_exemption_sets(self):

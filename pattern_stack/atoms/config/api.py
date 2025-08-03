@@ -13,7 +13,9 @@ class CORSConfig(BaseModel):
 
     allow_origins: list[str] = Field(default_factory=lambda: ["*"])
     allow_methods: list[str] = Field(
-        default_factory=lambda: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"]
+        default_factory=lambda: [
+            "GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"
+        ]
     )
     allow_headers: list[str] = Field(default_factory=lambda: ["*"])
     allow_credentials: bool = Field(default=True)
@@ -68,8 +70,12 @@ class RateLimitConfig(BaseModel):
     include_headers: bool = Field(default=True, description="Include rate limit headers in response")
 
     # Exemptions
-    exempt_ips: set[str] = Field(default_factory=set, description="IP addresses exempt from rate limiting")
-    exempt_user_agents: set[str] = Field(default_factory=set, description="User agents exempt from rate limiting")
+    exempt_ips: set[str] = Field(
+        default_factory=set, description="IP addresses exempt from rate limiting"
+    )
+    exempt_user_agents: set[str] = Field(
+        default_factory=set, description="User agents exempt from rate limiting"
+    )
 
     @field_validator("per_minute", "per_hour", "per_day", "burst")
     @classmethod
@@ -85,7 +91,9 @@ class RateLimitConfig(BaseModel):
         """Ensure hourly limit is reasonable compared to per-minute."""
         per_minute = info.data.get("per_minute", 60)
         if v < per_minute:
-            raise ValueError("Hourly limit should be greater than or equal to per-minute limit")
+            raise ValueError(
+                "Hourly limit should be greater than or equal to per-minute limit"
+            )
         return v
 
     @field_validator("per_day")
@@ -173,7 +181,9 @@ class APIConfig(BaseModel):
     reload: bool = Field(default=False, description="Enable auto-reload in development")
 
     # Request/Response settings
-    max_request_size: int = Field(default=16 * 1024 * 1024, description="Max request size in bytes (16MB)")
+    max_request_size: int = Field(
+        default=16 * 1024 * 1024, description="Max request size in bytes (16MB)"
+    )
     request_timeout: int = Field(default=30, description="Request timeout in seconds")
     keep_alive_timeout: int = Field(default=5, description="Keep-alive timeout in seconds")
 
