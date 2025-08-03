@@ -135,7 +135,9 @@ class TestPaginationResult:
         items = [{"id": 1}, {"id": 2}, {"id": 3}]
         meta = PaginationMeta(current_page=1, per_page=10, total_items=3, total_pages=1)
 
-        result: PaginationResult[dict[str, int]] = PaginationResult(items=items, meta=meta)
+        result: PaginationResult[dict[str, int]] = PaginationResult(
+            items=items, meta=meta
+        )
 
         assert result.items == items
         assert result.meta == meta

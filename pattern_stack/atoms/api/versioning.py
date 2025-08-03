@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 class VersionedAPIRouter(APIRouter):
     """Extended APIRouter with version management support."""
+
     version_manager: "VersionManager"
 
 

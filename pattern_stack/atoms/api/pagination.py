@@ -80,7 +80,9 @@ class PaginationResult(BaseModel, Generic[T]):
 
 
 def paginate_query(
-    query: Query[Any] | Select[Any], params: PaginationParams, count_query: Query[Any] | Select[Any] | None = None
+    query: Query[Any] | Select[Any],
+    params: PaginationParams,
+    count_query: Query[Any] | Select[Any] | None = None,
 ) -> PaginationResult[Any]:
     """Paginate a SQLAlchemy query.
 
