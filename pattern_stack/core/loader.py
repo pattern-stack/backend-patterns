@@ -165,7 +165,7 @@ class AtomicLoader:
                     spec.loader.exec_module(module)
                     self._loaded_modules[component.module_path] = module
                     return module
-            
+
             # Standard import for regular components
             module = importlib.import_module(component.module_path)
             self._loaded_modules[component.module_path] = module
@@ -312,7 +312,7 @@ class AtomicLoader:
 
         try:
             # Read the file and look for metadata
-            with open(file_path, encoding='utf-8') as f:
+            with open(file_path, encoding="utf-8") as f:
                 content = f.read()
 
             # Simple extraction of docstring

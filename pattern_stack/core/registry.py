@@ -198,7 +198,7 @@ class DomainRegistry:
             raise RegistryError(f"Configuration file not found: {config_path}")
 
         try:
-            with open(config_path, encoding='utf-8') as f:
+            with open(config_path, encoding="utf-8") as f:
                 if config_path.suffix in [".yaml", ".yml"]:
                     data = yaml.safe_load(f)
                 elif config_path.suffix == ".json":

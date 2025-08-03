@@ -249,7 +249,7 @@ class TestTimestampedFactory:
         assert post.content is not None
         assert post.created_at is not None
         assert post.updated_at is not None
-        
+
     def test_timestamped_factory_timestamps_are_recent(self) -> None:
         """Test that generated timestamps are recent."""
         before = datetime.now(UTC)

@@ -174,8 +174,8 @@ class Settings(BaseSettings):
         if not self.CORS_ALLOW_ORIGINS:
             return ["*"]
         return [
-            origin.strip() 
-            for origin in self.CORS_ALLOW_ORIGINS.split(",") 
+            origin.strip()
+            for origin in self.CORS_ALLOW_ORIGINS.split(",")
             if origin.strip()
         ]
 

@@ -121,7 +121,7 @@ class TestSettings:
         """Test CORS origins parsing from string."""
         # String input
         with patch.dict(
-            os.environ, 
+            os.environ,
             {"CORS_ALLOW_ORIGINS": "http://localhost:3000,http://localhost:3001"}
         ):
             settings = Settings()
