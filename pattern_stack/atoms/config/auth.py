@@ -17,21 +17,29 @@ class JWTConfig(BaseModel):
     secret_key: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
     algorithm: str = Field(default="HS256", description="JWT signing algorithm")
     issuer: str = Field(default="pattern-stack", description="JWT issuer claim")
-    audience: str = Field(default="pattern-stack-users", description="JWT audience claim")
+    audience: str = Field(
+        default="pattern-stack-users", description="JWT audience claim"
+    )
 
     # Token Expiration
-    access_token_expire_minutes: int = Field(default=30, description="Access token expiration time")
+    access_token_expire_minutes: int = Field(
+        default=30, description="Access token expiration time"
+    )
     refresh_token_expire_minutes: int = Field(
         default=60 * 24 * 7, description="Refresh token expiration (7 days)"
     )
-    reset_token_expire_minutes: int = Field(default=60, description="Password reset token expiration")
+    reset_token_expire_minutes: int = Field(
+        default=60, description="Password reset token expiration"
+    )
     verification_token_expire_minutes: int = Field(
         default=60 * 24, description="Email verification token expiration"
     )
 
     # JWT Claims
     include_iat: bool = Field(default=True, description="Include 'issued at' claim")
-    include_jti: bool = Field(default=True, description="Include 'JWT ID' claim for tracking")
+    include_jti: bool = Field(
+        default=True, description="Include 'JWT ID' claim for tracking"
+    )
     include_nbf: bool = Field(default=False, description="Include 'not before' claim")
 
     # Security Settings
@@ -41,7 +49,9 @@ class JWTConfig(BaseModel):
     verify_iss: bool = Field(default=True, description="Verify issuer claim")
 
     # Token Storage
-    store_tokens: bool = Field(default=True, description="Store active tokens for revocation")
+    store_tokens: bool = Field(
+        default=True, description="Store active tokens for revocation"
+    )
     token_storage_prefix: str = Field(
         default="jwt_token:", description="Redis key prefix for token storage"
     )
@@ -51,9 +61,15 @@ class JWTConfig(BaseModel):
     def validate_algorithm(cls, v: str) -> str:
         """Validate JWT algorithm."""
         supported_algorithms = [
-            "HS256", "HS384", "HS512",  # HMAC
-            "RS256", "RS384", "RS512",  # RSA
-            "ES256", "ES384", "ES512",  # ECDSA
+            "HS256",
+            "HS384",
+            "HS512",  # HMAC
+            "RS256",
+            "RS384",
+            "RS512",  # RSA
+            "ES256",
+            "ES384",
+            "ES512",  # ECDSA
         ]
         if v not in supported_algorithms:
             raise ValueError(
@@ -104,11 +120,17 @@ class PasswordConfig(BaseModel):
     # Password Policy
     min_length: int = Field(default=8, description="Minimum password length")
     max_length: int = Field(default=128, description="Maximum password length")
-    require_uppercase: bool = Field(default=True, description="Require uppercase letters")
-    require_lowercase: bool = Field(default=True, description="Require lowercase letters")
+    require_uppercase: bool = Field(
+        default=True, description="Require uppercase letters"
+    )
+    require_lowercase: bool = Field(
+        default=True, description="Require lowercase letters"
+    )
     require_digits: bool = Field(default=True, description="Require numeric digits")
     require_symbols: bool = Field(default=True, description="Require special symbols")
-    forbidden_passwords: set[str] = Field(default_factory=set, description="Forbidden passwords")
+    forbidden_passwords: set[str] = Field(
+        default_factory=set, description="Forbidden passwords"
+    )
 
     # Password Hashing
     hash_algorithm: Literal["bcrypt", "argon2", "scrypt"] = Field(default="bcrypt")
@@ -116,11 +138,17 @@ class PasswordConfig(BaseModel):
 
     # Argon2 settings (if using argon2)
     argon2_time_cost: int = Field(default=2, description="Argon2 time cost parameter")
-    argon2_memory_cost: int = Field(default=65536, description="Argon2 memory cost parameter")
-    argon2_parallelism: int = Field(default=1, description="Argon2 parallelism parameter")
+    argon2_memory_cost: int = Field(
+        default=65536, description="Argon2 memory cost parameter"
+    )
+    argon2_parallelism: int = Field(
+        default=1, description="Argon2 parallelism parameter"
+    )
 
     # Password History
-    remember_password_history: int = Field(default=5, description="Number of previous passwords to remember")
+    remember_password_history: int = Field(
+        default=5, description="Number of previous passwords to remember"
+    )
 
     @field_validator("min_length")
     @classmethod
@@ -168,21 +196,35 @@ class SessionConfig(BaseModel):
 
     # Session Settings
     enabled: bool = Field(default=True, description="Enable session management")
-    session_timeout_minutes: int = Field(default=60 * 24, description="Session timeout (24 hours)")
-    sliding_expiration: bool = Field(default=True, description="Extend session on activity")
+    session_timeout_minutes: int = Field(
+        default=60 * 24, description="Session timeout (24 hours)"
+    )
+    sliding_expiration: bool = Field(
+        default=True, description="Extend session on activity"
+    )
 
     # Session Storage
     storage_type: Literal["memory", "redis", "database"] = Field(default="redis")
-    session_key_prefix: str = Field(default="session:", description="Session key prefix")
+    session_key_prefix: str = Field(
+        default="session:", description="Session key prefix"
+    )
 
     # Security
-    secure_cookies: bool = Field(default=True, description="Use secure cookies in production")
+    secure_cookies: bool = Field(
+        default=True, description="Use secure cookies in production"
+    )
     httponly_cookies: bool = Field(default=True, description="Use HTTP-only cookies")
-    samesite: Literal["strict", "lax", "none"] = Field(default="lax", description="SameSite cookie attribute")
+    samesite: Literal["strict", "lax", "none"] = Field(
+        default="lax", description="SameSite cookie attribute"
+    )
 
     # Cleanup
-    cleanup_expired_sessions: bool = Field(default=True, description="Automatically cleanup expired sessions")
-    cleanup_interval_minutes: int = Field(default=60, description="Session cleanup interval")
+    cleanup_expired_sessions: bool = Field(
+        default=True, description="Automatically cleanup expired sessions"
+    )
+    cleanup_interval_minutes: int = Field(
+        default=60, description="Session cleanup interval"
+    )
 
     @field_validator("session_timeout_minutes")
     @classmethod
@@ -239,23 +281,43 @@ class AuthConfig(BaseModel):
     """Comprehensive authentication configuration."""
 
     # Authentication Methods
-    local_auth_enabled: bool = Field(default=True, description="Enable local username/password auth")
-    email_auth_enabled: bool = Field(default=True, description="Enable email-based authentication")
+    local_auth_enabled: bool = Field(
+        default=True, description="Enable local username/password auth"
+    )
+    email_auth_enabled: bool = Field(
+        default=True, description="Enable email-based authentication"
+    )
 
     # Registration Settings
-    registration_enabled: bool = Field(default=True, description="Allow new user registration")
-    require_email_verification: bool = Field(default=True, description="Require email verification")
-    auto_activate_users: bool = Field(default=False, description="Auto-activate new users")
+    registration_enabled: bool = Field(
+        default=True, description="Allow new user registration"
+    )
+    require_email_verification: bool = Field(
+        default=True, description="Require email verification"
+    )
+    auto_activate_users: bool = Field(
+        default=False, description="Auto-activate new users"
+    )
 
     # Login Settings
-    max_login_attempts: int = Field(default=5, description="Maximum failed login attempts")
-    lockout_duration_minutes: int = Field(default=30, description="Account lockout duration")
-    remember_me_duration_days: int = Field(default=30, description="Remember me token duration")
+    max_login_attempts: int = Field(
+        default=5, description="Maximum failed login attempts"
+    )
+    lockout_duration_minutes: int = Field(
+        default=30, description="Account lockout duration"
+    )
+    remember_me_duration_days: int = Field(
+        default=30, description="Remember me token duration"
+    )
 
     # Multi-factor Authentication
-    mfa_enabled: bool = Field(default=False, description="Enable multi-factor authentication")
+    mfa_enabled: bool = Field(
+        default=False, description="Enable multi-factor authentication"
+    )
     mfa_required: bool = Field(default=False, description="Require MFA for all users")
-    totp_enabled: bool = Field(default=True, description="Enable TOTP (Google Authenticator)")
+    totp_enabled: bool = Field(
+        default=True, description="Enable TOTP (Google Authenticator)"
+    )
     sms_enabled: bool = Field(default=False, description="Enable SMS-based MFA")
 
     # Configuration Components

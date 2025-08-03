@@ -16,7 +16,9 @@ class Settings(BaseSettings):
     # Application
     APP_NAME: str = "Pattern Stack Application"
     APP_VERSION: str = "1.0.0"
-    ENVIRONMENT: Literal["development", "testing", "staging", "production"] = "development"
+    ENVIRONMENT: Literal["development", "testing", "staging", "production"] = (
+        "development"
+    )
     DEBUG: bool = Field(default=False, description="Enable debug mode")
     LOG_LEVEL: str = Field(default="INFO", description="Logging level")
 
@@ -46,24 +48,34 @@ class Settings(BaseSettings):
     # Database Configuration
     DATABASE_URL: str = Field(
         default="postgresql+asyncpg://pattern_stack:password@localhost:5432/pattern_stack",
-        description="Primary database connection URL"
+        description="Primary database connection URL",
     )
     DATABASE_ECHO: bool = Field(default=False, description="Enable SQL query logging")
-    DATABASE_POOL_SIZE: int = Field(default=10, description="Database connection pool size")
-    DATABASE_MAX_OVERFLOW: int = Field(default=20, description="Database max overflow connections")
-    DATABASE_POOL_TIMEOUT: int = Field(default=30, description="Database pool timeout in seconds")
-    DATABASE_POOL_RECYCLE: int = Field(default=3600, description="Database pool recycle time in seconds")
+    DATABASE_POOL_SIZE: int = Field(
+        default=10, description="Database connection pool size"
+    )
+    DATABASE_MAX_OVERFLOW: int = Field(
+        default=20, description="Database max overflow connections"
+    )
+    DATABASE_POOL_TIMEOUT: int = Field(
+        default=30, description="Database pool timeout in seconds"
+    )
+    DATABASE_POOL_RECYCLE: int = Field(
+        default=3600, description="Database pool recycle time in seconds"
+    )
 
     # Test Database Configuration
     TEST_DATABASE_URL: str = Field(
         default="sqlite+aiosqlite:///:memory:",
-        description="Test database connection URL"
+        description="Test database connection URL",
     )
     SYNC_TEST_DATABASE_URL: str = Field(
         default="sqlite:///:memory:",
-        description="Synchronous test database connection URL"
+        description="Synchronous test database connection URL",
     )
-    TEST_DB_ECHO: bool = Field(default=False, description="Enable SQL query logging in tests")
+    TEST_DB_ECHO: bool = Field(
+        default=False, description="Enable SQL query logging in tests"
+    )
 
     # Authentication & JWT
     JWT_SECRET_KEY: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
@@ -83,17 +95,26 @@ class Settings(BaseSettings):
 
     # Redis Configuration (Optional)
     REDIS_URL: str | None = Field(
-        default=None,
-        description="Redis connection URL for caching and sessions"
+        default=None, description="Redis connection URL for caching and sessions"
     )
     REDIS_ENABLED: bool = Field(default=False, description="Enable Redis features")
-    REDIS_TIMEOUT: int = Field(default=5, description="Redis operation timeout in seconds")
-    REDIS_MAX_CONNECTIONS: int = Field(default=20, description="Redis connection pool size")
+    REDIS_TIMEOUT: int = Field(
+        default=5, description="Redis operation timeout in seconds"
+    )
+    REDIS_MAX_CONNECTIONS: int = Field(
+        default=20, description="Redis connection pool size"
+    )
 
     # Cache Configuration
-    CACHE_TTL_DEFAULT: int = Field(default=300, description="Default cache TTL in seconds")
-    CACHE_TTL_USER_SESSION: int = Field(default=3600, description="User session cache TTL")
-    CACHE_TTL_API_RESPONSE: int = Field(default=60, description="API response cache TTL")
+    CACHE_TTL_DEFAULT: int = Field(
+        default=300, description="Default cache TTL in seconds"
+    )
+    CACHE_TTL_USER_SESSION: int = Field(
+        default=3600, description="User session cache TTL"
+    )
+    CACHE_TTL_API_RESPONSE: int = Field(
+        default=60, description="API response cache TTL"
+    )
 
     # File Storage Configuration
     STORAGE_TYPE: Literal["local", "s3", "gcs"] = "local"
@@ -128,22 +149,24 @@ class Settings(BaseSettings):
     SENTRY_DSN: str | None = Field(
         default=None, description="Sentry DSN for error tracking"
     )
-    METRICS_ENABLED: bool = Field(default=False, description="Enable metrics collection")
+    METRICS_ENABLED: bool = Field(
+        default=False, description="Enable metrics collection"
+    )
     HEALTH_CHECK_PATH: str = "/health"
     METRICS_PATH: str = "/metrics"
 
     # Background Jobs (Optional)
     CELERY_BROKER_URL: str | None = Field(
-        default=None,
-        description="Celery broker URL (Redis/RabbitMQ)"
+        default=None, description="Celery broker URL (Redis/RabbitMQ)"
     )
     CELERY_RESULT_BACKEND: str | None = Field(
-        default=None,
-        description="Celery result backend URL"
+        default=None, description="Celery result backend URL"
     )
 
     # Testing Configuration
-    TESTING_SKIP_AUTH: bool = Field(default=False, description="Skip authentication in tests")
+    TESTING_SKIP_AUTH: bool = Field(
+        default=False, description="Skip authentication in tests"
+    )
     TESTING_FIXTURES_PATH: Path = Field(default=Path("./tests/fixtures"))
 
     @field_validator("LOG_LEVEL")
@@ -160,7 +183,9 @@ class Settings(BaseSettings):
     def validate_database_url(cls, v: str) -> str:
         """Validate database URL format."""
         if not v or not v.startswith(("postgresql", "sqlite", "mysql")):
-            raise ValueError("Database URL must start with postgresql, sqlite, or mysql")
+            raise ValueError(
+                "Database URL must start with postgresql, sqlite, or mysql"
+            )
         return v
 
     @field_validator("ENVIRONMENT")
@@ -216,9 +241,9 @@ class Settings(BaseSettings):
                 },
                 "detailed": {
                     "format": (
-                    "[%(asctime)s] %(levelname)s in %(name)s "
-                    "[%(pathname)s:%(lineno)d]: %(message)s"
-                ),
+                        "[%(asctime)s] %(levelname)s in %(name)s "
+                        "[%(pathname)s:%(lineno)d]: %(message)s"
+                    ),
                 },
             },
             "handlers": {
@@ -239,7 +264,7 @@ class Settings(BaseSettings):
         "env_file": ".env",
         "env_file_encoding": "utf-8",
         "case_sensitive": True,
-        "validate_assignment": True
+        "validate_assignment": True,
     }
 
 

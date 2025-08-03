@@ -43,9 +43,15 @@ class TestJWTConfig:
         """Test JWT algorithm validation."""
         # Valid algorithms
         valid_algorithms = [
-            "HS256", "HS384", "HS512",
-            "RS256", "RS384", "RS512",
-            "ES256", "ES384", "ES512"
+            "HS256",
+            "HS384",
+            "HS512",
+            "RS256",
+            "RS384",
+            "RS512",
+            "ES256",
+            "ES384",
+            "ES512",
         ]
 
         for algo in valid_algorithms:
@@ -169,14 +175,10 @@ class TestPasswordConfig:
             assert config.bcrypt_rounds == rounds
 
         # Invalid rounds
-        with pytest.raises(
-            ValidationError, match="must be between 4 and 20"
-        ):
+        with pytest.raises(ValidationError, match="must be between 4 and 20"):
             PasswordConfig(bcrypt_rounds=3)
 
-        with pytest.raises(
-            ValidationError, match="must be between 4 and 20"
-        ):
+        with pytest.raises(ValidationError, match="must be between 4 and 20"):
             PasswordConfig(bcrypt_rounds=21)
 
     def test_get_password_requirements(self):

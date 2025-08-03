@@ -116,9 +116,7 @@ class TestDatabaseConfigModel:
     def test_database_type_detection(self):
         """Test database type detection methods."""
         # PostgreSQL
-        pg_config = DatabaseConfig(
-            url="postgresql+asyncpg://user:pass@localhost/db"
-        )
+        pg_config = DatabaseConfig(url="postgresql+asyncpg://user:pass@localhost/db")
         assert pg_config.is_postgresql() is True
         assert pg_config.is_sqlite() is False
         assert pg_config.is_mysql() is False
@@ -176,7 +174,7 @@ class TestDatabaseConfigModel:
             echo=True,
             pool_size=15,
             max_overflow=25,
-            isolation_level="READ_COMMITTED"
+            isolation_level="READ_COMMITTED",
         )
 
         kwargs = config.get_engine_kwargs()
@@ -201,6 +199,7 @@ class TestDatabaseConfigModel:
 
         # Should have StaticPool for in-memory
         from sqlalchemy.pool import StaticPool
+
         assert kwargs["poolclass"] == StaticPool
         assert kwargs["connect_args"] == {"check_same_thread": False}
 
@@ -234,6 +233,7 @@ class TestTestDatabaseConfigModel:
 
         # Should force StaticPool for in-memory databases
         from sqlalchemy.pool import StaticPool
+
         assert kwargs["poolclass"] == StaticPool
         assert kwargs["connect_args"] == {"check_same_thread": False}
 

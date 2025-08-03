@@ -52,14 +52,17 @@ class TestSettings:
 
     def test_environment_variable_overrides(self):
         """Test that environment variables override defaults."""
-        with patch.dict(os.environ, {
-            "APP_NAME": "Test App",
-            "ENVIRONMENT": "testing",
-            "DEBUG": "true",
-            "API_PORT": "9000",
-            "DATABASE_ECHO": "true",
-            "JWT_ACCESS_TOKEN_EXPIRE_MINUTES": "60",
-        }):
+        with patch.dict(
+            os.environ,
+            {
+                "APP_NAME": "Test App",
+                "ENVIRONMENT": "testing",
+                "DEBUG": "true",
+                "API_PORT": "9000",
+                "DATABASE_ECHO": "true",
+                "JWT_ACCESS_TOKEN_EXPIRE_MINUTES": "60",
+            },
+        ):
             settings = Settings()
 
             assert settings.APP_NAME == "Test App"
@@ -83,8 +86,9 @@ class TestSettings:
             assert settings.LOG_LEVEL == "DEBUG"
 
         # Invalid log level
-        with patch.dict(os.environ, {"LOG_LEVEL": "INVALID"}), pytest.raises(
-            ValidationError, match="LOG_LEVEL must be one of"
+        with (
+            patch.dict(os.environ, {"LOG_LEVEL": "INVALID"}),
+            pytest.raises(ValidationError, match="LOG_LEVEL must be one of"),
         ):
             Settings()
 
@@ -112,9 +116,10 @@ class TestSettings:
         ]
 
         for url in invalid_urls:
-            with patch.dict(os.environ, {"DATABASE_URL": url}), pytest.raises(
-            ValidationError
-        ):
+            with (
+                patch.dict(os.environ, {"DATABASE_URL": url}),
+                pytest.raises(ValidationError),
+            ):
                 Settings()
 
     def test_cors_origins_parsing(self):
@@ -122,15 +127,24 @@ class TestSettings:
         # String input
         with patch.dict(
             os.environ,
-            {"CORS_ALLOW_ORIGINS": "http://localhost:3000,http://localhost:3001"}
+            {"CORS_ALLOW_ORIGINS": "http://localhost:3000,http://localhost:3001"},
         ):
             settings = Settings()
-            assert settings.get_cors_allow_origins() == ["http://localhost:3000", "http://localhost:3001"]
+            assert settings.get_cors_allow_origins() == [
+                "http://localhost:3000",
+                "http://localhost:3001",
+            ]
 
         # String with spaces
-        with patch.dict(os.environ, {"CORS_ALLOW_ORIGINS": "http://localhost:3000, http://localhost:3001 "}):
+        with patch.dict(
+            os.environ,
+            {"CORS_ALLOW_ORIGINS": "http://localhost:3000, http://localhost:3001 "},
+        ):
             settings = Settings()
-            assert settings.get_cors_allow_origins() == ["http://localhost:3000", "http://localhost:3001"]
+            assert settings.get_cors_allow_origins() == [
+                "http://localhost:3000",
+                "http://localhost:3001",
+            ]
 
     def test_bcrypt_rounds_validation(self):
         """Test BCrypt rounds validation."""
@@ -142,7 +156,10 @@ class TestSettings:
 
         # Invalid rounds
         for rounds in [3, 21, 0, 100]:
-            with patch.dict(os.environ, {"PASSWORD_BCRYPT_ROUNDS": str(rounds)}), pytest.raises(ValidationError, match="must be between 4 and 20"):
+            with (
+                patch.dict(os.environ, {"PASSWORD_BCRYPT_ROUNDS": str(rounds)}),
+                pytest.raises(ValidationError, match="must be between 4 and 20"),
+            ):
                 Settings()
 
     def test_get_database_url_method(self):
@@ -156,8 +173,14 @@ class TestSettings:
         # Testing environment
         with patch.dict(os.environ, {"ENVIRONMENT": "testing"}):
             test_settings = Settings()
-            assert test_settings.get_database_url(async_db=True) == test_settings.TEST_DATABASE_URL
-            assert test_settings.get_database_url(async_db=False) == test_settings.SYNC_TEST_DATABASE_URL
+            assert (
+                test_settings.get_database_url(async_db=True)
+                == test_settings.TEST_DATABASE_URL
+            )
+            assert (
+                test_settings.get_database_url(async_db=False)
+                == test_settings.SYNC_TEST_DATABASE_URL
+            )
 
     def test_environment_check_methods(self):
         """Test environment checking methods."""
@@ -218,10 +241,13 @@ class TestSettings:
         assert isinstance(settings.TESTING_FIXTURES_PATH, Path)
 
         # Test with custom paths
-        with patch.dict(os.environ, {
-            "STORAGE_LOCAL_PATH": "/custom/storage",
-            "TESTING_FIXTURES_PATH": "/custom/fixtures",
-        }):
+        with patch.dict(
+            os.environ,
+            {
+                "STORAGE_LOCAL_PATH": "/custom/storage",
+                "TESTING_FIXTURES_PATH": "/custom/fixtures",
+            },
+        ):
             custom_settings = Settings()
             assert Path("/custom/storage") == custom_settings.STORAGE_LOCAL_PATH
             assert Path("/custom/fixtures") == custom_settings.TESTING_FIXTURES_PATH
@@ -237,11 +263,14 @@ class TestSettings:
         assert settings.CELERY_BROKER_URL is None
 
         # Should be set when provided
-        with patch.dict(os.environ, {
-            "REDIS_URL": "redis://localhost:6379/0",
-            "AWS_ACCESS_KEY_ID": "test_key",
-            "SENTRY_DSN": "https://test@sentry.io/123",
-        }):
+        with patch.dict(
+            os.environ,
+            {
+                "REDIS_URL": "redis://localhost:6379/0",
+                "AWS_ACCESS_KEY_ID": "test_key",
+                "SENTRY_DSN": "https://test@sentry.io/123",
+            },
+        ):
             env_settings = Settings()
             assert env_settings.REDIS_URL == "redis://localhost:6379/0"
             assert env_settings.AWS_ACCESS_KEY_ID == "test_key"
@@ -282,7 +311,7 @@ class TestSettings:
                     "env_file": env_file,
                     "env_file_encoding": "utf-8",
                     "case_sensitive": True,
-                    "validate_assignment": True
+                    "validate_assignment": True,
                 }
 
             settings = TestSettings()

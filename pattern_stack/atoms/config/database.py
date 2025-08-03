@@ -16,19 +16,35 @@ class DatabaseConfig(BaseModel):
     echo: bool = Field(default=False, description="Enable SQL query logging")
 
     # Connection pool settings
-    pool_size: int = Field(default=10, description="Number of connections to maintain in pool")
+    pool_size: int = Field(
+        default=10, description="Number of connections to maintain in pool"
+    )
     max_overflow: int = Field(default=20, description="Maximum overflow connections")
-    pool_timeout: int = Field(default=30, description="Timeout for getting connection from pool")
-    pool_recycle: int = Field(default=3600, description="Time to recycle connections (seconds)")
-    pool_pre_ping: bool = Field(default=True, description="Enable connection health checks")
+    pool_timeout: int = Field(
+        default=30, description="Timeout for getting connection from pool"
+    )
+    pool_recycle: int = Field(
+        default=3600, description="Time to recycle connections (seconds)"
+    )
+    pool_pre_ping: bool = Field(
+        default=True, description="Enable connection health checks"
+    )
 
     # Query settings
-    query_timeout: int = Field(default=30, description="Default query timeout in seconds")
-    isolation_level: str | None = Field(default=None, description="Transaction isolation level")
+    query_timeout: int = Field(
+        default=30, description="Default query timeout in seconds"
+    )
+    isolation_level: str | None = Field(
+        default=None, description="Transaction isolation level"
+    )
 
     # Migration settings
-    migration_timeout: int = Field(default=300, description="Migration timeout in seconds")
-    migration_lock_timeout: int = Field(default=60, description="Migration lock timeout in seconds")
+    migration_timeout: int = Field(
+        default=300, description="Migration timeout in seconds"
+    )
+    migration_lock_timeout: int = Field(
+        default=60, description="Migration lock timeout in seconds"
+    )
 
     @field_validator("url")
     @classmethod
@@ -38,11 +54,17 @@ class DatabaseConfig(BaseModel):
             raise ValueError("Database URL cannot be empty")
 
         supported_schemes = [
-            "postgresql", "postgresql+asyncpg", "sqlite",
-            "sqlite+aiosqlite", "mysql", "mysql+aiomysql"
+            "postgresql",
+            "postgresql+asyncpg",
+            "sqlite",
+            "sqlite+aiosqlite",
+            "mysql",
+            "mysql+aiomysql",
         ]
         if not any(v.startswith(scheme) for scheme in supported_schemes):
-            raise ValueError(f"Unsupported database scheme. Supported: {', '.join(supported_schemes)}")
+            raise ValueError(
+                f"Unsupported database scheme. Supported: {', '.join(supported_schemes)}"
+            )
 
         return v
 
@@ -78,7 +100,7 @@ class DatabaseConfig(BaseModel):
             "READ_COMMITTED",
             "REPEATABLE_READ",
             "SERIALIZABLE",
-            "AUTOCOMMIT"
+            "AUTOCOMMIT",
         ]
 
         if v.upper() not in valid_levels:
@@ -114,6 +136,7 @@ class DatabaseConfig(BaseModel):
             # Use StaticPool for in-memory SQLite databases
             if ":memory:" in self.url:
                 from sqlalchemy.pool import StaticPool
+
                 engine_kwargs["poolclass"] = StaticPool  # type: ignore[assignment]
                 engine_kwargs["connect_args"] = {"check_same_thread": False}  # type: ignore[assignment]
 
@@ -184,7 +207,9 @@ class _TestingDatabaseConfig(DatabaseConfig):
     """Test-specific database configuration."""
 
     # Override defaults for testing
-    echo: bool = Field(default=False, description="SQL logging disabled by default in tests")
+    echo: bool = Field(
+        default=False, description="SQL logging disabled by default in tests"
+    )
     pool_size: int = Field(default=1, description="Minimal pool size for tests")
     max_overflow: int = Field(default=0, description="No overflow connections in tests")
     pool_timeout: int = Field(default=5, description="Short timeout for tests")
@@ -196,6 +221,7 @@ class _TestingDatabaseConfig(DatabaseConfig):
         # Force StaticPool for in-memory databases in tests
         if ":memory:" in self.url:
             from sqlalchemy.pool import StaticPool
+
             kwargs["poolclass"] = StaticPool
             kwargs["connect_args"] = {"check_same_thread": False}
 

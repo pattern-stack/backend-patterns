@@ -34,22 +34,29 @@ class TestCORSConfig:
     def test_origins_string_parsing(self):
         """Test parsing origins from comma-separated string."""
         # String input
-        config = CORSConfig(
-            allow_origins="http://localhost:3000,http://localhost:3001"
-        )
-        assert config.allow_origins == ["http://localhost:3000", "http://localhost:3001"]
+        config = CORSConfig(allow_origins="http://localhost:3000,http://localhost:3001")
+        assert config.allow_origins == [
+            "http://localhost:3000",
+            "http://localhost:3001",
+        ]
 
         # String with spaces
         config = CORSConfig(
             allow_origins="http://localhost:3000, http://localhost:3001 "
         )
-        assert config.allow_origins == ["http://localhost:3000", "http://localhost:3001"]
+        assert config.allow_origins == [
+            "http://localhost:3000",
+            "http://localhost:3001",
+        ]
 
         # Empty entries should be filtered
         config = CORSConfig(
             allow_origins="http://localhost:3000,,http://localhost:3001"
         )
-        assert config.allow_origins == ["http://localhost:3000", "http://localhost:3001"]
+        assert config.allow_origins == [
+            "http://localhost:3000",
+            "http://localhost:3001",
+        ]
 
     def test_max_age_validation(self):
         """Test max age validation."""
@@ -407,7 +414,9 @@ class TestAPIConfigFunctions:
             mock_settings.HEALTH_CHECK_PATH = "/health"
             mock_settings.METRICS_ENABLED = True
             mock_settings.METRICS_PATH = "/metrics"
-            mock_settings.get_cors_allow_origins.return_value = ["http://localhost:3000"]
+            mock_settings.get_cors_allow_origins.return_value = [
+                "http://localhost:3000"
+            ]
             mock_settings.CORS_ALLOW_METHODS = ["GET", "POST"]
             mock_settings.CORS_ALLOW_HEADERS = ["*"]
             mock_settings.CORS_ALLOW_CREDENTIALS = True

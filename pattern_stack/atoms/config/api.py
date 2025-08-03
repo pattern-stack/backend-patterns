@@ -14,7 +14,13 @@ class CORSConfig(BaseModel):
     allow_origins: list[str] = Field(default_factory=lambda: ["*"])
     allow_methods: list[str] = Field(
         default_factory=lambda: [
-            "GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"
+            "GET",
+            "POST",
+            "PUT",
+            "DELETE",
+            "PATCH",
+            "OPTIONS",
+            "HEAD",
         ]
     )
     allow_headers: list[str] = Field(default_factory=lambda: ["*"])
@@ -64,10 +70,14 @@ class RateLimitConfig(BaseModel):
     burst: int = Field(default=100, description="Burst capacity")
 
     # Rate limit storage backend
-    storage_url: str | None = Field(default=None, description="Redis URL for rate limit storage")
+    storage_url: str | None = Field(
+        default=None, description="Redis URL for rate limit storage"
+    )
 
     # Rate limit headers
-    include_headers: bool = Field(default=True, description="Include rate limit headers in response")
+    include_headers: bool = Field(
+        default=True, description="Include rate limit headers in response"
+    )
 
     # Exemptions
     exempt_ips: set[str] = Field(
@@ -102,7 +112,9 @@ class RateLimitConfig(BaseModel):
         """Ensure daily limit is reasonable compared to hourly."""
         per_hour = info.data.get("per_hour", 1000)
         if v < per_hour:
-            raise ValueError("Daily limit should be greater than or equal to hourly limit")
+            raise ValueError(
+                "Daily limit should be greater than or equal to hourly limit"
+            )
         return v
 
 
@@ -116,7 +128,9 @@ class SecurityConfig(BaseModel):
     hsts_preload: bool = Field(default=False)
 
     # Security headers
-    x_frame_options: str = Field(default="DENY", description="X-Frame-Options header value")
+    x_frame_options: str = Field(
+        default="DENY", description="X-Frame-Options header value"
+    )
     x_content_type_options: str = Field(default="nosniff")
     x_xss_protection: str = Field(default="1; mode=block")
     referrer_policy: str = Field(default="strict-origin-when-cross-origin")
@@ -124,8 +138,12 @@ class SecurityConfig(BaseModel):
     # Content Security Policy
     csp_default_src: list[str] = Field(default_factory=lambda: ["'self'"])
     csp_script_src: list[str] = Field(default_factory=lambda: ["'self'"])
-    csp_style_src: list[str] = Field(default_factory=lambda: ["'self'", "'unsafe-inline'"])
-    csp_img_src: list[str] = Field(default_factory=lambda: ["'self'", "data:", "https:"])
+    csp_style_src: list[str] = Field(
+        default_factory=lambda: ["'self'", "'unsafe-inline'"]
+    )
+    csp_img_src: list[str] = Field(
+        default_factory=lambda: ["'self'", "data:", "https:"]
+    )
 
     @field_validator("hsts_max_age")
     @classmethod
@@ -185,7 +203,9 @@ class APIConfig(BaseModel):
         default=16 * 1024 * 1024, description="Max request size in bytes (16MB)"
     )
     request_timeout: int = Field(default=30, description="Request timeout in seconds")
-    keep_alive_timeout: int = Field(default=5, description="Keep-alive timeout in seconds")
+    keep_alive_timeout: int = Field(
+        default=5, description="Keep-alive timeout in seconds"
+    )
 
     # Documentation settings
     docs_enabled: bool = Field(default=True, description="Enable API documentation")
@@ -207,8 +227,12 @@ class APIConfig(BaseModel):
     security: SecurityConfig = Field(default_factory=SecurityConfig)
 
     # Response settings
-    include_request_id: bool = Field(default=True, description="Include X-Request-ID header")
-    include_response_time: bool = Field(default=True, description="Include X-Response-Time header")
+    include_request_id: bool = Field(
+        default=True, description="Include X-Request-ID header"
+    )
+    include_response_time: bool = Field(
+        default=True, description="Include X-Response-Time header"
+    )
 
     @field_validator("port")
     @classmethod
@@ -256,17 +280,21 @@ class APIConfig(BaseModel):
 
         # Conditional documentation URLs
         if self.docs_enabled:
-            kwargs.update({
-                "docs_url": self.docs_url,
-                "redoc_url": self.redoc_url,
-                "openapi_url": self.openapi_url,
-            })
+            kwargs.update(
+                {
+                    "docs_url": self.docs_url,
+                    "redoc_url": self.redoc_url,
+                    "openapi_url": self.openapi_url,
+                }
+            )
         else:
-            kwargs.update({
-                "docs_url": None,  # type: ignore[dict-item]
-                "redoc_url": None,  # type: ignore[dict-item]
-                "openapi_url": None,  # type: ignore[dict-item]
-            })
+            kwargs.update(
+                {
+                    "docs_url": None,  # type: ignore[dict-item]
+                    "redoc_url": None,  # type: ignore[dict-item]
+                    "openapi_url": None,  # type: ignore[dict-item]
+                }
+            )
 
         return kwargs
 
