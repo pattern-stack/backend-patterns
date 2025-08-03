@@ -1,6 +1,5 @@
 """Tests for Pattern Stack core exceptions."""
 
-import pytest
 
 from pattern_stack.core.exceptions import (
     ComponentNotFoundError,

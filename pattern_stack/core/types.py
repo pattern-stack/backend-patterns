@@ -56,10 +56,12 @@ class ComponentMetadata:
         """Validate metadata after initialization."""
         if not self.name:
             raise ValueError("Component name cannot be empty")
-        if not isinstance(self.layer, LayerType):
-            self.layer = LayerType(self.layer)
-        if not isinstance(self.file_path, Path):
-            self.file_path = Path(self.file_path)
+        # Convert string to LayerType if needed
+        if isinstance(self.layer, str):
+            self.layer = LayerType(self.layer)  # type: ignore[assignment]
+        # Convert string to Path if needed
+        if isinstance(self.file_path, str):
+            self.file_path = Path(self.file_path)  # type: ignore[assignment]
 
 
 @dataclass

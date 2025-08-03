@@ -30,13 +30,13 @@ class TestAtomicLoader:
             package_dir = Path(tmpdir) / "pattern_stack"
             atoms_dir = package_dir / "atoms"
             atoms_dir.mkdir(parents=True)
-            
+
             # Create a simple atom module
             (atoms_dir / "__init__.py").write_text("")
             (atoms_dir / "test_atom.py").write_text('"""Test atom."""')
-            
+
             with patch.object(AtomicLoader, "discover_all") as mock_discover:
-                loader = AtomicLoader(root_path=Path(tmpdir), auto_discover=True)
+                AtomicLoader(root_path=Path(tmpdir), auto_discover=True)
                 mock_discover.assert_called_once()
 
     def test_discover_all(self) -> None:
@@ -63,10 +63,10 @@ class TestAtomicLoader:
             atoms_dir = package_dir / "atoms"
             test_package = atoms_dir / "test_package"
             test_package.mkdir(parents=True)
-            
+
             # Create package files
             (test_package / "__init__.py").write_text('"""Test package."""')
-            
+
             loader = AtomicLoader(root_path=Path(tmpdir), auto_discover=False)
             with patch.object(loader, "_discover_package") as mock_discover:
                 mock_discover.return_value = ComponentMetadata(
@@ -75,7 +75,7 @@ class TestAtomicLoader:
                     module_path="pattern_stack.atoms.test_package",
                     file_path=test_package,
                 )
-                
+
                 result = loader.discover_layer(LayerType.ATOMS)
                 assert "test_package" in result
                 assert result["test_package"].name == "test_package"
@@ -87,10 +87,10 @@ class TestAtomicLoader:
             package_dir = Path(tmpdir) / "pattern_stack"
             features_dir = package_dir / "features"
             features_dir.mkdir(parents=True)
-            
+
             # Create module file
             (features_dir / "test_module.py").write_text('"""Test module."""')
-            
+
             loader = AtomicLoader(root_path=Path(tmpdir), auto_discover=False)
             with patch.object(loader, "_discover_module") as mock_discover:
                 mock_discover.return_value = ComponentMetadata(
@@ -99,7 +99,7 @@ class TestAtomicLoader:
                     module_path="pattern_stack.features.test_module",
                     file_path=features_dir / "test_module.py",
                 )
-                
+
                 result = loader.discover_layer(LayerType.FEATURES)
                 assert "test_module" in result
 
@@ -122,7 +122,7 @@ class TestAtomicLoader:
         loader = AtomicLoader(auto_discover=False)
         with patch.object(loader, "discover_layer") as mock_discover:
             mock_discover.return_value = {}
-            result = loader.discover_features()
+            loader.discover_features()
             mock_discover.assert_called_once_with(LayerType.FEATURES)
 
     def test_discover_molecules(self) -> None:
@@ -130,7 +130,7 @@ class TestAtomicLoader:
         loader = AtomicLoader(auto_discover=False)
         with patch.object(loader, "discover_layer") as mock_discover:
             mock_discover.return_value = {}
-            result = loader.discover_molecules()
+            loader.discover_molecules()
             mock_discover.assert_called_once_with(LayerType.MOLECULES)
 
     def test_discover_organisms(self) -> None:
@@ -138,7 +138,7 @@ class TestAtomicLoader:
         loader = AtomicLoader(auto_discover=False)
         with patch.object(loader, "discover_layer") as mock_discover:
             mock_discover.return_value = {}
-            result = loader.discover_organisms()
+            loader.discover_organisms()
             mock_discover.assert_called_once_with(LayerType.ORGANISMS)
 
     def test_get_component_exists(self) -> None:
@@ -151,17 +151,17 @@ class TestAtomicLoader:
             file_path=Path("test.py"),
         )
         loader._components[LayerType.ATOMS]["test"] = metadata
-        
+
         result = loader.get_component(LayerType.ATOMS, "test")
         assert result == metadata
 
     def test_get_component_not_found(self) -> None:
         """Test get_component when component doesn't exist."""
         loader = AtomicLoader(auto_discover=False)
-        
+
         with pytest.raises(ComponentNotFoundError) as exc_info:
             loader.get_component(LayerType.ATOMS, "nonexistent")
-        
+
         assert "nonexistent" in str(exc_info.value)
         assert "atoms" in str(exc_info.value)
 
@@ -175,11 +175,11 @@ class TestAtomicLoader:
             file_path=Path("test.py"),
         )
         loader._components[LayerType.ATOMS]["test"] = metadata
-        
+
         # Pre-cache a module
         mock_module = MagicMock()
         loader._loaded_modules["test.module"] = mock_module
-        
+
         result = loader.load_component(LayerType.ATOMS, "test")
         assert result is mock_module
 
@@ -193,11 +193,11 @@ class TestAtomicLoader:
             file_path=Path("test.py"),
         )
         loader._components[LayerType.ATOMS]["test"] = metadata
-        
+
         with patch("importlib.import_module") as mock_import:
             mock_module = MagicMock()
             mock_import.return_value = mock_module
-            
+
             result = loader.load_component(LayerType.ATOMS, "test")
             mock_import.assert_called_once_with("pattern_stack.atoms.data")
             assert result is mock_module
@@ -213,23 +213,23 @@ class TestAtomicLoader:
             file_path=Path("test.py"),
         )
         loader._components[LayerType.ATOMS]["test"] = metadata
-        
+
         with patch("importlib.import_module") as mock_import:
             mock_import.side_effect = ImportError("Module not found")
-            
+
             with pytest.raises(LoaderError) as exc_info:
                 loader.load_component(LayerType.ATOMS, "test")
-            
+
             assert "Failed to import component 'test'" in str(exc_info.value)
             assert "nonexistent.module" in str(exc_info.value)
 
     def test_register_plugin_path_not_exists(self) -> None:
         """Test register_plugin with non-existent path."""
         loader = AtomicLoader(auto_discover=False)
-        
+
         with pytest.raises(LoaderError) as exc_info:
             loader.register_plugin(Path("/nonexistent/path"), "test-domain")
-        
+
         assert "Plugin path does not exist" in str(exc_info.value)
 
     def test_register_plugin_success(self) -> None:
@@ -240,9 +240,9 @@ class TestAtomicLoader:
             test_atom = atoms_dir / "test_atom"
             test_atom.mkdir(parents=True)
             (test_atom / "__init__.py").write_text("")
-            
+
             loader = AtomicLoader(auto_discover=False)
-            
+
             with patch.object(loader, "_discover_package") as mock_discover:
                 mock_discover.return_value = ComponentMetadata(
                     name="test_atom",
@@ -250,22 +250,22 @@ class TestAtomicLoader:
                     module_path="test.atoms.test_atom",
                     file_path=test_atom,
                 )
-                
+
                 loader.register_plugin(plugin_path, "test-domain")
-                
+
                 # Check that component was registered with domain prefix
                 assert "test-domain.test_atom" in loader._components[LayerType.ATOMS]
 
     def test_list_components_all_layers(self) -> None:
         """Test list_components returns all layers."""
         loader = AtomicLoader(auto_discover=False)
-        
+
         # Add some test components
         loader._components[LayerType.ATOMS]["atom1"] = MagicMock()
         loader._components[LayerType.FEATURES]["feature1"] = MagicMock()
-        
+
         result = loader.list_components()
-        
+
         assert LayerType.ATOMS in result
         assert LayerType.FEATURES in result
         assert LayerType.MOLECULES in result
@@ -278,9 +278,9 @@ class TestAtomicLoader:
         loader = AtomicLoader(auto_discover=False)
         loader._components[LayerType.ATOMS]["atom1"] = MagicMock()
         loader._components[LayerType.ATOMS]["atom2"] = MagicMock()
-        
+
         result = loader.list_components(LayerType.ATOMS)
-        
+
         assert result == {LayerType.ATOMS: ["atom1", "atom2"]}
 
     def test_extract_metadata_with_docstring(self) -> None:
@@ -289,13 +289,13 @@ class TestAtomicLoader:
             f.write('"""This is a test module."""\n')
             f.write('__all__ = ["export1", "export2"]\n')
             f.flush()
-            
+
             loader = AtomicLoader(auto_discover=False)
             metadata = loader._extract_metadata(Path(f.name))
-            
+
             assert metadata["description"] == "This is a test module."
             assert metadata["__all__"] == ["export1", "export2"]
-            
+
             Path(f.name).unlink()
 
     def test_extract_metadata_parse_error(self) -> None:
@@ -303,25 +303,25 @@ class TestAtomicLoader:
         with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as f:
             f.write("invalid python syntax !!!")
             f.flush()
-            
+
             loader = AtomicLoader(auto_discover=False)
             metadata = loader._extract_metadata(Path(f.name))
-            
+
             assert metadata == {}  # Should return empty dict on error
-            
+
             Path(f.name).unlink()
 
     def test_has_component_exists(self) -> None:
         """Test has method when component exists."""
         loader = AtomicLoader(auto_discover=False)
         loader._components[LayerType.ATOMS]["test"] = MagicMock()
-        
+
         assert loader.has(LayerType.ATOMS, "test")
 
     def test_has_component_not_exists(self) -> None:
         """Test has method when component doesn't exist."""
         loader = AtomicLoader(auto_discover=False)
-        
+
         assert not loader.has(LayerType.ATOMS, "nonexistent")
 
     def test_require_all_exist(self) -> None:
@@ -329,7 +329,7 @@ class TestAtomicLoader:
         loader = AtomicLoader(auto_discover=False)
         loader._components[LayerType.ATOMS]["comp1"] = MagicMock()
         loader._components[LayerType.ATOMS]["comp2"] = MagicMock()
-        
+
         # Should not raise
         loader.require(LayerType.ATOMS, "comp1", "comp2")
 
@@ -337,10 +337,10 @@ class TestAtomicLoader:
         """Test require method when some components are missing."""
         loader = AtomicLoader(auto_discover=False)
         loader._components[LayerType.ATOMS]["comp1"] = MagicMock()
-        
+
         with pytest.raises(ComponentNotFoundError) as exc_info:
             loader.require(LayerType.ATOMS, "comp1", "comp2", "comp3")
-        
+
         assert "comp2" in str(exc_info.value)
         assert "comp3" in str(exc_info.value)
         assert "atoms" in str(exc_info.value)
@@ -350,10 +350,10 @@ class TestAtomicLoader:
         with tempfile.TemporaryDirectory() as tmpdir:
             package_path = Path(tmpdir) / "test_package"
             package_path.mkdir()
-            
+
             loader = AtomicLoader(root_path=Path(tmpdir), auto_discover=False)
             result = loader._discover_package(package_path, LayerType.ATOMS)
-            
+
             assert result is None
 
     def test_discover_package_with_metadata(self) -> None:
@@ -366,18 +366,18 @@ class TestAtomicLoader:
                 '__version__ = "1.0.0"\n'
                 '__author__ = "Test Author"\n'
             )
-            
+
             loader = AtomicLoader(root_path=Path(tmpdir), auto_discover=False)
-            
+
             with patch.object(loader, "_extract_metadata") as mock_extract:
                 mock_extract.return_value = {
                     "description": "Test package description.",
                     "version": "1.0.0",
                     "author": "Test Author",
                 }
-                
+
                 result = loader._discover_package(package_path, LayerType.ATOMS)
-                
+
                 assert result is not None
                 assert result.name == "test_package"
                 assert result.layer == LayerType.ATOMS
@@ -389,17 +389,17 @@ class TestAtomicLoader:
         with tempfile.TemporaryDirectory() as tmpdir:
             module_path = Path(tmpdir) / "test_module.py"
             module_path.write_text('"""Module description."""')
-            
+
             loader = AtomicLoader(root_path=Path(tmpdir), auto_discover=False)
-            
+
             with patch.object(loader, "_extract_metadata") as mock_extract:
                 mock_extract.return_value = {
                     "description": "Module description.",
                     "dependencies": ["dep1", "dep2"],
                 }
-                
+
                 result = loader._discover_module(module_path, LayerType.FEATURES)
-                
+
                 assert result is not None
                 assert result.name == "test_module"
                 assert result.layer == LayerType.FEATURES

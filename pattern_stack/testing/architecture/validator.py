@@ -24,16 +24,16 @@ warnings.warn(
 
 class AtomicArchitectureValidator:
     """Backward compatibility wrapper for the old validator API."""
-    
+
     LAYER_HIERARCHY: ClassVar[list[str]] = ArchitectureValidator.LAYER_HIERARCHY
-    
+
     @classmethod
     def get_layer_from_path(cls, file_path: str) -> str | None:
         """Extract the layer name from a file path."""
         # If the method is being mocked, the mock will override this implementation
         validator = ArchitectureValidator()
         return validator._get_layer_from_path(file_path)
-    
+
     @classmethod
     def validate_imports(cls, file_path: str) -> list[str]:
         """Validate that a file follows atomic architecture import rules."""
@@ -101,13 +101,13 @@ class AtomicArchitectureValidator:
                             )
 
         return violations
-    
+
     @classmethod
     def get_layer_from_module(cls, module_name: str) -> str | None:
         """Extract layer from module name."""
         validator = ArchitectureValidator()
         return validator._get_layer_from_module(module_name)
-    
+
     @classmethod
     def is_same_feature(cls, file_path: str, module_name: str) -> bool:
         """Check if file and imported module are from the same feature."""
@@ -116,7 +116,7 @@ class AtomicArchitectureValidator:
 
 
 __all__ = [
-    "AtomicArchitectureValidator",
     "ArchitectureValidator",
+    "AtomicArchitectureValidator",
     "assert_follows_atomic_architecture",
 ]
