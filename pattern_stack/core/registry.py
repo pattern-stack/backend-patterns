@@ -69,12 +69,13 @@ class DomainRegistry:
             self._validate_domain_structure(config, domain_path)
 
         # Check dependencies
-        for dep in config.dependencies:
-            if dep not in self._domains:
-                raise RegistryError(
-                    f"Domain '{config.name}' depends on unregistered domain '{dep}'",
-                    domain=config.name,
-                )
+        if validate:
+            for dep in config.dependencies:
+                if dep not in self._domains:
+                    raise RegistryError(
+                        f"Domain '{config.name}' depends on unregistered domain '{dep}'",
+                        domain=config.name,
+                    )
 
         self._domains[config.name] = config
 
