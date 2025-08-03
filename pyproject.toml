@@ -246,6 +246,7 @@ ignore_missing_imports = true
 [dependency-groups]
 dev = [
     "asyncpg>=0.30.0",
+    "ruff>=0.12.5",
     "testcontainers[postgres]>=4.10.0",
     "types-pyyaml>=6.0.12.20250516",
 ]

@@ -10,7 +10,7 @@ import inspect
 import logging
 import time
 from typing import Any, Callable, Dict, Optional, TypeVar, Union
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +47,7 @@ class CacheStore:
         entry = self._cache[key]
         
         # Check TTL
-        if entry.get("expires_at") and datetime.utcnow() > entry["expires_at"]:
+        if entry.get("expires_at") and datetime.now(timezone.utc) > entry["expires_at"]:
             del self._cache[key]
             return None
             
@@ -58,7 +58,7 @@ class CacheStore:
         entry = {"value": value}
         
         if ttl:
-            entry["expires_at"] = datetime.utcnow() + timedelta(seconds=ttl)
+            entry["expires_at"] = datetime.now(timezone.utc) + timedelta(seconds=ttl)
             
         self._cache[key] = entry
         

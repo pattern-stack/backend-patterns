@@ -92,7 +92,7 @@ class FileConfigSource(ConfigSource):
                 raise ConfigError(f"Unsupported file format: {suffix}")
                 
         except (json.JSONDecodeError, yaml.YAMLError, Exception) as e:
-            raise ConfigError(f"Failed to parse configuration file {self.path}: {e}")
+            raise ConfigError(f"Failed to parse configuration file {self.path}: {e}") from e
 
 
 class EnvConfigSource(ConfigSource):
@@ -279,9 +279,9 @@ class ConfigLoader:
                 return config
                 
         except ValidationError as e:
-            raise ConfigValidationError(f"Configuration validation failed: {e}")
+            raise ConfigValidationError(f"Configuration validation failed: {e}") from e
         except Exception as e:
-            raise ConfigValidationError(f"Configuration validation error: {e}")
+            raise ConfigValidationError(f"Configuration validation error: {e}") from e
 
 
 def load_config(
