@@ -56,7 +56,7 @@ class TestPytestCollectFile:
     def test_collect_file_for_pattern_stack_python_files(self) -> None:
         """Test that Python files in pattern_stack are collected."""
         # Mock file path in pattern_stack
-        mock_path = Path("/project/pattern_stack/atoms/database.py")
+        mock_path = Path("/project/pattern_stack/atoms/data/database.py")
         mock_parent = MagicMock()
 
         with patch(
