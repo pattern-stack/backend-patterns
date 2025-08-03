@@ -18,6 +18,9 @@ Usage:
     # In tests
     def test_architecture_compliance():
         assert_follows_atomic_architecture("path/to/file.py")
+
+Note: The validator has been moved to pattern_stack.core.validator.
+This module now provides backward compatibility imports.
 """
 
 from pattern_stack.testing.architecture.validator import (

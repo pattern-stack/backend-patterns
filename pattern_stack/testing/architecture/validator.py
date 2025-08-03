@@ -1,64 +1,44 @@
-"""Atomic Architecture validator for Pattern Stack applications.
+"""Backward compatibility wrapper for architecture validator.
 
-This module provides validation tools to ensure code follows Atomic Architecture
-principles and maintains proper layer separation.
+This module provides backward compatibility for code using the old location.
+The actual implementation has been moved to pattern_stack.core.validator.
+
+This file will be removed in a future version.
 """
 
-import ast
-from pathlib import Path
+import warnings
 from typing import ClassVar
+
+from pattern_stack.core.validator import (
+    ArchitectureValidator,
+    assert_follows_atomic_architecture,
+)
+
+warnings.warn(
+    "pattern_stack.testing.architecture.validator is deprecated. "
+    "Use pattern_stack.core.validator instead.",
+    DeprecationWarning,
+    stacklevel=2
+)
 
 
 class AtomicArchitectureValidator:
-    """Validator class for Atomic Architecture rules in Pattern Stack applications.
-
-    This validator ensures that:
-    - Lower layers don't import from higher layers
-    - Features don't cross-import from other features
-    - Import dependencies follow the established hierarchy
-
-    Layer Hierarchy (lowest to highest):
-    1. atoms - Core infrastructure and utilities
-    2. features - Domain models and data services
-    3. molecules - Business logic orchestration
-    4. organisms - HTTP/API layer and external interfaces
-    """
-
-    LAYER_HIERARCHY: ClassVar[list[str]] = [
-        "atoms",
-        "features",
-        "molecules",
-        "organisms",
-    ]
-
+    """Backward compatibility wrapper for the old validator API."""
+    
+    LAYER_HIERARCHY: ClassVar[list[str]] = ArchitectureValidator.LAYER_HIERARCHY
+    
     @classmethod
     def get_layer_from_path(cls, file_path: str) -> str | None:
-        """Extract the layer name from a file path.
-
-        Args:
-            file_path: Path to the source file
-
-        Returns:
-            The layer name if found, None otherwise
-        """
-        path_parts = Path(file_path).parts
-
-        for part in path_parts:
-            if part in cls.LAYER_HIERARCHY:
-                return part
-
-        return None
-
+        """Extract the layer name from a file path."""
+        # If the method is being mocked, the mock will override this implementation
+        validator = ArchitectureValidator()
+        return validator._get_layer_from_path(file_path)
+    
     @classmethod
     def validate_imports(cls, file_path: str) -> list[str]:
-        """Validate that a file follows atomic architecture import rules.
-
-        Args:
-            file_path: Path to the source file to validate
-
-        Returns:
-            List of violation messages (empty if valid)
-        """
+        """Validate that a file follows atomic architecture import rules."""
+        # We need to support the old behavior where tests mock the helper methods
+        # on this class, so we'll replicate the old logic here
         violations: list[str] = []
 
         layer = cls.get_layer_from_path(file_path)
@@ -70,6 +50,7 @@ class AtomicArchitectureValidator:
         try:
             with open(file_path) as f:
                 content = f.read()
+            import ast
             tree = ast.parse(content, filename=file_path)
         except FileNotFoundError:
             violations.append(f"File not found: {file_path}")
@@ -120,74 +101,22 @@ class AtomicArchitectureValidator:
                             )
 
         return violations
-
+    
     @classmethod
     def get_layer_from_module(cls, module_name: str) -> str | None:
-        """Extract layer from module name.
-
-        Args:
-            module_name: Python module name (e.g., "pattern_stack.atoms.database")
-
-        Returns:
-            The layer name if found, None otherwise
-        """
-        parts = module_name.split(".")
-
-        for part in parts:
-            if part in cls.LAYER_HIERARCHY:
-                return part
-
-        return None
-
+        """Extract layer from module name."""
+        validator = ArchitectureValidator()
+        return validator._get_layer_from_module(module_name)
+    
     @classmethod
     def is_same_feature(cls, file_path: str, module_name: str) -> bool:
-        """Check if file and imported module are from the same feature.
-
-        Args:
-            file_path: Path to the source file
-            module_name: Name of the imported module
-
-        Returns:
-            True if both are from the same feature, False otherwise
-        """
-        file_parts = Path(file_path).parts
-        module_parts = module_name.split(".")
-
-        # Extract feature names
-        file_feature = None
-        module_feature = None
-
-        for i, part in enumerate(file_parts):
-            if part == "features" and i + 1 < len(file_parts):
-                file_feature = file_parts[i + 1]
-                break
-
-        for i, part in enumerate(module_parts):
-            if part == "features" and i + 1 < len(module_parts):
-                module_feature = module_parts[i + 1]
-                break
-
-        return file_feature == module_feature
+        """Check if file and imported module are from the same feature."""
+        validator = ArchitectureValidator()
+        return validator._is_same_feature(file_path, module_name)
 
 
-def assert_follows_atomic_architecture(file_path: str) -> None:
-    """Assert that a file follows atomic architecture rules.
-
-    This is the main function used in tests to validate architecture compliance.
-
-    Args:
-        file_path: Path to the source file to validate
-
-    Raises:
-        AssertionError: If any architecture violations are found
-
-    Example:
-        def test_user_model_architecture():
-            assert_follows_atomic_architecture("pattern_stack/features/users/models.py")
-    """
-    violations = AtomicArchitectureValidator.validate_imports(file_path)
-
-    if violations:
-        raise AssertionError(
-            "Atomic architecture violations found:\n" + "\n".join(violations)
-        )
+__all__ = [
+    "AtomicArchitectureValidator",
+    "ArchitectureValidator",
+    "assert_follows_atomic_architecture",
+]
