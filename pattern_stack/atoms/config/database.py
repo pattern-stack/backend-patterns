@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Any
 
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator
 
 from pattern_stack.atoms.config.settings import settings
 
@@ -30,7 +30,8 @@ class DatabaseConfig(BaseModel):
     migration_timeout: int = Field(default=300, description="Migration timeout in seconds")
     migration_lock_timeout: int = Field(default=60, description="Migration lock timeout in seconds")
 
-    @validator("url")
+    @field_validator("url")
+    @classmethod
     def validate_url(cls, v: str) -> str:
         """Validate database URL format."""
         if not v:
@@ -42,7 +43,8 @@ class DatabaseConfig(BaseModel):
 
         return v
 
-    @validator("pool_size")
+    @field_validator("pool_size")
+    @classmethod
     def validate_pool_size(cls, v: int) -> int:
         """Validate pool size is reasonable."""
         if v < 1:
@@ -51,7 +53,8 @@ class DatabaseConfig(BaseModel):
             raise ValueError("Pool size should not exceed 100")
         return v
 
-    @validator("max_overflow")
+    @field_validator("max_overflow")
+    @classmethod
     def validate_max_overflow(cls, v: int) -> int:
         """Validate max overflow is reasonable."""
         if v < 0:
@@ -60,7 +63,8 @@ class DatabaseConfig(BaseModel):
             raise ValueError("Max overflow should not exceed 200")
         return v
 
-    @validator("isolation_level")
+    @field_validator("isolation_level")
+    @classmethod
     def validate_isolation_level(cls, v: str | None) -> str | None:
         """Validate isolation level if provided."""
         if v is None:

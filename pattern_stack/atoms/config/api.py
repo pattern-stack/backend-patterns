@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Any
 
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator, ValidationInfo
 
 from pattern_stack.atoms.config.settings import settings
 
@@ -20,7 +20,8 @@ class CORSConfig(BaseModel):
     expose_headers: list[str] = Field(default_factory=list)
     max_age: int = Field(default=600, description="Preflight cache time in seconds")
 
-    @validator("allow_origins", pre=True)
+    @field_validator("allow_origins", mode="before")
+    @classmethod
     def validate_origins(cls, v: Any) -> list[str]:
         """Parse and validate CORS origins."""
         if isinstance(v, str):
@@ -29,7 +30,8 @@ class CORSConfig(BaseModel):
             return v
         return [str(v)]  # Convert to string and wrap in list
 
-    @validator("max_age")
+    @field_validator("max_age")
+    @classmethod
     def validate_max_age(cls, v: int) -> int:
         """Validate max age is reasonable."""
         if v < 0:
@@ -69,25 +71,28 @@ class RateLimitConfig(BaseModel):
     exempt_ips: set[str] = Field(default_factory=set, description="IP addresses exempt from rate limiting")
     exempt_user_agents: set[str] = Field(default_factory=set, description="User agents exempt from rate limiting")
 
-    @validator("per_minute", "per_hour", "per_day", "burst")
+    @field_validator("per_minute", "per_hour", "per_day", "burst")
+    @classmethod
     def validate_positive(cls, v: int) -> int:
         """Ensure rate limits are positive."""
         if v <= 0:
             raise ValueError("Rate limits must be positive integers")
         return v
 
-    @validator("per_hour")
-    def validate_hour_vs_minute(cls, v: int, values: dict[str, Any]) -> int:
+    @field_validator("per_hour")
+    @classmethod
+    def validate_hour_vs_minute(cls, v: int, info: ValidationInfo) -> int:
         """Ensure hourly limit is reasonable compared to per-minute."""
-        per_minute = values.get("per_minute", 60)
+        per_minute = info.data.get("per_minute", 60)
         if v < per_minute:
             raise ValueError("Hourly limit should be greater than or equal to per-minute limit")
         return v
 
-    @validator("per_day")
-    def validate_day_vs_hour(cls, v: int, values: dict[str, Any]) -> int:
+    @field_validator("per_day")
+    @classmethod
+    def validate_day_vs_hour(cls, v: int, info: ValidationInfo) -> int:
         """Ensure daily limit is reasonable compared to hourly."""
-        per_hour = values.get("per_hour", 1000)
+        per_hour = info.data.get("per_hour", 1000)
         if v < per_hour:
             raise ValueError("Daily limit should be greater than or equal to hourly limit")
         return v
@@ -114,7 +119,8 @@ class SecurityConfig(BaseModel):
     csp_style_src: list[str] = Field(default_factory=lambda: ["'self'", "'unsafe-inline'"])
     csp_img_src: list[str] = Field(default_factory=lambda: ["'self'", "data:", "https:"])
 
-    @validator("hsts_max_age")
+    @field_validator("hsts_max_age")
+    @classmethod
     def validate_hsts_max_age(cls, v: int) -> int:
         """Validate HSTS max age."""
         if v < 0:
@@ -194,21 +200,24 @@ class APIConfig(BaseModel):
     include_request_id: bool = Field(default=True, description="Include X-Request-ID header")
     include_response_time: bool = Field(default=True, description="Include X-Response-Time header")
 
-    @validator("port")
+    @field_validator("port")
+    @classmethod
     def validate_port(cls, v: int) -> int:
         """Validate port number."""
         if not 1 <= v <= 65535:
             raise ValueError("Port must be between 1 and 65535")
         return v
 
-    @validator("workers")
+    @field_validator("workers")
+    @classmethod
     def validate_workers(cls, v: int) -> int:
         """Validate worker count."""
         if v < 1:
             raise ValueError("Worker count must be at least 1")
         return v
 
-    @validator("max_request_size")
+    @field_validator("max_request_size")
+    @classmethod
     def validate_max_request_size(cls, v: int) -> int:
         """Validate max request size."""
         if v <= 0:
@@ -217,7 +226,8 @@ class APIConfig(BaseModel):
             raise ValueError("Max request size should not exceed 100MB")
         return v
 
-    @validator("prefix")
+    @field_validator("prefix")
+    @classmethod
     def validate_prefix(cls, v: str) -> str:
         """Validate API prefix format."""
         if not v.startswith("/"):

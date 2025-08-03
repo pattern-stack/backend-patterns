@@ -5,7 +5,7 @@ from datetime import timedelta
 from functools import lru_cache
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator, ValidationInfo
 
 from pattern_stack.atoms.config.settings import settings
 
@@ -40,7 +40,8 @@ class JWTConfig(BaseModel):
     store_tokens: bool = Field(default=True, description="Store active tokens for revocation")
     token_storage_prefix: str = Field(default="jwt_token:", description="Redis key prefix for token storage")
 
-    @validator("algorithm")
+    @field_validator("algorithm")
+    @classmethod
     def validate_algorithm(cls, v: str) -> str:
         """Validate JWT algorithm."""
         supported_algorithms = [
@@ -52,7 +53,8 @@ class JWTConfig(BaseModel):
             raise ValueError(f"Unsupported algorithm. Supported: {', '.join(supported_algorithms)}")
         return v
 
-    @validator("access_token_expire_minutes")
+    @field_validator("access_token_expire_minutes")
+    @classmethod
     def validate_access_token_expire(cls, v: int) -> int:
         """Validate access token expiration."""
         if v <= 0:
@@ -61,7 +63,8 @@ class JWTConfig(BaseModel):
             raise ValueError("Access token expiration should not exceed 24 hours")
         return v
 
-    @validator("refresh_token_expire_minutes")
+    @field_validator("refresh_token_expire_minutes")
+    @classmethod
     def validate_refresh_token_expire(cls, v: int) -> int:
         """Validate refresh token expiration."""
         if v <= 0:
@@ -111,7 +114,8 @@ class PasswordConfig(BaseModel):
     # Password History
     remember_password_history: int = Field(default=5, description="Number of previous passwords to remember")
 
-    @validator("min_length")
+    @field_validator("min_length")
+    @classmethod
     def validate_min_length(cls, v: int) -> int:
         """Validate minimum password length."""
         if v < 4:
@@ -120,17 +124,19 @@ class PasswordConfig(BaseModel):
             raise ValueError("Minimum password length should not exceed 64")
         return v
 
-    @validator("max_length")
-    def validate_max_length(cls, v: int, values: dict[str, Any]) -> int:
+    @field_validator("max_length")
+    @classmethod
+    def validate_max_length(cls, v: int, info: ValidationInfo) -> int:
         """Validate maximum password length."""
-        min_length = values.get("min_length", 8)
+        min_length = info.data.get("min_length", 8)
         if v < min_length:
             raise ValueError("Maximum password length must be greater than minimum")
         if v > 256:
             raise ValueError("Maximum password length should not exceed 256")
         return v
 
-    @validator("bcrypt_rounds")
+    @field_validator("bcrypt_rounds")
+    @classmethod
     def validate_bcrypt_rounds(cls, v: int) -> int:
         """Validate BCrypt rounds."""
         if not 4 <= v <= 20:
@@ -170,7 +176,8 @@ class SessionConfig(BaseModel):
     cleanup_expired_sessions: bool = Field(default=True, description="Automatically cleanup expired sessions")
     cleanup_interval_minutes: int = Field(default=60, description="Session cleanup interval")
 
-    @validator("session_timeout_minutes")
+    @field_validator("session_timeout_minutes")
+    @classmethod
     def validate_session_timeout(cls, v: int) -> int:
         """Validate session timeout."""
         if v <= 0:
@@ -249,7 +256,8 @@ class AuthConfig(BaseModel):
     session: SessionConfig = Field(default_factory=SessionConfig)
     oauth: OAuthConfig = Field(default_factory=OAuthConfig)
 
-    @validator("max_login_attempts")
+    @field_validator("max_login_attempts")
+    @classmethod
     def validate_max_login_attempts(cls, v: int) -> int:
         """Validate max login attempts."""
         if v <= 0:
@@ -258,7 +266,8 @@ class AuthConfig(BaseModel):
             raise ValueError("Max login attempts should not exceed 100")
         return v
 
-    @validator("lockout_duration_minutes")
+    @field_validator("lockout_duration_minutes")
+    @classmethod
     def validate_lockout_duration(cls, v: int) -> int:
         """Validate lockout duration."""
         if v <= 0:

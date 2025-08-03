@@ -5,7 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import Field, validator
+from pydantic import Field, field_validator
 from pydantic.networks import AnyHttpUrl
 from pydantic_settings import BaseSettings
 
@@ -142,7 +142,8 @@ class Settings(BaseSettings):
     TESTING_SKIP_AUTH: bool = Field(default=False, description="Skip authentication in tests")
     TESTING_FIXTURES_PATH: Path = Field(default=Path("./tests/fixtures"))
 
-    @validator("LOG_LEVEL")
+    @field_validator("LOG_LEVEL")
+    @classmethod
     def validate_log_level(cls, v: str) -> str:
         """Validate log level is supported by Python logging."""
         valid_levels = ["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG", "NOTSET"]
@@ -150,14 +151,16 @@ class Settings(BaseSettings):
             raise ValueError(f"LOG_LEVEL must be one of: {', '.join(valid_levels)}")
         return v.upper()
 
-    @validator("DATABASE_URL", "TEST_DATABASE_URL")
+    @field_validator("DATABASE_URL", "TEST_DATABASE_URL")
+    @classmethod
     def validate_database_url(cls, v: str) -> str:
         """Validate database URL format."""
         if not v or not v.startswith(("postgresql", "sqlite", "mysql")):
             raise ValueError("Database URL must start with postgresql, sqlite, or mysql")
         return v
 
-    @validator("ENVIRONMENT")
+    @field_validator("ENVIRONMENT")
+    @classmethod
     def validate_environment(cls, v: str) -> str:
         """Set appropriate defaults based on environment."""
         return v.lower()
@@ -168,7 +171,8 @@ class Settings(BaseSettings):
             return ["*"]
         return [origin.strip() for origin in self.CORS_ALLOW_ORIGINS.split(",") if origin.strip()]
 
-    @validator("PASSWORD_BCRYPT_ROUNDS")
+    @field_validator("PASSWORD_BCRYPT_ROUNDS")
+    @classmethod
     def validate_bcrypt_rounds(cls, v: int) -> int:
         """Validate bcrypt rounds are within reasonable range."""
         if not 4 <= v <= 20:
