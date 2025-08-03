@@ -219,6 +219,7 @@ class TestAsyncFactory:
         from pattern_stack.testing.factories.base import (
             BaseFactory as BaseF,
         )
+
         assert issubclass(AsyncF, BaseF)
 
     def test_async_factory_build_batch_inherited(self) -> None:
@@ -279,6 +280,7 @@ class TestTimestampedFactory:
         from pattern_stack.testing.factories.base import (
             TimestampedFactory as TimestampedF,
         )
+
         assert issubclass(TimestampedF, BaseF)
 
     def test_timestamped_factory_build_batch(self) -> None:

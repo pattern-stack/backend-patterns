@@ -115,7 +115,7 @@ class TestComponentMetadata:
         # Test layer conversion from string
         metadata = ComponentMetadata(
             name="test",
-            layer="atoms",  # type: ignore
+            layer="atoms",
             module_path="test",
             file_path=Path("test.py"),
         )
@@ -127,7 +127,7 @@ class TestComponentMetadata:
             name="test",
             layer=LayerType.ATOMS,
             module_path="test",
-            file_path="test.py",  # type: ignore
+            file_path="test.py",
         )
         assert isinstance(metadata.file_path, Path)
         assert metadata.file_path == Path("test.py")

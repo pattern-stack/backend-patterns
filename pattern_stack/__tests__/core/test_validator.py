@@ -96,7 +96,7 @@ class TestArchitectureValidator:
             suffix=".py",
             dir=tempfile.gettempdir(),
             prefix="service_",
-            delete=False
+            delete=False,
         ) as f:
             # Create a service file with wrong naming
             f.write("class WrongName:\n    pass\n")
@@ -105,14 +105,16 @@ class TestArchitectureValidator:
             validator = ArchitectureValidator()
 
             # Mock layer detection
-            with patch.object(validator, "_get_layer_from_path", return_value="features"), \
-                 patch.object(validator, "_get_expected_pattern") as mock_pattern:
+            with (
+                patch.object(
+                    validator, "_get_layer_from_path", return_value="features"
+                ),
+                patch.object(validator, "_get_expected_pattern") as mock_pattern,
+            ):
                 mock_pattern.return_value = validator.NAMING_PATTERNS["service"]
 
                 result = validator.validate_file(
-                    Path(f.name),
-                    include_warnings=True,
-                    check_naming=True
+                    Path(f.name), include_warnings=True, check_naming=True
                 )
 
                 assert len(result.warnings) > 0
@@ -159,8 +161,12 @@ class TestArchitectureValidator:
             f.write("from pattern_stack.features.auth.models import Auth\n")
             f.flush()
 
-            with patch.object(validator, "_get_layer_from_path", return_value="features"), \
-                 patch.object(validator, "_is_same_feature", return_value=False):
+            with (
+                patch.object(
+                    validator, "_get_layer_from_path", return_value="features"
+                ),
+                patch.object(validator, "_is_same_feature", return_value=False),
+            ):
                 violations = validator._validate_imports(f.name)
 
                 assert len(violations) == 1
@@ -195,12 +201,10 @@ class TestArchitectureValidator:
         validator = ArchitectureValidator()
 
         with tempfile.NamedTemporaryFile(
-            mode="w",
-            suffix=".py",
-            prefix="service_",
-            delete=False
+            mode="w", suffix=".py", prefix="service_", delete=False
         ) as f:
-            f.write(textwrap.dedent('''
+            f.write(
+                textwrap.dedent('''
                 class UserService:
                     """Correct naming."""
                     pass
@@ -208,11 +212,16 @@ class TestArchitectureValidator:
                 class WrongName:
                     """Wrong naming."""
                     pass
-            '''))
+            ''')
+            )
             f.flush()
 
-            with patch.object(validator, "_get_layer_from_path", return_value="features"), \
-                 patch.object(validator, "_get_expected_pattern") as mock_pattern:
+            with (
+                patch.object(
+                    validator, "_get_layer_from_path", return_value="features"
+                ),
+                patch.object(validator, "_get_expected_pattern") as mock_pattern,
+            ):
                 mock_pattern.return_value = validator.NAMING_PATTERNS["service"]
 
                 warnings = validator._validate_naming(Path(f.name))
@@ -252,9 +261,17 @@ class TestArchitectureValidator:
         validator = ArchitectureValidator()
 
         assert validator._get_layer_from_path("app/atoms/data/base.py") == "atoms"
-        assert validator._get_layer_from_path("app/features/users/models.py") == "features"
-        assert validator._get_layer_from_path("app/molecules/auth/service.py") == "molecules"
-        assert validator._get_layer_from_path("app/organisms/api/v1/users.py") == "organisms"
+        assert (
+            validator._get_layer_from_path("app/features/users/models.py") == "features"
+        )
+        assert (
+            validator._get_layer_from_path("app/molecules/auth/service.py")
+            == "molecules"
+        )
+        assert (
+            validator._get_layer_from_path("app/organisms/api/v1/users.py")
+            == "organisms"
+        )
         assert validator._get_layer_from_path("app/utils/helpers.py") is None
 
     def test_get_layer_from_module(self) -> None:
@@ -262,9 +279,18 @@ class TestArchitectureValidator:
         validator = ArchitectureValidator()
 
         assert validator._get_layer_from_module("pattern_stack.atoms.data") == "atoms"
-        assert validator._get_layer_from_module("pattern_stack.features.users") == "features"
-        assert validator._get_layer_from_module("pattern_stack.molecules.auth") == "molecules"
-        assert validator._get_layer_from_module("pattern_stack.organisms.api") == "organisms"
+        assert (
+            validator._get_layer_from_module("pattern_stack.features.users")
+            == "features"
+        )
+        assert (
+            validator._get_layer_from_module("pattern_stack.molecules.auth")
+            == "molecules"
+        )
+        assert (
+            validator._get_layer_from_module("pattern_stack.organisms.api")
+            == "organisms"
+        )
         assert validator._get_layer_from_module("pattern_stack.utils") is None
 
     def test_is_same_feature(self) -> None:
@@ -273,26 +299,22 @@ class TestArchitectureValidator:
 
         # Same feature
         assert validator._is_same_feature(
-            "app/features/users/models.py",
-            "pattern_stack.features.users.schemas"
+            "app/features/users/models.py", "pattern_stack.features.users.schemas"
         )
 
         # Different features
         assert not validator._is_same_feature(
-            "app/features/users/models.py",
-            "pattern_stack.features.auth.models"
+            "app/features/users/models.py", "pattern_stack.features.auth.models"
         )
 
         # File not in features
         assert not validator._is_same_feature(
-            "app/atoms/data/base.py",
-            "pattern_stack.features.users.models"
+            "app/atoms/data/base.py", "pattern_stack.features.users.models"
         )
 
         # Module not in features
         assert not validator._is_same_feature(
-            "app/features/users/models.py",
-            "pattern_stack.atoms.data"
+            "app/features/users/models.py", "pattern_stack.atoms.data"
         )
 
     def test_get_module_name(self) -> None:
@@ -301,6 +323,7 @@ class TestArchitectureValidator:
 
         # Test with ast.Import
         import ast
+
         import_node = ast.Import(names=[ast.alias(name="os", asname=None)])
         assert validator._get_module_name(import_node) == "os"
 
@@ -323,14 +346,18 @@ class TestArchitectureValidator:
         pattern = validator._get_expected_pattern("features", "models", "User")
         assert pattern == validator.NAMING_PATTERNS["model"]
 
-        pattern = validator._get_expected_pattern("features", "user_schema", "UserSchema")
+        pattern = validator._get_expected_pattern(
+            "features", "user_schema", "UserSchema"
+        )
         assert pattern == validator.NAMING_PATTERNS["schema"]
 
         # Molecules layer patterns
         pattern = validator._get_expected_pattern("molecules", "user_api", "UserAPI")
         assert pattern == validator.NAMING_PATTERNS["api"]
 
-        pattern = validator._get_expected_pattern("molecules", "trade_workflow", "TradeWorkflow")
+        pattern = validator._get_expected_pattern(
+            "molecules", "trade_workflow", "TradeWorkflow"
+        )
         assert pattern == validator.NAMING_PATTERNS["workflow"]
 
         # No pattern
@@ -348,7 +375,9 @@ class TestAssertFollowsAtomicArchitecture:
             f.flush()
 
             # Mock the validator to return no violations
-            with patch("pattern_stack.testing.architecture.validator.AtomicArchitectureValidator") as mock_class:
+            with patch(
+                "pattern_stack.testing.architecture.validator.AtomicArchitectureValidator"
+            ) as mock_class:
                 mock_class.validate_imports.return_value = []
 
                 # Should not raise
@@ -363,7 +392,9 @@ class TestAssertFollowsAtomicArchitecture:
             f.flush()
 
             # Mock the validator to return violations
-            with patch("pattern_stack.testing.architecture.validator.AtomicArchitectureValidator") as mock_class:
+            with patch(
+                "pattern_stack.testing.architecture.validator.AtomicArchitectureValidator"
+            ) as mock_class:
                 mock_class.validate_imports.return_value = [
                     "Layer 'atoms' cannot import from 'features'"
                 ]
@@ -383,7 +414,9 @@ class TestAssertFollowsAtomicArchitecture:
             f.write("import os\n")
             f.flush()
 
-            with patch("pattern_stack.testing.architecture.validator.AtomicArchitectureValidator") as mock_class:
+            with patch(
+                "pattern_stack.testing.architecture.validator.AtomicArchitectureValidator"
+            ) as mock_class:
                 mock_class.validate_imports.return_value = []
 
                 # Should work with Path object

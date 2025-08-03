@@ -5,7 +5,6 @@ class PatternStackError(Exception):
     """Base exception for all Pattern Stack errors."""
 
 
-
 class ComponentNotFoundError(PatternStackError):
     """Raised when a required component cannot be found."""
 

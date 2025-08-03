@@ -18,7 +18,7 @@ warnings.warn(
     "pattern_stack.testing.architecture.validator is deprecated. "
     "Use pattern_stack.core.validator instead.",
     DeprecationWarning,
-    stacklevel=2
+    stacklevel=2,
 )
 
 
@@ -51,6 +51,7 @@ class AtomicArchitectureValidator:
             with open(file_path) as f:
                 content = f.read()
             import ast
+
             tree = ast.parse(content, filename=file_path)
         except FileNotFoundError:
             violations.append(f"File not found: {file_path}")

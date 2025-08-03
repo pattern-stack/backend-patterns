@@ -74,9 +74,7 @@ class TestDomainRegistry:
 
         # Register domain with dependency
         config = DomainConfig(
-            name="test-domain",
-            version="1.0.0",
-            dependencies=["base-domain"]
+            name="test-domain", version="1.0.0", dependencies=["base-domain"]
         )
         registry.register_domain(config)
 
@@ -88,9 +86,7 @@ class TestDomainRegistry:
         registry.clear()
 
         config = DomainConfig(
-            name="test-domain",
-            version="1.0.0",
-            dependencies=["missing-domain"]
+            name="test-domain", version="1.0.0", dependencies=["missing-domain"]
         )
 
         with pytest.raises(RegistryError) as exc_info:
@@ -108,8 +104,10 @@ class TestDomainRegistry:
             domain_path = Path(tmpdir)
             config = DomainConfig(name="test-domain", version="1.0.0")
 
-            with patch.object(registry, "_validate_domain_structure"), \
-                 patch("pattern_stack.core.registry.AtomicLoader") as mock_loader_class:
+            with (
+                patch.object(registry, "_validate_domain_structure"),
+                patch("pattern_stack.core.registry.AtomicLoader") as mock_loader_class,
+            ):
                 mock_loader = MagicMock()
                 mock_loader_class.return_value = mock_loader
 
@@ -150,9 +148,7 @@ class TestDomainRegistry:
 
         # Register dependent domain
         dep_config = DomainConfig(
-            name="dependent-domain",
-            version="1.0.0",
-            dependencies=["base-domain"]
+            name="dependent-domain", version="1.0.0", dependencies=["base-domain"]
         )
         registry.register_domain(dep_config)
 
@@ -245,18 +241,12 @@ class TestDomainRegistry:
         registry = DomainRegistry()
         registry.clear()
 
-        config = DomainConfig(
-            name="test-domain",
-            version="1.0.0",
-            atoms={"atom1": {}}
-        )
+        config = DomainConfig(name="test-domain", version="1.0.0", atoms={"atom1": {}})
         registry.register_domain(config)
 
         # Mock loader
         mock_loader = MagicMock()
-        mock_loader.list_components.return_value = {
-            LayerType.ATOMS: ["atom1"]
-        }
+        mock_loader.list_components.return_value = {LayerType.ATOMS: ["atom1"]}
         registry._loaders["test-domain"] = mock_loader
 
         # Should not raise
@@ -268,9 +258,7 @@ class TestDomainRegistry:
         registry.clear()
 
         config = DomainConfig(
-            name="test-domain",
-            version="1.0.0",
-            features={"missing_feature": {}}
+            name="test-domain", version="1.0.0", features={"missing_feature": {}}
         )
         registry.register_domain(config)
 
@@ -296,7 +284,7 @@ class TestDomainRegistry:
                 "name": "test-domain",
                 "version": "1.0.0",
                 "description": "Test domain",
-                "dependencies": ["base"]
+                "dependencies": ["base"],
             }
             yaml.dump(config_data, f)
             f.flush()
@@ -317,7 +305,7 @@ class TestDomainRegistry:
             config_data = {
                 "name": "test-domain",
                 "version": "1.0.0",
-                "author": "Test Author"
+                "author": "Test Author",
             }
             json.dump(config_data, f)
             f.flush()
@@ -425,7 +413,7 @@ class TestDomainRegistry:
             version="1.0.0",
             description="Test description",
             author="Test Author",
-            dependencies=["base"]
+            dependencies=["base"],
         )
         registry.register_domain(config)
 
@@ -433,7 +421,7 @@ class TestDomainRegistry:
         mock_loader = MagicMock()
         mock_loader.list_components.return_value = {
             LayerType.ATOMS: ["atom1", "atom2"],
-            LayerType.FEATURES: ["feature1"]
+            LayerType.FEATURES: ["feature1"],
         }
         registry._loaders["test-domain"] = mock_loader
 

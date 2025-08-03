@@ -101,11 +101,7 @@ class DomainRegistry:
             raise RegistryError(f"Domain '{name}' is not registered", domain=name)
 
         # Check if other domains depend on this one
-        dependents = [
-            d.name
-            for d in self._domains.values()
-            if name in d.dependencies
-        ]
+        dependents = [d.name for d in self._domains.values() if name in d.dependencies]
         if dependents:
             raise RegistryError(
                 f"Cannot unregister domain '{name}' - "
@@ -297,8 +293,7 @@ class DomainRegistry:
         if loader:
             components = loader.list_components()
             info["components"] = {
-                layer.value: names
-                for layer, names in components.items()
+                layer.value: names for layer, names in components.items()
             }
 
         return info

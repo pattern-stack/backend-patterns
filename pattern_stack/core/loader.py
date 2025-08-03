@@ -72,7 +72,11 @@ class AtomicLoader:
                 if component:
                     discovered[component.name] = component
                     self._components[layer][component.name] = component
-            elif item.is_file() and item.suffix == ".py" and not item.name.startswith("_"):
+            elif (
+                item.is_file()
+                and item.suffix == ".py"
+                and not item.name.startswith("_")
+            ):
                 # It's a module
                 component = self._discover_module(item, layer)
                 if component:
@@ -205,10 +209,7 @@ class AtomicLoader:
         if layer:
             return {layer: list(self._components[layer].keys())}
 
-        return {
-            layer: list(self._components[layer].keys())
-            for layer in LayerType
-        }
+        return {layer: list(self._components[layer].keys()) for layer in LayerType}
 
     def _discover_package(
         self,
@@ -308,6 +309,7 @@ class AtomicLoader:
 
             # Simple extraction of docstring
             import ast
+
             tree = ast.parse(content)
             docstring = ast.get_docstring(tree)
             if docstring:

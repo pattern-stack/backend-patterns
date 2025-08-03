@@ -1,6 +1,5 @@
 """Tests for Pattern Stack core exceptions."""
 
-
 from pattern_stack.core.exceptions import (
     ComponentNotFoundError,
     DomainConflictError,

@@ -35,7 +35,9 @@ class ArchitectureValidator:
     NAMING_PATTERNS: ClassVar[dict[str, re.Pattern[str]]] = {
         "service": re.compile(r"^[A-Z][a-zA-Z]*Service$"),
         "model": re.compile(r"^[A-Z][a-zA-Z]*$"),
-        "schema": re.compile(r"^[A-Z][a-zA-Z]*(Create|Update|Response|Filter|InDB|Base)?$"),
+        "schema": re.compile(
+            r"^[A-Z][a-zA-Z]*(Create|Update|Response|Filter|InDB|Base)?$"
+        ),
         "api": re.compile(r"^[A-Z][a-zA-Z]*API$"),
         "workflow": re.compile(r"^[A-Z][a-zA-Z]*Workflow$"),
     }
@@ -66,7 +68,9 @@ class ArchitectureValidator:
         # Find all Python files in the project
         pattern_stack_dir = project_root / "pattern_stack"
         if not pattern_stack_dir.exists():
-            result.add_error(f"pattern_stack directory not found at {pattern_stack_dir}")
+            result.add_error(
+                f"pattern_stack directory not found at {pattern_stack_dir}"
+            )
             return result
 
         for py_file in pattern_stack_dir.rglob("*.py"):

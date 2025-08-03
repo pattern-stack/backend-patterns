@@ -107,12 +107,14 @@ class TestAtomicLoader:
         """Test discover_atoms method."""
         loader = AtomicLoader(auto_discover=False)
         with patch.object(loader, "discover_layer") as mock_discover:
-            mock_discover.return_value = {"test": ComponentMetadata(
-                name="test",
-                layer=LayerType.ATOMS,
-                module_path="test",
-                file_path=Path("test.py"),
-            )}
+            mock_discover.return_value = {
+                "test": ComponentMetadata(
+                    name="test",
+                    layer=LayerType.ATOMS,
+                    module_path="test",
+                    file_path=Path("test.py"),
+                )
+            }
             result = loader.discover_atoms()
             mock_discover.assert_called_once_with(LayerType.ATOMS)
             assert "test" in result
