@@ -9,7 +9,7 @@ from typing import Any, TypeVar
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from pattern_stack.atoms.database import Base
+from pattern_stack.atoms.data.database import Base
 
 T = TypeVar("T", bound=Base)
 

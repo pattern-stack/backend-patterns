@@ -24,7 +24,7 @@ from sqlalchemy.pool import NullPool
 from testcontainers.postgres import PostgresContainer
 
 from pattern_stack.atoms.data.session import get_db
-from pattern_stack.atoms.database import Base
+from pattern_stack.atoms.data.database import Base
 
 
 @pytest.fixture(scope="session")

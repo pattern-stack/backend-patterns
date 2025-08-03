@@ -1,4 +1,10 @@
-"""Database engine stub for testing infrastructure."""
+"""Database base stub for testing infrastructure."""
+
+from sqlalchemy.orm import DeclarativeBase
+
+
+class Base(DeclarativeBase):
+    """Base class for SQLAlchemy models."""
 
 
 class DatabaseEngine:

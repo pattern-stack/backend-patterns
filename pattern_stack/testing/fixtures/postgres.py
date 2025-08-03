@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.pool import NullPool
 from testcontainers.postgres import PostgresContainer
 
-from pattern_stack.atoms.database import Base
+from pattern_stack.atoms.data.database import Base
 
 
 @pytest.fixture(scope="session")
