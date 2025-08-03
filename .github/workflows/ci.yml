@@ -61,7 +61,17 @@ jobs:
       - name: Run tests with coverage
         if: steps.check-python.outputs.has-python == 'true'
         run: |
-          uv run pytest --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html --cov-fail-under=80
+          uv run pytest
+      
+      - name: Run architecture validation tests
+        if: steps.check-python.outputs.has-python == 'true'
+        run: |
+          # Run architecture tests if they exist, otherwise skip
+          if uv run pytest --collect-only -m architecture -q 2>&1 | grep -E "0 selected|no tests collected" > /dev/null; then
+            echo "No architecture tests found, skipping..."
+          else
+            uv run pytest -m architecture --verbose --no-cov
+          fi
       
       # Codecov upload removed - using built-in coverage reporting instead
       

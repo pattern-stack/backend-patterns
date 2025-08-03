@@ -1,0 +1,128 @@
+"""Pytest plugin for Pattern Stack testing framework.
+
+This plugin provides automated architecture validation and integrates
+Pattern Stack testing utilities with pytest.
+"""
+
+from collections.abc import Generator
+from pathlib import Path
+from typing import Any, Optional
+
+import pytest
+from _pytest._code.code import ExceptionInfo
+
+from pattern_stack.testing.architecture import AtomicArchitectureValidator
+
+
+def pytest_configure(config: Any) -> None:
+    """Configure pytest with Pattern Stack markers and settings."""
+    # Register custom markers
+    config.addinivalue_line("markers", "unit: Fast unit tests (< 1s)")
+    config.addinivalue_line(
+        "markers", "integration: Integration tests with external dependencies"
+    )
+    config.addinivalue_line("markers", "slow: Slow tests (> 10s)")
+    config.addinivalue_line("markers", "benchmark: Performance benchmark tests")
+    config.addinivalue_line(
+        "markers", "critical: Critical path tests that must always pass"
+    )
+    config.addinivalue_line("markers", "security: Security-related tests")
+    config.addinivalue_line("markers", "migration: Database migration tests")
+    config.addinivalue_line("markers", "architecture: Architecture validation tests")
+
+
+def pytest_collect_file(
+    file_path: Path, parent: Any
+) -> Optional["ArchitectureTestFile"]:
+    """Collect architecture tests for source files."""
+    # Only collect Python files in pattern_stack directory
+    if (
+        file_path.suffix == ".py"
+        and "pattern_stack" in file_path.parts
+        and "testing" not in file_path.parts
+        and "__pycache__" not in file_path.parts
+    ):
+        return ArchitectureTestFile.from_parent(parent, path=file_path)
+    return None
+
+
+class ArchitectureTestFile(pytest.File):
+    """Custom test file for architecture validation."""
+
+    def collect(self) -> Generator["ArchitectureTestItem", None, None]:
+        """Collect architecture test items."""
+        yield ArchitectureTestItem.from_parent(
+            self, name=f"architecture_compliance_{self.path.name}"
+        )
+
+
+class ArchitectureTestItem(pytest.Item):
+    """Custom test item for architecture validation."""
+
+    def runtest(self) -> None:
+        """Run architecture validation test."""
+        # Handle potential None parent
+        if self.parent is None:
+            raise ArchitectureViolationError("No parent node available for validation")
+
+        violations = AtomicArchitectureValidator.validate_imports(str(self.parent.path))
+
+        if violations:
+            raise ArchitectureViolationError(
+                f"Architecture violations in {self.parent.path}:\n"
+                + "\n".join(violations)
+            )
+
+    def repr_failure(
+        self, excinfo: ExceptionInfo[BaseException], style: Any | None = None
+    ) -> str | Any:
+        """Represent test failure."""
+        if isinstance(excinfo.value, ArchitectureViolationError):
+            return str(excinfo.value)
+        return super().repr_failure(excinfo, style)
+
+
+class ArchitectureViolationError(Exception):
+    """Exception raised when architecture violations are found."""
+
+
+@pytest.fixture(scope="session")
+def architecture_validator() -> AtomicArchitectureValidator:
+    """Provide architecture validator instance."""
+    return AtomicArchitectureValidator()
+
+
+def pytest_addoption(parser: Any) -> None:
+    """Add command line options for Pattern Stack testing."""
+    parser.addoption(
+        "--validate-architecture",
+        action="store_true",
+        default=False,
+        help="Enable automatic architecture validation for all source files",
+    )
+    parser.addoption(
+        "--architecture-strict",
+        action="store_true",
+        default=False,
+        help="Treat architecture violations as test failures",
+    )
+
+
+def pytest_collection_modifyitems(config: Any, items: list[Any]) -> None:
+    """Modify test collection based on configuration."""
+    # Add architecture marker to architecture tests
+    for item in items:
+        if isinstance(item, ArchitectureTestItem):
+            item.add_marker(pytest.mark.architecture)
+
+        # Skip architecture tests unless explicitly requested
+        if not config.getoption("--validate-architecture") and isinstance(
+            item, ArchitectureTestItem
+        ):
+            item.add_marker(pytest.mark.skip(reason="Architecture validation disabled"))
+
+
+# Plugin entry point for pytest
+def pytest_plugins() -> list[str]:
+    """Register this module as a pytest plugin."""
+    return [__name__]
