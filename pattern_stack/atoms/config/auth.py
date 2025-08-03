@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, validator
 
-from .settings import settings
+from pattern_stack.atoms.config.settings import settings
 
 
 class JWTConfig(BaseModel):

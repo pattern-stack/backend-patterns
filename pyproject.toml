@@ -173,6 +173,9 @@ ignore = [
 "tools/linters/atomic_linter.py" = [
     "SIM102",  # nested if statements needed for proper logic flow
 ]
+"pattern_stack/atoms/config/*.py" = [
+    "N805",  # first argument of class method should be named 'cls' - false positive for Pydantic validators
+]
 
 [tool.ruff.lint.isort]
 known-first-party = ["pattern_stack"]
@@ -219,7 +222,7 @@ ignore_missing_imports = true
 show_error_codes = true
 
 [[tool.mypy.overrides]]
-module = "tests.*"
+module = ["tests.*", "pattern_stack.__tests__.*"]
 disallow_untyped_defs = false
 disallow_any_generics = false
 strict = false

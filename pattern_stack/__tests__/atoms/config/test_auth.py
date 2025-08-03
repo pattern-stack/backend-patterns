@@ -1,6 +1,5 @@
 """Tests for authentication configuration."""
 
-import secrets
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -24,7 +23,7 @@ class TestJWTConfig:
     def test_default_values(self):
         """Test default JWT values."""
         config = JWTConfig()
-        
+
         assert len(config.secret_key) > 20  # Generated secret
         assert config.algorithm == "HS256"
         assert config.issuer == "pattern-stack"
@@ -45,14 +44,14 @@ class TestJWTConfig:
         # Valid algorithms
         valid_algorithms = [
             "HS256", "HS384", "HS512",
-            "RS256", "RS384", "RS512", 
+            "RS256", "RS384", "RS512",
             "ES256", "ES384", "ES512"
         ]
-        
+
         for algo in valid_algorithms:
             config = JWTConfig(algorithm=algo)
             assert config.algorithm == algo
-        
+
         # Invalid algorithm
         with pytest.raises(ValidationError, match="Unsupported algorithm"):
             JWTConfig(algorithm="INVALID")
@@ -63,11 +62,11 @@ class TestJWTConfig:
         for minutes in [1, 15, 30, 60, 1440]:  # 1 min to 24 hours
             config = JWTConfig(access_token_expire_minutes=minutes)
             assert config.access_token_expire_minutes == minutes
-        
+
         # Invalid values
         with pytest.raises(ValidationError, match="must be positive"):
             JWTConfig(access_token_expire_minutes=0)
-        
+
         with pytest.raises(ValidationError, match="should not exceed 24 hours"):
             JWTConfig(access_token_expire_minutes=1441)
 
@@ -77,11 +76,11 @@ class TestJWTConfig:
         for minutes in [60, 1440, 10080, 525600]:  # 1 hour to 1 year
             config = JWTConfig(refresh_token_expire_minutes=minutes)
             assert config.refresh_token_expire_minutes == minutes
-        
+
         # Invalid values
         with pytest.raises(ValidationError, match="must be positive"):
             JWTConfig(refresh_token_expire_minutes=0)
-        
+
         with pytest.raises(ValidationError, match="should not exceed 1 year"):
             JWTConfig(refresh_token_expire_minutes=525601)
 
@@ -93,7 +92,7 @@ class TestJWTConfig:
             reset_token_expire_minutes=60,
             verification_token_expire_minutes=1440,
         )
-        
+
         assert config.get_access_token_timedelta() == timedelta(minutes=30)
         assert config.get_refresh_token_timedelta() == timedelta(minutes=10080)
         assert config.get_reset_token_timedelta() == timedelta(minutes=60)
@@ -103,7 +102,7 @@ class TestJWTConfig:
         """Test secret key generation."""
         config1 = JWTConfig()
         config2 = JWTConfig()
-        
+
         # Should generate different keys
         assert config1.secret_key != config2.secret_key
         assert len(config1.secret_key) > 20
@@ -116,7 +115,7 @@ class TestPasswordConfig:
     def test_default_values(self):
         """Test default password values."""
         config = PasswordConfig()
-        
+
         assert config.min_length == 8
         assert config.max_length == 128
         assert config.require_uppercase is True
@@ -137,11 +136,11 @@ class TestPasswordConfig:
         for length in [4, 8, 12, 64]:
             config = PasswordConfig(min_length=length)
             assert config.min_length == length
-        
+
         # Invalid lengths
         with pytest.raises(ValidationError, match="must be at least 4"):
             PasswordConfig(min_length=3)
-        
+
         with pytest.raises(ValidationError, match="should not exceed 64"):
             PasswordConfig(min_length=65)
 
@@ -150,14 +149,14 @@ class TestPasswordConfig:
         # Valid combinations
         config = PasswordConfig(min_length=8, max_length=128)
         assert config.max_length == 128
-        
+
         config = PasswordConfig(min_length=8, max_length=8)  # Equal is OK
         assert config.max_length == 8
-        
+
         # Invalid: max < min
         with pytest.raises(ValidationError, match="must be greater than minimum"):
             PasswordConfig(min_length=10, max_length=8)
-        
+
         # Invalid: too large
         with pytest.raises(ValidationError, match="should not exceed 256"):
             PasswordConfig(max_length=257)
@@ -168,11 +167,11 @@ class TestPasswordConfig:
         for rounds in [4, 8, 12, 15, 20]:
             config = PasswordConfig(bcrypt_rounds=rounds)
             assert config.bcrypt_rounds == rounds
-        
+
         # Invalid rounds
         with pytest.raises(ValidationError, match="must be between 4 and 20"):
             PasswordConfig(bcrypt_rounds=3)
-        
+
         with pytest.raises(ValidationError, match="must be between 4 and 20"):
             PasswordConfig(bcrypt_rounds=21)
 
@@ -184,9 +183,9 @@ class TestPasswordConfig:
             require_uppercase=False,
             require_symbols=False,
         )
-        
+
         requirements = config.get_password_requirements()
-        
+
         assert requirements["min_length"] == 10
         assert requirements["max_length"] == 100
         assert requirements["require_uppercase"] is False
@@ -198,7 +197,7 @@ class TestPasswordConfig:
         """Test forbidden passwords set."""
         forbidden = {"password", "123456", "qwerty"}
         config = PasswordConfig(forbidden_passwords=forbidden)
-        
+
         assert config.forbidden_passwords == forbidden
         assert "password" in config.forbidden_passwords
 
@@ -209,7 +208,7 @@ class TestSessionConfig:
     def test_default_values(self):
         """Test default session values."""
         config = SessionConfig()
-        
+
         assert config.enabled is True
         assert config.session_timeout_minutes == 60 * 24
         assert config.sliding_expiration is True
@@ -227,11 +226,11 @@ class TestSessionConfig:
         for timeout in [1, 60, 1440, 43200]:  # 1 min to 30 days
             config = SessionConfig(session_timeout_minutes=timeout)
             assert config.session_timeout_minutes == timeout
-        
+
         # Invalid timeouts
         with pytest.raises(ValidationError, match="must be positive"):
             SessionConfig(session_timeout_minutes=0)
-        
+
         with pytest.raises(ValidationError, match="should not exceed 30 days"):
             SessionConfig(session_timeout_minutes=43201)
 
@@ -259,7 +258,7 @@ class TestOAuthConfig:
     def test_default_values(self):
         """Test default OAuth values."""
         config = OAuthConfig()
-        
+
         assert config.enabled is False
         assert config.google_enabled is False
         assert config.google_client_id is None
@@ -290,7 +289,7 @@ class TestOAuthConfig:
             microsoft_enabled=True,
             microsoft_client_id="microsoft_client",
         )
-        
+
         providers = config.get_enabled_providers()
         assert "google" in providers
         assert "github" in providers
@@ -302,7 +301,7 @@ class TestOAuthConfig:
         # Enabled but no client ID = not in enabled providers
         config = OAuthConfig(google_enabled=True, google_client_id=None)
         assert config.get_enabled_providers() == []
-        
+
         # Enabled with client ID = in enabled providers
         config = OAuthConfig(google_enabled=True, google_client_id="test")
         assert config.get_enabled_providers() == ["google"]
@@ -314,7 +313,7 @@ class TestAuthConfig:
     def test_default_values(self):
         """Test default auth values."""
         config = AuthConfig()
-        
+
         assert config.local_auth_enabled is True
         assert config.email_auth_enabled is True
         assert config.registration_enabled is True
@@ -327,7 +326,7 @@ class TestAuthConfig:
         assert config.mfa_required is False
         assert config.totp_enabled is True
         assert config.sms_enabled is False
-        
+
         # Check nested configs
         assert isinstance(config.jwt, JWTConfig)
         assert isinstance(config.password, PasswordConfig)
@@ -340,11 +339,11 @@ class TestAuthConfig:
         for attempts in [1, 3, 5, 10, 100]:
             config = AuthConfig(max_login_attempts=attempts)
             assert config.max_login_attempts == attempts
-        
+
         # Invalid values
         with pytest.raises(ValidationError, match="must be positive"):
             AuthConfig(max_login_attempts=0)
-        
+
         with pytest.raises(ValidationError, match="should not exceed 100"):
             AuthConfig(max_login_attempts=101)
 
@@ -354,11 +353,11 @@ class TestAuthConfig:
         for duration in [1, 15, 30, 60, 10080]:  # 1 min to 1 week
             config = AuthConfig(lockout_duration_minutes=duration)
             assert config.lockout_duration_minutes == duration
-        
+
         # Invalid durations
         with pytest.raises(ValidationError, match="must be positive"):
             AuthConfig(lockout_duration_minutes=0)
-        
+
         with pytest.raises(ValidationError, match="should not exceed 1 week"):
             AuthConfig(lockout_duration_minutes=10081)
 
@@ -368,7 +367,7 @@ class TestAuthConfig:
             lockout_duration_minutes=60,
             remember_me_duration_days=14,
         )
-        
+
         assert config.get_lockout_timedelta() == timedelta(minutes=60)
         assert config.get_remember_me_timedelta() == timedelta(days=14)
 
@@ -376,12 +375,12 @@ class TestAuthConfig:
         """Test customizing nested configurations."""
         custom_jwt = JWTConfig(algorithm="RS256", access_token_expire_minutes=60)
         custom_password = PasswordConfig(min_length=12, bcrypt_rounds=15)
-        
+
         config = AuthConfig(
             jwt=custom_jwt,
             password=custom_password,
         )
-        
+
         assert config.jwt.algorithm == "RS256"
         assert config.jwt.access_token_expire_minutes == 60
         assert config.password.min_length == 12
@@ -393,7 +392,7 @@ class TestAuthConfigFunctions:
 
     def test_get_auth_config_development(self):
         """Test auth configuration in development."""
-        with patch('pattern_stack.atoms.config.auth.settings') as mock_settings:
+        with patch("pattern_stack.atoms.config.auth.settings") as mock_settings:
             mock_settings.is_production.return_value = False
             mock_settings.JWT_SECRET_KEY = "test_secret"
             mock_settings.JWT_ALGORITHM = "HS256"
@@ -408,9 +407,9 @@ class TestAuthConfigFunctions:
             mock_settings.PASSWORD_REQUIRE_SYMBOLS = True
             mock_settings.PASSWORD_BCRYPT_ROUNDS = 12
             mock_settings.REDIS_ENABLED = True
-            
+
             config = get_auth_config()
-            
+
             assert config.registration_enabled is True  # Development
             assert config.require_email_verification is False  # Not production
             assert config.jwt.secret_key == "test_secret"
@@ -420,7 +419,7 @@ class TestAuthConfigFunctions:
 
     def test_get_auth_config_production(self):
         """Test auth configuration in production."""
-        with patch('pattern_stack.atoms.config.auth.settings') as mock_settings:
+        with patch("pattern_stack.atoms.config.auth.settings") as mock_settings:
             mock_settings.is_production.return_value = True
             mock_settings.JWT_SECRET_KEY = "prod_secret"
             mock_settings.JWT_ALGORITHM = "HS256"
@@ -435,9 +434,9 @@ class TestAuthConfigFunctions:
             mock_settings.PASSWORD_REQUIRE_SYMBOLS = True
             mock_settings.PASSWORD_BCRYPT_ROUNDS = 15
             mock_settings.REDIS_ENABLED = False
-            
+
             config = get_auth_config()
-            
+
             assert config.registration_enabled is False  # Production
             assert config.require_email_verification is True  # Production
             assert config.jwt.access_token_expire_minutes == 15
@@ -449,19 +448,17 @@ class TestAuthConfigFunctions:
         """Test cached auth configuration."""
         config1 = get_cached_auth_config()
         config2 = get_cached_auth_config()
-        
+
         # Should be the same instance due to lru_cache
         assert config1 is config2
 
     def test_config_validation_assignment(self):
         """Test that validate_assignment works for nested configs."""
-        config = AuthConfig()
-        
         # In Pydantic v2, we need to test validation during model construction
         # rather than after instantiation
         with pytest.raises(ValidationError):
             AuthConfig(max_login_attempts=0)  # Invalid value
-        
+
         # Test that valid assignment works during construction
         valid_config = AuthConfig(max_login_attempts=10)
         assert valid_config.max_login_attempts == 10

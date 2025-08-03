@@ -21,7 +21,7 @@ class TestCORSConfig:
     def test_default_values(self):
         """Test default CORS values."""
         config = CORSConfig()
-        
+
         assert config.allow_origins == ["*"]
         assert "GET" in config.allow_methods
         assert "POST" in config.allow_methods
@@ -36,11 +36,11 @@ class TestCORSConfig:
         # String input
         config = CORSConfig(allow_origins="http://localhost:3000,http://localhost:3001")
         assert config.allow_origins == ["http://localhost:3000", "http://localhost:3001"]
-        
+
         # String with spaces
         config = CORSConfig(allow_origins="http://localhost:3000, http://localhost:3001 ")
         assert config.allow_origins == ["http://localhost:3000", "http://localhost:3001"]
-        
+
         # Empty entries should be filtered
         config = CORSConfig(allow_origins="http://localhost:3000,,http://localhost:3001")
         assert config.allow_origins == ["http://localhost:3000", "http://localhost:3001"]
@@ -51,11 +51,11 @@ class TestCORSConfig:
         for age in [0, 300, 3600, 86400]:
             config = CORSConfig(max_age=age)
             assert config.max_age == age
-        
+
         # Invalid values
         with pytest.raises(ValidationError, match="max_age cannot be negative"):
             CORSConfig(max_age=-1)
-        
+
         with pytest.raises(ValidationError, match="should not exceed 24 hours"):
             CORSConfig(max_age=86401)
 
@@ -69,9 +69,9 @@ class TestCORSConfig:
             expose_headers=["X-Custom-Header"],
             max_age=1200,
         )
-        
+
         kwargs = config.to_fastapi_kwargs()
-        
+
         assert kwargs["allow_origins"] == ["http://localhost:3000"]
         assert kwargs["allow_methods"] == ["GET", "POST"]
         assert kwargs["allow_headers"] == ["Authorization"]
@@ -86,7 +86,7 @@ class TestRateLimitConfig:
     def test_default_values(self):
         """Test default rate limit values."""
         config = RateLimitConfig()
-        
+
         assert config.enabled is True
         assert config.per_minute == 60
         assert config.per_hour == 1000
@@ -102,31 +102,31 @@ class TestRateLimitConfig:
         # Test per_minute
         config = RateLimitConfig(per_minute=100, per_hour=6000, per_day=100000)
         assert config.per_minute == 100
-        
+
         with pytest.raises(ValidationError, match="must be positive"):
             RateLimitConfig(per_minute=0)
-        
+
         with pytest.raises(ValidationError, match="must be positive"):
             RateLimitConfig(per_minute=-1)
-        
+
         # Test per_hour
         config = RateLimitConfig(per_hour=200, per_day=4800)
         assert config.per_hour == 200
-        
+
         with pytest.raises(ValidationError, match="must be positive"):
             RateLimitConfig(per_hour=0)
-        
+
         # Test per_day (must be >= per_hour default of 1000)
         config = RateLimitConfig(per_day=2000)
         assert config.per_day == 2000
-        
+
         with pytest.raises(ValidationError, match="must be positive"):
             RateLimitConfig(per_day=0)
-        
+
         # Test burst
         config = RateLimitConfig(burst=150)
         assert config.burst == 150
-        
+
         with pytest.raises(ValidationError, match="must be positive"):
             RateLimitConfig(burst=0)
 
@@ -135,10 +135,10 @@ class TestRateLimitConfig:
         # Valid: hourly >= per-minute
         config = RateLimitConfig(per_minute=60, per_hour=3600)
         assert config.per_hour == 3600
-        
+
         config = RateLimitConfig(per_minute=60, per_hour=60)  # Equal is OK
         assert config.per_hour == 60
-        
+
         # Invalid: hourly < per-minute
         with pytest.raises(ValidationError, match="should be greater than or equal to per-minute"):
             RateLimitConfig(per_minute=100, per_hour=50)
@@ -148,10 +148,10 @@ class TestRateLimitConfig:
         # Valid: daily >= hourly
         config = RateLimitConfig(per_hour=1000, per_day=24000)
         assert config.per_day == 24000
-        
+
         config = RateLimitConfig(per_hour=1000, per_day=1000)  # Equal is OK
         assert config.per_day == 1000
-        
+
         # Invalid: daily < hourly
         with pytest.raises(ValidationError, match="should be greater than or equal to hourly"):
             RateLimitConfig(per_hour=2000, per_day=1000)
@@ -162,7 +162,7 @@ class TestRateLimitConfig:
             exempt_ips={"127.0.0.1", "192.168.1.1"},
             exempt_user_agents={"bot", "crawler"},
         )
-        
+
         assert "127.0.0.1" in config.exempt_ips
         assert "bot" in config.exempt_user_agents
 
@@ -173,7 +173,7 @@ class TestSecurityConfig:
     def test_default_values(self):
         """Test default security values."""
         config = SecurityConfig()
-        
+
         assert config.force_https is False
         assert config.hsts_max_age == 31536000
         assert config.hsts_include_subdomains is True
@@ -193,7 +193,7 @@ class TestSecurityConfig:
         for age in [0, 3600, 31536000]:
             config = SecurityConfig(hsts_max_age=age)
             assert config.hsts_max_age == age
-        
+
         # Invalid negative value
         with pytest.raises(ValidationError, match="cannot be negative"):
             SecurityConfig(hsts_max_age=-1)
@@ -202,7 +202,7 @@ class TestSecurityConfig:
         """Test basic security headers."""
         config = SecurityConfig()
         headers = config.get_security_headers()
-        
+
         assert headers["X-Frame-Options"] == "DENY"
         assert headers["X-Content-Type-Options"] == "nosniff"
         assert headers["X-XSS-Protection"] == "1; mode=block"
@@ -218,7 +218,7 @@ class TestSecurityConfig:
             hsts_preload=True,
         )
         headers = config.get_security_headers()
-        
+
         hsts_header = headers["Strict-Transport-Security"]
         assert "max-age=31536000" in hsts_header
         assert "includeSubDomains" in hsts_header
@@ -233,7 +233,7 @@ class TestSecurityConfig:
             csp_img_src=["'self'", "data:", "https:"],
         )
         headers = config.get_security_headers()
-        
+
         csp = headers["Content-Security-Policy"]
         assert "default-src 'self' https:" in csp
         assert "script-src 'self' 'unsafe-inline'" in csp
@@ -247,7 +247,7 @@ class TestAPIConfig:
     def test_default_values(self):
         """Test default API configuration values."""
         config = APIConfig()
-        
+
         assert config.title == "Pattern Stack API"
         assert config.description == "A flexible, reusable API framework"
         assert config.version == "1.0.0"
@@ -269,7 +269,7 @@ class TestAPIConfig:
         for port in [1, 80, 443, 8000, 65535]:
             config = APIConfig(port=port)
             assert config.port == port
-        
+
         # Invalid ports
         for port in [0, -1, 65536, 100000]:
             with pytest.raises(ValidationError, match="must be between 1 and 65535"):
@@ -281,7 +281,7 @@ class TestAPIConfig:
         for workers in [1, 2, 4, 8]:
             config = APIConfig(workers=workers)
             assert config.workers == workers
-        
+
         # Invalid worker counts
         with pytest.raises(ValidationError, match="must be at least 1"):
             APIConfig(workers=0)
@@ -292,11 +292,11 @@ class TestAPIConfig:
         for size in [1024, 16 * 1024 * 1024, 50 * 1024 * 1024]:
             config = APIConfig(max_request_size=size)
             assert config.max_request_size == size
-        
+
         # Invalid sizes
         with pytest.raises(ValidationError, match="must be positive"):
             APIConfig(max_request_size=0)
-        
+
         with pytest.raises(ValidationError, match="should not exceed 100MB"):
             APIConfig(max_request_size=101 * 1024 * 1024)
 
@@ -305,15 +305,15 @@ class TestAPIConfig:
         # Should add leading slash
         config = APIConfig(prefix="api/v1")
         assert config.prefix == "/api/v1"
-        
+
         # Should remove trailing slash
         config = APIConfig(prefix="/api/v1/")
         assert config.prefix == "/api/v1"
-        
+
         # Root should remain as is
         config = APIConfig(prefix="/")
         assert config.prefix == "/"
-        
+
         # Already correct format
         config = APIConfig(prefix="/api/v1")
         assert config.prefix == "/api/v1"
@@ -329,9 +329,9 @@ class TestAPIConfig:
             redoc_url="/redoc",
             openapi_url="/openapi.json",
         )
-        
+
         kwargs = config.get_fastapi_kwargs()
-        
+
         assert kwargs["title"] == "Test API"
         assert kwargs["description"] == "Test Description"
         assert kwargs["version"] == "2.0.0"
@@ -343,7 +343,7 @@ class TestAPIConfig:
         """Test FastAPI kwargs with docs disabled."""
         config = APIConfig(docs_enabled=False)
         kwargs = config.get_fastapi_kwargs()
-        
+
         assert kwargs["docs_url"] is None
         assert kwargs["redoc_url"] is None
         assert kwargs["openapi_url"] is None
@@ -357,9 +357,9 @@ class TestAPIConfig:
             reload=True,
             keep_alive_timeout=10,
         )
-        
+
         kwargs = config.get_uvicorn_kwargs()
-        
+
         assert kwargs["host"] == "127.0.0.1"
         assert kwargs["port"] == 9000
         assert kwargs["workers"] == 4
@@ -369,11 +369,11 @@ class TestAPIConfig:
     def test_nested_configurations(self):
         """Test nested configuration objects."""
         config = APIConfig()
-        
+
         assert isinstance(config.cors, CORSConfig)
         assert isinstance(config.rate_limit, RateLimitConfig)
         assert isinstance(config.security, SecurityConfig)
-        
+
         # Test custom nested configs
         custom_cors = CORSConfig(allow_origins=["http://example.com"])
         custom_config = APIConfig(cors=custom_cors)
@@ -385,7 +385,7 @@ class TestAPIConfigFunctions:
 
     def test_get_api_config(self):
         """Test getting API configuration from settings."""
-        with patch('pattern_stack.atoms.config.api.settings') as mock_settings:
+        with patch("pattern_stack.atoms.config.api.settings") as mock_settings:
             mock_settings.APP_NAME = "Test App"
             mock_settings.APP_VERSION = "2.0.0"
             mock_settings.API_V1_PREFIX = "/api/v2"
@@ -405,9 +405,9 @@ class TestAPIConfigFunctions:
             mock_settings.RATE_LIMIT_PER_MINUTE = 120
             mock_settings.RATE_LIMIT_BURST = 200
             mock_settings.REDIS_URL = "redis://localhost:6379"
-            
+
             config = get_api_config()
-            
+
             assert config.title == "Test App"
             assert config.version == "2.0.0"
             assert config.prefix == "/api/v2"
@@ -422,7 +422,7 @@ class TestAPIConfigFunctions:
 
     def test_get_api_config_production(self):
         """Test API configuration in production."""
-        with patch('pattern_stack.atoms.config.api.settings') as mock_settings:
+        with patch("pattern_stack.atoms.config.api.settings") as mock_settings:
             mock_settings.APP_NAME = "Prod App"
             mock_settings.APP_VERSION = "1.0.0"
             mock_settings.API_V1_PREFIX = "/api/v1"
@@ -442,9 +442,9 @@ class TestAPIConfigFunctions:
             mock_settings.RATE_LIMIT_PER_MINUTE = 60
             mock_settings.RATE_LIMIT_BURST = 100
             mock_settings.REDIS_URL = None
-            
+
             config = get_api_config()
-            
+
             assert config.docs_enabled is False  # Production
             assert config.security.force_https is True  # Production
             assert config.reload is False  # Not DEBUG
@@ -453,6 +453,6 @@ class TestAPIConfigFunctions:
         """Test cached API configuration."""
         config1 = get_cached_api_config()
         config2 = get_cached_api_config()
-        
+
         # Should be the same instance due to lru_cache
         assert config1 is config2

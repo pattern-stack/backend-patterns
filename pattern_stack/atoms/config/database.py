@@ -5,7 +5,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, validator
 
-from .settings import settings
+from pattern_stack.atoms.config.settings import settings
 
 
 class DatabaseConfig(BaseModel):
@@ -92,7 +92,7 @@ class DatabaseConfig(BaseModel):
 
         # Add isolation level if specified
         if self.isolation_level:
-            engine_kwargs["isolation_level"] = self.isolation_level
+            engine_kwargs["isolation_level"] = self.isolation_level  # type: ignore[assignment]
 
         # SQLite specific configurations
         if self.is_sqlite():
@@ -105,8 +105,8 @@ class DatabaseConfig(BaseModel):
             # Use StaticPool for in-memory SQLite databases
             if ":memory:" in self.url:
                 from sqlalchemy.pool import StaticPool
-                engine_kwargs["poolclass"] = StaticPool
-                engine_kwargs["connect_args"] = {"check_same_thread": False}
+                engine_kwargs["poolclass"] = StaticPool  # type: ignore[assignment]
+                engine_kwargs["connect_args"] = {"check_same_thread": False}  # type: ignore[assignment]
 
         return engine_kwargs
 
@@ -140,9 +140,7 @@ class DatabaseConfig(BaseModel):
         sync_url = self.url
         sync_url = sync_url.replace("+asyncpg", "")
         sync_url = sync_url.replace("+aiosqlite", "")
-        sync_url = sync_url.replace("+aiomysql", "")
-
-        return sync_url
+        return sync_url.replace("+aiomysql", "")
 
     def get_database_name(self) -> str | None:
         """Extract database name from URL."""
@@ -199,7 +197,7 @@ class _TestingDatabaseConfig(DatabaseConfig):
 TestingDatabaseConfig = _TestingDatabaseConfig
 
 
-def get_database_config(for_testing: bool = False):
+def get_database_config(for_testing: bool = False) -> DatabaseConfig:
     """Get database configuration based on environment."""
     if for_testing or settings.is_testing():
         return TestingDatabaseConfig(
@@ -217,7 +215,7 @@ def get_database_config(for_testing: bool = False):
     )
 
 
-def get_sync_database_config(for_testing: bool = False):
+def get_sync_database_config(for_testing: bool = False) -> DatabaseConfig:
     """Get synchronous database configuration."""
     config = get_database_config(for_testing)
 
@@ -237,6 +235,6 @@ def get_cached_database_config() -> DatabaseConfig:
 
 
 @lru_cache
-def get_cached_test_database_config():
+def get_cached_test_database_config() -> DatabaseConfig:
     """Get cached test database configuration."""
     return get_database_config(for_testing=True)

@@ -5,7 +5,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, validator
 
-from .settings import settings
+from pattern_stack.atoms.config.settings import settings
 
 
 class CORSConfig(BaseModel):
@@ -21,11 +21,13 @@ class CORSConfig(BaseModel):
     max_age: int = Field(default=600, description="Preflight cache time in seconds")
 
     @validator("allow_origins", pre=True)
-    def validate_origins(cls, v) -> list[str]:
+    def validate_origins(cls, v: Any) -> list[str]:
         """Parse and validate CORS origins."""
         if isinstance(v, str):
             return [origin.strip() for origin in v.split(",") if origin.strip()]
-        return v
+        if isinstance(v, list):
+            return v
+        return [str(v)]  # Convert to string and wrap in list
 
     @validator("max_age")
     def validate_max_age(cls, v: int) -> int:
@@ -241,9 +243,9 @@ class APIConfig(BaseModel):
             })
         else:
             kwargs.update({
-                "docs_url": None,
-                "redoc_url": None,
-                "openapi_url": None,
+                "docs_url": None,  # type: ignore[dict-item]
+                "redoc_url": None,  # type: ignore[dict-item]
+                "openapi_url": None,  # type: ignore[dict-item]
             })
 
         return kwargs
