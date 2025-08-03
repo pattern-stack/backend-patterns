@@ -14,7 +14,7 @@ from typing import NoReturn
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
-from tests.utils import AtomicArchitectureValidator  # noqa: E402
+from pattern_stack.testing.architecture import AtomicArchitectureValidator  # noqa: E402
 
 
 def validate_architecture(root_path: Path) -> tuple[list[str], int]:

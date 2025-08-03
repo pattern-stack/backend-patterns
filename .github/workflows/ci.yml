@@ -205,7 +205,7 @@ jobs:
       - name: Run architecture validation
         if: steps.check-python.outputs.has-python == 'true'
         run: |
-          uv run python -m pattern_stack.cli.validate --verbose
+          uv run python -m pattern_stack.organisms.cli.validate --verbose
   
   benchmark:
     name: Performance Benchmarks
