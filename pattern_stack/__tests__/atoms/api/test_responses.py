@@ -25,6 +25,7 @@ from pattern_stack.atoms.api.responses import (
 
 class TestModel(BaseModel):
     """Test model for response serialization tests."""
+
     id: int
     name: str
     created_at: datetime
@@ -37,9 +38,7 @@ class TestAPIResponse:
     def test_api_response_creation(self):
         """Test basic API response creation."""
         response = APIResponse(
-            success=True,
-            message="Operation successful",
-            data={"id": 1, "name": "Test"}
+            success=True, message="Operation successful", data={"id": 1, "name": "Test"}
         )
 
         assert response.success is True
@@ -52,10 +51,7 @@ class TestAPIResponse:
         """Test API response JSON serialization."""
         now = datetime.now(UTC)
         response = APIResponse(
-            success=True,
-            message="Test",
-            data={"value": 123},
-            timestamp=now
+            success=True, message="Test", data={"value": 123}, timestamp=now
         )
 
         # Should be serializable to JSON
@@ -81,10 +77,7 @@ class TestSuccessResponse:
 
     def test_success_response_custom_message(self):
         """Test success response with custom message."""
-        response = SuccessResponse(
-            data={"id": 1},
-            message="User created successfully"
-        )
+        response = SuccessResponse(data={"id": 1}, message="User created successfully")
 
         assert response.success is True
         assert response.message == "User created successfully"
@@ -104,8 +97,7 @@ class TestErrorResponse:
     def test_error_response_with_error_code(self):
         """Test error response with error code."""
         response = ErrorResponse(
-            message="Validation failed",
-            error_code="VALIDATION_ERROR"
+            message="Validation failed", error_code="VALIDATION_ERROR"
         )
 
         assert response.success is False
@@ -114,10 +106,7 @@ class TestErrorResponse:
     def test_error_response_with_details(self):
         """Test error response with error details."""
         details = {"field": "email", "issue": "Invalid format"}
-        response = ErrorResponse(
-            message="Validation failed",
-            details=details
-        )
+        response = ErrorResponse(message="Validation failed", details=details)
 
         assert response.details == details
 
@@ -128,12 +117,7 @@ class TestPaginatedResponse:
     def test_paginated_response_creation(self):
         """Test paginated response creation."""
         items = [{"id": 1}, {"id": 2}]
-        meta = {
-            "current_page": 1,
-            "per_page": 10,
-            "total_items": 2,
-            "total_pages": 1
-        }
+        meta = {"current_page": 1, "per_page": 10, "total_items": 2, "total_pages": 1}
 
         response = PaginatedResponse(items=items, meta=meta)
 
@@ -191,9 +175,7 @@ class TestResponseCreationFunctions:
         error_code = "VALIDATION_ERROR"
 
         response = create_error_response(
-            message=message,
-            details=details,
-            error_code=error_code
+            message=message, details=details, error_code=error_code
         )
 
         assert response["details"] == details
@@ -223,7 +205,7 @@ class TestResponseSerialization:
             "boolean": True,
             "none": None,
             "list": [1, 2, 3],
-            "dict": {"nested": "value"}
+            "dict": {"nested": "value"},
         }
 
         serialized = serialize_response_data(data)
@@ -251,10 +233,7 @@ class TestResponseSerialization:
     def test_serialize_response_data_pydantic_model(self):
         """Test serialization of Pydantic models."""
         model = TestModel(
-            id=1,
-            name="Test Item",
-            created_at=datetime.now(UTC),
-            price=Decimal("29.99")
+            id=1, name="Test Item", created_at=datetime.now(UTC), price=Decimal("29.99")
         )
 
         serialized = serialize_response_data(model)
@@ -269,21 +248,10 @@ class TestResponseSerialization:
         """Test serialization of nested data structures."""
         data = {
             "items": [
-                {
-                    "id": 1,
-                    "created_at": datetime.now(UTC),
-                    "price": Decimal("10.50")
-                },
-                {
-                    "id": 2,
-                    "created_at": datetime.now(UTC),
-                    "price": Decimal("15.25")
-                }
+                {"id": 1, "created_at": datetime.now(UTC), "price": Decimal("10.50")},
+                {"id": 2, "created_at": datetime.now(UTC), "price": Decimal("15.25")},
             ],
-            "meta": {
-                "timestamp": datetime.now(UTC),
-                "total_value": Decimal("25.75")
-            }
+            "meta": {"timestamp": datetime.now(UTC), "total_value": Decimal("25.75")},
         }
 
         serialized = serialize_response_data(data)
@@ -302,24 +270,26 @@ class TestResponseSerialization:
         # Create complex nested data structure
         items = []
         for i in range(100):
-            items.append({
-                "id": i,
-                "name": f"Item {i}",
-                "created_at": datetime.now(UTC),
-                "price": Decimal(f"{i}.99"),
-                "metadata": {
-                    "category": f"Category {i % 10}",
-                    "updated_at": datetime.now(UTC)
+            items.append(
+                {
+                    "id": i,
+                    "name": f"Item {i}",
+                    "created_at": datetime.now(UTC),
+                    "price": Decimal(f"{i}.99"),
+                    "metadata": {
+                        "category": f"Category {i % 10}",
+                        "updated_at": datetime.now(UTC),
+                    },
                 }
-            })
+            )
 
         data = {
             "items": items,
             "summary": {
                 "total_items": len(items),
                 "generated_at": datetime.now(UTC),
-                "total_value": sum(Decimal(f"{i}.99") for i in range(100))
-            }
+                "total_value": sum(Decimal(f"{i}.99") for i in range(100)),
+            },
         }
 
         def serialize_operation():
@@ -421,10 +391,7 @@ class TestResponseFormatter:
         """Test response formatter with custom serialization."""
         formatter = ResponseFormatter()
 
-        data = {
-            "timestamp": datetime.now(UTC),
-            "amount": Decimal("99.99")
-        }
+        data = {"timestamp": datetime.now(UTC), "amount": Decimal("99.99")}
 
         formatted = formatter.format_success(data)
 
@@ -497,8 +464,7 @@ class TestResponseIntegration:
         """Test response structure supports localization."""
         # Response structure should support multiple languages
         response = create_success_response(
-            data={"id": 1},
-            message="Operation successful"
+            data={"id": 1}, message="Operation successful"
         )
 
         # Message field should be replaceable for localization
@@ -507,7 +473,7 @@ class TestResponseIntegration:
         # Could be extended to support locale-specific formatting
         response_with_locale = create_success_response(
             data={"id": 1},
-            message="Operación exitosa"  # Spanish
+            message="Operación exitosa",  # Spanish
         )
 
         assert response_with_locale["message"] == "Operación exitosa"

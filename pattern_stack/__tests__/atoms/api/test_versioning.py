@@ -103,10 +103,7 @@ class TestVersionedRoute:
         """Test versioned route creation."""
         version = APIVersion(major=1, minor=0, patch=0)
         route = VersionedRoute(
-            version=version,
-            path="/users",
-            method="GET",
-            deprecated=False
+            version=version, path="/users", method="GET", deprecated=False
         )
 
         assert route.version == version
@@ -122,7 +119,7 @@ class TestVersionedRoute:
             path="/legacy-users",
             method="GET",
             deprecated=True,
-            deprecation_message="Use /users instead"
+            deprecation_message="Use /users instead",
         )
 
         assert route.deprecated is True
@@ -133,14 +130,11 @@ class TestVersionedRoute:
         version = APIVersion(major=2, minor=0, patch=0)
         compatibility = VersionCompatibility(
             min_version=APIVersion(major=1, minor=5, patch=0),
-            max_version=APIVersion(major=2, minor=1, patch=0)
+            max_version=APIVersion(major=2, minor=1, patch=0),
         )
 
         route = VersionedRoute(
-            version=version,
-            path="/items",
-            method="POST",
-            compatibility=compatibility
+            version=version, path="/items", method="POST", compatibility=compatibility
         )
 
         assert route.compatibility == compatibility
@@ -236,12 +230,12 @@ class TestVersionManager:
         supported_versions = [
             APIVersion(major=1, minor=0, patch=0),
             APIVersion(major=1, minor=1, patch=0),
-            APIVersion(major=2, minor=0, patch=0)
+            APIVersion(major=2, minor=0, patch=0),
         ]
 
         manager = VersionManager(
             supported_versions=supported_versions,
-            default_version=APIVersion(major=2, minor=0, patch=0)
+            default_version=APIVersion(major=2, minor=0, patch=0),
         )
 
         assert len(manager.supported_versions) == 3
@@ -261,10 +255,13 @@ class TestVersionManager:
 
     def test_version_manager_resolve_version(self):
         """Test version resolution from request."""
-        supported_versions = [APIVersion(major=1, minor=0, patch=0), APIVersion(major=2, minor=0, patch=0)]
+        supported_versions = [
+            APIVersion(major=1, minor=0, patch=0),
+            APIVersion(major=2, minor=0, patch=0),
+        ]
         manager = VersionManager(
             supported_versions=supported_versions,
-            default_version=APIVersion(major=1, minor=0, patch=0)
+            default_version=APIVersion(major=1, minor=0, patch=0),
         )
 
         # Add header provider
@@ -280,10 +277,13 @@ class TestVersionManager:
 
     def test_version_manager_resolve_version_unsupported(self):
         """Test version resolution with unsupported version."""
-        supported_versions = [APIVersion(major=1, minor=0, patch=0), APIVersion(major=2, minor=0, patch=0)]
+        supported_versions = [
+            APIVersion(major=1, minor=0, patch=0),
+            APIVersion(major=2, minor=0, patch=0),
+        ]
         manager = VersionManager(
             supported_versions=supported_versions,
-            default_version=APIVersion(major=1, minor=0, patch=0)
+            default_version=APIVersion(major=1, minor=0, patch=0),
         )
 
         manager.add_provider(HeaderVersionProvider())
@@ -299,10 +299,13 @@ class TestVersionManager:
 
     def test_version_manager_resolve_version_fallback(self):
         """Test version resolution fallback to default."""
-        supported_versions = [APIVersion(major=1, minor=0, patch=0), APIVersion(major=2, minor=0, patch=0)]
+        supported_versions = [
+            APIVersion(major=1, minor=0, patch=0),
+            APIVersion(major=2, minor=0, patch=0),
+        ]
         manager = VersionManager(
             supported_versions=supported_versions,
-            default_version=APIVersion(major=2, minor=0, patch=0)
+            default_version=APIVersion(major=2, minor=0, patch=0),
         )
 
         # No providers, should use default
@@ -314,12 +317,21 @@ class TestVersionManager:
 
     def test_version_manager_is_version_supported(self):
         """Test version support checking."""
-        supported_versions = [APIVersion(major=1, minor=0, patch=0), APIVersion(major=2, minor=0, patch=0)]
+        supported_versions = [
+            APIVersion(major=1, minor=0, patch=0),
+            APIVersion(major=2, minor=0, patch=0),
+        ]
         manager = VersionManager(supported_versions)
 
-        assert manager.is_version_supported(APIVersion(major=1, minor=0, patch=0)) is True
-        assert manager.is_version_supported(APIVersion(major=2, minor=0, patch=0)) is True
-        assert manager.is_version_supported(APIVersion(major=3, minor=0, patch=0)) is False
+        assert (
+            manager.is_version_supported(APIVersion(major=1, minor=0, patch=0)) is True
+        )
+        assert (
+            manager.is_version_supported(APIVersion(major=2, minor=0, patch=0)) is True
+        )
+        assert (
+            manager.is_version_supported(APIVersion(major=3, minor=0, patch=0)) is False
+        )
 
     def test_version_manager_get_latest_version(self):
         """Test getting latest supported version."""
@@ -327,7 +339,7 @@ class TestVersionManager:
             APIVersion(major=1, minor=0, patch=0),
             APIVersion(major=2, minor=1, patch=0),
             APIVersion(major=2, minor=0, patch=0),
-            APIVersion(major=1, minor=2, patch=0)
+            APIVersion(major=1, minor=2, patch=0),
         ]
         manager = VersionManager(supported_versions)
 
@@ -342,6 +354,7 @@ class TestVersionMiddleware:
     @pytest.mark.asyncio
     async def test_version_middleware_basic(self):
         """Test basic version middleware functionality."""
+
         # Mock call_next function
         async def mock_call_next(request):
             mock_response = Mock()
@@ -367,6 +380,7 @@ class TestVersionMiddleware:
     @pytest.mark.asyncio
     async def test_version_middleware_deprecated_warning(self):
         """Test version middleware with deprecated version warning."""
+
         async def mock_call_next(request):
             mock_response = Mock()
             mock_response.headers = {}
@@ -378,7 +392,9 @@ class TestVersionMiddleware:
 
         # Create manager with deprecated version
         deprecated_version = APIVersion(major=1, minor=0, patch=0)
-        manager = VersionManager([deprecated_version, APIVersion(major=2, minor=0, patch=0)])
+        manager = VersionManager(
+            [deprecated_version, APIVersion(major=2, minor=0, patch=0)]
+        )
         manager.add_provider(HeaderVersionProvider())
 
         # Mark version as deprecated
@@ -441,17 +457,22 @@ class TestCreateVersionedRouter:
 
     def test_create_versioned_router_basic(self):
         """Test basic versioned router creation."""
-        versions = [APIVersion(major=1, minor=0, patch=0), APIVersion(major=2, minor=0, patch=0)]
+        versions = [
+            APIVersion(major=1, minor=0, patch=0),
+            APIVersion(major=2, minor=0, patch=0),
+        ]
 
         router = create_versioned_router(
             prefix="/api",
             versions=versions,
-            default_version=APIVersion(major=2, minor=0, patch=0)
+            default_version=APIVersion(major=2, minor=0, patch=0),
         )
 
         # Should create a router with version management
         assert hasattr(router, "version_manager")
-        assert router.version_manager.default_version == APIVersion(major=2, minor=0, patch=0)
+        assert router.version_manager.default_version == APIVersion(
+            major=2, minor=0, patch=0
+        )
 
     def test_create_versioned_router_with_providers(self):
         """Test versioned router creation with custom providers."""
@@ -459,9 +480,7 @@ class TestCreateVersionedRouter:
         providers = [HeaderVersionProvider(), URLVersionProvider()]
 
         router = create_versioned_router(
-            prefix="/api",
-            versions=versions,
-            providers=providers
+            prefix="/api", versions=versions, providers=providers
         )
 
         assert len(router.version_manager.providers) == 2
@@ -474,7 +493,7 @@ class TestVersionCompatibility:
         """Test version compatibility creation."""
         compatibility = VersionCompatibility(
             min_version=APIVersion(major=1, minor=0, patch=0),
-            max_version=APIVersion(major=2, minor=0, patch=0)
+            max_version=APIVersion(major=2, minor=0, patch=0),
         )
 
         assert compatibility.min_version == APIVersion(major=1, minor=0, patch=0)
@@ -484,21 +503,31 @@ class TestVersionCompatibility:
         """Test version compatibility checking."""
         compatibility = VersionCompatibility(
             min_version=APIVersion(major=1, minor=5, patch=0),
-            max_version=APIVersion(major=2, minor=1, patch=0)
+            max_version=APIVersion(major=2, minor=1, patch=0),
         )
 
         # Version within range
-        assert compatibility.is_compatible(APIVersion(major=2, minor=0, patch=0)) is True
+        assert (
+            compatibility.is_compatible(APIVersion(major=2, minor=0, patch=0)) is True
+        )
 
         # Version below minimum
-        assert compatibility.is_compatible(APIVersion(major=1, minor=0, patch=0)) is False
+        assert (
+            compatibility.is_compatible(APIVersion(major=1, minor=0, patch=0)) is False
+        )
 
         # Version above maximum
-        assert compatibility.is_compatible(APIVersion(major=3, minor=0, patch=0)) is False
+        assert (
+            compatibility.is_compatible(APIVersion(major=3, minor=0, patch=0)) is False
+        )
 
         # Edge cases
-        assert compatibility.is_compatible(APIVersion(major=1, minor=5, patch=0)) is True
-        assert compatibility.is_compatible(APIVersion(major=2, minor=1, patch=0)) is True
+        assert (
+            compatibility.is_compatible(APIVersion(major=1, minor=5, patch=0)) is True
+        )
+        assert (
+            compatibility.is_compatible(APIVersion(major=2, minor=1, patch=0)) is True
+        )
 
 
 class TestVersioningIntegration:
@@ -509,11 +538,14 @@ class TestVersioningIntegration:
         app = FastAPI()
 
         # Create versioned router
-        versions = [APIVersion(major=1, minor=0, patch=0), APIVersion(major=2, minor=0, patch=0)]
+        versions = [
+            APIVersion(major=1, minor=0, patch=0),
+            APIVersion(major=2, minor=0, patch=0),
+        ]
         router = create_versioned_router(
             prefix="/api",
             versions=versions,
-            default_version=APIVersion(major=2, minor=0, patch=0)
+            default_version=APIVersion(major=2, minor=0, patch=0),
         )
 
         app.include_router(router)
@@ -523,11 +555,16 @@ class TestVersioningIntegration:
 
     def test_multiple_version_providers_priority(self):
         """Test priority of multiple version providers."""
-        manager = VersionManager([APIVersion(major=1, minor=0, patch=0), APIVersion(major=2, minor=0, patch=0)])
+        manager = VersionManager(
+            [
+                APIVersion(major=1, minor=0, patch=0),
+                APIVersion(major=2, minor=0, patch=0),
+            ]
+        )
 
         # Add providers in order of priority
         manager.add_provider(HeaderVersionProvider())  # Higher priority
-        manager.add_provider(QueryVersionProvider())   # Lower priority
+        manager.add_provider(QueryVersionProvider())  # Lower priority
 
         # Mock request with both header and query version
         mock_request = Mock()

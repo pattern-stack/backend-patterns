@@ -452,7 +452,7 @@ def create_versioned_router(
         version_manager.add_provider(provider)
 
     # Store version manager in router for access
-    setattr(router, "version_manager", version_manager)
+    router.version_manager = version_manager
 
     return router
 

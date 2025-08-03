@@ -28,7 +28,7 @@ class TestAPIException:
         exception = APIException(
             message="Test error",
             status_code=status.HTTP_400_BAD_REQUEST,
-            error_code="TEST_ERROR"
+            error_code="TEST_ERROR",
         )
 
         assert exception.message == "Test error"
@@ -43,7 +43,7 @@ class TestAPIException:
             message="Test error with details",
             status_code=status.HTTP_400_BAD_REQUEST,
             error_code="TEST_ERROR_DETAILED",
-            details=details
+            details=details,
         )
 
         assert exception.details == details
@@ -53,7 +53,7 @@ class TestAPIException:
         exception = APIException(
             message="Test error",
             status_code=status.HTTP_400_BAD_REQUEST,
-            error_code="TEST_ERROR"
+            error_code="TEST_ERROR",
         )
 
         str_repr = str(exception)
@@ -125,7 +125,7 @@ class TestSpecificExceptions:
         """Test ValidationException with validation errors."""
         errors = [
             {"field": "email", "message": "Invalid email format"},
-            {"field": "password", "message": "Password too short"}
+            {"field": "password", "message": "Password too short"},
         ]
         exception = ValidationException("Validation failed", errors=errors)
 
@@ -143,15 +143,11 @@ class TestErrorResponseCreation:
         response = create_error_response(
             message="Test error",
             status_code=status.HTTP_400_BAD_REQUEST,
-            error_code="TEST_ERROR"
+            error_code="TEST_ERROR",
         )
 
         expected = {
-            "error": {
-                "message": "Test error",
-                "code": "TEST_ERROR",
-                "status_code": 400
-            }
+            "error": {"message": "Test error", "code": "TEST_ERROR", "status_code": 400}
         }
         assert response == expected
 
@@ -162,7 +158,7 @@ class TestErrorResponseCreation:
             message="Test error",
             status_code=status.HTTP_400_BAD_REQUEST,
             error_code="TEST_ERROR",
-            details=details
+            details=details,
         )
 
         expected = {
@@ -170,7 +166,7 @@ class TestErrorResponseCreation:
                 "message": "Test error",
                 "code": "TEST_ERROR",
                 "status_code": 400,
-                "details": details
+                "details": details,
             }
         }
         assert response == expected
@@ -182,7 +178,7 @@ class TestErrorResponseCreation:
             message="Validation failed",
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             error_code="VALIDATION_ERROR",
-            errors=errors
+            errors=errors,
         )
 
         expected = {
@@ -190,7 +186,7 @@ class TestErrorResponseCreation:
                 "message": "Validation failed",
                 "code": "VALIDATION_ERROR",
                 "status_code": 422,
-                "errors": errors
+                "errors": errors,
             }
         }
         assert response == expected
@@ -212,7 +208,7 @@ class TestExceptionHandlers:
                 "message": "Invalid request",
                 "code": "BAD_REQUEST",
                 "status_code": 400,
-                "details": {"field": "value"}
+                "details": {"field": "value"},
             }
         }
         assert http_exception.detail == expected_detail
@@ -254,7 +250,7 @@ class TestExceptionHandlers:
             "error": {
                 "message": "An unexpected error occurred",
                 "code": "INTERNAL_SERVER_ERROR",
-                "status_code": 500
+                "status_code": 500,
             }
         }
         assert http_exception.detail == expected_detail
@@ -291,7 +287,7 @@ class TestExceptionIntegration:
         exception = APIException(
             message="Custom domain error",
             status_code=status.HTTP_400_BAD_REQUEST,
-            error_code="CUSTOM_DOMAIN_ERROR"
+            error_code="CUSTOM_DOMAIN_ERROR",
         )
 
         assert exception.error_code == "CUSTOM_DOMAIN_ERROR"

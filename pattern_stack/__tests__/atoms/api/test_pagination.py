@@ -36,18 +36,21 @@ class TestPaginationParams:
     def test_pagination_params_validation_page_minimum(self):
         """Test validation for minimum page number."""
         from pydantic import ValidationError
+
         with pytest.raises(ValidationError):
             PaginationParams(page=0)
 
     def test_pagination_params_validation_size_minimum(self):
         """Test validation for minimum page size."""
         from pydantic import ValidationError
+
         with pytest.raises(ValidationError):
             PaginationParams(size=0)
 
     def test_pagination_params_validation_size_maximum(self):
         """Test validation for maximum page size."""
         from pydantic import ValidationError
+
         with pytest.raises(ValidationError):
             PaginationParams(size=150, max_size=100)
 
@@ -68,10 +71,7 @@ class TestPaginationMeta:
     def test_pagination_meta_creation(self):
         """Test pagination metadata creation."""
         meta = PaginationMeta(
-            current_page=2,
-            per_page=10,
-            total_items=100,
-            total_pages=10
+            current_page=2, per_page=10, total_items=100, total_pages=10
         )
 
         assert meta.current_page == 2
@@ -82,34 +82,46 @@ class TestPaginationMeta:
     def test_pagination_meta_boolean_properties(self):
         """Test boolean properties of pagination metadata."""
         # First page
-        meta = PaginationMeta(current_page=1, per_page=10, total_items=100, total_pages=10)
+        meta = PaginationMeta(
+            current_page=1, per_page=10, total_items=100, total_pages=10
+        )
         assert meta.has_previous is False
         assert meta.has_next is True
 
         # Middle page
-        meta = PaginationMeta(current_page=5, per_page=10, total_items=100, total_pages=10)
+        meta = PaginationMeta(
+            current_page=5, per_page=10, total_items=100, total_pages=10
+        )
         assert meta.has_previous is True
         assert meta.has_next is True
 
         # Last page
-        meta = PaginationMeta(current_page=10, per_page=10, total_items=100, total_pages=10)
+        meta = PaginationMeta(
+            current_page=10, per_page=10, total_items=100, total_pages=10
+        )
         assert meta.has_previous is True
         assert meta.has_next is False
 
     def test_pagination_meta_navigation_properties(self):
         """Test navigation properties of pagination metadata."""
-        meta = PaginationMeta(current_page=5, per_page=10, total_items=100, total_pages=10)
+        meta = PaginationMeta(
+            current_page=5, per_page=10, total_items=100, total_pages=10
+        )
 
         assert meta.previous_page == 4
         assert meta.next_page == 6
 
         # First page edge case
-        meta_first = PaginationMeta(current_page=1, per_page=10, total_items=100, total_pages=10)
+        meta_first = PaginationMeta(
+            current_page=1, per_page=10, total_items=100, total_pages=10
+        )
         assert meta_first.previous_page is None
         assert meta_first.next_page == 2
 
         # Last page edge case
-        meta_last = PaginationMeta(current_page=10, per_page=10, total_items=100, total_pages=10)
+        meta_last = PaginationMeta(
+            current_page=10, per_page=10, total_items=100, total_pages=10
+        )
         assert meta_last.previous_page == 9
         assert meta_last.next_page is None
 
@@ -154,9 +166,7 @@ class TestPaginateQuery:
         params = PaginationParams(page=2, size=10)
 
         result = paginate_query(
-            query=mock_query,
-            count_query=mock_count_query,
-            params=params
+            query=mock_query, count_query=mock_count_query, params=params
         )
 
         # Verify query methods were called correctly
@@ -204,9 +214,7 @@ class TestPaginateQuery:
         params = PaginationParams(page=1, size=10)
 
         result = paginate_query(
-            query=mock_query,
-            count_query=mock_count_query,
-            params=params
+            query=mock_query, count_query=mock_count_query, params=params
         )
 
         assert result.items == []
@@ -235,9 +243,7 @@ class TestPaginateQuery:
 
         def paginate_operation():
             return paginate_query(
-                query=mock_query,
-                count_query=mock_count_query,
-                params=params
+                query=mock_query, count_query=mock_count_query, params=params
             )
 
         result = benchmark(paginate_operation)
@@ -252,7 +258,9 @@ class TestPaginationLinks:
 
     def test_create_pagination_links_basic(self):
         """Test basic pagination link creation."""
-        meta = PaginationMeta(current_page=2, per_page=10, total_items=100, total_pages=10)
+        meta = PaginationMeta(
+            current_page=2, per_page=10, total_items=100, total_pages=10
+        )
         base_url = "https://api.example.com/items"
 
         links = create_pagination_links(meta, base_url)
@@ -271,7 +279,9 @@ class TestPaginationLinks:
 
     def test_create_pagination_links_first_page(self):
         """Test pagination links for first page."""
-        meta = PaginationMeta(current_page=1, per_page=10, total_items=100, total_pages=10)
+        meta = PaginationMeta(
+            current_page=1, per_page=10, total_items=100, total_pages=10
+        )
         base_url = "https://api.example.com/items"
 
         links = create_pagination_links(meta, base_url)
@@ -281,7 +291,9 @@ class TestPaginationLinks:
 
     def test_create_pagination_links_last_page(self):
         """Test pagination links for last page."""
-        meta = PaginationMeta(current_page=10, per_page=10, total_items=100, total_pages=10)
+        meta = PaginationMeta(
+            current_page=10, per_page=10, total_items=100, total_pages=10
+        )
         base_url = "https://api.example.com/items"
 
         links = create_pagination_links(meta, base_url)
@@ -291,7 +303,9 @@ class TestPaginationLinks:
 
     def test_create_pagination_links_with_query_params(self):
         """Test pagination links with existing query parameters."""
-        meta = PaginationMeta(current_page=2, per_page=10, total_items=100, total_pages=10)
+        meta = PaginationMeta(
+            current_page=2, per_page=10, total_items=100, total_pages=10
+        )
         base_url = "https://api.example.com/items"
         query_params = {"filter": "active", "sort": "name"}
 
@@ -320,7 +334,7 @@ class TestPaginationInfo:
         assert info["has_previous"] is True
         assert info["has_next"] is True
         assert info["start_item"] == 31  # (3-1) * 15 + 1
-        assert info["end_item"] == 45   # min(31 + 15 - 1, 100)
+        assert info["end_item"] == 45  # min(31 + 15 - 1, 100)
 
     def test_get_pagination_info_edge_cases(self):
         """Test pagination information edge cases."""
@@ -362,7 +376,7 @@ class TestPaginationIntegration:
         mock_query.limit.return_value = mock_query
         mock_query.all.return_value = [
             {"id": 1, "name": "Item 1"},
-            {"id": 2, "name": "Item 2"}
+            {"id": 2, "name": "Item 2"},
         ]
 
         mock_count_query = Mock()
@@ -370,9 +384,7 @@ class TestPaginationIntegration:
 
         params = PaginationParams(page=1, size=10)
         result = paginate_query(
-            query=mock_query,
-            params=params,
-            count_query=mock_count_query
+            query=mock_query, params=params, count_query=mock_count_query
         )
 
         assert len(result.items) == 2
