@@ -385,10 +385,7 @@ def validate_response_structure(response: dict[str, Any]) -> bool:
         return False
 
     # Optional fields validation
-    if "message" in response and not isinstance(response["message"], str):
-        return False
-
-    return True
+    return not ("message" in response and not isinstance(response["message"], str))
 
 
 class ResponseCache:

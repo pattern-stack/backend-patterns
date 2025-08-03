@@ -3,6 +3,7 @@
 import re
 from abc import ABC, abstractmethod
 from functools import total_ordering
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
@@ -61,7 +62,7 @@ class APIVersion(BaseModel):
     def __eq__(self, other: object) -> bool:
         """Equality comparison for versions."""
         if not isinstance(other, APIVersion):
-            return NotImplemented
+            return False
 
         return (self.major, self.minor, self.patch) == (
             other.major,
@@ -353,7 +354,7 @@ class VersionManager:
 
 async def version_middleware(
     request: Request, call_next, version_manager: VersionManager
-):
+) -> Any:
     """Middleware for API version resolution.
 
     Args:
@@ -451,7 +452,7 @@ def create_versioned_router(
         version_manager.add_provider(provider)
 
     # Store version manager in router for access
-    router.version_manager = version_manager
+    setattr(router, "version_manager", version_manager)
 
     return router
 
@@ -479,7 +480,7 @@ class VersionedEndpoint:
         self.deprecated = deprecated
         self.deprecation_message = deprecation_message
 
-    def __call__(self, func):
+    def __call__(self, func) -> Any:
         """Apply version constraints to endpoint.
 
         Args:
@@ -489,7 +490,7 @@ class VersionedEndpoint:
             Wrapped endpoint function
         """
 
-        async def wrapper(request: Request, *args, **kwargs):
+        async def wrapper(request: Request, *args, **kwargs) -> Any:
             api_version = get_api_version(request)
 
             if api_version:

@@ -6,7 +6,7 @@ from fastapi import HTTPException, status
 from pydantic import ValidationError
 
 
-class APIException(Exception):
+class APIException(Exception):  # noqa: N818
     """Base exception class for API errors."""
 
     def __init__(

@@ -215,6 +215,8 @@ class TestAsyncFactory:
         # Import from the specific module to avoid any conflicts
         from pattern_stack.testing.factories.base import (
             AsyncFactory as AsyncF,
+        )
+        from pattern_stack.testing.factories.base import (
             BaseFactory as BaseF,
         )
         assert issubclass(AsyncF, BaseF)
@@ -273,6 +275,8 @@ class TestTimestampedFactory:
         # Import from the specific module to avoid any conflicts
         from pattern_stack.testing.factories.base import (
             BaseFactory as BaseF,
+        )
+        from pattern_stack.testing.factories.base import (
             TimestampedFactory as TimestampedF,
         )
         assert issubclass(TimestampedF, BaseF)

@@ -20,7 +20,7 @@ class PaginationParams(BaseModel):
 
     @field_validator("size")
     @classmethod
-    def validate_size_limit(cls, v: int, info) -> int:
+    def validate_size_limit(cls, v: int, info: Any) -> int:
         if info.data:
             max_size = info.data.get("max_size", 100)
             if v > max_size:
