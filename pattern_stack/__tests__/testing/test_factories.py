@@ -71,7 +71,7 @@ class MockTimestampedPostFactory(TimestampedFactory):
     content = factory.Faker("text")  # type: ignore[attr-defined,no-untyped-call]
 
 
-class BaseFactory:
+class TestBaseFactory:
     """Test suite for BaseFactory class."""
 
     def test_base_factory_is_abstract(self) -> None:
