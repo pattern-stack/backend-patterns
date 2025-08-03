@@ -219,6 +219,7 @@ class TestAsyncFactory:
         from pattern_stack.testing.factories.base import (
             BaseFactory as BaseF,
         )
+
         assert issubclass(AsyncF, BaseF)
 
     def test_async_factory_build_batch_inherited(self) -> None:
@@ -248,7 +249,7 @@ class TestTimestampedFactory:
         assert post.content is not None
         assert post.created_at is not None
         assert post.updated_at is not None
-
+        
     def test_timestamped_factory_timestamps_are_recent(self) -> None:
         """Test that generated timestamps are recent."""
         before = datetime.now(UTC)
@@ -279,6 +280,7 @@ class TestTimestampedFactory:
         from pattern_stack.testing.factories.base import (
             TimestampedFactory as TimestampedF,
         )
+
         assert issubclass(TimestampedF, BaseF)
 
     def test_timestamped_factory_build_batch(self) -> None:
