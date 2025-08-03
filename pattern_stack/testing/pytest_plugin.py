@@ -4,15 +4,12 @@ This plugin provides automated architecture validation and integrates
 Pattern Stack testing utilities with pytest.
 """
 
+from collections.abc import Generator
 from pathlib import Path
-from typing import Any, Generator, Optional, Union, TYPE_CHECKING
+from typing import Any, Optional
 
 import pytest
-from _pytest.nodes import Node
 from _pytest._code.code import ExceptionInfo
-
-if TYPE_CHECKING:
-    from _pytest._code.code import TracebackStyle
 
 from pattern_stack.testing.architecture import AtomicArchitectureValidator
 
@@ -34,7 +31,9 @@ def pytest_configure(config: Any) -> None:
     config.addinivalue_line("markers", "architecture: Architecture validation tests")
 
 
-def pytest_collect_file(file_path: Path, parent: Any) -> Optional['ArchitectureTestFile']:
+def pytest_collect_file(
+    file_path: Path, parent: Any
+) -> Optional["ArchitectureTestFile"]:
     """Collect architecture tests for source files."""
     # Only collect Python files in pattern_stack directory
     if (
@@ -50,7 +49,7 @@ def pytest_collect_file(file_path: Path, parent: Any) -> Optional['ArchitectureT
 class ArchitectureTestFile(pytest.File):
     """Custom test file for architecture validation."""
 
-    def collect(self) -> Generator['ArchitectureTestItem', None, None]:
+    def collect(self) -> Generator["ArchitectureTestItem", None, None]:
         """Collect architecture test items."""
         yield ArchitectureTestItem.from_parent(
             self, name=f"architecture_compliance_{self.path.name}"
@@ -65,7 +64,7 @@ class ArchitectureTestItem(pytest.Item):
         # Handle potential None parent
         if self.parent is None:
             raise ArchitectureViolationError("No parent node available for validation")
-        
+
         violations = AtomicArchitectureValidator.validate_imports(str(self.parent.path))
 
         if violations:
@@ -74,7 +73,9 @@ class ArchitectureTestItem(pytest.Item):
                 + "\n".join(violations)
             )
 
-    def repr_failure(self, excinfo: ExceptionInfo[BaseException], style: Optional[Any] = None) -> Union[str, Any]:
+    def repr_failure(
+        self, excinfo: ExceptionInfo[BaseException], style: Any | None = None
+    ) -> str | Any:
         """Represent test failure."""
         if isinstance(excinfo.value, ArchitectureViolationError):
             return str(excinfo.value)

@@ -14,7 +14,9 @@ class TestEventLoopFixture:
     """Test suite for event_loop fixture."""
 
     @pytest.mark.skip(reason="Requires actual database fixtures")
-    def test_event_loop_fixture_creates_loop(self, event_loop: asyncio.AbstractEventLoop) -> None:
+    def test_event_loop_fixture_creates_loop(
+        self, event_loop: asyncio.AbstractEventLoop
+    ) -> None:
         """Test that event_loop fixture creates a proper event loop."""
         # Test that the fixture provides a valid event loop
         assert isinstance(event_loop, asyncio.AbstractEventLoop)
@@ -25,7 +27,9 @@ class TestPostgresContainerFixture:
     """Test suite for postgres_container fixture."""
 
     @pytest.mark.skip(reason="Requires actual database fixtures")
-    def test_postgres_container_fixture_configuration(self, postgres_container: Any) -> None:
+    def test_postgres_container_fixture_configuration(
+        self, postgres_container: Any
+    ) -> None:
         """Test postgres_container fixture creates container with correct config."""
         # The fixture should provide a postgres container
         assert postgres_container is not None
@@ -130,7 +134,9 @@ class TestUtilityFixtures:
         assert reset_singletons is None
 
     @pytest.mark.skip(reason="Requires actual database fixtures")
-    def test_reset_singletons_handles_missing_engine(self, reset_singletons: None) -> None:
+    def test_reset_singletons_handles_missing_engine(
+        self, reset_singletons: None
+    ) -> None:
         """Test that reset_singletons handles missing _engine attribute."""
         # The fixture should work without raising errors
         # even when the _engine attribute doesn't exist

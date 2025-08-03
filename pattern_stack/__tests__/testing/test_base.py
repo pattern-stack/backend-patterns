@@ -1,6 +1,6 @@
 """Tests for Pattern Stack base test classes."""
 
-from typing import Any, Dict
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -25,7 +25,9 @@ class TestUser(Base):
 class TestBaseServiceTest:
     """Test suite for BaseServiceTest class."""
 
-    def test_db_session_fixture_provides_async_session(self, db_session: AsyncSession) -> None:
+    def test_db_session_fixture_provides_async_session(
+        self, db_session: AsyncSession
+    ) -> None:
         """Test that db_session fixture properly provides AsyncSession."""
         # The fixture should provide an AsyncSession
         assert isinstance(db_session, AsyncSession)
@@ -147,7 +149,9 @@ class TestBaseServiceTest:
 class TestBaseAPITest:
     """Test suite for BaseAPITest class."""
 
-    def test_api_headers_fixture_provides_json_headers(self, api_headers: Dict[str, str]) -> None:
+    def test_api_headers_fixture_provides_json_headers(
+        self, api_headers: dict[str, str]
+    ) -> None:
         """Test that api_headers fixture provides correct content-type headers."""
         expected = {
             "Content-Type": "application/json",
@@ -155,7 +159,9 @@ class TestBaseAPITest:
         }
         assert api_headers == expected
 
-    def test_auth_headers_extends_api_headers(self, auth_headers: Dict[str, str], api_headers: Dict[str, str]) -> None:
+    def test_auth_headers_extends_api_headers(
+        self, auth_headers: dict[str, str], api_headers: dict[str, str]
+    ) -> None:
         """Test that auth_headers fixture extends api_headers with authorization."""
         # Verify auth headers include all api headers plus authorization
         expected = {
@@ -247,7 +253,7 @@ class TestBaseAPITest:
         test_instance = BaseAPITest()
 
         # Mock response JSON with empty detail list
-        response_json: Dict[str, Any] = {"detail": []}
+        response_json: dict[str, Any] = {"detail": []}
 
         # Should raise AssertionError for any field
         with pytest.raises(AssertionError):

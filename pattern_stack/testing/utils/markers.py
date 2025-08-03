@@ -4,12 +4,12 @@ This module defines the standard pytest markers used in Pattern Stack applicatio
 and provides utilities for configuring them.
 """
 
-from typing import Any, Optional
+from typing import Any
 
 import pytest
 
 
-def configure_pytest_markers(config: Optional[Any] = None) -> None:
+def configure_pytest_markers(config: Any | None = None) -> None:
     """Configure pytest markers for Pattern Stack testing.
 
     This function registers the standard markers used across Pattern Stack
