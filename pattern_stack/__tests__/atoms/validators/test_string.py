@@ -1,44 +1,46 @@
 """Tests for string validation utilities."""
 
-import pytest
 import re
+
+import pytest
+
 from pattern_stack.atoms.validators.string import (
     ValidationError,
     is_string,
-    validate_string_type,
-    validate_required,
-    validate_length,
-    validate_pattern,
-    validate_email,
-    validate_url,
-    validate_phone,
-    validate_uuid,
-    validate_credit_card,
-    validate_contains_none,
+    sanitize_unicode,
     validate_alpha_only,
     validate_alphanumeric_only,
-    validate_numeric_only,
     validate_case,
-    validate_no_leading_trailing_whitespace,
-    sanitize_unicode,
-    validate_required_async,
-    validate_email_async,
-    validate_url_async,
-    validate_phone_async,
-    validate_uuid_async,
+    validate_contains_none,
+    validate_credit_card,
     validate_credit_card_async,
+    validate_email,
+    validate_email_async,
+    validate_length,
+    validate_no_leading_trailing_whitespace,
+    validate_numeric_only,
+    validate_pattern,
+    validate_phone,
+    validate_phone_async,
+    validate_required,
+    validate_required_async,
+    validate_string_type,
+    validate_url,
+    validate_url_async,
+    validate_uuid,
+    validate_uuid_async,
 )
 
 
 class TestStringTypeChecks:
     """Test string type checking functions."""
-    
+
     def test_is_string_with_string(self):
         """Test is_string with valid string."""
         assert is_string("hello") is True
         assert is_string("") is True
         assert is_string("123") is True
-    
+
     def test_is_string_with_non_string(self):
         """Test is_string with non-string types."""
         assert is_string(123) is False
@@ -50,86 +52,86 @@ class TestStringTypeChecks:
 
 class TestValidateStringType:
     """Test string type validation."""
-    
+
     def test_validate_string_type_success(self):
         """Test successful string type validation."""
         validate_string_type("hello")  # Should not raise
         validate_string_type("")  # Should not raise
-    
+
     def test_validate_string_type_failure(self):
         """Test string type validation failure."""
         with pytest.raises(ValidationError) as exc_info:
             validate_string_type(123)
         assert "must be a string" in str(exc_info.value)
-        
+
         with pytest.raises(ValidationError):
             validate_string_type(None)
-        
+
         with pytest.raises(ValidationError):
             validate_string_type([])
 
 
 class TestValidateRequired:
     """Test required field validation."""
-    
+
     def test_validate_required_success(self):
         """Test successful required validation."""
         validate_required("hello")  # Should not raise
         validate_required("   text   ")  # Should not raise
         validate_required(123)  # Should not raise
-    
+
     def test_validate_required_failure(self):
         """Test required validation failure."""
         with pytest.raises(ValidationError) as exc_info:
             validate_required(None)
         assert "required" in str(exc_info.value)
-        
+
         with pytest.raises(ValidationError):
             validate_required("")
-        
+
         with pytest.raises(ValidationError):
             validate_required("   ")  # Only whitespace
 
 
 class TestValidateLength:
     """Test string length validation."""
-    
+
     def test_validate_length_min_success(self):
         """Test minimum length validation success."""
         validate_length("hello", min_length=3)
         validate_length("hello", min_length=5)
-    
+
     def test_validate_length_min_failure(self):
         """Test minimum length validation failure."""
         with pytest.raises(ValidationError) as exc_info:
             validate_length("hi", min_length=5)
         assert "at least 5 characters" in str(exc_info.value)
-    
+
     def test_validate_length_max_success(self):
         """Test maximum length validation success."""
         validate_length("hi", max_length=5)
         validate_length("hello", max_length=5)
-    
+
     def test_validate_length_max_failure(self):
         """Test maximum length validation failure."""
         with pytest.raises(ValidationError) as exc_info:
             validate_length("toolong", max_length=5)
         assert "no more than 5 characters" in str(exc_info.value)
-    
+
     def test_validate_length_exact_success(self):
         """Test exact length validation success."""
         validate_length("hello", exact_length=5)
-    
+
     def test_validate_length_exact_failure(self):
         """Test exact length validation failure."""
         with pytest.raises(ValidationError) as exc_info:
             validate_length("hi", exact_length=5)
         assert "exactly 5 characters" in str(exc_info.value)
-    
+
     def test_validate_length_range_success(self):
         """Test length range validation success."""
         validate_length("hello", min_length=3, max_length=10)
-    
+
     def test_validate_length_non_string(self):
         """Test length validation with non-string."""
         with pytest.raises(ValidationError):
@@ -138,30 +140,30 @@ class TestValidateLength:
 
 class TestValidatePattern:
     """Test pattern validation."""
-    
+
     def test_validate_pattern_success(self):
         """Test successful pattern validation."""
         validate_pattern("hello123", r"^[a-z]+\d+$")
         validate_pattern("ABC", r"^[A-Z]+$")
-    
+
     def test_validate_pattern_failure(self):
         """Test pattern validation failure."""
         with pytest.raises(ValidationError) as exc_info:
             validate_pattern("hello", r"^\d+$")
         assert "does not match required pattern" in str(exc_info.value)
-    
+
     def test_validate_pattern_compiled_regex(self):
         """Test pattern validation with compiled regex."""
         pattern = re.compile(r"^\d+$")
         validate_pattern("123", pattern)
-        
+
         with pytest.raises(ValidationError):
             validate_pattern("abc", pattern)
 
 
 class TestValidateEmail:
     """Test email validation."""
-    
+
     def test_validate_email_success(self):
         """Test successful email validation."""
         valid_emails = [
@@ -170,10 +172,10 @@ class TestValidateEmail:
             "user123@test-domain.org",
             "simple@domain.net",
         ]
-        
+
         for email in valid_emails:
             validate_email(email)  # Should not raise
-    
+
     def test_validate_email_failure(self):
         """Test email validation failure."""
         invalid_emails = [
@@ -184,7 +186,7 @@ class TestValidateEmail:
             "user@domain",
             "",
         ]
-        
+
         for email in invalid_emails:
             with pytest.raises(ValidationError) as exc_info:
                 validate_email(email)
@@ -193,7 +195,7 @@ class TestValidateEmail:
 
 class TestValidateUrl:
     """Test URL validation."""
-    
+
     def test_validate_url_success(self):
         """Test successful URL validation."""
         valid_urls = [
@@ -202,10 +204,10 @@ class TestValidateUrl:
             "https://sub.domain.co.uk/path?query=value",
             "http://localhost:8080",
         ]
-        
+
         for url in valid_urls:
             validate_url(url)  # Should not raise
-    
+
     def test_validate_url_failure(self):
         """Test URL validation failure."""
         invalid_urls = [
@@ -215,23 +217,23 @@ class TestValidateUrl:
             "http://.com",
             "",
         ]
-        
+
         for url in invalid_urls:
             with pytest.raises(ValidationError) as exc_info:
                 validate_url(url)
             assert "Invalid URL" in str(exc_info.value)
-    
+
     def test_validate_url_custom_schemes(self):
         """Test URL validation with custom schemes."""
         validate_url("ftp://example.com", schemes=["ftp", "http", "https"])
-        
+
         with pytest.raises(ValidationError):
             validate_url("ftp://example.com", schemes=["http", "https"])
 
 
 class TestValidatePhone:
     """Test phone number validation."""
-    
+
     def test_validate_phone_international_success(self):
         """Test successful international phone validation."""
         valid_phones = [
@@ -239,10 +241,10 @@ class TestValidatePhone:
             "+12345678901234",
             "+441234567890",
         ]
-        
+
         for phone in valid_phones:
             validate_phone(phone)  # Should not raise
-    
+
     def test_validate_phone_us_success(self):
         """Test successful US phone validation."""
         valid_us_phones = [
@@ -250,19 +252,19 @@ class TestValidatePhone:
             "+12345678901",
             "15551234567",
         ]
-        
+
         for phone in valid_us_phones:
             validate_phone(phone, country_code="US")  # Should not raise
-    
+
     def test_validate_phone_failure(self):
         """Test phone validation failure."""
         invalid_phones = [
             "123",  # Too short
-            "+1",   # Too short
+            "+1",  # Too short
             "not-a-phone",
             "",
         ]
-        
+
         for phone in invalid_phones:
             with pytest.raises(ValidationError) as exc_info:
                 validate_phone(phone)
@@ -271,7 +273,7 @@ class TestValidatePhone:
 
 class TestValidateUuid:
     """Test UUID validation."""
-    
+
     def test_validate_uuid_success(self):
         """Test successful UUID validation."""
         valid_uuids = [
@@ -279,10 +281,10 @@ class TestValidateUuid:
             "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
             "123e4567-e89b-12d3-a456-426614174000",
         ]
-        
+
         for uuid in valid_uuids:
             validate_uuid(uuid)  # Should not raise
-    
+
     def test_validate_uuid_failure(self):
         """Test UUID validation failure."""
         invalid_uuids = [
@@ -291,50 +293,50 @@ class TestValidateUuid:
             "550e8400-e29b-41d4-a716-446655440000-extra",  # Too long
             "",
         ]
-        
+
         for uuid in invalid_uuids:
             with pytest.raises(ValidationError) as exc_info:
                 validate_uuid(uuid)
             assert "Invalid UUID" in str(exc_info.value)
-    
+
     def test_validate_uuid_version(self):
         """Test UUID version validation."""
         uuid_v4 = "550e8400-e29b-41d4-a716-446655440000"
         validate_uuid(uuid_v4, version=4)  # Should not raise
-        
+
         with pytest.raises(ValidationError):
             validate_uuid(uuid_v4, version=1)
 
 
 class TestValidateCreditCard:
     """Test credit card validation."""
-    
+
     def test_validate_credit_card_success(self):
         """Test successful credit card validation."""
         # These are test credit card numbers that pass Luhn check
         valid_cards = [
             "4532015112830366",  # Visa
             "5425233430109903",  # MasterCard
-            "374431002324626",   # American Express
+            "378282246310005",   # American Express (valid test number)
         ]
-        
+
         for card in valid_cards:
             validate_credit_card(card)  # Should not raise
-    
+
     def test_validate_credit_card_with_spaces(self):
         """Test credit card validation with spaces."""
         validate_credit_card("4532 0151 1283 0366")  # Should not raise
-    
+
     def test_validate_credit_card_failure(self):
         """Test credit card validation failure."""
         invalid_cards = [
             "1234567890123456",  # Fails Luhn check
-            "123",               # Too short
+            "123",  # Too short
             "12345678901234567890",  # Too long
             "not-a-card",
             "",
         ]
-        
+
         for card in invalid_cards:
             with pytest.raises(ValidationError):
                 validate_credit_card(card)
@@ -342,37 +344,37 @@ class TestValidateCreditCard:
 
 class TestValidateContainsNone:
     """Test forbidden content validation."""
-    
+
     def test_validate_contains_none_success(self):
         """Test successful forbidden content validation."""
         validate_contains_none("hello world", ["spam", "bad"])
-    
+
     def test_validate_contains_none_failure(self):
         """Test forbidden content validation failure."""
         with pytest.raises(ValidationError) as exc_info:
             validate_contains_none("hello spam world", ["spam", "bad"])
         assert "forbidden" in str(exc_info.value)
-    
+
     def test_validate_contains_none_case_sensitive(self):
         """Test case sensitivity in forbidden content validation."""
         validate_contains_none("hello SPAM world", ["spam"], case_sensitive=True)
-        
+
         with pytest.raises(ValidationError):
             validate_contains_none("hello SPAM world", ["spam"], case_sensitive=False)
 
 
 class TestValidateAlphaOnly:
     """Test alphabetic-only validation."""
-    
+
     def test_validate_alpha_only_success(self):
         """Test successful alphabetic validation."""
         validate_alpha_only("hello")
         validate_alpha_only("ABC")
-    
+
     def test_validate_alpha_only_failure(self):
         """Test alphabetic validation failure."""
         invalid_strings = ["hello123", "hello!", "hello world", "123", ""]
-        
+
         for string in invalid_strings:
             with pytest.raises(ValidationError) as exc_info:
                 validate_alpha_only(string)
@@ -381,17 +383,17 @@ class TestValidateAlphaOnly:
 
 class TestValidateAlphanumericOnly:
     """Test alphanumeric-only validation."""
-    
+
     def test_validate_alphanumeric_only_success(self):
         """Test successful alphanumeric validation."""
         validate_alphanumeric_only("hello123")
         validate_alphanumeric_only("ABC")
         validate_alphanumeric_only("123")
-    
+
     def test_validate_alphanumeric_only_failure(self):
         """Test alphanumeric validation failure."""
         invalid_strings = ["hello!", "hello world", "test@example", ""]
-        
+
         for string in invalid_strings:
             with pytest.raises(ValidationError) as exc_info:
                 validate_alphanumeric_only(string)
@@ -400,16 +402,16 @@ class TestValidateAlphanumericOnly:
 
 class TestValidateNumericOnly:
     """Test numeric-only validation."""
-    
+
     def test_validate_numeric_only_success(self):
         """Test successful numeric validation."""
         validate_numeric_only("123")
         validate_numeric_only("0")
-    
+
     def test_validate_numeric_only_failure(self):
         """Test numeric validation failure."""
         invalid_strings = ["hello", "123.45", "12a3", ""]
-        
+
         for string in invalid_strings:
             with pytest.raises(ValidationError) as exc_info:
                 validate_numeric_only(string)
@@ -418,25 +420,25 @@ class TestValidateNumericOnly:
 
 class TestValidateCase:
     """Test case validation."""
-    
+
     def test_validate_case_upper_success(self):
         """Test successful uppercase validation."""
         validate_case("HELLO", "upper")
-    
+
     def test_validate_case_upper_failure(self):
         """Test uppercase validation failure."""
         with pytest.raises(ValidationError) as exc_info:
             validate_case("hello", "upper")
         assert "upper" in str(exc_info.value)
-    
+
     def test_validate_case_lower_success(self):
         """Test successful lowercase validation."""
         validate_case("hello", "lower")
-    
+
     def test_validate_case_title_success(self):
         """Test successful title case validation."""
         validate_case("Hello World", "title")
-    
+
     def test_validate_case_invalid_case_type(self):
         """Test invalid case type."""
         with pytest.raises(ValueError):
@@ -445,16 +447,16 @@ class TestValidateCase:
 
 class TestValidateNoLeadingTrailingWhitespace:
     """Test whitespace validation."""
-    
+
     def test_validate_no_whitespace_success(self):
         """Test successful whitespace validation."""
         validate_no_leading_trailing_whitespace("hello")
         validate_no_leading_trailing_whitespace("hello world")
-    
+
     def test_validate_no_whitespace_failure(self):
         """Test whitespace validation failure."""
         invalid_strings = [" hello", "hello ", " hello ", "\thello", "hello\n"]
-        
+
         for string in invalid_strings:
             with pytest.raises(ValidationError) as exc_info:
                 validate_no_leading_trailing_whitespace(string)
@@ -463,14 +465,14 @@ class TestValidateNoLeadingTrailingWhitespace:
 
 class TestSanitizeUnicode:
     """Test Unicode sanitization."""
-    
+
     def test_sanitize_unicode_success(self):
         """Test Unicode normalization."""
         # Test with combining characters
         input_str = "café"  # With combining accent
         result = sanitize_unicode(input_str)
         assert isinstance(result, str)
-    
+
     def test_sanitize_unicode_non_string(self):
         """Test Unicode sanitization with non-string."""
         result = sanitize_unicode(123)
@@ -479,11 +481,11 @@ class TestSanitizeUnicode:
 
 class TestCustomMessages:
     """Test custom error messages."""
-    
+
     def test_custom_messages(self):
         """Test validation with custom error messages."""
         custom_messages = {"required": "Custom required message"}
-        
+
         with pytest.raises(ValidationError) as exc_info:
             validate_required(None, custom_messages=custom_messages)
         assert "Custom required message" in str(exc_info.value)
@@ -491,44 +493,46 @@ class TestCustomMessages:
 
 class TestAsyncValidators:
     """Test async validator functions."""
-    
+
     @pytest.mark.asyncio
     async def test_validate_required_async_success(self):
         """Test successful async required validation."""
         await validate_required_async("hello")  # Should not raise
-    
+
     @pytest.mark.asyncio
     async def test_validate_required_async_failure(self):
         """Test async required validation failure."""
         with pytest.raises(ValidationError):
             await validate_required_async(None)
-    
+
     @pytest.mark.asyncio
     async def test_validate_email_async_success(self):
         """Test successful async email validation."""
         await validate_email_async("user@example.com")  # Should not raise
-    
+
     @pytest.mark.asyncio
     async def test_validate_email_async_failure(self):
         """Test async email validation failure."""
         with pytest.raises(ValidationError):
             await validate_email_async("not-an-email")
-    
+
     @pytest.mark.asyncio
     async def test_validate_url_async_success(self):
         """Test successful async URL validation."""
         await validate_url_async("https://example.com")  # Should not raise
-    
+
     @pytest.mark.asyncio
     async def test_validate_phone_async_success(self):
         """Test successful async phone validation."""
         await validate_phone_async("+1234567890")  # Should not raise
-    
+
     @pytest.mark.asyncio
     async def test_validate_uuid_async_success(self):
         """Test successful async UUID validation."""
-        await validate_uuid_async("550e8400-e29b-41d4-a716-446655440000")  # Should not raise
-    
+        await validate_uuid_async(
+            "550e8400-e29b-41d4-a716-446655440000"
+        )  # Should not raise
+
     @pytest.mark.asyncio
     async def test_validate_credit_card_async_success(self):
         """Test successful async credit card validation."""
