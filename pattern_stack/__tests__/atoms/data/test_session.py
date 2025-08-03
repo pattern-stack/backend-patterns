@@ -1,6 +1,7 @@
 """Tests for database session management."""
 
 import asyncio
+import contextlib
 from collections.abc import AsyncGenerator
 from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
@@ -437,17 +438,15 @@ class TestSessionPerformance:
             sessions.append(await session1.__aenter__())
 
             # Try to get another session - should timeout
-            with pytest.raises(Exception):  # Could be TimeoutError or similar
+            with pytest.raises((TimeoutError, asyncio.TimeoutError, RuntimeError)):
                 session2 = session_manager.get_session()
                 sessions.append(await session2.__aenter__())
 
         finally:
             # Clean up sessions
             for session in sessions:
-                try:
+                with contextlib.suppress(Exception):
                     await session.close()
-                except Exception:
-                    pass
             await manager.close()
 
 

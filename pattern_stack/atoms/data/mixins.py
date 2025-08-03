@@ -26,7 +26,7 @@ class UUIDMixin:
     """
 
     @declared_attr
-    def id(cls) -> Mapped[uuid.UUID]:
+    def id(cls) -> Mapped[uuid.UUID]:  # noqa: N805
         """UUID primary key column."""
         return mapped_column(
             UUID(as_uuid=True),
@@ -49,7 +49,7 @@ class TimestampMixin:
     """
 
     @declared_attr
-    def created_at(cls) -> Mapped[datetime]:
+    def created_at(cls) -> Mapped[datetime]:  # noqa: N805
         """Timestamp when the record was created."""
         return mapped_column(
             DateTime(timezone=True),
@@ -59,7 +59,7 @@ class TimestampMixin:
         )
 
     @declared_attr
-    def updated_at(cls) -> Mapped[datetime]:
+    def updated_at(cls) -> Mapped[datetime]:  # noqa: N805
         """Timestamp when the record was last updated."""
         return mapped_column(
             DateTime(timezone=True),
@@ -87,7 +87,7 @@ class SoftDeleteMixin:
     """
 
     @declared_attr
-    def deleted_at(cls) -> Mapped[datetime | None]:
+    def deleted_at(cls) -> Mapped[datetime | None]:  # noqa: N805
         """Timestamp when the record was soft deleted."""
         return mapped_column(DateTime(timezone=True), nullable=True)
 
@@ -117,12 +117,12 @@ class AuditMixin:
     """
 
     @declared_attr
-    def created_by(cls) -> Mapped[uuid.UUID | None]:
+    def created_by(cls) -> Mapped[uuid.UUID | None]:  # noqa: N805
         """UUID of the user who created the record."""
         return mapped_column(UUID(as_uuid=True), nullable=True)
 
     @declared_attr
-    def updated_by(cls) -> Mapped[uuid.UUID | None]:
+    def updated_by(cls) -> Mapped[uuid.UUID | None]:  # noqa: N805
         """UUID of the user who last updated the record."""
         return mapped_column(UUID(as_uuid=True), nullable=True)
 
@@ -147,7 +147,7 @@ class OptimisticLockMixin:
     """
 
     @declared_attr
-    def version(cls) -> Mapped[int]:
+    def version(cls) -> Mapped[int]:  # noqa: N805
         """Version number for optimistic locking."""
         return mapped_column(Integer, nullable=False, default=1)
 
