@@ -524,15 +524,16 @@ class TestEdgeCases:
             f.flush()
 
             # Mock get_layer_from_path to return 'atoms'
-            with (
-                patch.object(
-                    AtomicArchitectureValidator,
-                    "get_layer_from_path",
-                    return_value="atoms",
-                ),
-                pytest.raises(SyntaxError),
+            with patch.object(
+                AtomicArchitectureValidator,
+                "get_layer_from_path",
+                return_value="atoms",
             ):
-                AtomicArchitectureValidator.validate_imports(f.name)
+                violations = AtomicArchitectureValidator.validate_imports(f.name)
+                # Should return syntax error as violation message instead of raising
+                assert len(violations) == 1
+                assert "Syntax error" in violations[0]
+                assert f.name in violations[0]
 
             Path(f.name).unlink()  # Clean up
 
@@ -610,3 +611,19 @@ class TestEdgeCases:
         module_name = "pattern_stack.features"
         result = AtomicArchitectureValidator.is_same_feature(file_path, module_name)
         assert result is False
+
+    def test_validate_imports_file_not_found(self) -> None:
+        """Test validation handles file not found errors gracefully."""
+        nonexistent_file = "/path/to/nonexistent/file.py"
+
+        # Mock get_layer_from_path to return 'atoms'
+        with patch.object(
+            AtomicArchitectureValidator,
+            "get_layer_from_path",
+            return_value="atoms",
+        ):
+            violations = AtomicArchitectureValidator.validate_imports(nonexistent_file)
+            # Should return file not found error as violation message
+            assert len(violations) == 1
+            assert "File not found" in violations[0]
+            assert nonexistent_file in violations[0]
