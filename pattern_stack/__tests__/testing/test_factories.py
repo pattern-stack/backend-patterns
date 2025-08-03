@@ -219,6 +219,7 @@ class TestAsyncFactory:
         from pattern_stack.testing.factories.base import (
             BaseFactory as BaseF,
         )
+
         assert issubclass(AsyncF, BaseF)
 
     def test_async_factory_build_batch_inherited(self) -> None:
@@ -279,6 +280,7 @@ class TestTimestampedFactory:
         from pattern_stack.testing.factories.base import (
             TimestampedFactory as TimestampedF,
         )
+
         assert issubclass(TimestampedF, BaseF)
 
     def test_timestamped_factory_build_batch(self) -> None:
@@ -298,8 +300,8 @@ class TestTimestampedFactory:
 
         assert post.title == custom_title
         assert post.content is not None
-        assert isinstance(post.created_at, datetime)  # type: ignore[unreachable]
-        assert isinstance(post.updated_at, datetime)  # type: ignore[unreachable]
+        assert isinstance(post.created_at, datetime)
+        assert isinstance(post.updated_at, datetime)
 
     @pytest.mark.asyncio
     async def test_timestamped_factory_create_batch_async(self) -> None:

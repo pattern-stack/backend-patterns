@@ -67,14 +67,18 @@ from pattern_stack.features.users import User  # Violation!
         # Check that the violation message contains the file path
         assert any("database.py" in str(v) for v in violations)
 
-    def test_validate_architecture_pattern_stack_not_found(self, tmp_path: Path) -> None:
+    def test_validate_architecture_pattern_stack_not_found(
+        self, tmp_path: Path
+    ) -> None:
         """Test validation when pattern_stack directory doesn't exist."""
         violations, file_count = validate_architecture(tmp_path)
 
         assert violations == []
         assert file_count == 0
 
-    def test_validate_architecture_skips_pycache_and_migrations(self, tmp_path: Path) -> None:
+    def test_validate_architecture_skips_pycache_and_migrations(
+        self, tmp_path: Path
+    ) -> None:
         """Test that validation skips __pycache__ and migrations directories."""
         pattern_stack_dir = tmp_path / "pattern_stack"
         pattern_stack_dir.mkdir()
@@ -99,7 +103,9 @@ from pattern_stack.features.users import User  # Violation!
 
         assert file_count == 1  # Only regular_file should be counted
 
-    def test_validate_architecture_multiple_violations_in_file(self, tmp_path: Path) -> None:
+    def test_validate_architecture_multiple_violations_in_file(
+        self, tmp_path: Path
+    ) -> None:
         """Test validation with multiple violations in a single file."""
         pattern_stack_dir = tmp_path / "pattern_stack"
         pattern_stack_dir.mkdir()
@@ -153,7 +159,9 @@ class TestMain:
 
         assert exc_info.value.code == 0
 
-    def test_main_with_violations(self, tmp_path: Path, monkeypatch: MonkeyPatch, capsys: CaptureFixture[str]) -> None:
+    def test_main_with_violations(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch, capsys: CaptureFixture[str]
+    ) -> None:
         """Test main function with violations."""
         # Create pattern_stack with violations
         pattern_stack_dir = tmp_path / "pattern_stack"
@@ -184,7 +192,9 @@ class TestMain:
             assert "violation 1" in captured.out
             assert "Total violations: 2" in captured.out
 
-    def test_main_verbose_mode(self, tmp_path: Path, monkeypatch: MonkeyPatch, capsys: CaptureFixture[str]) -> None:
+    def test_main_verbose_mode(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch, capsys: CaptureFixture[str]
+    ) -> None:
         """Test main function in verbose mode."""
         # Create a valid pattern_stack structure
         pattern_stack_dir = tmp_path / "pattern_stack"
@@ -209,7 +219,9 @@ class TestMain:
             captured = capsys.readouterr()
             assert "Checked 5 Python files" in captured.out
 
-    def test_main_help_message(self, monkeypatch: MonkeyPatch, capsys: CaptureFixture[str]) -> None:
+    def test_main_help_message(
+        self, monkeypatch: MonkeyPatch, capsys: CaptureFixture[str]
+    ) -> None:
         """Test that help message is displayed correctly."""
         # Mock command line arguments with help flag
         test_args = ["validate.py", "--help"]
@@ -223,7 +235,9 @@ class TestMain:
         assert "Architecture Rules:" in captured.out
         assert "--verbose" in captured.out
 
-    def test_main_pattern_stack_not_found(self, tmp_path: Path, monkeypatch: MonkeyPatch, capsys: CaptureFixture[str]) -> None:
+    def test_main_pattern_stack_not_found(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch, capsys: CaptureFixture[str]
+    ) -> None:
         """Test main function when pattern_stack directory doesn't exist."""
         # Use a temp directory without pattern_stack
         test_args = ["validate.py", "--root", str(tmp_path)]
@@ -241,7 +255,9 @@ class TestMain:
 class TestIntegration:
     """Integration tests for the CLI."""
 
-    def test_cli_integration_with_real_validator(self, tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+    def test_cli_integration_with_real_validator(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
         """Test CLI integration with the real AtomicArchitectureValidator."""
         # Create a pattern_stack structure with a real violation
         pattern_stack_dir = tmp_path / "pattern_stack"
