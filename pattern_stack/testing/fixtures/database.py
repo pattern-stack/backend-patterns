@@ -47,10 +47,8 @@ def postgres_container() -> Generator[PostgresContainer, None, None]:
     )
     postgres.start()
 
-    # Wait for container to be ready
-    import time
-
-    time.sleep(2)
+    # Wait for container to be ready using built-in health check
+    postgres.get_connection_url()  # This blocks until container is ready
 
     yield postgres
 
@@ -234,9 +232,9 @@ def reset_singletons() -> Generator[None, None, None]:
     from pattern_stack.atoms.data.database import _db_engine
 
     # Clear the engine if it exists
-    _db_engine._engine = None
+    _db_engine.reset()
 
     yield
 
     # Cleanup after test - reset to None to avoid test pollution
-    _db_engine._engine = None
+    _db_engine.reset()

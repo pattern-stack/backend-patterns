@@ -67,8 +67,25 @@ class AtomicArchitectureValidator:
 
         layer_index = cls.LAYER_HIERARCHY.index(layer)
 
-        with open(file_path) as f:
-            tree = ast.parse(f.read(), filename=file_path)
+        try:
+            with open(file_path) as f:
+                content = f.read()
+            tree = ast.parse(content, filename=file_path)
+        except FileNotFoundError:
+            violations.append(f"File not found: {file_path}")
+            return violations
+        except PermissionError:
+            violations.append(f"Permission denied reading file: {file_path}")
+            return violations
+        except UnicodeDecodeError as e:
+            violations.append(f"Unable to decode file {file_path}: {e}")
+            return violations
+        except SyntaxError as e:
+            violations.append(f"Syntax error in {file_path}: {e}")
+            return violations
+        except Exception as e:
+            violations.append(f"Error parsing {file_path}: {e}")
+            return violations
 
         for node in ast.walk(tree):
             if isinstance(node, (ast.Import, ast.ImportFrom)):
