@@ -2,9 +2,12 @@
 
 import sys
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 import pytest
+from _pytest.capture import CaptureFixture
+from _pytest.monkeypatch import MonkeyPatch
 
 from pattern_stack.organisms.cli.validate import main, validate_architecture
 
@@ -138,7 +141,7 @@ from pattern_stack.organisms.api import APIRouter
 class TestMain:
     """Test suite for the main CLI function."""
 
-    def test_main_no_violations(self, tmp_path: Path, monkeypatch) -> None:
+    def test_main_no_violations(self, tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
         """Test main function with no violations."""
         # Create a valid pattern_stack structure
         pattern_stack_dir = tmp_path / "pattern_stack"
@@ -156,7 +159,9 @@ class TestMain:
 
         assert exc_info.value.code == 0
 
-    def test_main_with_violations(self, tmp_path: Path, monkeypatch, capsys) -> None:
+    def test_main_with_violations(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch, capsys: CaptureFixture[str]
+    ) -> None:
         """Test main function with violations."""
         # Create pattern_stack with violations
         pattern_stack_dir = tmp_path / "pattern_stack"
@@ -187,7 +192,9 @@ class TestMain:
             assert "violation 1" in captured.out
             assert "Total violations: 2" in captured.out
 
-    def test_main_verbose_mode(self, tmp_path: Path, monkeypatch, capsys) -> None:
+    def test_main_verbose_mode(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch, capsys: CaptureFixture[str]
+    ) -> None:
         """Test main function in verbose mode."""
         # Create a valid pattern_stack structure
         pattern_stack_dir = tmp_path / "pattern_stack"
@@ -212,7 +219,9 @@ class TestMain:
             captured = capsys.readouterr()
             assert "Checked 5 Python files" in captured.out
 
-    def test_main_help_message(self, monkeypatch, capsys) -> None:
+    def test_main_help_message(
+        self, monkeypatch: MonkeyPatch, capsys: CaptureFixture[str]
+    ) -> None:
         """Test that help message is displayed correctly."""
         # Mock command line arguments with help flag
         test_args = ["validate.py", "--help"]
@@ -227,7 +236,7 @@ class TestMain:
         assert "--verbose" in captured.out
 
     def test_main_pattern_stack_not_found(
-        self, tmp_path: Path, monkeypatch, capsys
+        self, tmp_path: Path, monkeypatch: MonkeyPatch, capsys: CaptureFixture[str]
     ) -> None:
         """Test main function when pattern_stack directory doesn't exist."""
         # Use a temp directory without pattern_stack
@@ -247,7 +256,7 @@ class TestIntegration:
     """Integration tests for the CLI."""
 
     def test_cli_integration_with_real_validator(
-        self, tmp_path: Path, monkeypatch
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
     ) -> None:
         """Test CLI integration with the real AtomicArchitectureValidator."""
         # Create a pattern_stack structure with a real violation
@@ -270,7 +279,7 @@ from pattern_stack.features.users import User
         # Should exit with 1 due to violation
         assert exc_info.value.code == 1
 
-    def test_cli_default_root_directory(self, monkeypatch) -> None:
+    def test_cli_default_root_directory(self, monkeypatch: MonkeyPatch) -> None:
         """Test CLI with default root directory (current working directory)."""
         with patch("pattern_stack.organisms.cli.validate.Path.cwd") as mock_cwd:
             mock_cwd.return_value = Path("/fake/path")
