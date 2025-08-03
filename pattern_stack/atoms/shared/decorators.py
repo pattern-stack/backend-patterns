@@ -9,8 +9,8 @@ import hashlib
 import logging
 import time
 from collections.abc import Callable
-from datetime import datetime, timedelta
-from typing import Any, Optional, TypeVar
+from datetime import UTC, datetime, timedelta
+from typing import Any, TypeVar
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +36,7 @@ class CacheStore:
     def __init__(self):
         self._cache: dict[str, dict[str, Any]] = {}
 
-    def get(self, key: str) -> Optional[Any]:
+    def get(self, key: str) -> Any | None:
         """Get value from cache."""
         if key not in self._cache:
             return None
@@ -44,18 +44,18 @@ class CacheStore:
         entry = self._cache[key]
 
         # Check TTL
-        if entry.get("expires_at") and datetime.utcnow() > entry["expires_at"]:
+        if entry.get("expires_at") and datetime.now(UTC) > entry["expires_at"]:
             del self._cache[key]
             return None
 
         return entry["value"]
 
-    def set(self, key: str, value: Any, ttl: Optional[float] = None) -> None:
+    def set(self, key: str, value: Any, ttl: float | None = None) -> None:
         """Set value in cache with optional TTL."""
         entry = {"value": value}
 
         if ttl:
-            entry["expires_at"] = datetime.utcnow() + timedelta(seconds=ttl)
+            entry["expires_at"] = datetime.now(UTC) + timedelta(seconds=ttl)
 
         self._cache[key] = entry
 
@@ -108,16 +108,19 @@ def _generate_cache_key(func: Callable, args: tuple, kwargs: dict) -> str:
     return hashlib.md5(key_string.encode()).hexdigest()
 
 
-def cached(ttl: Optional[float] = None, key_func: Optional[Callable] = None) -> Callable[[F], F]:
+def cached(
+    ttl: float | None = None, key_func: Callable | None = None
+) -> Callable[[F], F]:
     """Cache function results with optional TTL.
-    
+
     Args:
         ttl: Time to live in seconds
         key_func: Custom key generation function
-        
+
     Returns:
         Decorated function
     """
+
     def decorator(func: F) -> F:
         cache_store = get_cache_store()
 
@@ -173,20 +176,21 @@ def retry(
     delay: float = 1.0,
     backoff: float = 2.0,
     exceptions: tuple = (Exception,),
-    on_retry: Optional[Callable[[int, Exception], None]] = None,
+    on_retry: Callable[[int, Exception], None] | None = None,
 ) -> Callable[[F], F]:
     """Retry function execution with exponential backoff.
-    
+
     Args:
         max_attempts: Maximum number of attempts
         delay: Initial delay between attempts
         backoff: Backoff multiplier
         exceptions: Exceptions to retry on
         on_retry: Callback function called on retry
-        
+
     Returns:
         Decorated function
     """
+
     def decorator(func: F) -> F:
         @functools.wraps(func)
         def sync_wrapper(*args, **kwargs):
@@ -259,26 +263,26 @@ def retry(
 def timed(
     log_level: int = logging.INFO,
     include_args: bool = False,
-    threshold: Optional[float] = None,
+    threshold: float | None = None,
 ) -> Callable[[F], F]:
     """Time function execution and log performance metrics.
-    
+
     Args:
         log_level: Logging level for timing info
         include_args: Include function arguments in log
         threshold: Only log if execution time exceeds threshold
-        
+
     Returns:
         Decorated function
     """
+
     def decorator(func: F) -> F:
         @functools.wraps(func)
         def sync_wrapper(*args, **kwargs):
             start_time = time.perf_counter()
 
             try:
-                result = func(*args, **kwargs)
-                return result
+                return func(*args, **kwargs)
             finally:
                 end_time = time.perf_counter()
                 execution_time = end_time - start_time
@@ -289,15 +293,16 @@ def timed(
                     if include_args:
                         log_msg += f" with args={args}, kwargs={kwargs}"
 
-                    logger.log(log_level, log_msg, extra={"execution_time": execution_time})
+                    logger.log(
+                        log_level, log_msg, extra={"execution_time": execution_time}
+                    )
 
         @functools.wraps(func)
         async def async_wrapper(*args, **kwargs):
             start_time = time.perf_counter()
 
             try:
-                result = await func(*args, **kwargs)
-                return result
+                return await func(*args, **kwargs)
             finally:
                 end_time = time.perf_counter()
                 execution_time = end_time - start_time
@@ -308,7 +313,9 @@ def timed(
                     if include_args:
                         log_msg += f" with args={args}, kwargs={kwargs}"
 
-                    logger.log(log_level, log_msg, extra={"execution_time": execution_time})
+                    logger.log(
+                        log_level, log_msg, extra={"execution_time": execution_time}
+                    )
 
         if asyncio.iscoroutinefunction(func):
             return async_wrapper
@@ -320,18 +327,19 @@ def timed(
 def validate(
     *validators: Callable[..., bool],
     raise_on_fail: bool = True,
-    error_message: Optional[str] = None,
+    error_message: str | None = None,
 ) -> Callable[[F], F]:
     """Validate function inputs using provided validators.
-    
+
     Args:
         *validators: Validator functions that take the same args as decorated function
         raise_on_fail: Whether to raise exception on validation failure
         error_message: Custom error message
-        
+
     Returns:
         Decorated function
     """
+
     def decorator(func: F) -> F:
         @functools.wraps(func)
         def sync_wrapper(*args, **kwargs):
@@ -390,7 +398,9 @@ class DecoratorChain:
     def __init__(self, func: Callable):
         self.func = func
 
-    def cached(self, ttl: Optional[float] = None, key_func: Optional[Callable] = None) -> "DecoratorChain":
+    def cached(
+        self, ttl: float | None = None, key_func: Callable | None = None
+    ) -> "DecoratorChain":
         """Add caching to the chain."""
         self.func = cached(ttl=ttl, key_func=key_func)(self.func)
         return self
@@ -401,7 +411,7 @@ class DecoratorChain:
         delay: float = 1.0,
         backoff: float = 2.0,
         exceptions: tuple = (Exception,),
-        on_retry: Optional[Callable] = None,
+        on_retry: Callable | None = None,
     ) -> "DecoratorChain":
         """Add retry logic to the chain."""
         self.func = retry(
@@ -417,7 +427,7 @@ class DecoratorChain:
         self,
         log_level: int = logging.INFO,
         include_args: bool = False,
-        threshold: Optional[float] = None,
+        threshold: float | None = None,
     ) -> "DecoratorChain":
         """Add timing to the chain."""
         self.func = timed(
@@ -431,7 +441,7 @@ class DecoratorChain:
         self,
         *validators: Callable[..., bool],
         raise_on_fail: bool = True,
-        error_message: Optional[str] = None,
+        error_message: str | None = None,
     ) -> "DecoratorChain":
         """Add validation to the chain."""
         self.func = validate(
@@ -448,17 +458,19 @@ class DecoratorChain:
 
 def compose(*decorators) -> Callable[[F], F]:
     """Compose multiple decorators in the order provided.
-    
+
     Args:
         *decorators: Decorators to compose
-        
+
     Returns:
         Composed decorator
     """
+
     def decorator(func: F) -> F:
         result = func
         # Apply decorators in reverse order (bottom-up)
         for dec in reversed(decorators):
             result = dec(result)
         return result
+
     return decorator

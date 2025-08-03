@@ -8,26 +8,30 @@ import logging
 import os
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Type, TypeVar, Union
+from typing import Any, TypeVar
 
 try:
     import yaml
+
     HAS_YAML = True
 except ImportError:
     HAS_YAML = False
 
 try:
     import tomli as toml
+
     HAS_TOML = True
 except ImportError:
     try:
         import toml
+
         HAS_TOML = True
     except ImportError:
         HAS_TOML = False
 
 try:
     from pydantic import BaseModel, ValidationError
+
     HAS_PYDANTIC = True
 except ImportError:
     HAS_PYDANTIC = False
@@ -49,7 +53,7 @@ class ConfigSource(ABC):
     """Abstract base class for configuration sources."""
 
     @abstractmethod
-    def load(self) -> Dict[str, Any]:
+    def load(self) -> dict[str, Any]:
         """Load configuration data from the source."""
 
     @abstractmethod
@@ -60,13 +64,13 @@ class ConfigSource(ABC):
 class FileConfigSource(ConfigSource):
     """Configuration source from a file."""
 
-    def __init__(self, path: Union[str, Path]):
+    def __init__(self, path: str | Path):
         self.path = Path(path)
 
     def exists(self) -> bool:
         return self.path.exists() and self.path.is_file()
 
-    def load(self) -> Dict[str, Any]:
+    def load(self) -> dict[str, Any]:
         if not self.exists():
             raise ConfigError(f"Configuration file not found: {self.path}")
 
@@ -82,12 +86,14 @@ class FileConfigSource(ConfigSource):
                 return yaml.safe_load(content) or {}
             if suffix == ".toml":
                 if not HAS_TOML:
-                    raise ConfigError("tomli/toml is required for TOML configuration files")
+                    raise ConfigError(
+                        "tomli/toml is required for TOML configuration files"
+                    )
                 return toml.loads(content)
             raise ConfigError(f"Unsupported file format: {suffix}")
 
         except (json.JSONDecodeError, yaml.YAMLError, Exception) as e:
-            raise ConfigError(f"Failed to parse configuration file {self.path}: {e}")
+            raise ConfigError(f"Failed to parse configuration file {self.path}: {e}") from e
 
 
 class EnvConfigSource(ConfigSource):
@@ -100,19 +106,19 @@ class EnvConfigSource(ConfigSource):
     def exists(self) -> bool:
         return True  # Environment always exists
 
-    def load(self) -> Dict[str, Any]:
+    def load(self) -> dict[str, Any]:
         config = {}
         prefix = f"{self.prefix}{self.separator}" if self.prefix else ""
 
         for key, value in os.environ.items():
             if not prefix or key.startswith(prefix):
                 # Remove prefix and convert to nested dict
-                config_key = key[len(prefix):] if prefix else key
+                config_key = key[len(prefix) :] if prefix else key
                 self._set_nested_value(config, config_key, value)
 
         return config
 
-    def _set_nested_value(self, config: Dict[str, Any], key: str, value: str) -> None:
+    def _set_nested_value(self, config: dict[str, Any], key: str, value: str) -> None:
         """Set nested dictionary value from dot-separated key."""
         parts = key.lower().split(self.separator)
         current = config
@@ -154,23 +160,23 @@ class EnvConfigSource(ConfigSource):
 class DictConfigSource(ConfigSource):
     """Configuration source from a dictionary."""
 
-    def __init__(self, data: Dict[str, Any]):
+    def __init__(self, data: dict[str, Any]):
         self.data = data
 
     def exists(self) -> bool:
         return True
 
-    def load(self) -> Dict[str, Any]:
+    def load(self) -> dict[str, Any]:
         return self.data.copy()
 
 
 class ConfigLoader:
     """Flexible configuration loader with multiple sources and validation."""
 
-    def __init__(self, schema: Optional[Type] = None):
+    def __init__(self, schema: type | None = None):
         self.sources: list[ConfigSource] = []
         self.schema = schema
-        self._config_cache: Optional[Dict[str, Any]] = None
+        self._config_cache: dict[str, Any] | None = None
 
     def add_source(self, source: ConfigSource) -> "ConfigLoader":
         """Add a configuration source."""
@@ -178,7 +184,7 @@ class ConfigLoader:
         self._config_cache = None  # Clear cache
         return self
 
-    def add_file(self, path: Union[str, Path], required: bool = True) -> "ConfigLoader":
+    def add_file(self, path: str | Path, required: bool = True) -> "ConfigLoader":
         """Add a file configuration source."""
         source = FileConfigSource(path)
         if required and not source.exists():
@@ -192,14 +198,14 @@ class ConfigLoader:
         self.add_source(EnvConfigSource(prefix, separator))
         return self
 
-    def add_dict(self, data: Dict[str, Any]) -> "ConfigLoader":
+    def add_dict(self, data: dict[str, Any]) -> "ConfigLoader":
         """Add dictionary configuration source."""
         self.add_source(DictConfigSource(data))
         return self
 
-    def load(self, validate: bool = True) -> Dict[str, Any]:
+    def load(self, validate: bool = True) -> dict[str, Any]:
         """Load configuration from all sources.
-        
+
         Sources are merged in order, with later sources overriding earlier ones.
         """
         if self._config_cache is not None:
@@ -226,24 +232,30 @@ class ConfigLoader:
         config = self.load()
         return self._get_nested_value(config, key, default)
 
-    def reload(self) -> Dict[str, Any]:
+    def reload(self) -> dict[str, Any]:
         """Reload configuration from sources."""
         self._config_cache = None
         return self.load()
 
-    def _deep_merge(self, base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:
+    def _deep_merge(
+        self, base: dict[str, Any], override: dict[str, Any]
+    ) -> dict[str, Any]:
         """Deep merge two dictionaries."""
         result = base.copy()
 
         for key, value in override.items():
-            if key in result and isinstance(result[key], dict) and isinstance(value, dict):
+            if (
+                key in result
+                and isinstance(result[key], dict)
+                and isinstance(value, dict)
+            ):
                 result[key] = self._deep_merge(result[key], value)
             else:
                 result[key] = value
 
         return result
 
-    def _get_nested_value(self, config: Dict[str, Any], key: str, default: Any) -> Any:
+    def _get_nested_value(self, config: dict[str, Any], key: str, default: Any) -> Any:
         """Get value from nested dictionary using dot-separated key."""
         parts = key.split(".")
         current = config
@@ -256,7 +268,7 @@ class ConfigLoader:
 
         return current
 
-    def _validate_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
+    def _validate_config(self, config: dict[str, Any]) -> dict[str, Any]:
         """Validate configuration against schema."""
         if not HAS_PYDANTIC and hasattr(self.schema, "__pydantic_model__"):
             raise ConfigError("Pydantic is required for schema validation")
@@ -273,25 +285,25 @@ class ConfigLoader:
             return config
 
         except ValidationError as e:
-            raise ConfigValidationError(f"Configuration validation failed: {e}")
+            raise ConfigValidationError(f"Configuration validation failed: {e}") from e
         except Exception as e:
-            raise ConfigValidationError(f"Configuration validation error: {e}")
+            raise ConfigValidationError(f"Configuration validation error: {e}") from e
 
 
 def load_config(
-    sources: Optional[List[Union[str, Path, Dict[str, Any]]]] = None,
-    schema: Optional[Type] = None,
+    sources: list[str | Path | dict[str, Any]] | None = None,
+    schema: type | None = None,
     env_prefix: str = "",
-    **kwargs
-) -> Dict[str, Any]:
+    **kwargs,
+) -> dict[str, Any]:
     """Convenience function to load configuration.
-    
+
     Args:
         sources: List of configuration sources (files, dicts, etc.)
         schema: Optional schema for validation
         env_prefix: Environment variable prefix
         **kwargs: Additional configuration values
-        
+
     Returns:
         Loaded and validated configuration
     """

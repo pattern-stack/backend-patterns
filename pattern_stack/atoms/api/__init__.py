@@ -7,41 +7,49 @@ This module provides reusable API components including:
 - API versioning
 """
 
-from .exceptions import (
+from pattern_stack.atoms.api.exceptions import (
     APIException,
     BadRequestException,
     ConflictException,
     ForbiddenException,
-    InternalServerException,
+    InternalServerErrorException,
     NotFoundException,
     UnauthorizedException,
+    UnprocessableEntityException,
     ValidationException,
 )
-from .pagination import PaginatedResponse, PaginationParams, paginate_query
-from .responses import ErrorResponse, SuccessResponse, create_error_response, create_success_response
-from .versioning import APIVersion, get_api_version, validate_api_version
+from pattern_stack.atoms.api.pagination import (
+    PaginationParams,
+    PaginationResult,
+    paginate_query,
+)
+from pattern_stack.atoms.api.responses import (
+    APIResponse,
+    ErrorResponse,
+    SuccessResponse,
+    create_error_response,
+    create_success_response,
+)
+from pattern_stack.atoms.api.versioning import APIVersion, get_api_version
 
 __all__ = [
-    # Exceptions
     "APIException",
+    "APIResponse",
+    "APIVersion",
     "BadRequestException",
     "ConflictException",
-    "ForbiddenException",
-    "InternalServerException",
-    "NotFoundException",
-    "UnauthorizedException",
-    "ValidationException",
-    # Pagination
-    "PaginatedResponse",
-    "PaginationParams",
-    "paginate_query",
-    # Responses
     "ErrorResponse",
+    "ForbiddenException",
+    "InternalServerErrorException",
+    "NotFoundException",
+    "PaginationParams",
+    "PaginationResult",
     "SuccessResponse",
+    "UnauthorizedException",
+    "UnprocessableEntityException",
+    "ValidationException",
     "create_error_response",
     "create_success_response",
-    # Versioning
-    "APIVersion",
     "get_api_version",
-    "validate_api_version",
+    "paginate_query",
 ]

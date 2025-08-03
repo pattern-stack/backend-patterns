@@ -8,11 +8,12 @@ import logging
 import logging.config
 import sys
 from contextvars import ContextVar
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 try:
     import structlog
+
     HAS_STRUCTLOG = True
 except ImportError:
     HAS_STRUCTLOG = False
@@ -33,7 +34,7 @@ class JSONFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         """Format log record as JSON."""
         log_data = {
-            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "timestamp": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
@@ -55,17 +56,35 @@ class JSONFormatter(logging.Formatter):
             log_data["exception"] = {
                 "type": record.exc_info[0].__name__ if record.exc_info[0] else None,
                 "message": str(record.exc_info[1]) if record.exc_info[1] else None,
-                "traceback": self.formatException(record.exc_info) if record.exc_info else None,
+                "traceback": self.formatException(record.exc_info)
+                if record.exc_info
+                else None,
             }
 
         # Add extra fields
         if self.include_extra:
             for key, value in record.__dict__.items():
                 if key not in {
-                    "name", "msg", "args", "levelname", "levelno", "pathname",
-                    "filename", "module", "lineno", "funcName", "created",
-                    "msecs", "relativeCreated", "thread", "threadName",
-                    "processName", "process", "exc_info", "exc_text", "stack_info"
+                    "name",
+                    "msg",
+                    "args",
+                    "levelname",
+                    "levelno",
+                    "pathname",
+                    "filename",
+                    "module",
+                    "lineno",
+                    "funcName",
+                    "created",
+                    "msecs",
+                    "relativeCreated",
+                    "thread",
+                    "threadName",
+                    "processName",
+                    "process",
+                    "exc_info",
+                    "exc_text",
+                    "stack_info",
                 }:
                     log_data[key] = value
 
@@ -136,7 +155,7 @@ def configure_logging(
     disable_existing_loggers: bool = False,
 ) -> None:
     """Configure logging for the application.
-    
+
     Args:
         level: Logging level
         format_type: Format type ("json" or "text")
@@ -209,15 +228,16 @@ def configure_logging(
 
 def get_logger(name: str | None = None) -> ContextLogger:
     """Get a context-aware logger.
-    
+
     Args:
         name: Logger name (defaults to caller's module name)
-        
+
     Returns:
         Context-aware logger instance
     """
     if name is None:
         import inspect
+
         frame = inspect.currentframe()
         if frame and frame.f_back:
             name = frame.f_back.f_globals.get("__name__", "unknown")
@@ -232,7 +252,7 @@ def set_request_context(
     trace_id: str | None = None,
 ) -> None:
     """Set request context for logging.
-    
+
     Args:
         request_id: Unique request identifier
         user_id: User identifier
@@ -282,7 +302,5 @@ class LoggingContext:
     def __exit__(self, exc_type, exc_val, exc_tb):
         # Restore previous context
         set_request_context(
-            self.previous_request_id,
-            self.previous_user_id,
-            self.previous_trace_id
+            self.previous_request_id, self.previous_user_id, self.previous_trace_id
         )
