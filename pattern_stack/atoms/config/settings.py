@@ -1,0 +1,238 @@
+"""Core application settings using pydantic BaseSettings."""
+
+import secrets
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import Field, validator
+from pydantic.networks import AnyHttpUrl
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    """Core application settings with environment variable support."""
+
+    # Application
+    APP_NAME: str = "Pattern Stack Application"
+    APP_VERSION: str = "1.0.0"
+    ENVIRONMENT: Literal["development", "testing", "staging", "production"] = "development"
+    DEBUG: bool = Field(default=False, description="Enable debug mode")
+    LOG_LEVEL: str = Field(default="INFO", description="Logging level")
+
+    # API Configuration
+    API_V1_PREFIX: str = "/api/v1"
+    API_HOST: str = "0.0.0.0"
+    API_PORT: int = 8000
+    API_WORKERS: int = 1
+
+    # Security
+    SECRET_KEY: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
+    ALLOWED_HOSTS: list[str] = Field(default_factory=lambda: ["*"])
+
+    # CORS Configuration
+    CORS_ALLOW_ORIGINS: str = Field(default="http://localhost:3000")
+    CORS_ALLOW_CREDENTIALS: bool = True
+    CORS_ALLOW_METHODS: list[str] = Field(
+        default_factory=lambda: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"]
+    )
+    CORS_ALLOW_HEADERS: list[str] = Field(default_factory=lambda: ["*"])
+
+    # Rate Limiting
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_PER_MINUTE: int = 60
+    RATE_LIMIT_BURST: int = 100
+
+    # Database Configuration
+    DATABASE_URL: str = Field(
+        default="postgresql+asyncpg://pattern_stack:password@localhost:5432/pattern_stack",
+        description="Primary database connection URL"
+    )
+    DATABASE_ECHO: bool = Field(default=False, description="Enable SQL query logging")
+    DATABASE_POOL_SIZE: int = Field(default=10, description="Database connection pool size")
+    DATABASE_MAX_OVERFLOW: int = Field(default=20, description="Database max overflow connections")
+    DATABASE_POOL_TIMEOUT: int = Field(default=30, description="Database pool timeout in seconds")
+    DATABASE_POOL_RECYCLE: int = Field(default=3600, description="Database pool recycle time in seconds")
+
+    # Test Database Configuration
+    TEST_DATABASE_URL: str = Field(
+        default="sqlite+aiosqlite:///:memory:",
+        description="Test database connection URL"
+    )
+    SYNC_TEST_DATABASE_URL: str = Field(
+        default="sqlite:///:memory:",
+        description="Synchronous test database connection URL"
+    )
+    TEST_DB_ECHO: bool = Field(default=False, description="Enable SQL query logging in tests")
+
+    # Authentication & JWT
+    JWT_SECRET_KEY: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
+    JWT_ALGORITHM: str = "HS256"
+    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    JWT_REFRESH_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
+    JWT_ISSUER: str = "pattern-stack"
+    JWT_AUDIENCE: str = "pattern-stack-users"
+
+    # Password Configuration
+    PASSWORD_MIN_LENGTH: int = 8
+    PASSWORD_REQUIRE_UPPERCASE: bool = True
+    PASSWORD_REQUIRE_LOWERCASE: bool = True
+    PASSWORD_REQUIRE_DIGITS: bool = True
+    PASSWORD_REQUIRE_SYMBOLS: bool = True
+    PASSWORD_BCRYPT_ROUNDS: int = 12
+
+    # Redis Configuration (Optional)
+    REDIS_URL: str | None = Field(
+        default=None,
+        description="Redis connection URL for caching and sessions"
+    )
+    REDIS_ENABLED: bool = Field(default=False, description="Enable Redis features")
+    REDIS_TIMEOUT: int = Field(default=5, description="Redis operation timeout in seconds")
+    REDIS_MAX_CONNECTIONS: int = Field(default=20, description="Redis connection pool size")
+
+    # Cache Configuration
+    CACHE_TTL_DEFAULT: int = Field(default=300, description="Default cache TTL in seconds")
+    CACHE_TTL_USER_SESSION: int = Field(default=3600, description="User session cache TTL")
+    CACHE_TTL_API_RESPONSE: int = Field(default=60, description="API response cache TTL")
+
+    # File Storage Configuration
+    STORAGE_TYPE: Literal["local", "s3", "gcs"] = "local"
+    STORAGE_LOCAL_PATH: Path = Field(default=Path("./storage"), description="Local storage path")
+
+    # AWS S3 Configuration (Optional)
+    AWS_ACCESS_KEY_ID: str | None = None
+    AWS_SECRET_ACCESS_KEY: str | None = None
+    AWS_REGION: str = "us-east-1"
+    AWS_S3_BUCKET: str | None = None
+    AWS_S3_ENDPOINT_URL: AnyHttpUrl | None = None
+
+    # Google Cloud Storage Configuration (Optional)
+    GCS_BUCKET: str | None = None
+    GCS_CREDENTIALS_PATH: Path | None = None
+
+    # Email Configuration (Optional)
+    EMAIL_ENABLED: bool = False
+    EMAIL_FROM_NAME: str = "Pattern Stack"
+    EMAIL_FROM_EMAIL: str = "noreply@pattern-stack.dev"
+
+    # SMTP Configuration
+    SMTP_HOST: str | None = None
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str | None = None
+    SMTP_PASSWORD: str | None = None
+    SMTP_USE_TLS: bool = True
+
+    # Monitoring & Observability
+    SENTRY_DSN: str | None = Field(default=None, description="Sentry DSN for error tracking")
+    METRICS_ENABLED: bool = Field(default=False, description="Enable metrics collection")
+    HEALTH_CHECK_PATH: str = "/health"
+    METRICS_PATH: str = "/metrics"
+
+    # Background Jobs (Optional)
+    CELERY_BROKER_URL: str | None = Field(
+        default=None,
+        description="Celery broker URL (Redis/RabbitMQ)"
+    )
+    CELERY_RESULT_BACKEND: str | None = Field(
+        default=None,
+        description="Celery result backend URL"
+    )
+
+    # Testing Configuration
+    TESTING_SKIP_AUTH: bool = Field(default=False, description="Skip authentication in tests")
+    TESTING_FIXTURES_PATH: Path = Field(default=Path("./tests/fixtures"))
+
+    @validator("LOG_LEVEL")
+    def validate_log_level(cls, v: str) -> str:
+        """Validate log level is supported by Python logging."""
+        valid_levels = ["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG", "NOTSET"]
+        if v.upper() not in valid_levels:
+            raise ValueError(f"LOG_LEVEL must be one of: {', '.join(valid_levels)}")
+        return v.upper()
+
+    @validator("DATABASE_URL", "TEST_DATABASE_URL")
+    def validate_database_url(cls, v: str) -> str:
+        """Validate database URL format."""
+        if not v or not v.startswith(("postgresql", "sqlite", "mysql")):
+            raise ValueError("Database URL must start with postgresql, sqlite, or mysql")
+        return v
+
+    @validator("ENVIRONMENT")
+    def validate_environment(cls, v: str) -> str:
+        """Set appropriate defaults based on environment."""
+        return v.lower()
+
+    def get_cors_allow_origins(self) -> list[str]:
+        """Get CORS origins as a list."""
+        if not self.CORS_ALLOW_ORIGINS:
+            return ["*"]
+        return [origin.strip() for origin in self.CORS_ALLOW_ORIGINS.split(",") if origin.strip()]
+
+    @validator("PASSWORD_BCRYPT_ROUNDS")
+    def validate_bcrypt_rounds(cls, v: int) -> int:
+        """Validate bcrypt rounds are within reasonable range."""
+        if not 4 <= v <= 20:
+            raise ValueError("PASSWORD_BCRYPT_ROUNDS must be between 4 and 20")
+        return v
+
+    def get_database_url(self, async_db: bool = True) -> str:
+        """Get appropriate database URL based on context."""
+        if self.ENVIRONMENT == "testing":
+            return self.TEST_DATABASE_URL if async_db else self.SYNC_TEST_DATABASE_URL
+        return self.DATABASE_URL
+
+    def is_production(self) -> bool:
+        """Check if running in production environment."""
+        return self.ENVIRONMENT == "production"
+
+    def is_development(self) -> bool:
+        """Check if running in development environment."""
+        return self.ENVIRONMENT == "development"
+
+    def is_testing(self) -> bool:
+        """Check if running in testing environment."""
+        return self.ENVIRONMENT == "testing"
+
+    def get_log_config(self) -> dict[str, Any]:
+        """Get logging configuration dict."""
+        return {
+            "version": 1,
+            "disable_existing_loggers": False,
+            "formatters": {
+                "default": {
+                    "format": "[%(asctime)s] %(levelname)s in %(module)s: %(message)s",
+                },
+                "detailed": {
+                    "format": "[%(asctime)s] %(levelname)s in %(name)s [%(pathname)s:%(lineno)d]: %(message)s",
+                },
+            },
+            "handlers": {
+                "console": {
+                    "class": "logging.StreamHandler",
+                    "level": self.LOG_LEVEL,
+                    "formatter": "detailed" if self.DEBUG else "default",
+                    "stream": "ext://sys.stdout",
+                },
+            },
+            "root": {
+                "level": self.LOG_LEVEL,
+                "handlers": ["console"],
+            },
+        }
+
+    model_config = {
+        "env_file": ".env",
+        "env_file_encoding": "utf-8",
+        "case_sensitive": True,
+        "validate_assignment": True
+    }
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Get cached settings instance."""
+    return Settings()
+
+
+# Global settings instance
+settings = get_settings()
