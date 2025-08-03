@@ -3,6 +3,7 @@
 
 class DatabaseEngine:
     """Stub database engine."""
+
     _engine = None
 
 

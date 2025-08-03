@@ -1,6 +1,7 @@
 """Session management stub for testing infrastructure."""
 
 from collections.abc import AsyncGenerator
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 

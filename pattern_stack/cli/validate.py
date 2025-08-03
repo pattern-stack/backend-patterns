@@ -3,7 +3,7 @@
 import sys
 
 
-def main():
+def main() -> None:
     """Stub validation CLI."""
     print("Architecture validation complete (stub)")
     sys.exit(0)

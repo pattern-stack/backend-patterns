@@ -252,9 +252,17 @@ class TestTimestampedFactory:
         after = datetime.now(UTC)
 
         # Make timestamps timezone-aware for comparison
-        created_aware = post.created_at.replace(tzinfo=UTC) if post.created_at.tzinfo is None else post.created_at
-        updated_aware = post.updated_at.replace(tzinfo=UTC) if post.updated_at.tzinfo is None else post.updated_at
-        
+        created_aware = (
+            post.created_at.replace(tzinfo=UTC)
+            if post.created_at.tzinfo is None
+            else post.created_at
+        )
+        updated_aware = (
+            post.updated_at.replace(tzinfo=UTC)
+            if post.updated_at.tzinfo is None
+            else post.updated_at
+        )
+
         assert before <= created_aware <= after
         assert before <= updated_aware <= after
 
