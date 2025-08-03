@@ -2,8 +2,8 @@
 
 import os
 import tempfile
-import typing
 from pathlib import Path
+from typing import ClassVar
 from unittest.mock import patch
 
 import pytest
@@ -278,7 +278,7 @@ class TestSettings:
         try:
             # Test with custom env file
             class TestSettings(Settings):
-                model_config = {
+                model_config: ClassVar = {
                     "env_file": env_file,
                     "env_file_encoding": "utf-8",
                     "case_sensitive": True,

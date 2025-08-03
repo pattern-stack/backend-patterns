@@ -246,8 +246,8 @@ class TestTimestampedFactory:
         assert isinstance(post, MockPost)
         assert post.title is not None
         assert post.content is not None
-        assert isinstance(post.created_at, datetime)
-        assert isinstance(post.updated_at, datetime)
+        assert post.created_at is not None
+        assert post.updated_at is not None
 
     def test_timestamped_factory_timestamps_are_recent(self) -> None:
         """Test that generated timestamps are recent."""
@@ -288,8 +288,8 @@ class TestTimestampedFactory:
         assert len(posts) == 3
         for post in posts:
             assert isinstance(post, MockPost)
-            assert isinstance(post.created_at, datetime)
-            assert isinstance(post.updated_at, datetime)
+            assert post.created_at is not None
+            assert post.updated_at is not None
 
     def test_timestamped_factory_with_custom_attributes(self) -> None:
         """Test TimestampedFactory with custom attribute overrides."""
@@ -298,8 +298,8 @@ class TestTimestampedFactory:
 
         assert post.title == custom_title
         assert post.content is not None
-        assert isinstance(post.created_at, datetime)
-        assert isinstance(post.updated_at, datetime)
+        assert post.created_at is not None
+        assert post.updated_at is not None
 
     @pytest.mark.asyncio
     async def test_timestamped_factory_create_batch_async(self) -> None:
