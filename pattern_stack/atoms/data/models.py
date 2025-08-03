@@ -6,7 +6,10 @@ common mixins into convenient base classes for different use cases.
 
 from sqlalchemy.orm import DeclarativeBase
 
-from .mixins import SoftDeleteMixin, TimestampMixin, UUIDMixin
+from pattern_stack.atoms.data.mixins import SoftDeleteMixin, TimestampMixin, UUIDMixin
+
+# Export mixins for external use
+__all__ = ["BaseModel", "SoftDeleteMixin", "TimestampMixin", "UUIDMixin"]
 
 
 class BaseModel(UUIDMixin, TimestampMixin, SoftDeleteMixin, DeclarativeBase):

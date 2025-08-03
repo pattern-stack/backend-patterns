@@ -35,11 +35,6 @@ class UUIDMixin:
             server_default=text("gen_random_uuid()"),
         )
 
-    def __init__(self, **kwargs):
-        """Initialize the model with auto-generated UUID if not provided."""
-        if "id" not in kwargs:
-            kwargs["id"] = uuid.uuid4()
-        super().__init__(**kwargs)
 
 
 class TimestampMixin:
@@ -78,14 +73,6 @@ class TimestampMixin:
         """Update the updated_at timestamp to the current time."""
         self.updated_at = datetime.now(UTC)
 
-    def __init__(self, **kwargs):
-        """Initialize the model with auto-generated timestamps if not provided."""
-        now = datetime.now(UTC)
-        if "created_at" not in kwargs:
-            kwargs["created_at"] = now
-        if "updated_at" not in kwargs:
-            kwargs["updated_at"] = now
-        super().__init__(**kwargs)
 
 
 class SoftDeleteMixin:
@@ -168,8 +155,3 @@ class OptimisticLockMixin:
         """Increment the version number."""
         self.version = (self.version or 0) + 1
 
-    def __init__(self, **kwargs):
-        """Initialize the model with version 1 if not provided."""
-        if "version" not in kwargs:
-            kwargs["version"] = 1
-        super().__init__(**kwargs)

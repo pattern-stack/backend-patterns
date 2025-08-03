@@ -2,16 +2,16 @@
 
 import asyncio
 import os
-import time
-from typing import Any, AsyncGenerator
+from collections.abc import AsyncGenerator
+from typing import Any
 from unittest.mock import Mock, patch
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import Integer, String, text
+from sqlalchemy import Integer, String
 from sqlalchemy.engine import Engine
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
-from sqlalchemy.orm import Mapped, mapped_column, Session
+from sqlalchemy.orm import Mapped, mapped_column
 
 from pattern_stack.atoms.data.database import (
     Base,
@@ -32,7 +32,7 @@ class TestDatabaseConfig:
     def test_default_config(self) -> None:
         """Test default configuration values."""
         config = DatabaseConfig()
-        
+
         assert config.pool_size == 10
         assert config.max_overflow == 20
         assert config.pool_timeout == 30
@@ -51,7 +51,7 @@ class TestDatabaseConfig:
             "DB_ECHO_POOL": "true",
         }):
             config = DatabaseConfig.from_env()
-            
+
             assert config.pool_size == 15
             assert config.max_overflow == 25
             assert config.pool_timeout == 45
@@ -63,15 +63,15 @@ class TestDatabaseConfig:
         """Test configuration validation."""
         # Valid config should not raise
         DatabaseConfig(pool_size=5, max_overflow=10)
-        
+
         # Invalid pool_size should raise
         with pytest.raises(ValueError, match="pool_size must be positive"):
             DatabaseConfig(pool_size=0)
-        
+
         # Invalid max_overflow should raise
         with pytest.raises(ValueError, match="max_overflow must be non-negative"):
             DatabaseConfig(max_overflow=-1)
-        
+
         # Invalid pool_timeout should raise
         with pytest.raises(ValueError, match="pool_timeout must be positive"):
             DatabaseConfig(pool_timeout=0)
@@ -86,9 +86,9 @@ class TestDatabaseConfig:
             echo=True,
             echo_pool=True,
         )
-        
+
         kwargs = config.to_engine_kwargs()
-        
+
         assert kwargs["pool_size"] == 15
         assert kwargs["max_overflow"] == 25
         assert kwargs["pool_timeout"] == 45
@@ -104,14 +104,14 @@ class TestDatabaseEngine:
         """Test that DatabaseEngine is a singleton."""
         engine1 = DatabaseEngine()
         engine2 = DatabaseEngine()
-        
+
         assert engine1 is engine2
 
     def test_reset_clears_engine(self) -> None:
         """Test that reset clears the engine instance."""
         engine = DatabaseEngine()
         engine._engine = Mock()
-        
+
         engine.reset()
         assert engine._engine is None
 
@@ -128,9 +128,9 @@ class TestDatabaseManager:
         """Test creating a database manager."""
         url = "postgresql+asyncpg://user:pass@localhost/test"
         config = DatabaseConfig(pool_size=5)
-        
+
         manager = DatabaseManager(url, config)
-        
+
         assert manager.url == url
         assert manager.config == config
 
@@ -139,10 +139,10 @@ class TestDatabaseManager:
         """Create a mock database manager for testing."""
         url = "postgresql+asyncpg://user:pass@localhost/test"
         config = DatabaseConfig(pool_size=2, max_overflow=0)
-        
+
         manager = DatabaseManager(url, config)
         yield manager
-        
+
         if manager._engine:
             await manager.close()
 
@@ -151,7 +151,7 @@ class TestDatabaseManager:
     ) -> None:
         """Test that get_engine creates an engine."""
         engine = await mock_database_manager.get_engine()
-        
+
         assert engine is not None
         assert isinstance(engine, AsyncEngine)
 
@@ -161,17 +161,17 @@ class TestDatabaseManager:
         """Test that get_engine reuses the same engine."""
         engine1 = await mock_database_manager.get_engine()
         engine2 = await mock_database_manager.get_engine()
-        
+
         assert engine1 is engine2
 
     async def test_close_disposes_engine(
         self, mock_database_manager: DatabaseManager
     ) -> None:
         """Test that close disposes the engine."""
-        engine = await mock_database_manager.get_engine()
-        
+        _ = await mock_database_manager.get_engine()  # Ensure engine is created
+
         await mock_database_manager.close()
-        
+
         # Engine should be disposed
         assert mock_database_manager._engine is None
 
@@ -179,7 +179,7 @@ class TestDatabaseManager:
         """Test using DatabaseManager as a context manager."""
         url = "postgresql+asyncpg://user:pass@localhost/test"
         config = DatabaseConfig(pool_size=2)
-        
+
         async with DatabaseManager(url, config) as manager:
             engine = await manager.get_engine()
             assert engine is not None
@@ -188,10 +188,10 @@ class TestDatabaseManager:
         """Test creating a sync engine."""
         url = "postgresql://user:pass@localhost/test"
         config = DatabaseConfig(pool_size=5)
-        
+
         manager = DatabaseManager(url, config)
         sync_engine = manager.get_sync_engine()
-        
+
         assert sync_engine is not None
         assert isinstance(sync_engine, Engine)
 
@@ -207,9 +207,9 @@ class TestReadReplicaManager:
             "postgresql+asyncpg://user:pass@replica2/test",
         ]
         config = DatabaseConfig(pool_size=5)
-        
+
         manager = ReadReplicaManager(primary_url, replica_urls, config)
-        
+
         assert manager.primary_url == primary_url
         assert manager.replica_urls == replica_urls
         assert manager.config == config
@@ -222,9 +222,9 @@ class TestReadReplicaManager:
             "postgresql+asyncpg://user:pass@replica2/test",
         ]
         config = DatabaseConfig(pool_size=2)
-        
+
         manager = ReadReplicaManager(primary_url, replica_urls, config)
-        
+
         # Should cycle through replicas
         assert manager._select_replica_url() == replica_urls[0]
         assert manager._select_replica_url() == replica_urls[1]
@@ -235,9 +235,9 @@ class TestReadReplicaManager:
         primary_url = "postgresql+asyncpg://user:pass@primary/test"
         replica_urls: list[str] = []
         config = DatabaseConfig(pool_size=2)
-        
+
         manager = ReadReplicaManager(primary_url, replica_urls, config)
-        
+
         assert manager._select_replica_url() == primary_url
 
     @pytest_asyncio.fixture
@@ -248,10 +248,10 @@ class TestReadReplicaManager:
             "postgresql+asyncpg://user:pass@replica1/test",
         ]
         config = DatabaseConfig(pool_size=2, max_overflow=0)
-        
+
         manager = ReadReplicaManager(primary_url, replica_urls, config)
         yield manager
-        
+
         await manager.close()
 
     async def test_get_read_engine(
@@ -259,7 +259,7 @@ class TestReadReplicaManager:
     ) -> None:
         """Test getting a read engine."""
         engine = await mock_replica_manager.get_read_engine()
-        
+
         assert engine is not None
         assert isinstance(engine, AsyncEngine)
 
@@ -268,7 +268,7 @@ class TestReadReplicaManager:
     ) -> None:
         """Test getting a write engine (primary)."""
         engine = await mock_replica_manager.get_write_engine()
-        
+
         assert engine is not None
         assert isinstance(engine, AsyncEngine)
 
@@ -280,13 +280,13 @@ class TestEngineCreation:
         """Test creating async engine with config."""
         url = "postgresql+asyncpg://user:pass@localhost/test"
         config = DatabaseConfig(pool_size=5, echo=True)
-        
+
         with patch("pattern_stack.atoms.data.database.create_async_engine") as mock_create:
             mock_engine = Mock()
             mock_create.return_value = mock_engine
-            
+
             engine = create_async_engine_with_config(url, config)
-            
+
             assert engine == mock_engine
             mock_create.assert_called_once()
             args, kwargs = mock_create.call_args
@@ -298,13 +298,13 @@ class TestEngineCreation:
         """Test creating sync engine with config."""
         url = "postgresql://user:pass@localhost/test"
         config = DatabaseConfig(pool_size=5, echo=True)
-        
+
         with patch("pattern_stack.atoms.data.database.create_engine") as mock_create:
             mock_engine = Mock()
             mock_create.return_value = mock_engine
-            
+
             engine = create_sync_engine_with_config(url, config)
-            
+
             assert engine == mock_engine
             mock_create.assert_called_once()
             args, kwargs = mock_create.call_args
@@ -319,10 +319,10 @@ class TestGlobalDatabaseManager:
     def test_get_database_manager_creates_manager(self) -> None:
         """Test that get_database_manager creates a manager."""
         url = "postgresql+asyncpg://user:pass@localhost/test"
-        
+
         with patch.object(_db_engine, "_manager", None):
             manager = get_database_manager(url)
-            
+
             assert manager is not None
             assert isinstance(manager, DatabaseManager)
             assert manager.url == url
@@ -330,22 +330,22 @@ class TestGlobalDatabaseManager:
     def test_get_database_manager_reuses_manager(self) -> None:
         """Test that get_database_manager reuses existing manager."""
         url = "postgresql+asyncpg://user:pass@localhost/test"
-        
+
         with patch.object(_db_engine, "_manager", None):
             manager1 = get_database_manager(url)
             manager2 = get_database_manager(url)  # Same URL
-            
+
             assert manager1 is manager2
 
     def test_get_database_manager_different_url_creates_new(self) -> None:
         """Test that different URL creates new manager."""
         url1 = "postgresql+asyncpg://user:pass@localhost/test1"
         url2 = "postgresql+asyncpg://user:pass@localhost/test2"
-        
+
         with patch.object(_db_engine, "_manager", None):
             manager1 = get_database_manager(url1)
             manager2 = get_database_manager(url2)
-            
+
             assert manager1 is not manager2
             assert manager1.url == url1
             assert manager2.url == url2
@@ -357,7 +357,7 @@ class TestBase:
 
     async def test_base_model_table_creation(self, db: AsyncSession) -> None:
         """Test that Base models can create tables."""
-        
+
         class TestModel(Base):
             __tablename__ = "test_base_model"
             id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -371,12 +371,12 @@ class TestBase:
         instance = TestModel(name="test")
         db.add(instance)
         await db.commit()
-        
+
         assert instance.id is not None
 
     async def test_base_metadata_reset(self, db: AsyncSession) -> None:
         """Test that Base metadata can be reset."""
-        
+
         class TestModel(Base):
             __tablename__ = "test_metadata_reset"
             id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -400,12 +400,12 @@ class TestPerformanceBenchmarks:
     @pytest.mark.benchmark(group="connection_pool")
     def test_connection_pool_initialization_performance(self, benchmark: Any) -> None:
         """Benchmark connection pool initialization time."""
-        
+
         def create_manager() -> DatabaseManager:
             url = "postgresql+asyncpg://user:pass@localhost/test"
             config = DatabaseConfig(pool_size=10, max_overflow=20)
             return DatabaseManager(url, config)
-        
+
         # Should initialize in under 100ms
         result = benchmark(create_manager)
         assert isinstance(result, DatabaseManager)
@@ -416,29 +416,29 @@ class TestPerformanceBenchmarks:
         self, benchmark: Any, database_url: str
     ) -> None:
         """Benchmark session creation time."""
-        
+
         async def create_session() -> None:
             config = DatabaseConfig(pool_size=2, max_overflow=0)
             manager = DatabaseManager(database_url, config)
-            
+
             try:
-                engine = await manager.get_engine()
+                _ = await manager.get_engine()  # Just testing engine creation
                 # Simulate session creation overhead
                 await asyncio.sleep(0.0001)  # Minimal async overhead
             finally:
                 await manager.close()
-        
+
         # Should create session in under 1ms (after accounting for test overhead)
         await benchmark(create_session)
 
     @pytest.mark.benchmark(group="bulk_operations")
     def test_bulk_insert_baseline_performance(self, benchmark: Any) -> None:
         """Benchmark baseline bulk insert performance."""
-        
+
         def simulate_bulk_insert() -> list[dict[str, Any]]:
             # Simulate creating 1000 records
             return [{"name": f"record_{i}", "value": i} for i in range(1000)]
-        
+
         # Establish baseline for bulk operations
         result = benchmark(simulate_bulk_insert)
         assert len(result) == 1000
@@ -447,12 +447,12 @@ class TestPerformanceBenchmarks:
         """Test that engines are properly cleaned up."""
         url = "postgresql+asyncpg://user:pass@localhost/test"
         config = DatabaseConfig(pool_size=2)
-        
+
         manager = DatabaseManager(url, config)
-        
+
         # Verify cleanup doesn't raise errors
         import gc
         del manager
         gc.collect()
-        
+
         assert True  # No exception means success

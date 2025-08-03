@@ -4,6 +4,7 @@ This module provides async session management, dependency injection,
 and transaction handling for FastAPI applications using SQLAlchemy.
 """
 
+import types
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from functools import wraps
@@ -11,7 +12,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from .database import DatabaseConfig, get_database_manager
+from pattern_stack.atoms.data.database import DatabaseConfig, get_database_manager
 
 
 class SessionConfig:
@@ -43,7 +44,7 @@ class SessionConfig:
 
     def to_sessionmaker_kwargs(self) -> dict[str, Any]:
         """Convert configuration to sessionmaker kwargs."""
-        kwargs = {
+        kwargs: dict[str, Any] = {
             "autoflush": self.autoflush,
             "autocommit": self.autocommit,
             "expire_on_commit": self.expire_on_commit,
@@ -105,7 +106,12 @@ class AsyncSessionManager:
         """Async context manager entry."""
         return self
 
-    async def __aexit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: types.TracebackType | None
+    ) -> None:
         """Async context manager exit."""
         self.close()
 
@@ -147,7 +153,12 @@ class TransactionManager:
         """Async context manager entry."""
         return self
 
-    async def __aexit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: types.TracebackType | None
+    ) -> None:
         """Async context manager exit with automatic commit/rollback."""
         if exc_type is not None:
             # Exception occurred, rollback
@@ -283,5 +294,8 @@ def session_dependency(func: Callable[..., Any]) -> Callable[..., Any]:
         async for session in get_db():
             kwargs["db"] = session
             return await func(*args, **kwargs)
+
+        # This should never be reached, but explicit return for mypy
+        raise RuntimeError("Failed to acquire database session")
 
     return wrapper
