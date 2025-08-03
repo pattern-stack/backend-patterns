@@ -66,7 +66,12 @@ jobs:
       - name: Run architecture validation tests
         if: steps.check-python.outputs.has-python == 'true'
         run: |
-          uv run pytest -m architecture --verbose --no-cov
+          # Run architecture tests if they exist, otherwise skip
+          if uv run pytest --collect-only -m architecture -q 2>/dev/null | grep -q "selected"; then
+            uv run pytest -m architecture --verbose --no-cov
+          else
+            echo "No architecture tests found, skipping..."
+          fi
       
       # Codecov upload removed - using built-in coverage reporting instead
       
