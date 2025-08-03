@@ -232,12 +232,18 @@ class TestValidationResult:
         """Test adding errors to ValidationResult."""
         result = ValidationResult(is_valid=True)
         assert result.is_valid
+        assert result.errors == []
 
         result.add_error("Test error")
-        assert not result.is_valid
-        assert result.errors == ["Test error"]
+        # Check that is_valid was set to False
+        is_now_invalid = result.is_valid is False
+        assert is_now_invalid
+        # Check errors were added
+        assert len(result.errors) == 1
+        assert result.errors[0] == "Test error"
 
         result.add_error("Another error")
+        assert len(result.errors) == 2
         assert result.errors == ["Test error", "Another error"]
 
     def test_add_warning(self) -> None:
