@@ -620,7 +620,7 @@ class TestEdgeCases:
         with patch.object(
             AtomicArchitectureValidator,
             "get_layer_from_path",
-            return_value="atoms"
+            return_value="atoms",
         ):
             violations = AtomicArchitectureValidator.validate_imports(nonexistent_file)
             # Should return file not found error as violation message
