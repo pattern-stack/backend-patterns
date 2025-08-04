@@ -168,7 +168,7 @@ class TestSoftDeleteMixin:
 
         instance.restore()
         assert instance.is_deleted is False
-        assert instance.deleted_at is None
+        assert instance.deleted_at is None  # type: ignore[unreachable]
 
     def test_restore_non_deleted_record(self) -> None:
         """Test that restoring a non-deleted record is safe."""
@@ -307,7 +307,7 @@ class TestMixinCombinations:
         assert instance.is_deleted is True
 
         # Audit functionality
-        assert instance.created_by == user_id
+        assert instance.created_by == user_id  # type: ignore[unreachable]
 
         # Optimistic lock functionality
         assert instance.version == 1
@@ -345,8 +345,8 @@ class TestMixinDatabaseIntegration:
             name: Mapped[str] = mapped_column(String(50))
 
         # Ensure table exists
-        async with db.bind.begin() as conn:  # type: ignore[attr-defined]
-            await conn.run_sync(Base.metadata.create_all)
+        async with db.bind.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
         instance = TestModel(name="test")
         original_id = instance.id
@@ -365,6 +365,7 @@ class TestMixinDatabaseIntegration:
 
     async def test_timestamp_mixin_database_updates(self, db: AsyncSession) -> None:
         """Test that timestamp mixin works with database updates."""
+        from datetime import UTC
 
         class TestModel(TimestampMixin, Base):
             __tablename__ = "test_timestamp_db"
@@ -372,8 +373,8 @@ class TestMixinDatabaseIntegration:
             name: Mapped[str] = mapped_column(String(50))
 
         # Ensure table exists
-        async with db.bind.begin() as conn:  # type: ignore[attr-defined]
-            await conn.run_sync(Base.metadata.create_all)
+        async with db.bind.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
         instance = TestModel(name="test")
         db.add(instance)
@@ -388,7 +389,15 @@ class TestMixinDatabaseIntegration:
 
         # Verify timestamp was updated
         await db.refresh(instance)
-        assert instance.updated_at > original_updated
+
+        # Handle timezone comparison - ensure both timestamps are comparable
+        current_updated = instance.updated_at
+        if original_updated.tzinfo is None and current_updated.tzinfo is not None:
+            original_updated = original_updated.replace(tzinfo=UTC)
+        elif original_updated.tzinfo is not None and current_updated.tzinfo is None:
+            current_updated = current_updated.replace(tzinfo=UTC)
+
+        assert current_updated > original_updated
 
     async def test_soft_delete_mixin_database_queries(self, db: AsyncSession) -> None:
         """Test soft delete mixin with database queries."""
@@ -399,8 +408,8 @@ class TestMixinDatabaseIntegration:
             name: Mapped[str] = mapped_column(String(50))
 
         # Ensure table exists
-        async with db.bind.begin() as conn:  # type: ignore[attr-defined]
-            await conn.run_sync(Base.metadata.create_all)
+        async with db.bind.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
         # Create and soft delete an instance
         instance = TestModel(name="test")

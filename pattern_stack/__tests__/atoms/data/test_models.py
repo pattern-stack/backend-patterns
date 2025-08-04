@@ -179,7 +179,7 @@ class TestSoftDeleteMixin:
 
         instance.soft_delete()
         assert instance.deleted_at is not None
-        assert isinstance(instance.deleted_at, datetime)
+        assert isinstance(instance.deleted_at, datetime)  # type: ignore[unreachable]
         assert instance.deleted_at.tzinfo == UTC
 
     def test_restore_method(self) -> None:
@@ -196,7 +196,7 @@ class TestSoftDeleteMixin:
 
         instance.restore()
         assert instance.is_deleted is False
-        assert instance.deleted_at is None
+        assert instance.deleted_at is None  # type: ignore[unreachable]
 
 
 class TestBaseModel:
@@ -236,7 +236,7 @@ class TestBaseModel:
         assert instance.is_deleted is False
         instance.soft_delete()
         assert instance.is_deleted is True
-        instance.restore()
+        instance.restore()  # type: ignore[unreachable]
         assert instance.is_deleted is False
 
     def test_repr_method(self) -> None:
@@ -279,8 +279,8 @@ class TestDatabaseIntegration:
 
         # Ensure table exists
         from pattern_stack.atoms.data.database import Base
-        async with db.bind.begin() as conn:  # type: ignore[attr-defined]
-            await conn.run_sync(Base.metadata.create_all)
+        async with db.bind.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
         # Create
         instance = TestModel(name="test")
@@ -326,8 +326,8 @@ class TestDatabaseIntegration:
 
         # Ensure table exists
         from pattern_stack.atoms.data.database import Base
-        async with db.bind.begin() as conn:  # type: ignore[attr-defined]
-            await conn.run_sync(Base.metadata.create_all)
+        async with db.bind.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
         # Create test data
         active_instance = TestModel(name="active")

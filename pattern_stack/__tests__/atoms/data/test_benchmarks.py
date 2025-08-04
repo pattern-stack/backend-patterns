@@ -118,9 +118,9 @@ class TestSessionBenchmarks:
             # Ensure table exists
             async with (
                 session_manager.get_session() as session,
-                session.bind.begin() as conn  # type: ignore[attr-defined]
+                session.bind.begin() as conn
             ):
-                await conn.run_sync(Base.metadata.create_all)
+                await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
             async def session_operations() -> int:
                 async with session_manager.get_session() as session:
@@ -146,8 +146,8 @@ class TestBulkOperationBenchmarks:
         """Establish baseline performance for bulk inserting 1000 records."""
 
         # Ensure table exists
-        async with db.bind.begin() as conn:  # type: ignore[attr-defined]
-            await conn.run_sync(Base.metadata.create_all)
+        async with db.bind.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
         async def bulk_insert_operation() -> int:
             # Prepare bulk data
@@ -173,8 +173,8 @@ class TestBulkOperationBenchmarks:
         """Test bulk insert performance with model mixins."""
 
         # Ensure table exists
-        async with db.bind.begin() as conn:  # type: ignore[attr-defined]
-            await conn.run_sync(Base.metadata.create_all)
+        async with db.bind.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
         async def bulk_insert_with_mixins() -> int:
             # Create instances with mixin features
@@ -201,8 +201,8 @@ class TestBulkOperationBenchmarks:
         """Test bulk select performance."""
 
         # Ensure table exists and has data
-        async with db.bind.begin() as conn:  # type: ignore[attr-defined]
-            await conn.run_sync(Base.metadata.create_all)
+        async with db.bind.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
         # Insert test data
         data = [
@@ -331,15 +331,16 @@ class TestConcurrentBenchmarks:
             # Ensure table exists
             async with (
                 session_manager.get_session() as session,
-                session.bind.begin() as conn  # type: ignore[attr-defined]
+                session.bind.begin() as conn
             ):
-                await conn.run_sync(Base.metadata.create_all)
+                await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
             async def pool_stress_test() -> int:
                 async def database_operation(operation_id: int) -> int:
                     async with session_manager.get_session() as session:
                         # Simulate some work
-                        result = await session.execute(select(operation_id))
+                        from sqlalchemy import literal
+                        result = await session.execute(select(literal(operation_id)))
                         # Small delay to hold connection longer
                         await asyncio.sleep(0.001)
                         return result.scalar() or 0

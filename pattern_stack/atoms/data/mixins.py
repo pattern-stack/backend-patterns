@@ -35,6 +35,13 @@ class UUIDMixin:
             server_default=text("gen_random_uuid()"),
         )
 
+    def __init__(self, **kwargs):
+        """Initialize UUIDMixin with auto-generated UUID if not provided."""
+        # Auto-generate UUID if not provided
+        if "id" not in kwargs:
+            kwargs["id"] = uuid.uuid4()
+        super().__init__(**kwargs)
+
 
 
 class TimestampMixin:
@@ -69,6 +76,16 @@ class TimestampMixin:
             server_default=text("CURRENT_TIMESTAMP"),
         )
 
+    def __init__(self, **kwargs):
+        """Initialize TimestampMixin with current timestamps if not provided."""
+        current_time = datetime.now(UTC)
+        # Auto-generate timestamps if not provided
+        if "created_at" not in kwargs:
+            kwargs["created_at"] = current_time
+        if "updated_at" not in kwargs:
+            kwargs["updated_at"] = current_time
+        super().__init__(**kwargs)
+
     def touch(self) -> None:
         """Update the updated_at timestamp to the current time."""
         self.updated_at = datetime.now(UTC)
@@ -90,6 +107,13 @@ class SoftDeleteMixin:
     def deleted_at(cls) -> Mapped[datetime | None]:  # noqa: N805
         """Timestamp when the record was soft deleted."""
         return mapped_column(DateTime(timezone=True), nullable=True)
+
+    def __init__(self, **kwargs):
+        """Initialize SoftDeleteMixin with deleted_at defaulting to None."""
+        # Ensure deleted_at defaults to None if not provided
+        if "deleted_at" not in kwargs:
+            kwargs["deleted_at"] = None
+        super().__init__(**kwargs)
 
     @property
     def is_deleted(self) -> bool:
@@ -126,6 +150,15 @@ class AuditMixin:
         """UUID of the user who last updated the record."""
         return mapped_column(UUID(as_uuid=True), nullable=True)
 
+    def __init__(self, **kwargs):
+        """Initialize AuditMixin with audit fields defaulting to None."""
+        # Ensure audit fields default to None if not provided
+        if "created_by" not in kwargs:
+            kwargs["created_by"] = None
+        if "updated_by" not in kwargs:
+            kwargs["updated_by"] = None
+        super().__init__(**kwargs)
+
     def set_created_by(self, user_id: uuid.UUID) -> None:
         """Set the user who created this record."""
         self.created_by = user_id
@@ -150,6 +183,13 @@ class OptimisticLockMixin:
     def version(cls) -> Mapped[int]:  # noqa: N805
         """Version number for optimistic locking."""
         return mapped_column(Integer, nullable=False, default=1)
+
+    def __init__(self, **kwargs):
+        """Initialize OptimisticLockMixin with version defaulting to 1."""
+        # Ensure version defaults to 1 if not provided
+        if "version" not in kwargs:
+            kwargs["version"] = 1
+        super().__init__(**kwargs)
 
     def increment_version(self) -> None:
         """Increment the version number."""

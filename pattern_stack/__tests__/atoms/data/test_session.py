@@ -3,7 +3,7 @@
 import asyncio
 import contextlib
 from collections.abc import AsyncGenerator
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
@@ -157,8 +157,8 @@ class TestTransactionManager:
             # Simulate some work
             pass
 
-        mock_session.commit.assert_called_once()
-        mock_session.rollback.assert_not_called()
+        cast("AsyncMock", mock_session.commit).assert_called_once()
+        cast("AsyncMock", mock_session.rollback).assert_not_called()
 
     async def test_transaction_rollback_on_exception(
         self, transaction_manager: TransactionManager, mock_session: AsyncSession
@@ -168,8 +168,8 @@ class TestTransactionManager:
             async with transaction_manager:
                 raise ValueError("Test exception")
 
-        mock_session.rollback.assert_called_once()
-        mock_session.commit.assert_not_called()
+        cast("AsyncMock", mock_session.rollback).assert_called_once()
+        cast("AsyncMock", mock_session.commit).assert_not_called()
 
     async def test_transaction_nested(
         self, mock_session: AsyncSession
@@ -185,7 +185,7 @@ class TestTransactionManager:
             pass
 
         # Both should commit (or use savepoints in real implementation)
-        assert mock_session.commit.call_count == 2
+        assert cast("AsyncMock", mock_session.commit).call_count == 2
 
     async def test_transaction_explicit_rollback(
         self, transaction_manager: TransactionManager, mock_session: AsyncSession
@@ -194,9 +194,9 @@ class TestTransactionManager:
         async with transaction_manager:
             await transaction_manager.rollback()
 
-        mock_session.rollback.assert_called_once()
+        cast("AsyncMock", mock_session.rollback).assert_called_once()
         # Should still commit at the end since rollback was explicit
-        mock_session.commit.assert_called_once()
+        cast("AsyncMock", mock_session.commit).assert_called_once()
 
 
 @pytest.mark.asyncio
@@ -285,8 +285,8 @@ class TestSessionIntegration:
             name: Mapped[str] = mapped_column(String(50))
 
         # Ensure table exists
-        async with db.bind.begin() as conn:  # type: ignore[attr-defined,union-attr]
-            await conn.run_sync(Base.metadata.create_all)
+        async with db.bind.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
         # Create
         instance = TestModel(name="test")
@@ -330,8 +330,8 @@ class TestSessionIntegration:
             name: Mapped[str] = mapped_column(String(50))
 
         # Ensure table exists
-        async with db.bind.begin() as conn:  # type: ignore[attr-defined,union-attr]
-            await conn.run_sync(Base.metadata.create_all)
+        async with db.bind.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
         # Create instance and commit
         instance = TestModel(name="original")
@@ -369,8 +369,8 @@ class TestSessionIntegration:
 
                 async with session_manager.get_session() as session:
                     # Ensure table exists
-                    async with session.bind.begin() as conn:  # type: ignore[attr-defined]
-                        await conn.run_sync(Base.metadata.create_all)
+                    async with session.bind.begin() as conn:
+                        await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
                     instance = TestModel(name=f"record_{session_id}")
                     session.add(instance)

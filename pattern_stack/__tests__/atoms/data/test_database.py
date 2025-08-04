@@ -110,7 +110,7 @@ class TestDatabaseEngine:
     def test_reset_clears_engine(self) -> None:
         """Test that reset clears the engine instance."""
         engine = DatabaseEngine()
-        engine._engine = Mock()
+        engine._engine = Mock()  # type: ignore[assignment]
 
         engine.reset()
         assert engine._engine is None
@@ -364,8 +364,8 @@ class TestBase:
             name: Mapped[str] = mapped_column(String(50))
 
         # Create tables
-        async with db.bind.begin() as conn:  # type: ignore[attr-defined]
-            await conn.run_sync(Base.metadata.create_all)
+        async with db.bind.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
         # Should be able to create and query instances
         instance = TestModel(name="test")
@@ -383,12 +383,12 @@ class TestBase:
             name: Mapped[str] = mapped_column(String(50))
 
         # Create tables
-        async with db.bind.begin() as conn:  # type: ignore[attr-defined]
-            await conn.run_sync(Base.metadata.create_all)
+        async with db.bind.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
         # Drop tables
-        async with db.bind.begin() as conn:  # type: ignore[attr-defined]
-            await conn.run_sync(Base.metadata.drop_all)
+        async with db.bind.begin() as conn:
+            await conn.run_sync(Base.metadata.drop_all)  # type: ignore[union-attr]
 
         # Should work without errors
         assert True

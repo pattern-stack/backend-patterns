@@ -210,11 +210,13 @@ class DatabaseEngine:
         """Ensure singleton pattern."""
         if cls._instance is None:
             cls._instance = super().__new__(cls)
+            cls._instance._engine = None
         return cls._instance
 
     def reset(self) -> None:
         """Reset the database engine instance."""
         self._manager = None
+        self._engine = None
 
     def set_manager(self, manager: DatabaseManager) -> None:
         """Set the database manager."""
@@ -235,7 +237,14 @@ def create_async_engine_with_config(url: str, config: DatabaseConfig) -> AsyncEn
     Returns:
         Configured async database engine
     """
-    return create_async_engine(url, **config.to_engine_kwargs())
+    kwargs = config.to_engine_kwargs()
+
+    # SQLite doesn't support these pooling parameters
+    if "sqlite" in url:
+        for param in ["pool_size", "max_overflow", "pool_timeout", "pool_recycle"]:
+            kwargs.pop(param, None)
+
+    return create_async_engine(url, **kwargs)
 
 
 def create_sync_engine_with_config(url: str, config: DatabaseConfig) -> Engine:
@@ -248,7 +257,14 @@ def create_sync_engine_with_config(url: str, config: DatabaseConfig) -> Engine:
     Returns:
         Configured sync database engine
     """
-    return create_engine(url, **config.to_engine_kwargs())
+    kwargs = config.to_engine_kwargs()
+
+    # SQLite doesn't support these pooling parameters
+    if "sqlite" in url:
+        for param in ["pool_size", "max_overflow", "pool_timeout", "pool_recycle"]:
+            kwargs.pop(param, None)
+
+    return create_engine(url, **kwargs)
 
 
 # Global database engine instance
