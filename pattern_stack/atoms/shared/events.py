@@ -7,9 +7,10 @@ import asyncio
 import inspect
 import logging
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Optional, TypeVar, Union
+from datetime import UTC, datetime
+from typing import Any, TypeVar
 from uuid import uuid4
 
 logger = logging.getLogger(__name__)
@@ -20,27 +21,27 @@ T = TypeVar("T")
 @dataclass(frozen=True)
 class Event(ABC):
     """Base event class for all events in the system.
-    
+
     All events must inherit from this class and be immutable dataclasses.
     """
+
     event_id: str = field(default_factory=lambda: str(uuid4()))
-    timestamp: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-    
+    timestamp: datetime = field(default_factory=lambda: datetime.now(UTC))
+
     @property
     @abstractmethod
     def event_type(self) -> str:
         """Unique identifier for this event type."""
-        pass
 
 
 @dataclass(frozen=True)
 class SystemEvent(Event):
     """Generic system event for framework-level notifications."""
-    
+
     message: str = ""
     level: str = "info"
-    metadata: Dict[str, Any] = field(default_factory=dict)
-    
+    metadata: dict[str, Any] = field(default_factory=dict)
+
     @property
     def event_type(self) -> str:
         return "system.event"
@@ -48,29 +49,28 @@ class SystemEvent(Event):
 
 class EventHandler:
     """Wrapper for event handler functions with metadata."""
-    
+
     def __init__(
-        self, 
-        handler: Callable[[Event], Union[None, Any]], 
+        self,
+        handler: Callable[[Event], None | Any],
         priority: int = 0,
-        event_types: Optional[List[str]] = None
+        event_types: list[str] | None = None,
     ):
         self.handler = handler
         self.priority = priority
         self.event_types = event_types or []
         self.is_async = asyncio.iscoroutinefunction(handler)
-        
+
     def can_handle(self, event: Event) -> bool:
         """Check if this handler can handle the given event."""
         return not self.event_types or event.event_type in self.event_types
-        
+
     async def __call__(self, event: Event) -> Any:
         """Execute the handler."""
         try:
             if self.is_async:
-                return await self.handler(event)
-            else:
-                return self.handler(event)
+                return await self.handler(event)  # type: ignore[misc]
+            return self.handler(event)
         except Exception as e:
             logger.error(f"Error in event handler {self.handler.__name__}: {e}")
             raise
@@ -78,20 +78,20 @@ class EventHandler:
 
 class EventBus:
     """Async-capable event bus for publishing and subscribing to events."""
-    
-    def __init__(self):
-        self._handlers: Dict[str, List[EventHandler]] = {}
-        self._global_handlers: List[EventHandler] = []
-        self._middleware: List[Callable[[Event], Union[Event, None]]] = []
-        
+
+    def __init__(self) -> None:
+        self._handlers: dict[str, list[EventHandler]] = {}
+        self._global_handlers: list[EventHandler] = []
+        self._middleware: list[Callable[[Event], Event | None]] = []
+
     def subscribe(
-        self, 
-        event_type: str, 
-        handler: Callable[[Event], Union[None, Any]],
-        priority: int = 0
+        self,
+        event_type: str,
+        handler: Callable[[Event], None | Any],
+        priority: int = 0,
     ) -> None:
         """Subscribe a handler to a specific event type.
-        
+
         Args:
             event_type: The event type to subscribe to
             handler: The handler function (can be sync or async)
@@ -99,58 +99,54 @@ class EventBus:
         """
         if event_type not in self._handlers:
             self._handlers[event_type] = []
-            
+
         event_handler = EventHandler(handler, priority, [event_type])
         self._handlers[event_type].append(event_handler)
-        
+
         # Sort by priority (descending)
         self._handlers[event_type].sort(key=lambda h: h.priority, reverse=True)
-        
+
     def subscribe_all(
-        self, 
-        handler: Callable[[Event], Union[None, Any]],
-        priority: int = 0
+        self, handler: Callable[[Event], None | Any], priority: int = 0
     ) -> None:
         """Subscribe a handler to all events.
-        
+
         Args:
             handler: The handler function (can be sync or async)
             priority: Handler priority (higher = executed first)
         """
         event_handler = EventHandler(handler, priority)
         self._global_handlers.append(event_handler)
-        
-        # Sort by priority (descending) 
+
+        # Sort by priority (descending)
         self._global_handlers.sort(key=lambda h: h.priority, reverse=True)
-        
-    def unsubscribe(self, event_type: str, handler: Callable) -> None:
+
+    def unsubscribe(self, event_type: str, handler: Callable[[Event], None | Any]) -> None:
         """Unsubscribe a handler from an event type."""
         if event_type in self._handlers:
             self._handlers[event_type] = [
-                h for h in self._handlers[event_type] 
-                if h.handler != handler
+                h for h in self._handlers[event_type] if h.handler != handler
             ]
-            
-    def unsubscribe_all(self, handler: Callable) -> None:
+
+    def unsubscribe_all(self, handler: Callable[[Event], None | Any]) -> None:
         """Unsubscribe a handler from all events."""
         self._global_handlers = [
-            h for h in self._global_handlers 
-            if h.handler != handler
+            h for h in self._global_handlers if h.handler != handler
         ]
-        
-    def add_middleware(self, middleware: Callable[[Event], Union[Event, None]]) -> None:
+
+    def add_middleware(self, middleware: Callable[[Event], Event | None]) -> None:
         """Add middleware to process events before handlers.
-        
+
         Middleware can modify events or stop propagation by returning None.
         """
         self._middleware.append(middleware)
-        
-    async def publish(self, event: Event) -> List[Any]:
+
+    async def publish(self, event: Event) -> list[Any]:
         """Publish an event to all registered handlers.
-        
+
         Args:
             event: The event to publish
-            
+
         Returns:
             List of handler results
         """
@@ -158,27 +154,34 @@ class EventBus:
         processed_event = event
         for middleware in self._middleware:
             if inspect.iscoroutinefunction(middleware):
-                processed_event = await middleware(processed_event)
+                result = await middleware(processed_event)
+                if result is None:
+                    logger.debug(f"Event {event.event_id} stopped by middleware")
+                    return []
+                processed_event = result
             else:
-                processed_event = middleware(processed_event)
-                
-            if processed_event is None:
-                logger.debug(f"Event {event.event_id} stopped by middleware")
-                return []
-                
+                result = middleware(processed_event)
+                if result is None:
+                    logger.debug(f"Event {event.event_id} stopped by middleware")
+                    return []
+                processed_event = result
+
+
         # Get handlers for this event type
         handlers = []
-        
+
         # Add specific handlers
         if processed_event.event_type in self._handlers:
             handlers.extend(self._handlers[processed_event.event_type])
-            
+
         # Add global handlers
-        handlers.extend([h for h in self._global_handlers if h.can_handle(processed_event)])
-        
+        handlers.extend(
+            [h for h in self._global_handlers if h.can_handle(processed_event)]
+        )
+
         # Sort by priority
         handlers.sort(key=lambda h: h.priority, reverse=True)
-        
+
         # Execute handlers
         results = []
         for handler in handlers:
@@ -191,28 +194,30 @@ class EventBus:
                     f"{processed_event.event_type}: {e}"
                 )
                 # Continue executing other handlers
-                
+
         logger.debug(
             f"Published event {processed_event.event_type} to {len(handlers)} handlers"
         )
-        
+
         return results
-        
+
     def clear(self) -> None:
         """Clear all handlers and middleware."""
         self._handlers.clear()
         self._global_handlers.clear()
         self._middleware.clear()
-        
-    def get_handler_count(self, event_type: Optional[str] = None) -> int:
+
+    def get_handler_count(self, event_type: str | None = None) -> int:
         """Get the number of handlers for an event type or total."""
         if event_type:
             return len(self._handlers.get(event_type, []))
-        return sum(len(handlers) for handlers in self._handlers.values()) + len(self._global_handlers)
+        return sum(len(handlers) for handlers in self._handlers.values()) + len(
+            self._global_handlers
+        )
 
 
 # Global event bus instance
-_global_event_bus: Optional[EventBus] = None
+_global_event_bus: EventBus | None = None
 
 
 def get_event_bus() -> EventBus:
