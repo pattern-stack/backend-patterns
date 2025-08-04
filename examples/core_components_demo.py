@@ -65,7 +65,7 @@ def demo_domain_registry():
 
     # Get domain info
     info = registry.get_domain_info("auth")
-    print(f"\nAuth domain info:")
+    print("\nAuth domain info:")
     print(f"  Version: {info['version']}")
     print(f"  Description: {info['description']}")
 

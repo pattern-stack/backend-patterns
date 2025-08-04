@@ -148,7 +148,7 @@ class ArchitectureValidator:
         layer_type = LayerType(layer)
 
         try:
-            with open(file_path, encoding='utf-8') as f:
+            with open(file_path, encoding="utf-8") as f:
                 content = f.read()
             tree = ast.parse(content, filename=str(file_path))
         except FileNotFoundError:
@@ -215,7 +215,7 @@ class ArchitectureValidator:
             return warnings
 
         try:
-            with open(file_path, encoding='utf-8') as f:
+            with open(file_path, encoding="utf-8") as f:
                 content = f.read()
             tree = ast.parse(content, filename=str(file_path))
         except (OSError, SyntaxError):

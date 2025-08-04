@@ -2,12 +2,9 @@
 
 import sys
 from pathlib import Path
-from typing import Any
 from unittest.mock import patch
 
 import pytest
-from _pytest.capture import CaptureFixture
-from _pytest.monkeypatch import MonkeyPatch
 
 from pattern_stack.organisms.cli.validate import main, validate_architecture
 
