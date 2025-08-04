@@ -1,7 +1,7 @@
 """Tests for events system."""
 
 import asyncio
-from dataclasses import dataclass, field
+from dataclasses import FrozenInstanceError, dataclass, field
 from datetime import datetime
 from typing import Any
 from unittest.mock import Mock
@@ -58,8 +58,8 @@ class TestEventClass:
         """Test events are immutable."""
         event = SystemEvent(message="test")
 
-        with pytest.raises(AttributeError):
-            event.message = "changed"
+        with pytest.raises(FrozenInstanceError):
+            event.message = "changed"  # type: ignore[misc]
 
 
 class TestEventHandler:
@@ -263,7 +263,9 @@ class TestEventBus:
 
         assert results == ["async_result"]
 
-    async def test_publish_handler_exception(self, event_bus: EventBus, caplog: Any) -> None:
+    async def test_publish_handler_exception(
+        self, event_bus: EventBus, caplog: Any
+    ) -> None:
         """Test handler exceptions don't stop other handlers."""
 
         def failing_handler(event: Event) -> None:
@@ -294,7 +296,9 @@ class TestEventBus:
 
         def middleware(event: Event) -> Event:
             # Modify event message
-            return TestEvent(message="modified", data=event.data)
+            if isinstance(event, TestEvent):
+                return TestEvent(message="modified", data=event.data)
+            return TestEvent(message="modified")
 
         handler = Mock()
 
@@ -334,7 +338,7 @@ class TestEventBus:
 
         handler = Mock()
 
-        event_bus.add_middleware(async_middleware)
+        event_bus.add_middleware(async_middleware)  # type: ignore[arg-type]
         event_bus.subscribe("test.event", handler)
 
         event = TestEvent(message="test")

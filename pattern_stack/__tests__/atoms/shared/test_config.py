@@ -3,6 +3,7 @@
 import json
 import os
 import tempfile
+from typing import Any
 from unittest.mock import Mock, patch
 
 import pytest
@@ -329,9 +330,11 @@ class TestConfigLoader:
         mock_instance.dict.return_value = {"validated": "data"}
         mock_model.return_value = mock_instance
 
-        with patch("pattern_stack.atoms.shared.config.HAS_PYDANTIC", True), \
-             patch("pattern_stack.atoms.shared.config.BaseModel", Mock()), \
-             patch("builtins.issubclass", return_value=True):
+        with (
+            patch("pattern_stack.atoms.shared.config.HAS_PYDANTIC", True),
+            patch("pattern_stack.atoms.shared.config.BaseModel", Mock()),
+            patch("builtins.issubclass", return_value=True),
+        ):
             loader = ConfigLoader(schema=mock_model)
             loader.add_dict({"key": "value"})
 
@@ -343,10 +346,10 @@ class TestConfigLoader:
     def test_validation_error(self) -> None:
         """Test configuration validation error."""
 
-        def failing_validator(config: dict[str, Any]) -> None:
+        def failing_validator(config: dict[str, Any]) -> dict[str, Any]:
             raise ValueError("Validation failed")
 
-        loader = ConfigLoader(schema=failing_validator)
+        loader = ConfigLoader(schema=failing_validator)  # type: ignore[arg-type]
         loader.add_dict({"key": "value"})
 
         with pytest.raises(

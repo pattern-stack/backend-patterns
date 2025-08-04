@@ -281,10 +281,12 @@ class TestConfigureLogging:
         except ImportError:
             pytest.skip("structlog not installed")
 
-        with patch(
-            "pattern_stack.atoms.shared.logging.structlog.configure"
-        ) as mock_configure, \
-             patch("pattern_stack.atoms.shared.logging.HAS_STRUCTLOG", True):
+        with (
+            patch(
+                "pattern_stack.atoms.shared.logging.structlog.configure"
+            ) as mock_configure,
+            patch("pattern_stack.atoms.shared.logging.HAS_STRUCTLOG", True),
+        ):
             configure_logging()
 
             mock_configure.assert_called_once()
@@ -361,7 +363,7 @@ class TestLoggingContext:
 
         clear_request_context()
 
-    def test_nested_context_managers(self):
+    def test_nested_context_managers(self) -> None:
         """Test nested context managers."""
         with LoggingContext(request_id="outer"):
             assert request_id_var.get() == "outer"

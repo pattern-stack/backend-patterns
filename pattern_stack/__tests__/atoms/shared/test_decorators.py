@@ -3,6 +3,8 @@
 import asyncio
 import logging
 import time
+from collections.abc import Generator
+from typing import Any
 
 import pytest
 
@@ -81,7 +83,7 @@ class TestCachedDecorator:
     """Test @cached decorator."""
 
     @pytest.fixture(autouse=True)
-    def setup_cache(self) -> None:
+    def setup_cache(self) -> Generator[None, None, None]:
         """Set up fresh cache for each test."""
         original_store = get_cache_store()
         set_cache_store(CacheStore())
@@ -401,7 +403,7 @@ class TestValidateDecorator:
             await asyncio.sleep(0.01)
             return x > 0
 
-        @validate(async_validator)
+        @validate(async_validator)  # type: ignore[arg-type]
         async def async_validated_function(x: int) -> int:
             return x * 2
 
@@ -450,7 +452,7 @@ class TestValidateDecorator:
             result = validated_function(5)
 
         assert result is None  # Should return None on validation failure
-        assert "Validation failed" in caplog.text
+        assert "Validation failed" in caplog.text  # type: ignore[unreachable]
 
     def test_custom_error_message(self) -> None:
         """Test custom error message."""
@@ -470,7 +472,7 @@ class TestDecoratorChain:
     """Test DecoratorChain for composability."""
 
     @pytest.fixture(autouse=True)
-    def setup_cache(self) -> None:
+    def setup_cache(self) -> Generator[None, None, None]:
         """Set up fresh cache for each test."""
         original_store = get_cache_store()
         set_cache_store(CacheStore())
