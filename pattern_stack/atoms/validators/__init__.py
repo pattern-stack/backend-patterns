@@ -292,6 +292,7 @@ __all__ = [
     "validate_dict_value_types",
     "validate_dict_values",
     "validate_disjoint",
+    "validate_duration_range",
     "validate_email",
     "validate_email_async",
     "validate_finite",
