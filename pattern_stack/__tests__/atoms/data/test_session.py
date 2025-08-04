@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import Integer, String, select
+from sqlalchemy import Integer, String, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -95,32 +95,35 @@ class TestAsyncSessionManager:
 
     async def test_get_session(self, session_manager: AsyncSessionManager) -> None:
         """Test getting a session from the manager."""
-        with patch("pattern_stack.atoms.data.session.async_sessionmaker") as mock_sessionmaker:
-            mock_session = AsyncMock(spec=AsyncSession)
-            mock_session_class = Mock()
-            mock_session_class.return_value.__aenter__ = AsyncMock(return_value=mock_session)
-            mock_session_class.return_value.__aexit__ = AsyncMock(return_value=None)
-            mock_sessionmaker.return_value = mock_session_class
+        mock_session = AsyncMock(spec=AsyncSession)
+        mock_session_ctx = AsyncMock()
+        mock_session_ctx.__aenter__ = AsyncMock(return_value=mock_session)
+        mock_session_ctx.__aexit__ = AsyncMock(return_value=None)
 
-            async with session_manager.get_session() as session:
-                assert session == mock_session
+        # Mock the _session_maker directly on the manager instance
+        mock_session_maker = Mock()
+        mock_session_maker.return_value = mock_session_ctx
+        session_manager._session_maker = mock_session_maker
+
+        async with session_manager.get_session() as session:
+            assert session == mock_session
 
     async def test_session_context_manager(
         self, session_manager: AsyncSessionManager
     ) -> None:
         """Test session manager as context manager."""
-        with patch("pattern_stack.atoms.data.session.async_sessionmaker") as mock_sessionmaker:
-            mock_session = AsyncMock(spec=AsyncSession)
-            mock_session_class = Mock()
-            mock_session_class.return_value.__aenter__ = AsyncMock(return_value=mock_session)
-            mock_session_class.return_value.__aexit__ = AsyncMock(return_value=None)
-            mock_sessionmaker.return_value = mock_session_class
+        mock_session = AsyncMock(spec=AsyncSession)
+        mock_session_ctx = AsyncMock()
+        mock_session_ctx.__aenter__ = AsyncMock(return_value=mock_session)
+        mock_session_ctx.__aexit__ = AsyncMock(return_value=None)
 
-            async with (
-                session_manager as manager,
-                manager.get_session() as session
-            ):
-                assert session == mock_session
+        # Mock the _session_maker directly on the manager instance
+        mock_session_maker = Mock()
+        mock_session_maker.return_value = mock_session_ctx
+        session_manager._session_maker = mock_session_maker
+
+        async with session_manager as manager, manager.get_session() as session:
+            assert session == mock_session
 
     def test_session_manager_close(self, session_manager: AsyncSessionManager) -> None:
         """Test session manager close method."""
@@ -171,17 +174,12 @@ class TestTransactionManager:
         cast("AsyncMock", mock_session.rollback).assert_called_once()
         cast("AsyncMock", mock_session.commit).assert_not_called()
 
-    async def test_transaction_nested(
-        self, mock_session: AsyncSession
-    ) -> None:
+    async def test_transaction_nested(self, mock_session: AsyncSession) -> None:
         """Test nested transaction behavior."""
         outer_manager = TransactionManager(mock_session)
         inner_manager = TransactionManager(mock_session)
 
-        async with (
-            outer_manager,
-            inner_manager
-        ):
+        async with outer_manager, inner_manager:
             pass
 
         # Both should commit (or use savepoints in real implementation)
@@ -195,8 +193,8 @@ class TestTransactionManager:
             await transaction_manager.rollback()
 
         cast("AsyncMock", mock_session.rollback).assert_called_once()
-        # Should still commit at the end since rollback was explicit
-        cast("AsyncMock", mock_session.commit).assert_called_once()
+        # Should NOT commit after explicit rollback
+        cast("AsyncMock", mock_session.commit).assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -211,9 +209,13 @@ class TestSessionDependencies:
         manager.get_engine = AsyncMock(return_value=mock_engine)
         yield manager
 
-    async def test_get_db_dependency(self, mock_database_manager: DatabaseManager) -> None:
+    async def test_get_db_dependency(
+        self, mock_database_manager: DatabaseManager
+    ) -> None:
         """Test the get_db dependency function."""
-        with patch("pattern_stack.atoms.data.session.get_session_manager") as mock_get_manager:
+        with patch(
+            "pattern_stack.atoms.data.session.get_session_manager"
+        ) as mock_get_manager:
             mock_session_manager = Mock()
             mock_session = AsyncMock(spec=AsyncSession)
             mock_session_manager.get_session.return_value.__aenter__ = AsyncMock(
@@ -228,7 +230,9 @@ class TestSessionDependencies:
 
     async def test_get_db_read_dependency(self) -> None:
         """Test the get_db_read dependency function."""
-        with patch("pattern_stack.atoms.data.session.get_session_manager") as mock_get_manager:
+        with patch(
+            "pattern_stack.atoms.data.session.get_session_manager"
+        ) as mock_get_manager:
             mock_session_manager = Mock()
             mock_session = AsyncMock(spec=AsyncSession)
             mock_session_manager.get_session.return_value.__aenter__ = AsyncMock(
@@ -243,7 +247,9 @@ class TestSessionDependencies:
 
     async def test_get_db_write_dependency(self) -> None:
         """Test the get_db_write dependency function."""
-        with patch("pattern_stack.atoms.data.session.get_session_manager") as mock_get_manager:
+        with patch(
+            "pattern_stack.atoms.data.session.get_session_manager"
+        ) as mock_get_manager:
             mock_session_manager = Mock()
             mock_session = AsyncMock(spec=AsyncSession)
             mock_session_manager.get_session.return_value.__aenter__ = AsyncMock(
@@ -258,18 +264,23 @@ class TestSessionDependencies:
 
     async def test_session_dependency_decorator(self) -> None:
         """Test the session_dependency decorator."""
+
         @session_dependency
         async def test_function(db: AsyncSession) -> str:
             return "success"
 
-        with patch("pattern_stack.atoms.data.session.get_db") as mock_get_db:
-            mock_session = AsyncMock(spec=AsyncSession)
-            mock_get_db.return_value.__aiter__ = AsyncMock(
-                return_value=iter([mock_session])
-            )
+        # Create a proper async generator mock
+        mock_session = AsyncMock(spec=AsyncSession)
 
+        async def async_generator() -> AsyncGenerator[AsyncSession, None]:
+            yield mock_session
+
+        with patch(
+            "pattern_stack.atoms.data.session.get_db", return_value=async_generator()
+        ):
             # The decorator should work with dependency injection
-            result = await test_function(mock_session)
+            # Call without passing db - let the decorator inject it
+            result = await test_function()
             assert result == "success"
 
 
@@ -296,9 +307,7 @@ class TestSessionIntegration:
         assert instance.id is not None
 
         # Read
-        result = await db.execute(
-            select(TestModel).where(TestModel.id == instance.id)
-        )
+        result = await db.execute(select(TestModel).where(TestModel.id == instance.id))
         found = result.scalar_one()
         assert found.name == "test"
 
@@ -306,9 +315,7 @@ class TestSessionIntegration:
         found.name = "updated"
         await db.commit()
 
-        result = await db.execute(
-            select(TestModel).where(TestModel.id == instance.id)
-        )
+        result = await db.execute(select(TestModel).where(TestModel.id == instance.id))
         updated = result.scalar_one()
         assert updated.name == "updated"
 
@@ -316,9 +323,7 @@ class TestSessionIntegration:
         await db.delete(updated)
         await db.commit()
 
-        result = await db.execute(
-            select(TestModel).where(TestModel.id == instance.id)
-        )
+        result = await db.execute(select(TestModel).where(TestModel.id == instance.id))
         assert result.scalar_one_or_none() is None
 
     async def test_session_transaction_rollback(self, db: AsyncSession) -> None:
@@ -350,6 +355,9 @@ class TestSessionIntegration:
 
     async def test_session_concurrent_access(self, database_url: str) -> None:
         """Test concurrent session access."""
+        # Skip this test for SQLite as it doesn't support proper connection pooling
+        if "sqlite" in database_url:
+            pytest.skip("SQLite doesn't support connection pooling")
 
         class TestModel(Base):
             __tablename__ = "test_concurrent"
@@ -361,6 +369,11 @@ class TestSessionIntegration:
 
         try:
             # Create multiple sessions concurrently
+            # Ensure table exists before concurrent operations
+            engine = await manager.get_engine()
+            async with engine.begin() as conn:
+                await conn.run_sync(Base.metadata.create_all)
+
             async def create_record(session_id: int) -> None:
                 session_manager = AsyncSessionManager(
                     await manager.get_engine(),
@@ -368,10 +381,6 @@ class TestSessionIntegration:
                 )
 
                 async with session_manager.get_session() as session:
-                    # Ensure table exists
-                    async with session.bind.begin() as conn:
-                        await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
-
                     instance = TestModel(name=f"record_{session_id}")
                     session.add(instance)
                     await session.commit()
@@ -423,24 +432,36 @@ class TestSessionPerformance:
     async def test_session_pool_exhaustion_handling(self, database_url: str) -> None:
         """Test behavior when connection pool is exhausted."""
 
+        # Skip this test for SQLite as it doesn't support proper connection pooling
+        if "sqlite" in database_url:
+            pytest.skip("SQLite doesn't support connection pooling")
+
         # Create a small pool to test exhaustion
         config = DatabaseConfig(pool_size=1, max_overflow=0, pool_timeout=1)
         manager = DatabaseManager(database_url, config)
+        sessions = []  # Initialize before try block
 
         try:
             engine = await manager.get_engine()
             session_manager = AsyncSessionManager(engine, SessionConfig())
 
-            sessions = []
-
-            # Hold one session
+            # Hold one session and ensure it has a connection
             session1 = session_manager.get_session()
-            sessions.append(await session1.__aenter__())
+            sess1 = await session1.__aenter__()
+            sessions.append(sess1)
+            # Force connection acquisition
+            await sess1.execute(text("SELECT 1"))
 
             # Try to get another session - should timeout
-            with pytest.raises((TimeoutError, asyncio.TimeoutError, RuntimeError)):
-                session2 = session_manager.get_session()
-                sessions.append(await session2.__aenter__())
+            # SQLAlchemy raises sqlalchemy.exc.TimeoutError when pool is exhausted
+            from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
+
+            with pytest.raises(SQLAlchemyTimeoutError):
+                # The timeout happens when we actually try to acquire a connection
+                async with session_manager.get_session() as session2:
+                    # Force connection acquisition by executing a query
+                    await session2.execute(text("SELECT 1"))
+                    sessions.append(session2)
 
         finally:
             # Clean up sessions
@@ -454,11 +475,16 @@ def test_get_session_manager_integration() -> None:
     """Test get_session_manager function integration."""
     url = "postgresql+asyncpg://user:pass@localhost/test"
 
-    with patch("pattern_stack.atoms.data.session.get_database_manager") as mock_get_db_manager:
+    with patch(
+        "pattern_stack.atoms.data.session.get_database_manager"
+    ) as mock_get_db_manager:
         mock_db_manager = Mock()
+        mock_engine = AsyncMock()
+        mock_db_manager.get_engine = AsyncMock(return_value=mock_engine)
         mock_get_db_manager.return_value = mock_db_manager
 
         session_manager = get_session_manager(url)
 
         assert session_manager is not None
+        assert isinstance(session_manager, AsyncSessionManager)
         mock_get_db_manager.assert_called_once_with(url, None)

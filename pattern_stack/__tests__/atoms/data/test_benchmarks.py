@@ -20,6 +20,7 @@ from pattern_stack.atoms.data.session import AsyncSessionManager, SessionConfig
 
 class BenchmarkModel(Base):
     """Test model for benchmarking."""
+
     __tablename__ = "benchmark_model"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
@@ -28,6 +29,7 @@ class BenchmarkModel(Base):
 
 class BenchmarkModelWithMixins(BaseModel):
     """Test model with all mixins for benchmarking."""
+
     __tablename__ = "benchmark_model_mixins"
     name: Mapped[str] = mapped_column(String(100))
     value: Mapped[int] = mapped_column(Integer)
@@ -58,7 +60,9 @@ class TestConnectionPoolBenchmarks:
         stats = benchmark.stats
         # Mean should be under 0.1 seconds (100ms)
         if hasattr(stats, "mean"):
-            assert stats.mean < 0.1, f"Connection pool init took {stats.mean:.3f}s, expected < 0.1s"
+            assert stats.mean < 0.1, (
+                f"Connection pool init took {stats.mean:.3f}s, expected < 0.1s"
+            )
 
     def test_multiple_pool_creation_performance(self, benchmark: Any) -> None:
         """Test creating multiple connection pools for performance baseline."""
@@ -118,7 +122,7 @@ class TestSessionBenchmarks:
             # Ensure table exists
             async with (
                 session_manager.get_session() as session,
-                session.bind.begin() as conn
+                session.bind.begin() as conn,
             ):
                 await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
@@ -151,10 +155,7 @@ class TestBulkOperationBenchmarks:
 
         async def bulk_insert_operation() -> int:
             # Prepare bulk data
-            data = [
-                {"name": f"record_{i}", "value": i}
-                for i in range(1000)
-            ]
+            data = [{"name": f"record_{i}", "value": i} for i in range(1000)]
 
             # Use SQLAlchemy bulk insert
             stmt = insert(BenchmarkModel).values(data)
@@ -180,10 +181,7 @@ class TestBulkOperationBenchmarks:
             # Create instances with mixin features
             instances = []
             for i in range(100):  # Smaller batch due to UUID generation overhead
-                instance = BenchmarkModelWithMixins(
-                    name=f"record_{i}",
-                    value=i
-                )
+                instance = BenchmarkModelWithMixins(name=f"record_{i}", value=i)
                 instances.append(instance)
 
             db.add_all(instances)
@@ -205,10 +203,7 @@ class TestBulkOperationBenchmarks:
             await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
         # Insert test data
-        data = [
-            {"name": f"record_{i}", "value": i}
-            for i in range(1000)
-        ]
+        data = [{"name": f"record_{i}", "value": i} for i in range(1000)]
         stmt = insert(BenchmarkModel).values(data)
         await db.execute(stmt)
         await db.commit()
@@ -331,7 +326,7 @@ class TestConcurrentBenchmarks:
             # Ensure table exists
             async with (
                 session_manager.get_session() as session,
-                session.bind.begin() as conn
+                session.bind.begin() as conn,
             ):
                 await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
@@ -340,6 +335,7 @@ class TestConcurrentBenchmarks:
                     async with session_manager.get_session() as session:
                         # Simulate some work
                         from sqlalchemy import literal
+
                         result = await session.execute(select(literal(operation_id)))
                         # Small delay to hold connection longer
                         await asyncio.sleep(0.001)
@@ -367,10 +363,7 @@ class TestMemoryBenchmarks:
         def create_large_model_set() -> list[BenchmarkModelWithMixins]:
             # Create 10,000 model instances to measure memory usage
             return [
-                BenchmarkModelWithMixins(
-                    name=f"model_{i}",
-                    value=i
-                )
+                BenchmarkModelWithMixins(name=f"model_{i}", value=i)
                 for i in range(10000)
             ]
 
@@ -422,15 +415,21 @@ class TestPerformanceRegression:
         end_time = time.time()
 
         initialization_time = end_time - start_time
-        assert initialization_time < 0.1, f"Pool initialization took {initialization_time:.3f}s, should be < 0.1s"
+        assert initialization_time < 0.1, (
+            f"Pool initialization took {initialization_time:.3f}s, should be < 0.1s"
+        )
 
         # Test model creation performance
         start_time = time.time()
-        models = [BenchmarkModelWithMixins(name=f"test_{i}", value=i) for i in range(1000)]
+        models = [
+            BenchmarkModelWithMixins(name=f"test_{i}", value=i) for i in range(1000)
+        ]
         end_time = time.time()
 
         model_creation_time = end_time - start_time
-        assert model_creation_time < 1.0, f"1000 model creation took {model_creation_time:.3f}s, should be < 1.0s"
+        assert model_creation_time < 1.0, (
+            f"1000 model creation took {model_creation_time:.3f}s, should be < 1.0s"
+        )
         assert len(models) == 1000
 
     @pytest.mark.asyncio
@@ -453,7 +452,9 @@ class TestPerformanceRegression:
 
             session_operation_time = end_time - start_time
             # Allow more time for async operations including potential I/O
-            assert session_operation_time < 5.0, f"Session operation took {session_operation_time:.3f}s, should be < 5.0s"
+            assert session_operation_time < 5.0, (
+                f"Session operation took {session_operation_time:.3f}s, should be < 5.0s"
+            )
 
         finally:
             await db_manager.close()

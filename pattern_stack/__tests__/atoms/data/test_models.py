@@ -205,15 +205,15 @@ class TestBaseModel:
     def test_base_model_combines_all_mixins(self) -> None:
         """Test that BaseModel includes all standard mixins."""
 
-        class TestModel(BaseModel):
-            __tablename__ = "test_base_model"
+        class TestModelCombined(BaseModel):
+            __tablename__ = "test_base_model_combined"
             name: Mapped[str] = mapped_column(String(50))
 
         # Check that all mixin features are present
-        assert hasattr(TestModel, "id")  # From UUIDMixin
-        assert hasattr(TestModel, "created_at")  # From TimestampMixin
-        assert hasattr(TestModel, "updated_at")  # From TimestampMixin
-        assert hasattr(TestModel, "deleted_at")  # From SoftDeleteMixin
+        assert hasattr(TestModelCombined, "id")  # From UUIDMixin
+        assert hasattr(TestModelCombined, "created_at")  # From TimestampMixin
+        assert hasattr(TestModelCombined, "updated_at")  # From TimestampMixin
+        assert hasattr(TestModelCombined, "deleted_at")  # From SoftDeleteMixin
 
     def test_base_model_full_functionality(self) -> None:
         """Test that BaseModel provides full functionality."""
@@ -279,6 +279,7 @@ class TestDatabaseIntegration:
 
         # Ensure table exists
         from pattern_stack.atoms.data.database import Base
+
         async with db.bind.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
@@ -290,9 +291,7 @@ class TestDatabaseIntegration:
         assert instance.id is not None
 
         # Read
-        result = await db.execute(
-            select(TestModel).where(TestModel.id == instance.id)
-        )
+        result = await db.execute(select(TestModel).where(TestModel.id == instance.id))
         found = result.scalar_one()
         assert found.name == "test"
 
@@ -300,9 +299,7 @@ class TestDatabaseIntegration:
         found.name = "updated"
         await db.commit()
 
-        result = await db.execute(
-            select(TestModel).where(TestModel.id == instance.id)
-        )
+        result = await db.execute(select(TestModel).where(TestModel.id == instance.id))
         updated = result.scalar_one()
         assert updated.name == "updated"
 
@@ -311,9 +308,7 @@ class TestDatabaseIntegration:
         await db.commit()
 
         # Verify soft delete
-        result = await db.execute(
-            select(TestModel).where(TestModel.id == instance.id)
-        )
+        result = await db.execute(select(TestModel).where(TestModel.id == instance.id))
         deleted = result.scalar_one()
         assert deleted.is_deleted is True
 
@@ -326,6 +321,7 @@ class TestDatabaseIntegration:
 
         # Ensure table exists
         from pattern_stack.atoms.data.database import Base
+
         async with db.bind.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 

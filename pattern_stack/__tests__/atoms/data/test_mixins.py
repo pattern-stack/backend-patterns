@@ -97,6 +97,7 @@ class TestTimestampMixin:
 
         # Wait a tiny bit to ensure different timestamp
         import time
+
         time.sleep(0.001)
 
         instance.touch()
@@ -147,6 +148,7 @@ class TestSoftDeleteMixin:
 
         # Wait a bit and delete again
         import time
+
         time.sleep(0.001)
         instance.soft_delete()
 
@@ -355,9 +357,7 @@ class TestMixinDatabaseIntegration:
         await db.commit()
 
         # Retrieve from database
-        result = await db.execute(
-            select(TestModel).where(TestModel.id == original_id)
-        )
+        result = await db.execute(select(TestModel).where(TestModel.id == original_id))
         retrieved = result.scalar_one()
 
         assert retrieved.id == original_id
@@ -420,9 +420,7 @@ class TestMixinDatabaseIntegration:
         await db.commit()
 
         # Query should still find the record
-        result = await db.execute(
-            select(TestModel).where(TestModel.id == instance.id)
-        )
+        result = await db.execute(select(TestModel).where(TestModel.id == instance.id))
         found = result.scalar_one()
         assert found.is_deleted is True
 

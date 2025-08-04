@@ -42,14 +42,17 @@ class TestDatabaseConfig:
 
     def test_config_from_env(self) -> None:
         """Test configuration from environment variables."""
-        with patch.dict(os.environ, {
-            "DB_POOL_SIZE": "15",
-            "DB_MAX_OVERFLOW": "25",
-            "DB_POOL_TIMEOUT": "45",
-            "DB_POOL_RECYCLE": "7200",
-            "DB_ECHO": "true",
-            "DB_ECHO_POOL": "true",
-        }):
+        with patch.dict(
+            os.environ,
+            {
+                "DB_POOL_SIZE": "15",
+                "DB_MAX_OVERFLOW": "25",
+                "DB_POOL_TIMEOUT": "45",
+                "DB_POOL_RECYCLE": "7200",
+                "DB_ECHO": "true",
+                "DB_ECHO_POOL": "true",
+            },
+        ):
             config = DatabaseConfig.from_env()
 
             assert config.pool_size == 15
@@ -281,7 +284,9 @@ class TestEngineCreation:
         url = "postgresql+asyncpg://user:pass@localhost/test"
         config = DatabaseConfig(pool_size=5, echo=True)
 
-        with patch("pattern_stack.atoms.data.database.create_async_engine") as mock_create:
+        with patch(
+            "pattern_stack.atoms.data.database.create_async_engine"
+        ) as mock_create:
             mock_engine = Mock()
             mock_create.return_value = mock_engine
 
@@ -452,6 +457,7 @@ class TestPerformanceBenchmarks:
 
         # Verify cleanup doesn't raise errors
         import gc
+
         del manager
         gc.collect()
 
