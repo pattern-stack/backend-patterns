@@ -2,9 +2,12 @@
 
 import sys
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 import pytest
+from _pytest.capture import CaptureFixture
+from _pytest.monkeypatch import MonkeyPatch
 
 from pattern_stack.organisms.cli.validate import main, validate_architecture
 
@@ -287,7 +290,7 @@ from pattern_stack.features.users import User
         # Should exit with 1 due to violation
         assert exc_info.value.code == 1
 
-    def test_cli_default_root_directory(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_cli_default_root_directory(self, monkeypatch: pytest.MonkeyPatch) -> None
         """Test CLI with default root directory (current working directory)."""
         with patch("pattern_stack.organisms.cli.validate.Path.cwd") as mock_cwd:
             mock_cwd.return_value = Path("/fake/path")
