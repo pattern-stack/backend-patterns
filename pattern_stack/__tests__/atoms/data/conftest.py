@@ -3,6 +3,7 @@
 import os
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 import pytest_asyncio
@@ -17,23 +18,29 @@ USE_SQLITE = os.getenv("TEST_DB", "postgresql").lower() == "sqlite"
 
 if not USE_SQLITE:
     # Import PostgreSQL fixtures when using PostgreSQL (default)
-    pass
+    from pattern_stack.testing.fixtures.database import db as standard_db
+    from pattern_stack.testing.fixtures.postgres import postgres_container  # noqa: F401
+else:
+    # For SQLite, we need a custom db fixture
+    standard_db = None  # type: ignore[assignment]
 
 
 @pytest.fixture
-def database_url(request) -> str:
+def database_url(request: pytest.FixtureRequest) -> str:
     """Provide a test database URL."""
     if USE_SQLITE:
         # Use in-memory SQLite for fast testing
         return "sqlite+aiosqlite:///:memory:"
     # Use PostgreSQL from testcontainers
     container = request.getfixturevalue("postgres_container")
-    url = container.get_connection_url()
-    # Convert to asyncpg URL
+    url: str = container.get_connection_url()
+    # Convert to asyncpg URL - handle both possible formats
+    if "postgresql+psycopg2://" in url:
+        return url.replace("postgresql+psycopg2://", "postgresql+asyncpg://")
     return url.replace("postgresql://", "postgresql+asyncpg://")
 
 
-def _sqlite_datetime_to_utc(value):
+def _sqlite_datetime_to_utc(value: datetime | None) -> datetime | None:
     """Convert SQLite datetime to UTC timezone-aware datetime."""
     if value is not None and isinstance(value, datetime) and value.tzinfo is None:
         return value.replace(tzinfo=UTC)
@@ -51,12 +58,14 @@ async def db(database_url: str) -> AsyncGenerator[AsyncSession, None]:
     )
 
     # Add event listener to handle timezone issues with SQLite
-    @event.listens_for(engine.sync_engine, "connect")
-    def set_sqlite_pragma(dbapi_connection, connection_record):
-        cursor = dbapi_connection.cursor()
-        # Enable foreign key constraints
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.close()
+    if USE_SQLITE:
+
+        @event.listens_for(engine.sync_engine, "connect")
+        def set_sqlite_pragma(dbapi_connection: Any, connection_record: Any) -> None:
+            cursor = dbapi_connection.cursor()
+            # Enable foreign key constraints
+            cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.close()
 
     # Create all tables
     async with engine.begin() as conn:
@@ -69,5 +78,8 @@ async def db(database_url: str) -> AsyncGenerator[AsyncSession, None]:
     async with session_manager.get_session() as session:
         yield session
 
-    # Clean up
+    # Clean up - drop all tables to ensure isolation between tests
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+
     await engine.dispose()
