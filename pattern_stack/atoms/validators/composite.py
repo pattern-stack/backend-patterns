@@ -6,8 +6,8 @@ functions with clear error messages and internationalization support.
 """
 
 import functools
-from collections.abc import Callable
-from typing import Any
+from collections.abc import Awaitable, Callable
+from typing import Any, Protocol, cast
 
 from pattern_stack.atoms.validators.string import ValidationError, _format_error
 
@@ -29,12 +29,22 @@ ValidatorFunction = Callable[[Any], None]
 ConditionalValidator = Callable[[Any], bool]
 
 
+class ValidatorWithName(Protocol):
+    """Protocol for validators with a name attribute."""
+
+    def __call__(self, value: Any) -> None:
+        """Call the validator."""
+        ...
+
+    validator_name: str
+
+
 class CompositeValidationError(ValidationError):
     """Enhanced validation error for composite validators."""
 
     def __init__(
-        self, message: str, errors: list[ValidationError] | None = None, **kwargs
-    ):
+        self, message: str, errors: list[ValidationError] | None = None, **kwargs: Any
+    ) -> None:
         super().__init__(message, **kwargs)
         self.errors = errors or []
 
@@ -267,7 +277,7 @@ def create_validation_pipeline(
                 )
 
                 if stop_on_first_error:
-                    raise error
+                    raise error from e
                 errors.append(error)
             except Exception as e:
                 error = ValidationError(
@@ -279,7 +289,7 @@ def create_validation_pipeline(
                 )
 
                 if stop_on_first_error:
-                    raise error
+                    raise error from e
                 errors.append(error)
 
         if errors:
@@ -304,7 +314,7 @@ def create_custom_combination_validator(
         except ValidationError:
             raise
         except Exception as e:
-            raise ValidationError(f"Custom validation failed: {e!s}")
+            raise ValidationError(f"Custom validation failed: {e!s}") from e
 
     return custom_validate
 
@@ -411,7 +421,7 @@ async def validate_any_async(
 def create_async_schema_validator(
     schema: dict[str, ValidatorFunction | list[ValidatorFunction]],
     custom_messages: dict[str, str] | None = None,
-) -> Callable:
+) -> Callable[[Any], Awaitable[None]]:
     """Create an async validator for dictionary schemas."""
     sync_validator = create_schema_validator(schema, custom_messages)
 
@@ -422,10 +432,12 @@ def create_async_schema_validator(
 
 
 # Decorator for creating reusable validators
-def validator(name: str | None = None, custom_messages: dict[str, str] | None = None):
+def validator(
+    name: str | None = None, custom_messages: dict[str, str] | None = None
+) -> Callable[[Callable[[Any], bool]], ValidatorWithName]:
     """Decorator to create reusable validator functions."""
 
-    def decorator(func: Callable[[Any], bool]) -> ValidatorFunction:
+    def decorator(func: Callable[[Any], bool]) -> ValidatorWithName:
         validator_name = name or func.__name__
 
         @functools.wraps(func)
@@ -436,9 +448,14 @@ def validator(name: str | None = None, custom_messages: dict[str, str] | None = 
             except ValidationError:
                 raise
             except Exception as e:
-                raise ValidationError(f"Validator '{validator_name}' failed: {e!s}")
+                raise ValidationError(
+                    f"Validator '{validator_name}' failed: {e!s}"
+                ) from e
 
-        wrapper.validator_name = validator_name
-        return wrapper
+        # Set the validator_name attribute dynamically for introspection
+        wrapper.validator_name = validator_name  # type: ignore[attr-defined]
+        # The type ignore is needed because we're dynamically adding an attribute
+        # to a function object, which is a common pattern for decorators
+        return cast("ValidatorWithName", wrapper)
 
     return decorator

@@ -7,7 +7,7 @@ with clear error messages and internationalization support.
 
 import re
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Any, Union
+from typing import Any
 from zoneinfo import ZoneInfo, available_timezones
 
 from pattern_stack.atoms.validators.string import ValidationError, _format_error
@@ -41,7 +41,7 @@ DATE_ERROR_MESSAGES = {
     "duration_too_short": "Duration must be at least {min_duration}",
 }
 
-DateTimeType = Union[date, datetime, time]
+DateTimeType = date | datetime | time
 
 
 def is_date(value: Any) -> bool:
@@ -96,9 +96,9 @@ def parse_date_string(
         raise ValueError("Value must be a string")
 
     try:
-        parsed_datetime = datetime.strptime(value, format_string)
+        parsed_datetime = datetime.strptime(value, format_string)  # noqa: DTZ007
         return parsed_datetime.date()
-    except ValueError:
+    except ValueError as err:
         messages = {**DATE_ERROR_MESSAGES, **(custom_messages or {})}
         raise ValidationError(
             _format_error(
@@ -106,7 +106,7 @@ def parse_date_string(
                 {"expected_format": format_string},
                 custom_messages=messages,
             )
-        )
+        ) from err
 
 
 def parse_datetime_string(
@@ -119,8 +119,8 @@ def parse_datetime_string(
         raise ValueError("Value must be a string")
 
     try:
-        return datetime.strptime(value, format_string)
-    except ValueError:
+        return datetime.strptime(value, format_string)  # noqa: DTZ007
+    except ValueError as err:
         messages = {**DATE_ERROR_MESSAGES, **(custom_messages or {})}
         raise ValidationError(
             _format_error(
@@ -128,7 +128,7 @@ def parse_datetime_string(
                 {"expected_format": format_string},
                 custom_messages=messages,
             )
-        )
+        ) from err
 
 
 def parse_time_string(
@@ -141,9 +141,9 @@ def parse_time_string(
         raise ValueError("Value must be a string")
 
     try:
-        parsed_datetime = datetime.strptime(value, format_string)
+        parsed_datetime = datetime.strptime(value, format_string)  # noqa: DTZ007
         return parsed_datetime.time()
-    except ValueError:
+    except ValueError as err:
         messages = {**DATE_ERROR_MESSAGES, **(custom_messages or {})}
         raise ValidationError(
             _format_error(
@@ -151,7 +151,7 @@ def parse_time_string(
                 {"expected_format": format_string},
                 custom_messages=messages,
             )
-        )
+        ) from err
 
 
 def validate_date_range(
@@ -242,14 +242,20 @@ def validate_future_date(
     """Validate that date/datetime is in the future."""
     if isinstance(value, datetime):
         validate_datetime_type(value, custom_messages)
-        now = datetime.now(value.tzinfo)
+        now_dt = datetime.now(value.tzinfo)
+        if value <= now_dt:
+            messages = {**DATE_ERROR_MESSAGES, **(custom_messages or {})}
+            raise ValidationError(
+                _format_error("not_in_future", custom_messages=messages)
+            )
     else:
         validate_date_type(value, custom_messages)
-        now = date.today()
-
-    if value <= now:
-        messages = {**DATE_ERROR_MESSAGES, **(custom_messages or {})}
-        raise ValidationError(_format_error("not_in_future", custom_messages=messages))
+        now_date = datetime.now(UTC).date()
+        if value <= now_date:
+            messages = {**DATE_ERROR_MESSAGES, **(custom_messages or {})}
+            raise ValidationError(
+                _format_error("not_in_future", custom_messages=messages)
+            )
 
 
 def validate_past_date(
@@ -258,14 +264,20 @@ def validate_past_date(
     """Validate that date/datetime is in the past."""
     if isinstance(value, datetime):
         validate_datetime_type(value, custom_messages)
-        now = datetime.now(value.tzinfo)
+        now_dt = datetime.now(value.tzinfo)
+        if value >= now_dt:
+            messages = {**DATE_ERROR_MESSAGES, **(custom_messages or {})}
+            raise ValidationError(
+                _format_error("not_in_past", custom_messages=messages)
+            )
     else:
         validate_date_type(value, custom_messages)
-        now = date.today()
-
-    if value >= now:
-        messages = {**DATE_ERROR_MESSAGES, **(custom_messages or {})}
-        raise ValidationError(_format_error("not_in_past", custom_messages=messages))
+        now_date = datetime.now(UTC).date()
+        if value >= now_date:
+            messages = {**DATE_ERROR_MESSAGES, **(custom_messages or {})}
+            raise ValidationError(
+                _format_error("not_in_past", custom_messages=messages)
+            )
 
 
 def validate_today(
@@ -278,7 +290,7 @@ def validate_today(
         check_date = value.date()
     else:
         validate_date_type(value, custom_messages)
-        today = date.today()
+        today = datetime.now(UTC).date()
         check_date = value
 
     if check_date != today:
@@ -380,7 +392,7 @@ def validate_age(
     validate_date_type(birth_date, custom_messages)
 
     if reference_date is None:
-        reference_date = date.today()
+        reference_date = datetime.now(UTC).date()
 
     # Calculate age
     age = reference_date.year - birth_date.year

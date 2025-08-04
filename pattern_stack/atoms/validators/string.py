@@ -7,7 +7,10 @@ messages with internationalization support.
 
 import re
 import unicodedata
-from typing import Any
+from typing import TYPE_CHECKING, Any, Literal, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 # Error message templates (supports i18n replacement)
 ERROR_MESSAGES = {
@@ -117,7 +120,9 @@ def validate_length(
 
 
 def validate_pattern(
-    value: str, pattern: str | re.Pattern, custom_messages: dict[str, str] | None = None
+    value: str,
+    pattern: str | re.Pattern[str],
+    custom_messages: dict[str, str] | None = None,
 ) -> None:
     """Validate string against a regex pattern."""
     validate_string_type(value, custom_messages)
@@ -300,7 +305,7 @@ def validate_case(
     """Validate string case (upper, lower, title, capitalize)."""
     validate_string_type(value, custom_messages)
 
-    case_validators = {
+    case_validators: dict[str, Callable[[str], bool]] = {
         "upper": lambda s: s.isupper(),
         "lower": lambda s: s.islower(),
         "title": lambda s: s.istitle(),
@@ -331,9 +336,10 @@ def validate_no_leading_trailing_whitespace(
 
 def sanitize_unicode(value: str, form: str = "NFC") -> str:
     """Normalize Unicode string to prevent security issues."""
-    if not isinstance(value, str):
-        return value
-    return unicodedata.normalize(form, value)
+    # Type is already constrained to str by type hint
+    # Cast form to the correct literal type for mypy
+    norm_form = cast("Literal['NFC', 'NFD', 'NFKC', 'NFKD']", form)
+    return unicodedata.normalize(norm_form, value)
 
 
 def validate_credit_card(

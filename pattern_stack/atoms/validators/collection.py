@@ -6,7 +6,7 @@ functions with clear error messages and internationalization support.
 """
 
 from collections.abc import Callable, Iterable
-from typing import Any, Union
+from typing import Any
 
 from pattern_stack.atoms.validators.string import ValidationError, _format_error
 
@@ -39,7 +39,7 @@ COLLECTION_ERROR_MESSAGES = {
     "intersection_empty": "Collections must have at least one common element",
 }
 
-CollectionType = Union[list, tuple, set, dict]
+CollectionType = list[Any] | tuple[Any, ...] | set[Any] | dict[Any, Any]
 
 
 def is_collection(value: Any) -> bool:
@@ -168,11 +168,19 @@ def validate_length(
 
 
 def validate_no_duplicates(
-    value: list | tuple, custom_messages: dict[str, str] | None = None
+    value: Any, custom_messages: dict[str, str] | None = None
 ) -> None:
     """Validate that list/tuple contains no duplicate items."""
+    # Check if it's specifically list or tuple
     if not isinstance(value, (list, tuple)):
-        validate_collection_type(value, custom_messages)
+        messages = {**COLLECTION_ERROR_MESSAGES, **(custom_messages or {})}
+        raise ValidationError(
+            _format_error(
+                "invalid_collection_type",
+                {"expected": "list or tuple"},
+                custom_messages=messages,
+            )
+        )
 
     if len(value) != len(set(value)):
         messages = {**COLLECTION_ERROR_MESSAGES, **(custom_messages or {})}
@@ -182,7 +190,7 @@ def validate_no_duplicates(
 
 
 def validate_all_items(
-    value: Iterable,
+    value: Iterable[Any],
     validator: Callable[[Any], None],
     custom_messages: dict[str, str] | None = None,
 ) -> None:
@@ -201,7 +209,7 @@ def validate_all_items(
                     {"index": index, "error": str(e)},
                     custom_messages=messages,
                 )
-            )
+            ) from e
         except Exception as e:
             raise ValidationError(
                 _format_error(
@@ -209,11 +217,13 @@ def validate_all_items(
                     {"index": index, "error": str(e)},
                     custom_messages=messages,
                 )
-            )
+            ) from e
 
 
 def validate_all_items_type(
-    value: Iterable, expected_type: type, custom_messages: dict[str, str] | None = None
+    value: Iterable[Any],
+    expected_type: type,
+    custom_messages: dict[str, str] | None = None,
 ) -> None:
     """Validate that all items are of specified type."""
     validate_collection_type(value, custom_messages)
@@ -232,7 +242,7 @@ def validate_all_items_type(
 
 
 def validate_choices(
-    value: Iterable,
+    value: Iterable[Any],
     allowed_choices: set[Any],
     custom_messages: dict[str, str] | None = None,
 ) -> None:
@@ -372,7 +382,7 @@ def validate_dict_values(
                     {"key": key, "error": str(e)},
                     custom_messages=messages,
                 )
-            )
+            ) from e
         except Exception as e:
             raise ValidationError(
                 _format_error(
@@ -380,7 +390,7 @@ def validate_dict_values(
                     {"key": key, "error": str(e)},
                     custom_messages=messages,
                 )
-            )
+            ) from e
 
 
 def validate_dict_key_types(
@@ -456,7 +466,7 @@ def validate_nested_collection(
                             {"key": key, "error": str(e)},
                             custom_messages=messages,
                         )
-                    )
+                    ) from e
     else:
         for index, item in enumerate(value):
             if is_collection(item):
@@ -473,7 +483,7 @@ def validate_nested_collection(
                             {"index": index, "error": str(e)},
                             custom_messages=messages,
                         )
-                    )
+                    ) from e
 
 
 # Async versions for consistency
@@ -496,7 +506,7 @@ async def validate_length_async(
 
 
 async def validate_all_items_async(
-    value: Iterable,
+    value: Iterable[Any],
     validator: Callable[[Any], None],
     custom_messages: dict[str, str] | None = None,
 ) -> None:
@@ -518,7 +528,7 @@ async def validate_dict_keys_async(
 
 
 async def validate_choices_async(
-    value: Iterable,
+    value: Iterable[Any],
     allowed_choices: set[Any],
     custom_messages: dict[str, str] | None = None,
 ) -> None:
