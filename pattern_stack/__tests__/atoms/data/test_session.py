@@ -215,7 +215,8 @@ class TestSessionDependencies:
         """Test the get_db dependency function."""
         with patch(
             "pattern_stack.atoms.data.session.get_session_manager"
-        ) as mock_get_manager:
+        ) as mock_get_manager, patch("os.getenv") as mock_getenv:
+            mock_getenv.return_value = "postgresql://test:test@localhost/test"
             mock_session_manager = Mock()
             mock_session = AsyncMock(spec=AsyncSession)
             mock_session_manager.get_session.return_value.__aenter__ = AsyncMock(
@@ -227,6 +228,15 @@ class TestSessionDependencies:
             async for session in get_db():
                 assert session == mock_session
                 break
+
+    async def test_get_db_dependency_missing_url(self) -> None:
+        """Test the get_db dependency function with missing DATABASE_URL."""
+        with patch("os.getenv") as mock_getenv:
+            mock_getenv.return_value = None
+            
+            with pytest.raises(ValueError, match="No database URL provided"):
+                async for _ in get_db():
+                    break
 
     async def test_get_db_read_dependency(self) -> None:
         """Test the get_db_read dependency function."""
@@ -480,7 +490,9 @@ def test_get_session_manager_integration() -> None:
     ) as mock_get_db_manager:
         mock_db_manager = Mock()
         mock_engine = AsyncMock()
+        mock_sync_engine = Mock()
         mock_db_manager.get_engine = AsyncMock(return_value=mock_engine)
+        mock_db_manager.get_sync_engine = Mock(return_value=mock_sync_engine)
         mock_get_db_manager.return_value = mock_db_manager
 
         session_manager = get_session_manager(url)
@@ -488,3 +500,4 @@ def test_get_session_manager_integration() -> None:
         assert session_manager is not None
         assert isinstance(session_manager, AsyncSessionManager)
         mock_get_db_manager.assert_called_once_with(url, None)
+        mock_db_manager.get_sync_engine.assert_called_once()

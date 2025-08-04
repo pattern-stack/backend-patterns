@@ -9,7 +9,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import DateTime, Integer, text
+from sqlalchemy import DateTime, Integer, event, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.declarative import declared_attr
 from sqlalchemy.orm import Mapped, mapped_column
@@ -36,12 +36,15 @@ class UUIDMixin:
             server_default=text("gen_random_uuid()"),
         )
 
-    def __init__(self, **kwargs: Any) -> None:
-        """Initialize UUIDMixin with auto-generated UUID if not provided."""
-        # Auto-generate UUID if not provided
-        if "id" not in kwargs:
-            kwargs["id"] = uuid.uuid4()
-        super().__init__(**kwargs)
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Set up event listeners for UUID generation."""
+        super().__init_subclass__(**kwargs)
+        
+        @event.listens_for(cls, "init")
+        def init_uuid(target: Any, args: Any, kwargs: dict[str, Any]) -> None:
+            """Initialize UUID if not provided."""
+            if not hasattr(target, "id") or target.id is None:
+                target.id = uuid.uuid4()
 
 
 class TimestampMixin:
@@ -76,15 +79,18 @@ class TimestampMixin:
             server_default=text("CURRENT_TIMESTAMP"),
         )
 
-    def __init__(self, **kwargs: Any) -> None:
-        """Initialize TimestampMixin with current timestamps if not provided."""
-        current_time = datetime.now(UTC)
-        # Auto-generate timestamps if not provided
-        if "created_at" not in kwargs:
-            kwargs["created_at"] = current_time
-        if "updated_at" not in kwargs:
-            kwargs["updated_at"] = current_time
-        super().__init__(**kwargs)
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Set up event listeners for timestamp initialization."""
+        super().__init_subclass__(**kwargs)
+        
+        @event.listens_for(cls, "init")
+        def init_timestamps(target: Any, args: Any, kwargs: dict[str, Any]) -> None:
+            """Initialize timestamps if not provided."""
+            current_time = datetime.now(UTC)
+            if not hasattr(target, "created_at") or target.created_at is None:
+                target.created_at = current_time
+            if not hasattr(target, "updated_at") or target.updated_at is None:
+                target.updated_at = current_time
 
     def touch(self) -> None:
         """Update the updated_at timestamp to the current time."""
@@ -107,12 +113,15 @@ class SoftDeleteMixin:
         """Timestamp when the record was soft deleted."""
         return mapped_column(DateTime(timezone=True), nullable=True)
 
-    def __init__(self, **kwargs: Any) -> None:
-        """Initialize SoftDeleteMixin with deleted_at defaulting to None."""
-        # Ensure deleted_at defaults to None if not provided
-        if "deleted_at" not in kwargs:
-            kwargs["deleted_at"] = None
-        super().__init__(**kwargs)
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Set up event listeners for soft delete initialization."""
+        super().__init_subclass__(**kwargs)
+        
+        @event.listens_for(cls, "init")
+        def init_soft_delete(target: Any, args: Any, kwargs: dict[str, Any]) -> None:
+            """Initialize deleted_at if not provided."""
+            if not hasattr(target, "deleted_at"):
+                target.deleted_at = None
 
     @property
     def is_deleted(self) -> bool:
@@ -149,14 +158,17 @@ class AuditMixin:
         """UUID of the user who last updated the record."""
         return mapped_column(UUID(as_uuid=True), nullable=True)
 
-    def __init__(self, **kwargs: Any) -> None:
-        """Initialize AuditMixin with audit fields defaulting to None."""
-        # Ensure audit fields default to None if not provided
-        if "created_by" not in kwargs:
-            kwargs["created_by"] = None
-        if "updated_by" not in kwargs:
-            kwargs["updated_by"] = None
-        super().__init__(**kwargs)
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Set up event listeners for audit initialization."""
+        super().__init_subclass__(**kwargs)
+        
+        @event.listens_for(cls, "init")
+        def init_audit(target: Any, args: Any, kwargs: dict[str, Any]) -> None:
+            """Initialize audit fields if not provided."""
+            if not hasattr(target, "created_by"):
+                target.created_by = None
+            if not hasattr(target, "updated_by"):
+                target.updated_by = None
 
     def set_created_by(self, user_id: uuid.UUID) -> None:
         """Set the user who created this record."""
@@ -183,12 +195,15 @@ class OptimisticLockMixin:
         """Version number for optimistic locking."""
         return mapped_column(Integer, nullable=False, default=1)
 
-    def __init__(self, **kwargs: Any) -> None:
-        """Initialize OptimisticLockMixin with version defaulting to 1."""
-        # Ensure version defaults to 1 if not provided
-        if "version" not in kwargs:
-            kwargs["version"] = 1
-        super().__init__(**kwargs)
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Set up event listeners for version initialization."""
+        super().__init_subclass__(**kwargs)
+        
+        @event.listens_for(cls, "init")
+        def init_version(target: Any, args: Any, kwargs: dict[str, Any]) -> None:
+            """Initialize version if not provided."""
+            if not hasattr(target, "version") or target.version is None:
+                target.version = 1
 
     def increment_version(self) -> None:
         """Increment the version number."""

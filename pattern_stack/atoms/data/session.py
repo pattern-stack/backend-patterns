@@ -4,6 +4,8 @@ This module provides async session management, dependency injection,
 and transaction handling for FastAPI applications using SQLAlchemy.
 """
 
+import asyncio
+import threading
 import types
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
@@ -170,8 +172,9 @@ class TransactionManager:
                 await self.commit()
 
 
-# Global session manager cache
+# Global session manager cache with thread safety
 _session_managers: dict[str, AsyncSessionManager] = {}
+_session_manager_lock = threading.Lock()
 
 
 def get_session_manager(
@@ -185,38 +188,69 @@ def get_session_manager(
 
     Returns:
         Session manager instance
+    
+    Raises:
+        RuntimeError: If called from within an async context without proper setup
     """
-    if database_url not in _session_managers:
-        db_manager = get_database_manager(database_url, config)
+    with _session_manager_lock:
+        if database_url not in _session_managers:
+            db_manager = get_database_manager(database_url, config)
 
-        # Create session manager with default session config
-        async def create_session_manager() -> AsyncSessionManager:
-            engine = await db_manager.get_engine()
-            return AsyncSessionManager(engine, SessionConfig())
+            # Create session manager synchronously to avoid event loop issues
+            # This requires the database manager to support sync engine creation
+            sync_engine = db_manager.get_sync_engine()
+            
+            # Create async engine from sync engine for session manager
+            # We'll need to defer async engine creation until first use
+            class DeferredAsyncSessionManager(AsyncSessionManager):
+                def __init__(self, db_manager: Any, config: SessionConfig | None = None):
+                    self._db_manager = db_manager
+                    self._config = config or SessionConfig()
+                    self._engine: AsyncEngine | None = None
+                    self._session_maker: Any = None
 
-        # For now, create synchronously - in practice you'd handle this properly
-        import asyncio
+                async def _ensure_engine(self) -> AsyncEngine:
+                    if self._engine is None:
+                        self._engine = await self._db_manager.get_engine()
+                        self._session_maker = async_sessionmaker(
+                            bind=self._engine,
+                            class_=AsyncSession,
+                            **self._config.to_sessionmaker_kwargs(),
+                        )
+                    return self._engine
 
-        try:
-            loop = asyncio.get_event_loop()
-            session_manager = loop.run_until_complete(create_session_manager())
-        except RuntimeError:
-            # No event loop running, create new one
-            session_manager = asyncio.run(create_session_manager())
+                @asynccontextmanager
+                async def get_session(self) -> AsyncGenerator[AsyncSession, None]:
+                    await self._ensure_engine()
+                    async with self._session_maker() as session:
+                        try:
+                            yield session
+                        except Exception:
+                            await session.rollback()
+                            raise
+                        finally:
+                            await session.close()
 
-        _session_managers[database_url] = session_manager
+            session_manager = DeferredAsyncSessionManager(db_manager, SessionConfig())
+            _session_managers[database_url] = session_manager
 
-    return _session_managers[database_url]
+        return _session_managers[database_url]
 
 
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
+async def get_db(database_url: str | None = None) -> AsyncGenerator[AsyncSession, None]:
     """FastAPI dependency for database sessions.
 
     This function provides database sessions for FastAPI route handlers
     and other dependency injection scenarios.
 
+    Args:
+        database_url: Optional database URL, falls back to environment variable
+
     Yields:
         AsyncSession: Database session
+
+    Raises:
+        ValueError: If no database URL is provided and DATABASE_URL env var is missing
 
     Example:
         @app.get("/users/")
@@ -224,11 +258,16 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             result = await db.execute(select(User))
             return result.scalars().all()
     """
-    # This is a simplified implementation for testing
-    # In practice, you'd get the database URL from configuration
     from os import getenv
 
-    database_url = getenv("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
+    if database_url is None:
+        database_url = getenv("DATABASE_URL")
+        if database_url is None:
+            raise ValueError(
+                "No database URL provided. Set DATABASE_URL environment variable "
+                "or pass database_url parameter."
+            )
+
     session_manager = get_session_manager(database_url)
 
     async with session_manager.get_session() as session:

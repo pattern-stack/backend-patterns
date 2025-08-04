@@ -11,6 +11,7 @@ from typing import Any, Optional
 
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
+from sqlalchemy.engine.url import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
@@ -111,9 +112,22 @@ class DatabaseManager:
     def get_sync_engine(self) -> Engine:
         """Get or create the sync database engine."""
         if self._sync_engine is None:
-            # Convert async URL to sync for sync engine
-            sync_url = self.url.replace("+asyncpg", "").replace("+aiomysql", "")
-            self._sync_engine = create_sync_engine_with_config(sync_url, self.config)
+            # Convert async URL to sync for sync engine using proper URL parsing
+            url_obj = make_url(self.url)
+            
+            # Convert async drivers to sync equivalents
+            if url_obj.drivername.endswith("+asyncpg"):
+                sync_drivername = url_obj.drivername.replace("+asyncpg", "+psycopg2")
+            elif url_obj.drivername.endswith("+aiomysql"):
+                sync_drivername = url_obj.drivername.replace("+aiomysql", "+pymysql")
+            elif url_obj.drivername.endswith("+aiosqlite"):
+                sync_drivername = url_obj.drivername.replace("+aiosqlite", "")
+            else:
+                # Assume it's already a sync driver
+                sync_drivername = url_obj.drivername
+            
+            sync_url = url_obj.set(drivername=sync_drivername)
+            self._sync_engine = create_sync_engine_with_config(str(sync_url), self.config)
         return self._sync_engine
 
     async def close(self) -> None:
