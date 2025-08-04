@@ -222,10 +222,11 @@ __version__ = "0.1.0"
 
 # Export all public symbols
 __all__ = [
+    "CompositeValidationError",
+    "ValidationError",
     "__version__",
     "at_least_one_validator",
     "chain_validators",
-    "CompositeValidationError",
     "conditional_validator",
     "create_async_schema_validator",
     "create_custom_combination_validator",
@@ -349,6 +350,5 @@ __all__ = [
     "validate_uuid_async",
     "validate_weekday",
     "validate_zero",
-    "ValidationError",
     "validator",
 ]
