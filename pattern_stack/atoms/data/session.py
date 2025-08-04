@@ -110,7 +110,7 @@ class AsyncSessionManager:
         self,
         exc_type: type[BaseException] | None,
         exc_val: BaseException | None,
-        exc_tb: types.TracebackType | None
+        exc_tb: types.TracebackType | None,
     ) -> None:
         """Async context manager exit."""
         self.close()
@@ -157,7 +157,7 @@ class TransactionManager:
         self,
         exc_type: type[BaseException] | None,
         exc_val: BaseException | None,
-        exc_tb: types.TracebackType | None
+        exc_tb: types.TracebackType | None,
     ) -> None:
         """Async context manager exit with automatic commit/rollback."""
         if exc_type is not None:
