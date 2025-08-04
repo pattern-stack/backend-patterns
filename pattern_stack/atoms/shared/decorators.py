@@ -22,15 +22,12 @@ class DecoratorError(Exception):
     """Base exception for decorator-related errors."""
 
 
-
 class ValidationError(DecoratorError):
     """Input validation errors."""
 
 
-
 class RetryError(DecoratorError):
     """Retry logic errors."""
-
 
 
 class CacheStore:
@@ -90,7 +87,9 @@ def set_cache_store(store: CacheStore) -> None:
     _cache_store = store
 
 
-def _generate_cache_key(func: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any]) -> str:
+def _generate_cache_key(
+    func: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any]
+) -> str:
     """Generate cache key from function and arguments."""
     # Create a deterministic key from function name and arguments
     key_parts = [func.__module__, func.__name__]

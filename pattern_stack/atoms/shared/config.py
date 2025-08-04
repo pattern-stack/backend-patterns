@@ -23,7 +23,7 @@ try:
     HAS_TOML = True
 except ImportError:
     try:
-        import toml  # type: ignore[import-untyped]
+        import toml  # type: ignore[no-redef]
 
         HAS_TOML = True
     except ImportError:
@@ -45,10 +45,8 @@ class ConfigError(Exception):
     """Configuration-related errors."""
 
 
-
 class ConfigValidationError(ConfigError):
     """Configuration validation errors."""
-
 
 
 class ConfigSource(ABC):
@@ -91,7 +89,7 @@ class FileConfigSource(ConfigSource):
                     raise ConfigError(
                         "tomli/toml is required for TOML configuration files"
                     )
-                return toml.loads(content)  # type: ignore[no-any-return]
+                return toml.loads(content)
             raise ConfigError(f"Unsupported file format: {suffix}")
 
         except (json.JSONDecodeError, yaml.YAMLError, Exception) as e:
@@ -278,7 +276,11 @@ class ConfigLoader:
             raise ConfigError("Pydantic is required for schema validation")
 
         try:
-            if HAS_PYDANTIC and self.schema is not None and issubclass(self.schema, BaseModel):
+            if (
+                HAS_PYDANTIC
+                and self.schema is not None
+                and issubclass(self.schema, BaseModel)
+            ):
                 # Pydantic validation
                 validated = self.schema(**config)
                 return validated.dict()

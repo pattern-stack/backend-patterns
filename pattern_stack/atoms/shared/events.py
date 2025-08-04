@@ -121,7 +121,9 @@ class EventBus:
         # Sort by priority (descending)
         self._global_handlers.sort(key=lambda h: h.priority, reverse=True)
 
-    def unsubscribe(self, event_type: str, handler: Callable[[Event], None | Any]) -> None:
+    def unsubscribe(
+        self, event_type: str, handler: Callable[[Event], None | Any]
+    ) -> None:
         """Unsubscribe a handler from an event type."""
         if event_type in self._handlers:
             self._handlers[event_type] = [
@@ -165,7 +167,6 @@ class EventBus:
                     logger.debug(f"Event {event.event_id} stopped by middleware")
                     return []
                 processed_event = result
-
 
         # Get handlers for this event type
         handlers = []
