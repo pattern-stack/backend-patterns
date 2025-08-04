@@ -194,7 +194,7 @@ class TestMain:
             assert "violation 1" in captured.out
             assert "Total violations: 2" in captured.out
 
-    def test_main_verbose_mode(=
+    def test_main_verbose_mode(
         self,
         tmp_path: Path,
         monkeypatch: MonkeyPatch,
