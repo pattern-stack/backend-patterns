@@ -413,9 +413,22 @@ class ResponseCache:
             Cache key string
         """
         try:
-            return str(hash(str(data)))
-        except (TypeError, ValueError):
-            return str(id(data))
+            # Use JSON serialization with sorted keys for consistent hashing
+            import json
+            from hashlib import sha256
+            
+            # Serialize data to JSON with sorted keys for consistency
+            json_str = json.dumps(
+                data, 
+                sort_keys=True, 
+                default=str,  # Convert non-serializable objects to strings
+                separators=(',', ':')  # Compact format
+            )
+            # Use SHA256 for reliable hashing
+            return sha256(json_str.encode('utf-8')).hexdigest()
+        except (TypeError, ValueError, json.JSONEncodeError):
+            # Fallback to object ID for non-serializable objects
+            return f"obj_{id(data)}"
 
     def get_cached_response(self, data: Any) -> Any | None:
         """Get cached serialized response.

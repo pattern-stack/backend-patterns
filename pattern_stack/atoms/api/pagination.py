@@ -105,34 +105,60 @@ def paginate_query(
             total_items = 0
     else:
         # Auto-generate count query from main query
-        try:
-            # Try SQLAlchemy 2.0+ style first
-            if hasattr(query, "statement") and hasattr(query, "session"):
-                # Handle both Select and Query types properly
-                stmt = query.statement
-                if hasattr(stmt, "alias"):
-                    count_stmt = select(func.count()).select_from(stmt.alias())
-                elif hasattr(stmt, "subquery"):
-                    # Fallback for queries that don't support alias
-                    count_stmt = select(func.count()).select_from(stmt.subquery())
-                else:
-                    # Last resort - try to count the original query
-                    try:
-                        count_stmt = select(func.count()).select_from(stmt)  # type: ignore[arg-type]
-                    except Exception:
-                        # If can't create count statement, use fallback
-                        total_items = 0
-                        count_stmt = None
-                if count_stmt is not None:
-                    total_items = query.session.execute(count_stmt).scalar() or 0
-            # Fallback for older SQLAlchemy or mock objects
-            elif hasattr(query, "count"):
-                total_items = query.count()
-            else:
-                total_items = 0
-        except Exception:
-            # If count fails, use 0 as fallback
-            total_items = 0
+        total_items = _get_total_count(query)
+        
+        
+def _get_total_count(query: Query[Any] | Select[Any]) -> int:
+    """Get total count from query with proper error handling.
+    
+    Args:
+        query: SQLAlchemy query to count
+        
+    Returns:
+        Total count or 0 if count fails
+    """
+    try:
+        # Try SQLAlchemy 2.0+ style first
+        if hasattr(query, "statement") and hasattr(query, "session"):
+            # Handle both Select and Query types properly
+            stmt = query.statement
+            count_stmt = _create_count_statement(stmt)
+            if count_stmt is not None:
+                return query.session.execute(count_stmt).scalar() or 0
+        # Fallback for older SQLAlchemy or mock objects
+        elif hasattr(query, "count"):
+            return query.count()
+    except (AttributeError, TypeError, ValueError) as e:
+        # Log specific exceptions for debugging if needed
+        # In production, you might want to add proper logging here
+        pass
+    except Exception:
+        # Catch any other database-related exceptions
+        pass
+    
+    return 0
+
+
+def _create_count_statement(stmt: Any) -> Any | None:
+    """Create count statement from base statement.
+    
+    Args:
+        stmt: SQLAlchemy statement
+        
+    Returns:
+        Count statement or None if creation fails
+    """
+    try:
+        if hasattr(stmt, "alias"):
+            return select(func.count()).select_from(stmt.alias())
+        elif hasattr(stmt, "subquery"):
+            # Fallback for queries that don't support alias
+            return select(func.count()).select_from(stmt.subquery())
+        else:
+            # Last resort - try to count the original query
+            return select(func.count()).select_from(stmt)  # type: ignore[arg-type]
+    except (AttributeError, TypeError, ValueError):
+        return None
 
     # Calculate total pages
     total_pages = math.ceil(total_items / params.size) if total_items > 0 else 0
