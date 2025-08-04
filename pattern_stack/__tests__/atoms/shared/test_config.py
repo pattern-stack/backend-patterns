@@ -29,7 +29,7 @@ toml_mock.loads = Mock(return_value={"toml": "data"})
 class TestFileConfigSource:
     """Test FileConfigSource class."""
 
-    def test_json_file(self):
+    def test_json_file(self) -> None:
         """Test loading JSON configuration file."""
         with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump({"key": "value", "number": 42}, f)
@@ -47,7 +47,7 @@ class TestFileConfigSource:
 
     @patch("pattern_stack.atoms.shared.config.yaml")
     @patch("pattern_stack.atoms.shared.config.HAS_YAML", True)
-    def test_yaml_file(self, mock_yaml):
+    def test_yaml_file(self, mock_yaml: Any) -> None:
         """Test loading YAML configuration file."""
         mock_yaml.safe_load.return_value = {"key": "value", "number": 42}
 
@@ -66,7 +66,7 @@ class TestFileConfigSource:
 
     @patch("pattern_stack.atoms.shared.config.toml")
     @patch("pattern_stack.atoms.shared.config.HAS_TOML", True)
-    def test_toml_file(self, mock_toml):
+    def test_toml_file(self, mock_toml: Any) -> None:
         """Test loading TOML configuration file."""
         mock_toml.loads.return_value = {"section": {"key": "value"}}
 
@@ -83,7 +83,7 @@ class TestFileConfigSource:
         finally:
             os.unlink(temp_path)
 
-    def test_nonexistent_file(self):
+    def test_nonexistent_file(self) -> None:
         """Test loading nonexistent file raises error."""
         source = FileConfigSource("/nonexistent/file.json")
 
@@ -92,7 +92,7 @@ class TestFileConfigSource:
         with pytest.raises(ConfigError, match="Configuration file not found"):
             source.load()
 
-    def test_invalid_json(self):
+    def test_invalid_json(self) -> None:
         """Test loading invalid JSON raises error."""
         with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             f.write("invalid json {")
@@ -106,7 +106,7 @@ class TestFileConfigSource:
         finally:
             os.unlink(temp_path)
 
-    def test_unsupported_format(self):
+    def test_unsupported_format(self) -> None:
         """Test loading unsupported file format raises error."""
         with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False) as f:
             f.write("some text")
@@ -124,7 +124,7 @@ class TestFileConfigSource:
 class TestEnvConfigSource:
     """Test EnvConfigSource class."""
 
-    def test_load_env_vars(self):
+    def test_load_env_vars(self) -> None:
         """Test loading environment variables."""
         env_vars = {
             "TEST_STRING": "value",
@@ -148,7 +148,7 @@ class TestEnvConfigSource:
             assert config["null"] is None
             assert config["list"] == ["a", "b", "c"]
 
-    def test_nested_env_vars(self):
+    def test_nested_env_vars(self) -> None:
         """Test nested environment variables."""
         env_vars = {
             "APP_DATABASE_HOST": "localhost",
@@ -164,7 +164,7 @@ class TestEnvConfigSource:
             assert config["database"]["port"] == 5432
             assert config["debug"] is True
 
-    def test_no_prefix(self):
+    def test_no_prefix(self) -> None:
         """Test loading all environment variables without prefix."""
         # Use a clean environment to avoid conflicts
         clean_env = {"TEST_VAR": "value", "SIMPLE": "test"}
@@ -176,7 +176,7 @@ class TestEnvConfigSource:
             assert config["test"]["var"] == "value"
             assert config["simple"] == "test"
 
-    def test_custom_separator(self):
+    def test_custom_separator(self) -> None:
         """Test custom separator for nested keys."""
         env_vars = {
             "APP__DATABASE__HOST": "localhost",
@@ -192,7 +192,7 @@ class TestEnvConfigSource:
 class TestDictConfigSource:
     """Test DictConfigSource class."""
 
-    def test_load_dict(self):
+    def test_load_dict(self) -> None:
         """Test loading from dictionary."""
         data = {"key": "value", "nested": {"inner": "data"}}
         source = DictConfigSource(data)
@@ -207,7 +207,7 @@ class TestDictConfigSource:
 class TestConfigLoader:
     """Test ConfigLoader class."""
 
-    def test_add_sources(self):
+    def test_add_sources(self) -> None:
         """Test adding various sources."""
         loader = ConfigLoader()
 
@@ -216,7 +216,7 @@ class TestConfigLoader:
 
         assert len(loader.sources) == 2
 
-    def test_load_merge_sources(self):
+    def test_load_merge_sources(self) -> None:
         """Test loading and merging multiple sources."""
         loader = ConfigLoader()
 
@@ -230,7 +230,7 @@ class TestConfigLoader:
         assert config["nested"]["a"] == 1
         assert config["nested"]["b"] == 2
 
-    def test_source_override_order(self):
+    def test_source_override_order(self) -> None:
         """Test later sources override earlier ones."""
         loader = ConfigLoader()
 
@@ -241,7 +241,7 @@ class TestConfigLoader:
 
         assert config["key"] == "second"
 
-    def test_deep_merge(self):
+    def test_deep_merge(self) -> None:
         """Test deep merging of nested dictionaries."""
         loader = ConfigLoader()
 
@@ -258,7 +258,7 @@ class TestConfigLoader:
         assert config["app"]["name"] == "test"
         assert config["app"]["version"] == "1.0"
 
-    def test_get_nested_value(self):
+    def test_get_nested_value(self) -> None:
         """Test getting nested configuration values."""
         loader = ConfigLoader()
         loader.add_dict(
@@ -269,7 +269,7 @@ class TestConfigLoader:
         assert loader.get("database.connection.port") == 5432
         assert loader.get("nonexistent.key", "default") == "default"
 
-    def test_caching(self):
+    def test_caching(self) -> None:
         """Test configuration caching."""
         mock_source = Mock(spec=ConfigSource)
         mock_source.load.return_value = {"key": "value"}
@@ -286,7 +286,7 @@ class TestConfigLoader:
         assert mock_source.load.call_count == 1
         assert config1 is config2
 
-    def test_reload_clears_cache(self):
+    def test_reload_clears_cache(self) -> None:
         """Test reload clears cache."""
         mock_source = Mock(spec=ConfigSource)
         mock_source.load.return_value = {"key": "value"}
@@ -302,14 +302,14 @@ class TestConfigLoader:
         loader.reload()
         assert mock_source.load.call_count == 2
 
-    def test_add_file_required(self):
+    def test_add_file_required(self) -> None:
         """Test adding required file that doesn't exist."""
         loader = ConfigLoader()
 
         with pytest.raises(ConfigError, match="Required configuration file not found"):
             loader.add_file("/nonexistent/file.json", required=True)
 
-    def test_add_file_optional(self):
+    def test_add_file_optional(self) -> None:
         """Test adding optional file that doesn't exist."""
         loader = ConfigLoader()
 
@@ -320,7 +320,7 @@ class TestConfigLoader:
         assert len(loader.sources) == 0
 
     @patch.dict("sys.modules", {"pydantic": Mock()})
-    def test_validation_with_schema(self):
+    def test_validation_with_schema(self) -> None:
         """Test configuration validation with schema."""
         # Mock pydantic BaseModel
         mock_model = Mock()
@@ -340,10 +340,10 @@ class TestConfigLoader:
             mock_model.assert_called_once_with(key="value")
             assert config == {"validated": "data"}
 
-    def test_validation_error(self):
+    def test_validation_error(self) -> None:
         """Test configuration validation error."""
 
-        def failing_validator(config):
+        def failing_validator(config: dict[str, Any]) -> None:
             raise ValueError("Validation failed")
 
         loader = ConfigLoader(schema=failing_validator)
@@ -354,7 +354,7 @@ class TestConfigLoader:
         ):
             loader.load()
 
-    def test_source_load_error(self, caplog):
+    def test_source_load_error(self, caplog: Any) -> None:
         """Test handling source load errors."""
         failing_source = Mock(spec=ConfigSource)
         failing_source.load.side_effect = Exception("Source error")
@@ -375,7 +375,7 @@ class TestConfigLoader:
 class TestLoadConfigFunction:
     """Test load_config convenience function."""
 
-    def test_load_with_sources(self):
+    def test_load_with_sources(self) -> None:
         """Test loading with various sources."""
         # Create temporary JSON file
         with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
@@ -397,7 +397,7 @@ class TestLoadConfigFunction:
         finally:
             os.unlink(temp_path)
 
-    def test_load_minimal(self):
+    def test_load_minimal(self) -> None:
         """Test loading with minimal configuration."""
         config = load_config(key="value")
 

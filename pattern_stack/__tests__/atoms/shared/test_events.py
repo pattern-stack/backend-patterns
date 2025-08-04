@@ -44,7 +44,7 @@ class AnotherTestEvent(Event):
 class TestEventClass:
     """Test Event base class."""
 
-    def test_event_attributes(self):
+    def test_event_attributes(self) -> None:
         """Test event has required attributes."""
         event = SystemEvent(message="test")
 
@@ -54,7 +54,7 @@ class TestEventClass:
         assert event.event_type == "system.event"
         assert event.message == "test"
 
-    def test_event_immutable(self):
+    def test_event_immutable(self) -> None:
         """Test events are immutable."""
         event = SystemEvent(message="test")
 
@@ -65,7 +65,7 @@ class TestEventClass:
 class TestEventHandler:
     """Test EventHandler class."""
 
-    def test_sync_handler(self):
+    def test_sync_handler(self) -> None:
         """Test synchronous event handler."""
         mock_func = Mock(return_value="result")
         handler = EventHandler(mock_func)
@@ -74,24 +74,24 @@ class TestEventHandler:
         assert handler.priority == 0
         assert handler.event_types == []
 
-    def test_async_handler(self):
+    def test_async_handler(self) -> None:
         """Test asynchronous event handler."""
 
-        async def async_func(event):
+        async def async_func(event: Event) -> str:
             return "async_result"
 
         handler = EventHandler(async_func)
 
         assert handler.is_async
 
-    def test_can_handle_any_event(self):
+    def test_can_handle_any_event(self) -> None:
         """Test handler without specific event types."""
         handler = EventHandler(Mock())
         event = TestEvent(message="test")
 
         assert handler.can_handle(event)
 
-    def test_can_handle_specific_event(self):
+    def test_can_handle_specific_event(self) -> None:
         """Test handler with specific event types."""
         handler = EventHandler(Mock(), event_types=["test.event"])
 
@@ -101,7 +101,7 @@ class TestEventHandler:
         assert handler.can_handle(event1)
         assert not handler.can_handle(event2)
 
-    async def test_call_sync_handler(self):
+    async def test_call_sync_handler(self) -> None:
         """Test calling synchronous handler."""
         mock_func = Mock(return_value="result")
         handler = EventHandler(mock_func)
@@ -112,10 +112,10 @@ class TestEventHandler:
         assert result == "result"
         mock_func.assert_called_once_with(event)
 
-    async def test_call_async_handler(self):
+    async def test_call_async_handler(self) -> None:
         """Test calling asynchronous handler."""
 
-        async def async_func(event):
+        async def async_func(event: Event) -> str:
             return "async_result"
 
         handler = EventHandler(async_func)
@@ -125,10 +125,10 @@ class TestEventHandler:
 
         assert result == "async_result"
 
-    async def test_handler_exception(self, caplog):
+    async def test_handler_exception(self, caplog: Any) -> None:
         """Test handler exception handling."""
 
-        def failing_handler(event):
+        def failing_handler(event: Event) -> None:
             raise ValueError("test error")
 
         handler = EventHandler(failing_handler)
@@ -144,11 +144,11 @@ class TestEventBus:
     """Test EventBus class."""
 
     @pytest.fixture
-    def event_bus(self):
+    def event_bus(self) -> EventBus:
         """Create fresh event bus for each test."""
         return EventBus()
 
-    def test_subscribe_handler(self, event_bus):
+    def test_subscribe_handler(self, event_bus: EventBus) -> None:
         """Test subscribing a handler."""
         mock_handler = Mock()
 
@@ -157,7 +157,7 @@ class TestEventBus:
         assert event_bus.get_handler_count("test.event") == 1
         assert event_bus.get_handler_count() == 1
 
-    def test_subscribe_with_priority(self, event_bus):
+    def test_subscribe_with_priority(self, event_bus: EventBus) -> None:
         """Test subscribing handlers with priority."""
         handler1 = Mock()
         handler2 = Mock()
@@ -170,7 +170,7 @@ class TestEventBus:
         assert handlers[0].priority == 2
         assert handlers[1].priority == 1
 
-    def test_subscribe_all(self, event_bus):
+    def test_subscribe_all(self, event_bus: EventBus) -> None:
         """Test subscribing to all events."""
         mock_handler = Mock()
 
@@ -178,7 +178,7 @@ class TestEventBus:
 
         assert len(event_bus._global_handlers) == 1
 
-    def test_unsubscribe(self, event_bus):
+    def test_unsubscribe(self, event_bus: EventBus) -> None:
         """Test unsubscribing a handler."""
         mock_handler = Mock()
 
@@ -188,7 +188,7 @@ class TestEventBus:
         event_bus.unsubscribe("test.event", mock_handler)
         assert event_bus.get_handler_count("test.event") == 0
 
-    def test_unsubscribe_all(self, event_bus):
+    def test_unsubscribe_all(self, event_bus: EventBus) -> None:
         """Test unsubscribing from all events."""
         mock_handler = Mock()
 
@@ -198,7 +198,7 @@ class TestEventBus:
         event_bus.unsubscribe_all(mock_handler)
         assert len(event_bus._global_handlers) == 0
 
-    async def test_publish_to_specific_handlers(self, event_bus):
+    async def test_publish_to_specific_handlers(self, event_bus: EventBus) -> None:
         """Test publishing to specific event handlers."""
         handler1 = Mock(return_value="result1")
         handler2 = Mock(return_value="result2")
@@ -214,7 +214,7 @@ class TestEventBus:
         handler1.assert_called_once_with(event)
         handler2.assert_not_called()
 
-    async def test_publish_to_global_handlers(self, event_bus):
+    async def test_publish_to_global_handlers(self, event_bus: EventBus) -> None:
         """Test publishing to global handlers."""
         global_handler = Mock(return_value="global")
         specific_handler = Mock(return_value="specific")
@@ -229,15 +229,15 @@ class TestEventBus:
         assert "global" in results
         assert "specific" in results
 
-    async def test_publish_with_priority(self, event_bus):
+    async def test_publish_with_priority(self, event_bus: EventBus) -> None:
         """Test handlers are called in priority order."""
         call_order = []
 
-        def handler1(event):
+        def handler1(event: Event) -> str:
             call_order.append(1)
             return "handler1"
 
-        def handler2(event):
+        def handler2(event: Event) -> str:
             call_order.append(2)
             return "handler2"
 
@@ -249,10 +249,10 @@ class TestEventBus:
 
         assert call_order == [2, 1]  # Higher priority first
 
-    async def test_publish_async_handlers(self, event_bus):
+    async def test_publish_async_handlers(self, event_bus: EventBus) -> None:
         """Test publishing to async handlers."""
 
-        async def async_handler(event):
+        async def async_handler(event: Event) -> str:
             await asyncio.sleep(0.01)
             return "async_result"
 
@@ -263,13 +263,13 @@ class TestEventBus:
 
         assert results == ["async_result"]
 
-    async def test_publish_handler_exception(self, event_bus, caplog):
+    async def test_publish_handler_exception(self, event_bus: EventBus, caplog: Any) -> None:
         """Test handler exceptions don't stop other handlers."""
 
-        def failing_handler(event):
+        def failing_handler(event: Event) -> None:
             raise ValueError("test error")
 
-        def working_handler(event):
+        def working_handler(event: Event) -> str:
             return "success"
 
         event_bus.subscribe("test.event", failing_handler, priority=2)
@@ -281,7 +281,7 @@ class TestEventBus:
         assert results == ["success"]
         assert "Handler failing_handler failed" in caplog.text
 
-    def test_add_middleware(self, event_bus):
+    def test_add_middleware(self, event_bus: EventBus) -> None:
         """Test adding middleware."""
         middleware = Mock(return_value=None)
 
@@ -289,10 +289,10 @@ class TestEventBus:
 
         assert len(event_bus._middleware) == 1
 
-    async def test_middleware_processing(self, event_bus):
+    async def test_middleware_processing(self, event_bus: EventBus) -> None:
         """Test middleware processes events."""
 
-        def middleware(event):
+        def middleware(event: Event) -> Event:
             # Modify event message
             return TestEvent(message="modified", data=event.data)
 
@@ -308,10 +308,10 @@ class TestEventBus:
         called_event = handler.call_args[0][0]
         assert called_event.message == "modified"
 
-    async def test_middleware_stop_propagation(self, event_bus):
+    async def test_middleware_stop_propagation(self, event_bus: EventBus) -> None:
         """Test middleware can stop event propagation."""
 
-        def stopping_middleware(event):
+        def stopping_middleware(event: Event) -> None:
             return None  # Stop propagation
 
         handler = Mock()
@@ -325,10 +325,10 @@ class TestEventBus:
         assert results == []
         handler.assert_not_called()
 
-    async def test_async_middleware(self, event_bus):
+    async def test_async_middleware(self, event_bus: EventBus) -> None:
         """Test async middleware."""
 
-        async def async_middleware(event):
+        async def async_middleware(event: Event) -> Event:
             await asyncio.sleep(0.01)
             return event
 
@@ -342,7 +342,7 @@ class TestEventBus:
 
         handler.assert_called_once_with(event)
 
-    def test_clear(self, event_bus):
+    def test_clear(self, event_bus: EventBus) -> None:
         """Test clearing all handlers and middleware."""
         event_bus.subscribe("test.event", Mock())
         event_bus.subscribe_all(Mock())
@@ -358,7 +358,7 @@ class TestEventBus:
 class TestGlobalEventBus:
     """Test global event bus functions."""
 
-    def test_get_event_bus(self):
+    def test_get_event_bus(self) -> None:
         """Test getting global event bus."""
         bus1 = get_event_bus()
         bus2 = get_event_bus()
@@ -366,7 +366,7 @@ class TestGlobalEventBus:
         assert bus1 is bus2  # Same instance
         assert isinstance(bus1, EventBus)
 
-    def test_set_event_bus(self):
+    def test_set_event_bus(self) -> None:
         """Test setting global event bus."""
         original_bus = get_event_bus()
         new_bus = EventBus()

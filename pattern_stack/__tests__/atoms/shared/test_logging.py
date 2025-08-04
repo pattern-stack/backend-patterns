@@ -23,7 +23,7 @@ from pattern_stack.atoms.shared.logging import (
 class TestJSONFormatter:
     """Test JSONFormatter class."""
 
-    def test_basic_formatting(self):
+    def test_basic_formatting(self) -> None:
         """Test basic JSON formatting."""
         formatter = JSONFormatter()
         record = logging.LogRecord(
@@ -49,7 +49,7 @@ class TestJSONFormatter:
         assert data["line"] == 42
         assert "timestamp" in data
 
-    def test_context_variables(self):
+    def test_context_variables(self) -> None:
         """Test context variables are included."""
         formatter = JSONFormatter()
 
@@ -80,7 +80,7 @@ class TestJSONFormatter:
         finally:
             clear_request_context()
 
-    def test_exception_info(self):
+    def test_exception_info(self) -> None:
         """Test exception information is included."""
         formatter = JSONFormatter()
 
@@ -109,7 +109,7 @@ class TestJSONFormatter:
             assert data["exception"]["message"] == "Test exception"
             assert "traceback" in data["exception"]
 
-    def test_extra_fields(self):
+    def test_extra_fields(self) -> None:
         """Test extra fields are included."""
         formatter = JSONFormatter(include_extra=True)
 
@@ -131,7 +131,7 @@ class TestJSONFormatter:
 
         assert data["custom_field"] == "custom_value"
 
-    def test_exclude_extra_fields(self):
+    def test_exclude_extra_fields(self) -> None:
         """Test extra fields can be excluded."""
         formatter = JSONFormatter(include_extra=False)
 
@@ -158,11 +158,11 @@ class TestContextLogger:
     """Test ContextLogger class."""
 
     @pytest.fixture
-    def mock_logger(self):
+    def mock_logger(self) -> Mock:
         """Create mock logger."""
         return Mock(spec=logging.Logger)
 
-    def test_log_methods(self, mock_logger):
+    def test_log_methods(self, mock_logger: Mock) -> None:
         """Test all log level methods."""
         context_logger = ContextLogger(mock_logger)
 
@@ -174,7 +174,7 @@ class TestContextLogger:
 
         assert mock_logger._log.call_count == 5
 
-    def test_exception_method(self, mock_logger):
+    def test_exception_method(self, mock_logger: Mock) -> None:
         """Test exception method sets exc_info."""
         context_logger = ContextLogger(mock_logger)
 
@@ -184,7 +184,7 @@ class TestContextLogger:
         args, kwargs = mock_logger._log.call_args
         assert kwargs["exc_info"] is True
 
-    def test_context_variables_added(self, mock_logger):
+    def test_context_variables_added(self, mock_logger: Mock) -> None:
         """Test context variables are added to extra."""
         context_logger = ContextLogger(mock_logger)
 
@@ -203,7 +203,7 @@ class TestContextLogger:
         finally:
             clear_request_context()
 
-    def test_properties(self, mock_logger):
+    def test_properties(self, mock_logger: Mock) -> None:
         """Test logger properties."""
         mock_logger.name = "test.logger"
         mock_logger.level = logging.INFO
@@ -217,7 +217,7 @@ class TestContextLogger:
 class TestConfigureLogging:
     """Test configure_logging function."""
 
-    def test_json_format(self):
+    def test_json_format(self) -> None:
         """Test JSON format configuration."""
         with patch("logging.config.dictConfig") as mock_config:
             configure_logging(format_type="json", level="DEBUG")
@@ -229,7 +229,7 @@ class TestConfigureLogging:
             assert config["handlers"]["console"]["formatter"] == "json"
             assert config["root"]["level"] == logging.DEBUG
 
-    def test_text_format(self):
+    def test_text_format(self) -> None:
         """Test text format configuration."""
         with patch("logging.config.dictConfig") as mock_config:
             configure_logging(format_type="text", level=logging.WARNING)
@@ -241,7 +241,7 @@ class TestConfigureLogging:
             assert config["handlers"]["console"]["formatter"] == "text"
             assert config["root"]["level"] == logging.WARNING
 
-    def test_custom_handlers(self):
+    def test_custom_handlers(self) -> None:
         """Test custom handlers configuration."""
         custom_handlers = {
             "file": {
@@ -257,7 +257,7 @@ class TestConfigureLogging:
             assert "file" in config["handlers"]
             assert config["handlers"]["file"]["filename"] == "test.log"
 
-    def test_custom_loggers(self):
+    def test_custom_loggers(self) -> None:
         """Test custom loggers configuration."""
         custom_loggers = {
             "test.logger": {
@@ -273,7 +273,7 @@ class TestConfigureLogging:
             assert "loggers" in config
             assert "test.logger" in config["loggers"]
 
-    def test_structlog_configuration(self):
+    def test_structlog_configuration(self) -> None:
         """Test structlog configuration when available."""
         # Skip if structlog is not available
         try:
@@ -293,14 +293,14 @@ class TestConfigureLogging:
 class TestGetLogger:
     """Test get_logger function."""
 
-    def test_get_logger_with_name(self):
+    def test_get_logger_with_name(self) -> None:
         """Test getting logger with specific name."""
         logger = get_logger("test.logger")
 
         assert isinstance(logger, ContextLogger)
         assert logger.name == "test.logger"
 
-    def test_get_logger_without_name(self):
+    def test_get_logger_without_name(self) -> None:
         """Test getting logger without name uses caller's module."""
         logger = get_logger()
 
@@ -312,7 +312,7 @@ class TestGetLogger:
 class TestRequestContext:
     """Test request context functions."""
 
-    def test_set_request_context(self):
+    def test_set_request_context(self) -> None:
         """Test setting request context."""
         set_request_context(
             request_id="req-123", user_id="user-456", trace_id="trace-789"
@@ -324,7 +324,7 @@ class TestRequestContext:
 
         clear_request_context()
 
-    def test_clear_request_context(self):
+    def test_clear_request_context(self) -> None:
         """Test clearing request context."""
         set_request_context(request_id="req-123")
         assert request_id_var.get() == "req-123"
@@ -332,7 +332,7 @@ class TestRequestContext:
         clear_request_context()
         assert request_id_var.get() is None
 
-    def test_partial_context(self):
+    def test_partial_context(self) -> None:
         """Test setting partial context."""
         set_request_context(request_id="req-123")
 
@@ -346,7 +346,7 @@ class TestRequestContext:
 class TestLoggingContext:
     """Test LoggingContext context manager."""
 
-    def test_context_manager(self):
+    def test_context_manager(self) -> None:
         """Test context manager sets and restores context."""
         # Set initial context
         set_request_context(request_id="initial")
