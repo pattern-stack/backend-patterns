@@ -213,9 +213,12 @@ class TestSessionDependencies:
         self, mock_database_manager: DatabaseManager
     ) -> None:
         """Test the get_db dependency function."""
-        with patch(
-            "pattern_stack.atoms.data.session.get_session_manager"
-        ) as mock_get_manager, patch("os.getenv") as mock_getenv:
+        with (
+            patch(
+                "pattern_stack.atoms.data.session.get_session_manager"
+            ) as mock_get_manager,
+            patch("os.getenv") as mock_getenv,
+        ):
             mock_getenv.return_value = "postgresql://test:test@localhost/test"
             mock_session_manager = Mock()
             mock_session = AsyncMock(spec=AsyncSession)
@@ -233,16 +236,19 @@ class TestSessionDependencies:
         """Test the get_db dependency function with missing DATABASE_URL."""
         with patch("os.getenv") as mock_getenv:
             mock_getenv.return_value = None
-            
+
             with pytest.raises(ValueError, match="No database URL provided"):
                 async for _ in get_db():
                     break
 
     async def test_get_db_read_dependency(self) -> None:
         """Test the get_db_read dependency function."""
-        with patch(
-            "pattern_stack.atoms.data.session.get_session_manager"
-        ) as mock_get_manager:
+        with (
+            patch.dict("os.environ", {"DATABASE_URL": "sqlite+aiosqlite:///:memory:"}),
+            patch(
+                "pattern_stack.atoms.data.session.get_session_manager"
+            ) as mock_get_manager,
+        ):
             mock_session_manager = Mock()
             mock_session = AsyncMock(spec=AsyncSession)
             mock_session_manager.get_session.return_value.__aenter__ = AsyncMock(
@@ -257,9 +263,12 @@ class TestSessionDependencies:
 
     async def test_get_db_write_dependency(self) -> None:
         """Test the get_db_write dependency function."""
-        with patch(
-            "pattern_stack.atoms.data.session.get_session_manager"
-        ) as mock_get_manager:
+        with (
+            patch.dict("os.environ", {"DATABASE_URL": "sqlite+aiosqlite:///:memory:"}),
+            patch(
+                "pattern_stack.atoms.data.session.get_session_manager"
+            ) as mock_get_manager,
+        ):
             mock_session_manager = Mock()
             mock_session = AsyncMock(spec=AsyncSession)
             mock_session_manager.get_session.return_value.__aenter__ = AsyncMock(

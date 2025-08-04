@@ -4,7 +4,6 @@ This module provides async session management, dependency injection,
 and transaction handling for FastAPI applications using SQLAlchemy.
 """
 
-import asyncio
 import threading
 import types
 from collections.abc import AsyncGenerator, Callable
@@ -188,7 +187,7 @@ def get_session_manager(
 
     Returns:
         Session manager instance
-    
+
     Raises:
         RuntimeError: If called from within an async context without proper setup
     """
@@ -198,12 +197,14 @@ def get_session_manager(
 
             # Create session manager synchronously to avoid event loop issues
             # This requires the database manager to support sync engine creation
-            sync_engine = db_manager.get_sync_engine()
-            
+            db_manager.get_sync_engine()  # Ensure sync engine is created
+
             # Create async engine from sync engine for session manager
             # We'll need to defer async engine creation until first use
             class DeferredAsyncSessionManager(AsyncSessionManager):
-                def __init__(self, db_manager: Any, config: SessionConfig | None = None):
+                def __init__(
+                    self, db_manager: Any, config: SessionConfig | None = None
+                ):
                     self._db_manager = db_manager
                     self._config = config or SessionConfig()
                     self._engine: AsyncEngine | None = None

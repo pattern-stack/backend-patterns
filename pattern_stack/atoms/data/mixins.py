@@ -39,7 +39,7 @@ class UUIDMixin:
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Set up event listeners for UUID generation."""
         super().__init_subclass__(**kwargs)
-        
+
         @event.listens_for(cls, "init")
         def init_uuid(target: Any, args: Any, kwargs: dict[str, Any]) -> None:
             """Initialize UUID if not provided."""
@@ -82,7 +82,7 @@ class TimestampMixin:
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Set up event listeners for timestamp initialization."""
         super().__init_subclass__(**kwargs)
-        
+
         @event.listens_for(cls, "init")
         def init_timestamps(target: Any, args: Any, kwargs: dict[str, Any]) -> None:
             """Initialize timestamps if not provided."""
@@ -116,7 +116,7 @@ class SoftDeleteMixin:
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Set up event listeners for soft delete initialization."""
         super().__init_subclass__(**kwargs)
-        
+
         @event.listens_for(cls, "init")
         def init_soft_delete(target: Any, args: Any, kwargs: dict[str, Any]) -> None:
             """Initialize deleted_at if not provided."""
@@ -161,7 +161,7 @@ class AuditMixin:
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Set up event listeners for audit initialization."""
         super().__init_subclass__(**kwargs)
-        
+
         @event.listens_for(cls, "init")
         def init_audit(target: Any, args: Any, kwargs: dict[str, Any]) -> None:
             """Initialize audit fields if not provided."""
@@ -198,7 +198,7 @@ class OptimisticLockMixin:
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Set up event listeners for version initialization."""
         super().__init_subclass__(**kwargs)
-        
+
         @event.listens_for(cls, "init")
         def init_version(target: Any, args: Any, kwargs: dict[str, Any]) -> None:
             """Initialize version if not provided."""

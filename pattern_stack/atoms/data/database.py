@@ -114,7 +114,7 @@ class DatabaseManager:
         if self._sync_engine is None:
             # Convert async URL to sync for sync engine using proper URL parsing
             url_obj = make_url(self.url)
-            
+
             # Convert async drivers to sync equivalents
             if url_obj.drivername.endswith("+asyncpg"):
                 sync_drivername = url_obj.drivername.replace("+asyncpg", "+psycopg2")
@@ -125,9 +125,11 @@ class DatabaseManager:
             else:
                 # Assume it's already a sync driver
                 sync_drivername = url_obj.drivername
-            
+
             sync_url = url_obj.set(drivername=sync_drivername)
-            self._sync_engine = create_sync_engine_with_config(str(sync_url), self.config)
+            self._sync_engine = create_sync_engine_with_config(
+                str(sync_url), self.config
+            )
         return self._sync_engine
 
     async def close(self) -> None:
