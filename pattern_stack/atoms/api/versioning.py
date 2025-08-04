@@ -163,12 +163,12 @@ class HeaderVersionProvider(VersionProvider):
 class URLVersionProvider(VersionProvider):
     """Version provider that extracts version from URL path."""
 
-    def __init__(self, path_pattern: str = r"^/v(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:/|$)"):
+    def __init__(self, path_pattern: str = r"/v(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:/|$)"):
         """Initialize URL version provider.
 
         Args:
             path_pattern: Regex pattern to match version in URL
-                         Default pattern matches /v1, /v1.2, /v1.2.3 at path start
+                         Default pattern matches /v1, /v1.2, /v1.2.3 in URL paths
         """
         self.path_pattern = path_pattern
 

@@ -416,17 +416,17 @@ class ResponseCache:
             # Use JSON serialization with sorted keys for consistent hashing
             import json
             from hashlib import sha256
-            
+
             # Serialize data to JSON with sorted keys for consistency
             json_str = json.dumps(
-                data, 
-                sort_keys=True, 
+                data,
+                sort_keys=True,
                 default=str,  # Convert non-serializable objects to strings
-                separators=(',', ':')  # Compact format
+                separators=(",", ":"),  # Compact format
             )
             # Use SHA256 for reliable hashing
-            return sha256(json_str.encode('utf-8')).hexdigest()
-        except (TypeError, ValueError, json.JSONEncodeError):
+            return sha256(json_str.encode("utf-8")).hexdigest()
+        except (TypeError, ValueError):
             # Fallback to object ID for non-serializable objects
             return f"obj_{id(data)}"
 
