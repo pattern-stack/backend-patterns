@@ -56,7 +56,7 @@ jobs:
       - name: Install dependencies
         if: steps.check-python.outputs.has-python == 'true'
         run: |
-          uv sync --extra test
+          uv sync --all-groups
       
       - name: Run tests with coverage
         if: steps.check-python.outputs.has-python == 'true'
@@ -158,7 +158,7 @@ jobs:
       - name: Install dependencies
         if: steps.check-python.outputs.has-python == 'true'
         run: |
-          uv sync --extra dev
+          uv sync --all-groups
       
       - name: Run mypy
         if: steps.check-python.outputs.has-python == 'true'
@@ -200,7 +200,7 @@ jobs:
       - name: Install dependencies
         if: steps.check-python.outputs.has-python == 'true'
         run: |
-          uv sync --extra test
+          uv sync --all-groups
       
       - name: Run architecture validation
         if: steps.check-python.outputs.has-python == 'true'
@@ -233,7 +233,8 @@ jobs:
       - name: Check for benchmark tests
         id: check-benchmarks
         run: |
-          if [ -f "./tests/test_performance_benchmarks.py" ]; then
+          # Check if any tests are marked with benchmark
+          if find ./pattern_stack/__tests__ -name "*.py" -type f -exec grep -l "@pytest.mark.benchmark\|@pytest.mark.performance" {} \; | head -1 | grep -q .; then
             echo "has-benchmarks=true" >> $GITHUB_OUTPUT
             echo "Benchmark tests found - will run performance benchmarks"
           else
@@ -249,42 +250,45 @@ jobs:
       - name: Run performance benchmarks
         if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
         run: |
-          uv run pytest tests/test_performance_benchmarks.py -v --benchmark-only --benchmark-json=benchmark_results.json
+          uv run pytest -m benchmark \
+            --benchmark-only \
+            --benchmark-json=benchmark_results.json \
+            --benchmark-min-rounds=5 \
+            --benchmark-autosave \
+            --no-cov \
+            -v
       
-      - name: Store benchmark results
+      - name: Download previous benchmark data
+        if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
+        uses: actions/cache@v3
+        with:
+          path: ./cache
+          key: ${{ runner.os }}-benchmark
+      
+      - name: Store benchmark result
+        if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
+        uses: benchmark-action/github-action-benchmark@v1.20.4
+        with:
+          name: Pattern Stack Benchmarks
+          tool: 'pytest'
+          output-file-path: benchmark_results.json
+          external-data-json-path: ./cache/benchmark-data.json
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          auto-push: false
+          alert-threshold: '110%'  # Alert on 10% regression
+          comment-on-alert: true
+          fail-on-alert: false
+          alert-comment-cc-users: '@dugshub'
+          summary-always: true
+          comment-always: true  # v1.20 feature - auto-update existing comment
+      
+      - name: Upload benchmark results
         if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: benchmark-results
           path: benchmark_results.json
       
-      - name: Compare benchmarks with main
-        if: github.event_name == 'pull_request' && steps.check-benchmarks.outputs.has-benchmarks == 'true'
-        run: |
-          # Fetch main branch
-          git fetch origin main:main
-          
-          # Run benchmarks on main branch
-          git checkout main
-          uv sync --extra test
-          uv run pytest tests/test_performance_benchmarks.py --benchmark-only --benchmark-json=benchmark_main.json || true
-          
-          # Switch back to PR branch
-          git checkout -
-          
-          # Compare results (if main benchmarks exist)
-          if [ -f benchmark_main.json ]; then
-            uv run pytest-benchmark compare benchmark_main.json benchmark_results.json --csv=benchmark_comparison.csv || true
-            if [ -f benchmark_comparison.csv ]; then
-              echo "## Performance Benchmark Comparison" >> $GITHUB_STEP_SUMMARY
-              echo "" >> $GITHUB_STEP_SUMMARY
-              echo "Results comparing this PR against main branch:" >> $GITHUB_STEP_SUMMARY
-              echo "" >> $GITHUB_STEP_SUMMARY
-              echo '```' >> $GITHUB_STEP_SUMMARY
-              cat benchmark_comparison.csv >> $GITHUB_STEP_SUMMARY
-              echo '```' >> $GITHUB_STEP_SUMMARY
-            fi
-          fi
   
   # This job ensures all required checks pass
   # It's used as the single required status check for branch protection
