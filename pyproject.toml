@@ -28,6 +28,7 @@ dependencies = [
     "asyncpg>=0.30.0",
     "pyyaml>=6.0.0",
     "psycopg2-binary>=2.9.10",
+    "tomli>=2.2.1",
 ]
 
 [tool.setuptools.packages.find]
@@ -246,6 +247,8 @@ ignore_missing_imports = true
 [dependency-groups]
 dev = [
     "asyncpg>=0.30.0",
+    "ruff>=0.12.5",
     "testcontainers[postgres]>=4.10.0",
     "types-pyyaml>=6.0.12.20250516",
+    "types-toml>=0.10.8.20240310",
 ]
