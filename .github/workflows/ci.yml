@@ -60,7 +60,7 @@ jobs:
       - name: Install dependencies
         if: steps.check-python.outputs.has-python == 'true'
         run: |
-          uv sync --all-groups
+          uv sync
       
       - name: Run tests with coverage
         if: steps.check-python.outputs.has-python == 'true'
@@ -162,7 +162,7 @@ jobs:
       - name: Install dependencies
         if: steps.check-python.outputs.has-python == 'true'
         run: |
-          uv sync --all-groups
+          uv sync
       
       - name: Run mypy
         if: steps.check-python.outputs.has-python == 'true'
@@ -204,7 +204,7 @@ jobs:
       - name: Install dependencies
         if: steps.check-python.outputs.has-python == 'true'
         run: |
-          uv sync --all-groups
+          uv sync
       
       - name: Run architecture validation
         if: steps.check-python.outputs.has-python == 'true'
@@ -252,7 +252,7 @@ jobs:
       - name: Install dependencies
         if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
         run: |
-          uv sync --extra test
+          uv sync
       
       - name: Run performance benchmarks
         if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
