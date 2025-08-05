@@ -10,6 +10,10 @@ on:
   pull_request:
     branches: [main, develop]
 
+permissions:
+  contents: read
+  pull-requests: write  # Required for posting PR comments
+
 env:
   UV_VERSION: "0.4.18"
   UV_CACHE_DIR: /tmp/.uv-cache
@@ -233,10 +237,13 @@ jobs:
       - name: Check for benchmark tests
         id: check-benchmarks
         run: |
-          # Check if any tests are marked with benchmark
-          if find ./pattern_stack/__tests__ -name "*.py" -type f -exec grep -l "@pytest.mark.benchmark\|@pytest.mark.performance" {} \; | head -1 | grep -q .; then
+          # Check if test directory exists and contains benchmark tests
+          if [ -d "./pattern_stack/__tests__" ] && find ./pattern_stack/__tests__ -name "*.py" -type f -exec grep -l "@pytest.mark.benchmark\|@pytest.mark.performance" {} \; 2>/dev/null | head -1 | grep -q .; then
             echo "has-benchmarks=true" >> $GITHUB_OUTPUT
             echo "Benchmark tests found - will run performance benchmarks"
+            # List found benchmark files for debugging
+            echo "Found benchmark tests in:"
+            find ./pattern_stack/__tests__ -name "*.py" -type f -exec grep -l "@pytest.mark.benchmark\|@pytest.mark.performance" {} \; | head -10
           else
             echo "has-benchmarks=false" >> $GITHUB_OUTPUT
             echo "No benchmark tests found - skipping performance benchmarks"
