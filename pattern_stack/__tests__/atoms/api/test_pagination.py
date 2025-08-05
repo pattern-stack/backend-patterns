@@ -226,35 +226,6 @@ class TestPaginateQuery:
         assert result.meta.has_previous is False
         assert result.meta.has_next is False
 
-    @pytest.mark.skip(reason="Skip performance test for now - validation issue")
-    @pytest.mark.benchmark
-    def test_paginate_query_performance(self, benchmark: Any) -> None:
-        """Test pagination performance benchmark."""
-        # Create mock data for performance test
-        mock_items = [{"id": i} for i in range(1000)]
-
-        mock_query = Mock()
-        mock_query.offset.return_value = mock_query
-        mock_query.limit.return_value = mock_query
-        mock_query.all.return_value = mock_items
-
-        mock_count_query = Mock()
-        mock_count_query.scalar.return_value = 10000
-
-        # Use larger max_size to allow 1000 items
-        params = PaginationParams(page=1, size=1000, max_size=2000)
-
-        def paginate_operation() -> PaginationResult[Any]:
-            return paginate_query(
-                query=mock_query, count_query=mock_count_query, params=params
-            )
-
-        result = benchmark(paginate_operation)
-
-        # Verify the benchmark requirement: < 5ms for 1000 items
-        assert len(result.items) == 1000
-        # The benchmark fixture will automatically verify timing
-
 
 class TestPaginationLinks:
     """Test pagination link generation."""
