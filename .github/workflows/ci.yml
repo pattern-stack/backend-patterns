@@ -15,7 +15,7 @@ permissions:
   pull-requests: write  # Required for posting PR comments
 
 env:
-  UV_VERSION: "0.4.18"
+  UV_VERSION: "0.8.0"  # Latest stable version
   UV_CACHE_DIR: /tmp/.uv-cache
   PYTHONUNBUFFERED: "1"
   FORCE_COLOR: "1"
