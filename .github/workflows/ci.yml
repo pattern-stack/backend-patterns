@@ -65,7 +65,26 @@ jobs:
       - name: Run tests with coverage
         if: steps.check-python.outputs.has-python == 'true'
         run: |
-          uv run pytest
+          uv run pytest --cov=pattern_stack --cov-report=xml --cov-report=html --cov-report=term
+      
+      - name: Upload coverage data
+        if: matrix.python-version == '3.11' && steps.check-python.outputs.has-python == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-data
+          path: coverage.xml
+          retention-days: 1
+      
+      - name: Coverage comment
+        if: matrix.python-version == '3.11' && github.event_name == 'pull_request' && steps.check-python.outputs.has-python == 'true'
+        uses: py-cov-action/python-coverage-comment-action@v3
+        with:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MINIMUM_GREEN: 85
+          MINIMUM_ORANGE: 70
+          ANNOTATE_MISSING_LINES: true
+          ANNOTATION_TYPE: warning
+          VERBOSE: true
       
       - name: Run architecture validation tests
         if: steps.check-python.outputs.has-python == 'true'
