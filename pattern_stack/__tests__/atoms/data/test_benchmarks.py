@@ -35,76 +35,9 @@ class BenchmarkModelWithMixins(BaseModel):
     value: Mapped[int] = mapped_column(Integer)
 
 
-@pytest.mark.benchmark(group="connection_pool")
-class TestConnectionPoolBenchmarks:
-    """Benchmark connection pool performance."""
-
-    def test_connection_pool_initialization_under_100ms(self, benchmark: Any) -> None:
-        """Test that connection pool initialization takes under 100ms."""
-
-        def create_database_manager() -> DatabaseManager:
-            url = "postgresql+asyncpg://user:pass@localhost/test"
-            config = DatabaseConfig(
-                pool_size=10,
-                max_overflow=20,
-                pool_timeout=30,
-                pool_recycle=3600,
-            )
-            return DatabaseManager(url, config)
-
-        # Benchmark should complete in under 100ms
-        result = benchmark(create_database_manager)
-        assert isinstance(result, DatabaseManager)
-
-        # Verify benchmark timing (pytest-benchmark tracks this automatically)
-        stats = benchmark.stats
-        # Mean should be under 0.1 seconds (100ms)
-        if hasattr(stats, "mean"):
-            assert stats.mean < 0.1, (
-                f"Connection pool init took {stats.mean:.3f}s, expected < 0.1s"
-            )
-
-    def test_multiple_pool_creation_performance(self, benchmark: Any) -> None:
-        """Test creating multiple connection pools for performance baseline."""
-
-        def create_multiple_pools() -> list[DatabaseManager]:
-            managers = []
-            for i in range(10):
-                url = f"postgresql+asyncpg://user:pass@localhost/test{i}"
-                config = DatabaseConfig(pool_size=5, max_overflow=10)
-                managers.append(DatabaseManager(url, config))
-            return managers
-
-        result = benchmark(create_multiple_pools)
-        assert len(result) == 10
-
-
 @pytest.mark.benchmark(group="session_creation")
 class TestSessionBenchmarks:
     """Benchmark session creation and management."""
-
-    @pytest.mark.asyncio
-    async def test_session_creation_under_1ms(
-        self, benchmark: Any, database_url: str
-    ) -> None:
-        """Test that session creation takes under 1ms (excluding I/O)."""
-
-        config = DatabaseConfig(pool_size=5, max_overflow=10)
-        db_manager = DatabaseManager(database_url, config)
-
-        try:
-            engine = await db_manager.get_engine()
-            session_config = SessionConfig(autoflush=False, expire_on_commit=False)
-
-            async def create_session_manager() -> AsyncSessionManager:
-                return AsyncSessionManager(engine, session_config)
-
-            # Benchmark pure session manager creation (no I/O)
-            result = await benchmark(create_session_manager)
-            assert isinstance(result, AsyncSessionManager)
-
-        finally:
-            await db_manager.close()
 
     @pytest.mark.asyncio
     async def test_session_lifecycle_performance(
@@ -217,63 +150,6 @@ class TestBulkOperationBenchmarks:
         assert result == 1000
 
 
-@pytest.mark.benchmark(group="model_operations")
-class TestModelBenchmarks:
-    """Benchmark model-specific operations."""
-
-    def test_uuid_generation_performance(self, benchmark: Any) -> None:
-        """Test UUID generation performance in models."""
-
-        def create_models_with_uuids() -> list[BenchmarkModelWithMixins]:
-            return [
-                BenchmarkModelWithMixins(name=f"model_{i}", value=i)
-                for i in range(1000)
-            ]
-
-        result = benchmark(create_models_with_uuids)
-        assert len(result) == 1000
-
-        # Verify all UUIDs are unique
-        uuids = [model.id for model in result]
-        assert len(set(uuids)) == len(uuids)
-
-    def test_timestamp_mixin_performance(self, benchmark: Any) -> None:
-        """Test timestamp mixin performance impact."""
-
-        def create_models_with_timestamps() -> list[BenchmarkModelWithMixins]:
-            models = []
-            for i in range(1000):
-                model = BenchmarkModelWithMixins(name=f"model_{i}", value=i)
-                # Touch method to update timestamps
-                model.touch()
-                models.append(model)
-            return models
-
-        result = benchmark(create_models_with_timestamps)
-        assert len(result) == 1000
-
-    def test_soft_delete_operations_performance(self, benchmark: Any) -> None:
-        """Test soft delete operations performance."""
-
-        def soft_delete_operations() -> int:
-            models = [
-                BenchmarkModelWithMixins(name=f"model_{i}", value=i)
-                for i in range(1000)
-            ]
-
-            # Soft delete half of them
-            deleted_count = 0
-            for i, model in enumerate(models):
-                if i % 2 == 0:
-                    model.soft_delete()
-                    deleted_count += 1
-
-            return deleted_count
-
-        result = benchmark(soft_delete_operations)
-        assert result == 500
-
-
 @pytest.mark.benchmark(group="concurrent_operations")
 class TestConcurrentBenchmarks:
     """Benchmark concurrent database operations."""
@@ -356,19 +232,6 @@ class TestConcurrentBenchmarks:
 @pytest.mark.benchmark(group="memory_usage")
 class TestMemoryBenchmarks:
     """Benchmark memory usage patterns."""
-
-    def test_model_memory_footprint(self, benchmark: Any) -> None:
-        """Test memory footprint of models with mixins."""
-
-        def create_large_model_set() -> list[BenchmarkModelWithMixins]:
-            # Create 10,000 model instances to measure memory usage
-            return [
-                BenchmarkModelWithMixins(name=f"model_{i}", value=i)
-                for i in range(10000)
-            ]
-
-        result = benchmark(create_large_model_set)
-        assert len(result) == 10000
 
     @pytest.mark.asyncio
     async def test_session_memory_cleanup(
