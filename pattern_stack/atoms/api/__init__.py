@@ -1,0 +1,55 @@
+"""API atoms for Pattern Stack framework.
+
+This module provides reusable API components including:
+- Exception handling
+- Pagination utilities
+- Response formatting
+- API versioning
+"""
+
+from pattern_stack.atoms.api.exceptions import (
+    APIException,
+    BadRequestException,
+    ConflictException,
+    ForbiddenException,
+    InternalServerErrorException,
+    NotFoundException,
+    UnauthorizedException,
+    UnprocessableEntityException,
+    ValidationException,
+)
+from pattern_stack.atoms.api.pagination import (
+    PaginationParams,
+    PaginationResult,
+    paginate_query,
+)
+from pattern_stack.atoms.api.responses import (
+    APIResponse,
+    ErrorResponse,
+    SuccessResponse,
+    create_error_response,
+    create_success_response,
+)
+from pattern_stack.atoms.api.versioning import APIVersion, get_api_version
+
+__all__ = [
+    "APIException",
+    "APIResponse",
+    "APIVersion",
+    "BadRequestException",
+    "ConflictException",
+    "ErrorResponse",
+    "ForbiddenException",
+    "InternalServerErrorException",
+    "NotFoundException",
+    "PaginationParams",
+    "PaginationResult",
+    "SuccessResponse",
+    "UnauthorizedException",
+    "UnprocessableEntityException",
+    "ValidationException",
+    "create_error_response",
+    "create_success_response",
+    "get_api_version",
+    "paginate_query",
+]
