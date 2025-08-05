@@ -38,16 +38,8 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
-      # Optional: Wait for CI to complete on automatic reviews
-      - name: Wait for CI completion
-        if: github.event_name == 'pull_request'
-        uses: lewagon/wait-on-check-action@v1.3.4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          check-name: 'CI Success'
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          wait-interval: 10
-          allowed-conclusions: success,skipped
+      # Note: Removed wait-for-CI step due to permissions issues with draft PRs
+      # The review will run immediately when PR is opened/ready
 
       - name: Run Claude Code Review
         id: claude-review
