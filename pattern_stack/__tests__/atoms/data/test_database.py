@@ -416,37 +416,50 @@ class TestPerformanceBenchmarks:
         assert isinstance(result, DatabaseManager)
 
     @pytest.mark.asyncio
-    @pytest.mark.benchmark(group="session_creation")
-    async def test_session_creation_performance(
+    @pytest.mark.benchmark(group="connection_pool")
+    async def test_connection_pool_under_load(
         self, benchmark: Any, database_url: str
     ) -> None:
-        """Benchmark session creation time."""
+        """Test connection pool performance under load."""
+        from sqlalchemy import literal, select
 
-        async def create_session() -> None:
-            config = DatabaseConfig(pool_size=2, max_overflow=0)
-            manager = DatabaseManager(database_url, config)
+        from pattern_stack.atoms.data.database import Base
+        from pattern_stack.atoms.data.session import AsyncSessionManager, SessionConfig
 
-            try:
-                _ = await manager.get_engine()  # Just testing engine creation
-                # Simulate session creation overhead
-                await asyncio.sleep(0.0001)  # Minimal async overhead
-            finally:
-                await manager.close()
+        # Small pool to test contention
+        config = DatabaseConfig(pool_size=2, max_overflow=5, pool_timeout=5)
+        db_manager = DatabaseManager(database_url, config)
 
-        # Should create session in under 1ms (after accounting for test overhead)
-        await benchmark(create_session)
+        try:
+            engine = await db_manager.get_engine()
+            session_manager = AsyncSessionManager(engine, SessionConfig())
 
-    @pytest.mark.benchmark(group="bulk_operations")
-    def test_bulk_insert_baseline_performance(self, benchmark: Any) -> None:
-        """Benchmark baseline bulk insert performance."""
+            # Ensure table exists
+            async with (
+                session_manager.get_session() as session,
+                session.bind.begin() as conn,
+            ):
+                await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
 
-        def simulate_bulk_insert() -> list[dict[str, Any]]:
-            # Simulate creating 1000 records
-            return [{"name": f"record_{i}", "value": i} for i in range(1000)]
+            async def pool_stress_test() -> int:
+                async def database_operation(operation_id: int) -> int:
+                    async with session_manager.get_session() as session:
+                        # Simulate some work
+                        result = await session.execute(select(literal(operation_id)))
+                        # Small delay to hold connection longer
+                        await asyncio.sleep(0.001)
+                        return result.scalar() or 0
 
-        # Establish baseline for bulk operations
-        result = benchmark(simulate_bulk_insert)
-        assert len(result) == 1000
+                # Run more operations than pool size to test contention
+                tasks = [database_operation(i) for i in range(20)]
+                results = await asyncio.gather(*tasks)
+                return len(results)
+
+            result = await benchmark(pool_stress_test)
+            assert result == 20
+
+        finally:
+            await db_manager.close()
 
     def test_engine_disposal_cleanup(self) -> None:
         """Test that engines are properly cleaned up."""

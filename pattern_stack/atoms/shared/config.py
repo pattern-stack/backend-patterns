@@ -23,7 +23,7 @@ try:
     HAS_TOML = True
 except ImportError:
     try:
-        import toml  # type: ignore[no-redef,import-untyped]
+        import toml  # type: ignore[no-redef]
 
         HAS_TOML = True
     except ImportError:

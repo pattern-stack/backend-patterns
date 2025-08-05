@@ -448,6 +448,70 @@ class TestSessionPerformance:
 
         await benchmark(session_operations)
 
+    @pytest.mark.asyncio
+    @pytest.mark.benchmark(group="session_creation")
+    async def test_session_lifecycle_performance(
+        self, benchmark: Any, database_url: str
+    ) -> None:
+        """Benchmark complete session lifecycle including database operations."""
+        from pattern_stack.atoms.data.database import Base
+
+        config = DatabaseConfig(pool_size=5, max_overflow=10)
+        db_manager = DatabaseManager(database_url, config)
+
+        try:
+            engine = await db_manager.get_engine()
+            session_manager = AsyncSessionManager(engine, SessionConfig())
+
+            # Ensure table exists
+            async with (
+                session_manager.get_session() as session,
+                session.bind.begin() as conn,
+            ):
+                await conn.run_sync(Base.metadata.create_all)  # type: ignore[union-attr]
+
+            async def session_operations() -> int:
+                async with session_manager.get_session() as session:
+                    # Simple query to test session overhead
+                    result = await session.execute(select(1))
+                    return result.scalar() or 0
+
+            result = await benchmark(session_operations)
+            assert result == 1
+
+        finally:
+            await db_manager.close()
+
+    @pytest.mark.asyncio
+    @pytest.mark.benchmark(group="memory_usage")
+    async def test_session_memory_cleanup(
+        self, benchmark: Any, database_url: str
+    ) -> None:
+        """Test that sessions properly clean up memory."""
+        config = DatabaseConfig(pool_size=5, max_overflow=10)
+        db_manager = DatabaseManager(database_url, config)
+
+        try:
+            engine = await db_manager.get_engine()
+
+            async def session_cleanup_test() -> int:
+                session_count = 0
+
+                # Create and dispose many sessions
+                for _ in range(100):
+                    session_manager = AsyncSessionManager(engine, SessionConfig())
+                    async with session_manager.get_session() as session:
+                        await session.execute(select(1))
+                        session_count += 1
+
+                return session_count
+
+            result = await benchmark(session_cleanup_test)
+            assert result == 100
+
+        finally:
+            await db_manager.close()
+
     async def test_session_pool_exhaustion_handling(self, database_url: str) -> None:
         """Test behavior when connection pool is exhausted."""
 

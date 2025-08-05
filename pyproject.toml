@@ -87,6 +87,7 @@ markers = [
     "slow: Tests that take > 1 second",
     "external: Tests that require external APIs",
     "performance: Performance benchmark tests",
+    "benchmark: Performance benchmark tests (pytest-benchmark)",
     "postgres: Tests that require PostgreSQL database",
     "critical: Critical path tests that must always pass",
     "architecture: Architecture validation tests",
