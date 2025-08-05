@@ -1,35 +1,53 @@
 name: Claude Code Review
 
 on:
-  # Run after CI workflow completes successfully
-  workflow_run:
-    workflows: ["CI"]
-    types:
-      - completed
+  # Run on PR open/ready for review (not on every commit)
+  pull_request:
+    types: [opened, ready_for_review]
+  # Also allow manual trigger on PRs with @claude-review mention
+  pull_request_review_comment:
+    types: [created]
+  issue_comment:
+    types: [created]
 
 jobs:
   claude-review:
-    # Only run if CI was successful and this is a PR (automatic review)
+    # Run automatically on PR open/ready OR manually with @claude-review
     if: |
-      github.event_name == 'workflow_run' && 
-      github.event.workflow_run.conclusion == 'success' && 
-      github.event.workflow_run.event == 'pull_request'
+      (github.event_name == 'pull_request' && 
+       (github.event.action == 'opened' || github.event.action == 'ready_for_review')) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude-review')) ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request && contains(github.event.comment.body, '@claude-review'))
     
     runs-on: ubuntu-latest
+    # Prevent multiple concurrent reviews on the same PR
+    concurrency:
+      group: claude-review-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: true
     permissions:
       contents: read
-      pull-requests: read
-      issues: read
+      pull-requests: write  # Need write to comment on PRs
+      issues: write        # Need write to comment on issues
       id-token: write
     
     steps:
-      # For workflow_run events, we need to checkout the PR branch
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          # For workflow_run, checkout the PR branch
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          # Checkout the PR branch
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+
+      # Optional: Wait for CI to complete on automatic reviews
+      - name: Wait for CI completion
+        if: github.event_name == 'pull_request'
+        uses: lewagon/wait-on-check-action@v1.3.4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          check-name: 'CI Success'
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          wait-interval: 10
+          allowed-conclusions: success,skipped
 
       - name: Run Claude Code Review
         id: claude-review
@@ -40,8 +58,10 @@ jobs:
           # Optional: Specify model (defaults to Claude Sonnet 4, uncomment for Claude Opus 4)
           # model: "claude-opus-4-20250514"
           
-          # Direct prompt for automated review (no @claude mention needed)
+          # Direct prompt for automated review
           direct_prompt: |
+            ${{ github.event_name == 'pull_request' && 'This is an automatic review triggered by PR opening/ready for review.' || 'This review was requested via @claude-review mention.' }}
+            
             Please review this pull request and provide feedback on:
             - Code quality and best practices
             - Potential bugs or issues
@@ -51,8 +71,8 @@ jobs:
             
             Be constructive and helpful in your feedback.
 
-          # Optional: Use sticky comments to make Claude reuse the same comment on subsequent pushes to the same PR
-          # use_sticky_comment: true
+          # Use sticky comments to update the same review comment
+          use_sticky_comment: true
           
           # Optional: Customize review based on file types
           # direct_prompt: |
