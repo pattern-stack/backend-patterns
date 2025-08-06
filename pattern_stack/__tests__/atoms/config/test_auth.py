@@ -112,6 +112,7 @@ class TestJWTConfig:
 
         # When loaded through get_auth_config, it gets the settings value
         from pattern_stack.atoms.config.auth import get_auth_config
+
         auth_config = get_auth_config()
         assert len(auth_config.jwt.secret_key) > 20  # Settings provides a value
 
