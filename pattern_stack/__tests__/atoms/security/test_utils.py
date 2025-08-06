@@ -118,7 +118,9 @@ class TestRateLimiting:
         time.sleep(1.1)
 
         # Should be allowed again
-        allowed, remaining = rate_limit_check(identifier, max_attempts=3, window_seconds=1)
+        allowed, remaining = rate_limit_check(
+            identifier, max_attempts=3, window_seconds=1
+        )
         assert allowed
         assert remaining == 2
 
@@ -260,7 +262,9 @@ class TestDataMasking:
     def test_mask_sensitive_data_custom_char(self):
         """Test custom mask character."""
         data = "1234567890"
-        masked = mask_sensitive_data(data, mask_char="X", visible_start=2, visible_end=2)
+        masked = mask_sensitive_data(
+            data, mask_char="X", visible_start=2, visible_end=2
+        )
 
         assert masked == "12XXXXXX90"
 
@@ -342,7 +346,7 @@ class TestClientIP:
         """Test getting IP from X-Forwarded-For header."""
         headers = {
             "X-Forwarded-For": "203.0.113.1, 198.51.100.2",
-            "Remote-Addr": "10.0.0.1"
+            "Remote-Addr": "10.0.0.1",
         }
 
         ip = get_client_ip(headers)
@@ -350,30 +354,21 @@ class TestClientIP:
 
     def test_get_client_ip_x_real_ip(self):
         """Test getting IP from X-Real-IP header."""
-        headers = {
-            "X-Real-IP": "203.0.113.1",
-            "Remote-Addr": "10.0.0.1"
-        }
+        headers = {"X-Real-IP": "203.0.113.1", "Remote-Addr": "10.0.0.1"}
 
         ip = get_client_ip(headers)
         assert ip == "203.0.113.1"
 
     def test_get_client_ip_remote_addr(self):
         """Test falling back to Remote-Addr."""
-        headers = {
-            "Remote-Addr": "203.0.113.1"
-        }
+        headers = {"Remote-Addr": "203.0.113.1"}
 
         ip = get_client_ip(headers)
         assert ip == "203.0.113.1"
 
     def test_get_client_ip_empty_headers(self):
         """Test with empty forwarding headers."""
-        headers = {
-            "X-Forwarded-For": "",
-            "X-Real-IP": "",
-            "Remote-Addr": "203.0.113.1"
-        }
+        headers = {"X-Forwarded-For": "", "X-Real-IP": "", "Remote-Addr": "203.0.113.1"}
 
         ip = get_client_ip(headers)
         assert ip == "203.0.113.1"

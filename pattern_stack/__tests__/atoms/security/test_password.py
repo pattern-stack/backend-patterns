@@ -26,8 +26,12 @@ class TestPasswordHashing:
         mock_config.return_value.password = mock_password_config
 
         password = "test_password_123"
-        with patch.object(pwd_context, "update") as mock_update, \
-             patch.object(pwd_context, "hash", return_value="$argon2$hashed") as mock_hash:
+        with (
+            patch.object(pwd_context, "update") as mock_update,
+            patch.object(
+                pwd_context, "hash", return_value="$argon2$hashed"
+            ) as mock_hash,
+        ):
             hashed = get_password_hash(password)
 
             mock_update.assert_called_once_with(
@@ -48,8 +52,12 @@ class TestPasswordHashing:
         mock_config.return_value.password = mock_password_config
 
         password = "test_password_123"
-        with patch.object(pwd_context, "update") as mock_update, \
-             patch.object(pwd_context, "hash", return_value="$scrypt$hashed") as mock_hash:
+        with (
+            patch.object(pwd_context, "update") as mock_update,
+            patch.object(
+                pwd_context, "hash", return_value="$scrypt$hashed"
+            ) as mock_hash,
+        ):
             hashed = get_password_hash(password)
 
             mock_update.assert_called_once_with(schemes=["scrypt"])

@@ -147,21 +147,19 @@ class TestPermissionChecks:
 
         # Has all required permissions
         assert check_permissions(user, required_permissions=["users:read"])
-        assert check_permissions(user, required_permissions=["users:read", "users:write"])
+        assert check_permissions(
+            user, required_permissions=["users:read", "users:write"]
+        )
 
         # Missing permission
         assert not check_permissions(user, required_permissions=["users:delete"])
 
         # Require all
         assert check_permissions(
-            user,
-            required_permissions=["users:read", "users:write"],
-            require_all=True
+            user, required_permissions=["users:read", "users:write"], require_all=True
         )
         assert not check_permissions(
-            user,
-            required_permissions=["users:read", "users:delete"],
-            require_all=True
+            user, required_permissions=["users:read", "users:delete"], require_all=True
         )
 
     def test_check_permissions_with_required_roles(self):
@@ -179,14 +177,10 @@ class TestPermissionChecks:
 
         # Require all roles
         assert check_permissions(
-            user,
-            required_roles=["editor", "viewer"],
-            require_all=True
+            user, required_roles=["editor", "viewer"], require_all=True
         )
         assert not check_permissions(
-            user,
-            required_roles=["editor", "admin"],
-            require_all=True
+            user, required_roles=["editor", "admin"], require_all=True
         )
 
     def test_check_permissions_superuser_bypass(self):
