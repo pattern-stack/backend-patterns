@@ -9,6 +9,8 @@ from pattern_stack.atoms.security.hashing import (
 from pattern_stack.atoms.security.jwt import (
     create_access_token,
     create_refresh_token,
+    create_reset_token,
+    create_verification_token,
     decode_token,
     validate_token,
 )
@@ -29,6 +31,8 @@ __all__ = [
     # JWT
     "create_access_token",
     "create_refresh_token",
+    "create_reset_token",
+    "create_verification_token",
     "decode_token",
     "generate_otp",
     # Utils
