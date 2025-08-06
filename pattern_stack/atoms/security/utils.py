@@ -287,7 +287,7 @@ def _sanitize_html(
     # Remove disallowed tags (keep content)
     tag_pattern = r"<(/?)([a-zA-Z][a-zA-Z0-9]*)[^>]*>"
 
-    def replace_tag(match):
+    def replace_tag(match: re.Match[str]) -> str:
         is_closing = match.group(1) == "/"
         tag_name = match.group(2).lower()
 
@@ -363,9 +363,8 @@ def _sanitize_tag_attributes(
     for attr_name, attr_value in attrs:
         if attr_name.lower() in allowed_attrs:
             # Additional sanitization for specific attributes
-            if attr_name.lower() in ("href", "src", "cite"):
-                if not _is_safe_url(attr_value):
-                    continue
+            if attr_name.lower() in ("href", "src", "cite") and not _is_safe_url(attr_value):
+                continue
 
             safe_attrs.append(f'{attr_name}="{html.escape(attr_value, quote=True)}"')
 

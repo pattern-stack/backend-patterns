@@ -26,7 +26,7 @@ class TestPasswordHashing:
         mock_password_config.bcrypt_rounds = 12
 
         mock_config.return_value.password = mock_password_config
-        
+
         # Mock the CryptContext instance
         mock_ctx_instance = MagicMock()
         mock_ctx_instance.hash.return_value = "$argon2$hashed"
@@ -34,7 +34,7 @@ class TestPasswordHashing:
 
         password = "test_password_123"
         hashed = get_password_hash(password)
-        
+
         # Verify CryptContext was created with argon2 settings
         mock_crypt_context.assert_called_once_with(
             schemes=["argon2"],
@@ -56,7 +56,7 @@ class TestPasswordHashing:
         mock_password_config.bcrypt_rounds = 12
 
         mock_config.return_value.password = mock_password_config
-        
+
         # Mock the CryptContext instance
         mock_ctx_instance = MagicMock()
         mock_ctx_instance.hash.return_value = "$scrypt$hashed"
@@ -64,7 +64,7 @@ class TestPasswordHashing:
 
         password = "test_password_123"
         hashed = get_password_hash(password)
-        
+
         # Verify CryptContext was created with scrypt settings
         mock_crypt_context.assert_called_once_with(
             schemes=["scrypt"],

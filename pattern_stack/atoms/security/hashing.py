@@ -33,15 +33,8 @@ def _get_password_context() -> CryptContext:
                 argon2__memory_cost=config.argon2_memory_cost,
                 argon2__parallelism=config.argon2_parallelism,
             )
-        elif config.hash_algorithm == "scrypt":
+        else:  # scrypt
             _pwd_context = CryptContext(schemes=["scrypt"], deprecated="auto")
-        else:
-            # Default to bcrypt
-            _pwd_context = CryptContext(
-                schemes=["bcrypt"],
-                deprecated="auto",
-                bcrypt__rounds=config.bcrypt_rounds,
-            )
 
     return _pwd_context
 
