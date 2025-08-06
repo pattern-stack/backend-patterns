@@ -363,7 +363,9 @@ def _sanitize_tag_attributes(
     for attr_name, attr_value in attrs:
         if attr_name.lower() in allowed_attrs:
             # Additional sanitization for specific attributes
-            if attr_name.lower() in ("href", "src", "cite") and not _is_safe_url(attr_value):
+            if attr_name.lower() in ("href", "src", "cite") and not _is_safe_url(
+                attr_value
+            ):
                 continue
 
             safe_attrs.append(f'{attr_name}="{html.escape(attr_value, quote=True)}"')

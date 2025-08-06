@@ -67,8 +67,7 @@ class TestPasswordHashing:
 
         # Verify CryptContext was created with scrypt settings
         mock_crypt_context.assert_called_once_with(
-            schemes=["scrypt"],
-            deprecated="auto"
+            schemes=["scrypt"], deprecated="auto"
         )
         mock_ctx_instance.hash.assert_called_once_with(password)
         assert hashed == "$scrypt$hashed"
