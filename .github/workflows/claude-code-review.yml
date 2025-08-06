@@ -1,78 +1,233 @@
 name: Claude Code Review
 
 on:
-  # Run after CI workflow completes successfully
+  # Trigger when CI workflow completes successfully
   workflow_run:
     workflows: ["CI"]
-    types:
-      - completed
+    types: [completed]
+    branches: [main, develop]
+  
+  # Trigger on manual @claude-review mentions
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  actions: read
 
 jobs:
-  claude-review:
-    # Only run if CI was successful and this is a PR (automatic review)
+  # Auto review job - only runs once per PR when ALL conditions are met
+  auto-review:
+    name: Automated PR Review
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    
+    # Only run if CI workflow completed successfully
     if: |
       github.event_name == 'workflow_run' && 
-      github.event.workflow_run.conclusion == 'success' && 
-      github.event.workflow_run.event == 'pull_request'
-    
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-      issues: read
-      id-token: write
+      github.event.workflow_run.conclusion == 'success'
     
     steps:
-      # For workflow_run events, we need to checkout the PR branch
+      - name: Get PR information
+        id: pr-info
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            // Get PR from workflow run
+            const pulls = await github.rest.pulls.list({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              head: `${context.repo.owner}:${context.payload.workflow_run.head_branch}`,
+              state: 'open'
+            });
+            
+            if (pulls.data.length === 0) {
+              console.log('No open PR found for this branch');
+              return { skip: true };
+            }
+            
+            const pr = pulls.data[0];
+            
+            // Check if PR is ready for review (not a draft)
+            if (pr.draft) {
+              console.log('PR is still a draft, skipping auto-review');
+              return { skip: true };
+            }
+            
+            console.log(`Found PR #${pr.number} - ready for review: ${!pr.draft}`);
+            
+            return {
+              skip: false,
+              number: pr.number,
+              sha: pr.head.sha,
+              ref: pr.head.ref,
+              base_ref: pr.base.ref
+            };
+      
+      - name: Check if already auto-reviewed
+        id: check-reviewed
+        if: steps.pr-info.outputs.skip != 'true'
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const pr_number = ${{ steps.pr-info.outputs.number }};
+            
+            // Look for existing Claude auto-review comment
+            const comments = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: pr_number
+            });
+            
+            // Check for our specific marker that indicates an auto-review
+            const claudeAutoReview = comments.data.find(comment => 
+              comment.body.includes('<!-- claude-auto-review-marker -->')
+            );
+            
+            if (claudeAutoReview) {
+              console.log('This PR has already been auto-reviewed by Claude');
+              return true;
+            }
+            
+            console.log('No previous auto-review found, proceeding with review');
+            return false;
+      
       - name: Checkout repository
+        if: |
+          steps.pr-info.outputs.skip != 'true' && 
+          steps.check-reviewed.outputs.result != 'true'
         uses: actions/checkout@v4
         with:
-          # For workflow_run, checkout the PR branch
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
-
-      - name: Run Claude Code Review
-        id: claude-review
+          ref: ${{ steps.pr-info.outputs.ref }}
+      
+      - name: Run Claude Review
+        if: |
+          steps.pr-info.outputs.skip != 'true' && 
+          steps.check-reviewed.outputs.result != 'true'
         uses: anthropics/claude-code-action@beta
         with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-
-          # Optional: Specify model (defaults to Claude Sonnet 4, uncomment for Claude Opus 4)
-          # model: "claude-opus-4-20250514"
-          
-          # Direct prompt for automated review (no @claude mention needed)
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          timeout_minutes: 30
           direct_prompt: |
-            Please review this pull request and provide feedback on:
+            <!-- claude-auto-review-marker -->
+            
+            Please review this pull request and provide comprehensive feedback.
+            
+            This is an automated review triggered because the PR is ready for review and CI tests have passed.
+            
+            Focus on:
             - Code quality and best practices
             - Potential bugs or issues
             - Performance considerations
-            - Security concerns
+            - Security implications
             - Test coverage
+            - Documentation updates if needed
             
-            Be constructive and helpful in your feedback.
+            Note: This automated review will only run once per PR. Use @claude-review to request additional reviews.
 
-          # Optional: Use sticky comments to make Claude reuse the same comment on subsequent pushes to the same PR
-          # use_sticky_comment: true
-          
-          # Optional: Customize review based on file types
-          # direct_prompt: |
-          #   Review this PR focusing on:
-          #   - For TypeScript files: Type safety and proper interface usage
-          #   - For API endpoints: Security, input validation, and error handling
-          #   - For React components: Performance, accessibility, and best practices
-          #   - For tests: Coverage, edge cases, and test quality
-          
-          # Optional: Different prompts for different authors
-          # direct_prompt: |
-          #   ${{ github.event.pull_request.author_association == 'FIRST_TIME_CONTRIBUTOR' && 
-          #   'Welcome! Please review this PR from a first-time contributor. Be encouraging and provide detailed explanations for any suggestions.' ||
-          #   'Please provide a thorough code review focusing on our coding standards and best practices.' }}
-          
-          # Optional: Add specific tools for running tests or linting
-          # allowed_tools: "Bash(npm run test),Bash(npm run lint),Bash(npm run typecheck)"
-          
-          # Optional: Skip review for certain conditions
-          # if: |
-          #   !contains(github.event.pull_request.title, '[skip-review]') &&
-          #   !contains(github.event.pull_request.title, '[WIP]')
+  # Manual review job - triggered by @claude-review comments
+  manual-review:
+    name: Manual Claude Review
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    
+    # Only run if triggered by a comment containing @claude-review
+    if: |
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude-review')) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude-review'))
+    
+    steps:
+      - name: Check if comment is on a PR
+        id: check-pr
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            let pr_number;
+            
+            if (context.eventName === 'issue_comment') {
+              // Check if this issue is actually a PR
+              if (!context.payload.issue.pull_request) {
+                console.log('Comment is not on a pull request');
+                return { skip: true };
+              }
+              pr_number = context.payload.issue.number;
+            } else if (context.eventName === 'pull_request_review_comment') {
+              pr_number = context.payload.pull_request.number;
+            }
+            
+            // Get PR details
+            const pr = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pr_number
+            });
+            
+            return {
+              skip: false,
+              number: pr_number,
+              sha: pr.data.head.sha,
+              ref: pr.data.head.ref
+            };
+      
+      - name: Checkout repository
+        if: steps.check-pr.outputs.skip != 'true'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ steps.check-pr.outputs.ref }}
+      
+      - name: Run Claude Review
+        if: steps.check-pr.outputs.skip != 'true'
+        uses: anthropics/claude-code-action@beta
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          trigger_phrase: "@claude-review"
+          timeout_minutes: 30
 
+  # Status reporting job - provides feedback when conditions aren't met
+  status-reporter:
+    name: Review Status Reporter
+    runs-on: ubuntu-latest
+    if: |
+      github.event_name == 'workflow_run' && 
+      github.event.workflow_run.conclusion == 'failure'
+    
+    steps:
+      - name: Report CI failure
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            // Get PR from workflow run
+            const pulls = await github.rest.pulls.list({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              head: `${context.repo.owner}:${context.payload.workflow_run.head_branch}`,
+              state: 'open'
+            });
+            
+            if (pulls.data.length === 0) {
+              return;
+            }
+            
+            const pr = pulls.data[0];
+            
+            // Only comment if PR is ready for review
+            if (!pr.draft) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr.number,
+                body: `⚠️ **Claude Review Status**: CI tests failed. Automated review will run once all CI checks pass.\n\nYou can request a manual review at any time by commenting \`@claude-review\`.`
+              });
+            }
