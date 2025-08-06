@@ -116,19 +116,33 @@ jobs:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           timeout_minutes: 30
+          allowed_tools: "mcp__github__create_pending_pull_request_review,mcp__github__add_comment_to_pending_review,mcp__github__submit_pending_pull_request_review,mcp__github__get_pull_request_diff,Bash(uv sync*),Bash(uv run pytest*),Bash(uv run ruff*),Bash(uv run mypy*),Bash(make test*),Bash(make lint*),Bash(make format*),Bash(make typecheck*),Bash(make type-check*),Bash(make validate*),Read,Grep,Glob,LS"
           direct_prompt: |
             <!-- claude-auto-review-marker -->
             
-            Please review this pull request and provide comprehensive feedback.
+            Please review this pull request for the Pattern Stack framework and provide comprehensive feedback.
             
             This is an automated review triggered because the PR is ready for review and CI tests have passed.
             
-            Focus on:
-            - Code quality and best practices
+            Architecture Validation:
+            - Verify Atomic Architecture v2.1 compliance (Organisms → Molecules → Features → Atoms)
+            - Check that features handle only ONE model/table
+            - Ensure no cross-feature imports exist
+            - Validate unidirectional dependencies
+
+            Code Quality:
+            - Run tests with `make test` and ensure 80% coverage
+            - Run linting with `make lint` and formatting checks
+            - Run type checking with `make typecheck`
+            - Run architecture validation with `make validate`
+            
+            Focus Areas:
             - Potential bugs or issues
             - Performance considerations
             - Security implications
-            - Test coverage
+            - Async pattern usage
+            - Type hints completeness
+            - Test coverage adequacy
             - Documentation updates if needed
             
             Note: This automated review will only run once per PR. Use @claude-review to request additional reviews.
