@@ -2,8 +2,6 @@
 
 from unittest.mock import MagicMock, patch
 
-import pytest
-
 from pattern_stack.atoms.security.hashing import (
     get_password_hash,
     pwd_context,
@@ -24,39 +22,39 @@ class TestPasswordHashing:
         mock_password_config.argon2_time_cost = 2
         mock_password_config.argon2_memory_cost = 65536
         mock_password_config.argon2_parallelism = 1
-        
+
         mock_config.return_value.password = mock_password_config
-        
+
         password = "test_password_123"
-        with patch.object(pwd_context, "update") as mock_update:
-            with patch.object(pwd_context, "hash", return_value="$argon2$hashed") as mock_hash:
-                hashed = get_password_hash(password)
-                
-                mock_update.assert_called_once_with(
-                    schemes=["argon2"],
-                    argon2__time_cost=2,
-                    argon2__memory_cost=65536,
-                    argon2__parallelism=1,
-                )
-                mock_hash.assert_called_once_with(password)
-                assert hashed == "$argon2$hashed"
+        with patch.object(pwd_context, "update") as mock_update, \
+             patch.object(pwd_context, "hash", return_value="$argon2$hashed") as mock_hash:
+            hashed = get_password_hash(password)
+
+            mock_update.assert_called_once_with(
+                schemes=["argon2"],
+                argon2__time_cost=2,
+                argon2__memory_cost=65536,
+                argon2__parallelism=1,
+            )
+            mock_hash.assert_called_once_with(password)
+            assert hashed == "$argon2$hashed"
 
     @patch("pattern_stack.atoms.security.hashing.get_cached_auth_config")
     def test_get_password_hash_with_scrypt(self, mock_config):
         """Test password hashing with scrypt algorithm."""
         mock_password_config = MagicMock()
         mock_password_config.hash_algorithm = "scrypt"
-        
+
         mock_config.return_value.password = mock_password_config
-        
+
         password = "test_password_123"
-        with patch.object(pwd_context, "update") as mock_update:
-            with patch.object(pwd_context, "hash", return_value="$scrypt$hashed") as mock_hash:
-                hashed = get_password_hash(password)
-                
-                mock_update.assert_called_once_with(schemes=["scrypt"])
-                mock_hash.assert_called_once_with(password)
-                assert hashed == "$scrypt$hashed"
+        with patch.object(pwd_context, "update") as mock_update, \
+             patch.object(pwd_context, "hash", return_value="$scrypt$hashed") as mock_hash:
+            hashed = get_password_hash(password)
+
+            mock_update.assert_called_once_with(schemes=["scrypt"])
+            mock_hash.assert_called_once_with(password)
+            assert hashed == "$scrypt$hashed"
 
     def test_get_password_hash_returns_hash(self):
         """Test that password hashing returns a hash string."""
@@ -284,14 +282,14 @@ class TestPasswordValidation:
         mock_password_config.require_digits = False
         mock_password_config.require_symbols = False
         mock_password_config.forbidden_passwords = {"password123", "admin", "12345678"}
-        
+
         mock_config.return_value.password = mock_password_config
-        
+
         # Test forbidden password
         is_valid, errors = validate_password_strength("password123")
         assert is_valid is False
         assert any("not allowed" in error for error in errors)
-        
+
         # Test allowed password
         is_valid, errors = validate_password_strength("allowedpass")
         assert is_valid is True
@@ -308,9 +306,9 @@ class TestPasswordValidation:
         mock_password_config.require_digits = True
         mock_password_config.require_symbols = True
         mock_password_config.forbidden_passwords = set()
-        
+
         mock_config.return_value.password = mock_password_config
-        
+
         # Password without lowercase should be valid
         is_valid, errors = validate_password_strength("UPPERCASE123!")
         assert is_valid is True

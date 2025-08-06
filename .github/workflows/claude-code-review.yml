@@ -2,16 +2,14 @@ name: Claude Auto Review
 
 on:
   pull_request:
-    types: [ready_for_review, synchronize]
+    types: [opened, synchronize]
 
 jobs:
   auto-review:
     runs-on: ubuntu-latest
-    # Skip if PR is a draft
-    if: github.event.pull_request.draft == false
     permissions:
       contents: read
-      pull-requests: write
+      pull-requests: read
       id-token: write
     steps:
       - name: Checkout repository
@@ -20,35 +18,22 @@ jobs:
           fetch-depth: 1
 
       - name: Automatic PR Review
-        uses: anthropics/claude-code-action@beta
+        uses: anthropics/claude-code-action@beta        
         with:
           model: "claude-opus-4-1-20250805"
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           timeout_minutes: "60"
           direct_prompt: |
-            Please review this pull request for the Pattern Stack framework and provide comprehensive feedback.
+            Please review this pull request and provide comprehensive feedback.
 
-            Architecture Validation:
-            - Verify Atomic Architecture v2.1 compliance (Organisms → Molecules → Features → Atoms)
-            - Check that features handle only ONE model/table
-            - Ensure no cross-feature imports exist
-            - Validate unidirectional dependencies
-
-            Code Quality:
-            - Run tests with `make test` and ensure 80% coverage
-            - Run linting with `make lint` and formatting checks
-            - Run type checking with `make typecheck`
-            - Run architecture validation with `make validate`
-            
-            Focus Areas:
+            Focus on:
+            - Code quality and best practices
             - Potential bugs or issues
             - Performance considerations
             - Security implications
-            - Async pattern usage
-            - Type hints completeness
-            - Test coverage adequacy
+            - Test coverage
             - Documentation updates if needed
 
             Provide constructive feedback with specific suggestions for improvement.
             Use inline comments to highlight specific areas of concern.
-          allowed_tools: "mcp__github__create_pending_pull_request_review,mcp__github__add_comment_to_pending_review,mcp__github__submit_pending_pull_request_review,mcp__github__get_pull_request_diff,Bash(uv sync*),Bash(uv run pytest*),Bash(uv run ruff*),Bash(uv run mypy*),Bash(make test*),Bash(make lint*),Bash(make format*),Bash(make typecheck*),Bash(make type-check*),Bash(make validate*),Read,Grep,Glob,LS"
+          allowed_tools: "mcp__github__create_pending_pull_request_review,mcp__github__add_comment_to_pending_review,mcp__github__submit_pending_pull_request_review,mcp__github__get_pull_request_diff,Bash(uv run pytest*),Bash(uv run ruff*),Bash(uv run mypy*),Bash(make test*),Bash(make lint*),Bash(make format*),Bash(make typecheck*),Bash(make type-check*),Bash(make validate*),Read,Grep,Glob,LS"

@@ -1,9 +1,6 @@
 """Tests for security utility functions."""
 
 import time
-from unittest.mock import patch
-
-import pytest
 
 from pattern_stack.atoms.security.utils import (
     _rate_limit_storage,
@@ -35,7 +32,7 @@ class TestTokenGeneration:
         """Test generating a token with custom length."""
         token = generate_token(length=16)
         assert len(token) == 16
-        
+
         token = generate_token(length=64)
         assert len(token) == 64
 
@@ -68,7 +65,7 @@ class TestTokenGeneration:
         """Test generating OTP with custom length."""
         otp = generate_otp(length=4)
         assert len(otp) == 4
-        
+
         otp = generate_otp(length=8)
         assert len(otp) == 8
 
@@ -79,10 +76,10 @@ class TestRateLimiting:
     def test_rate_limit_check_within_limit(self):
         """Test rate limiting within allowed limits."""
         identifier = "test_user_1"
-        
+
         # Clear any existing data
         _rate_limit_storage.clear()
-        
+
         # First few attempts should be allowed
         for i in range(5):
             allowed, remaining = rate_limit_check(identifier, max_attempts=5)
@@ -93,14 +90,14 @@ class TestRateLimiting:
     def test_rate_limit_check_exceeded(self):
         """Test rate limiting when limit is exceeded."""
         identifier = "test_user_2"
-        
+
         # Clear any existing data
         _rate_limit_storage.clear()
-        
+
         # Make max attempts
         for _ in range(3):
             rate_limit_check(identifier, max_attempts=3)
-        
+
         # Next attempt should be blocked
         allowed, remaining = rate_limit_check(identifier, max_attempts=3)
         assert not allowed
@@ -109,17 +106,17 @@ class TestRateLimiting:
     def test_rate_limit_check_window_expiry(self):
         """Test rate limit window expiry."""
         identifier = "test_user_3"
-        
+
         # Clear any existing data
         _rate_limit_storage.clear()
-        
+
         # Make some attempts
         for _ in range(2):
             rate_limit_check(identifier, max_attempts=3, window_seconds=1)
-        
+
         # Wait for window to expire
         time.sleep(1.1)
-        
+
         # Should be allowed again
         allowed, remaining = rate_limit_check(identifier, max_attempts=3, window_seconds=1)
         assert allowed
@@ -134,10 +131,10 @@ class TestInputSanitization:
         # Normal text should pass through
         text = "Hello, World!"
         assert sanitize_input(text) == "Hello, World!"
-        
+
         # Empty string
         assert sanitize_input("") == ""
-        
+
         # Whitespace should be stripped
         assert sanitize_input("  text  ") == "text"
 
@@ -172,10 +169,10 @@ class TestInputSanitization:
         </form>
         """
         sanitized = sanitize_input(text, allow_html=True)
-        
+
         # Safe tags should remain
         assert "<p>" in sanitized
-        
+
         # Dangerous tags should be removed
         assert "<script>" not in sanitized
         assert "<iframe>" not in sanitized
@@ -186,7 +183,7 @@ class TestInputSanitization:
         """Test removal of dangerous HTML attributes."""
         text = '<div onclick="alert(1)" onload="evil()">Content</div>'
         sanitized = sanitize_input(text, allow_html=True)
-        
+
         assert "onclick" not in sanitized
         assert "onload" not in sanitized
         assert "<div>" in sanitized or "<div" in sanitized
@@ -198,7 +195,7 @@ class TestFilenameGeneration:
     def test_generate_secure_filename_basic(self):
         """Test basic filename generation."""
         filename = generate_secure_filename("document.pdf")
-        
+
         # Should have random suffix
         assert filename.endswith(".pdf")
         assert "_" in filename
@@ -207,7 +204,7 @@ class TestFilenameGeneration:
     def test_generate_secure_filename_dangerous_chars(self):
         """Test removal of dangerous characters."""
         filename = generate_secure_filename("../../etc/passwd.txt")
-        
+
         # Path traversal characters should be replaced
         assert "/" not in filename
         assert ".." not in filename
@@ -216,7 +213,7 @@ class TestFilenameGeneration:
     def test_generate_secure_filename_no_extension(self):
         """Test filename without extension."""
         filename = generate_secure_filename("document")
-        
+
         assert "document" in filename
         assert "." not in filename.split("_")[-1]  # No extension in random part
 
@@ -224,7 +221,7 @@ class TestFilenameGeneration:
         """Test truncation of long filenames."""
         long_name = "a" * 100 + ".txt"
         filename = generate_secure_filename(long_name)
-        
+
         # Name part should be truncated to 50 chars
         name_part = filename.split("_")[0]
         assert len(name_part) <= 50
@@ -237,7 +234,7 @@ class TestDataMasking:
         """Test basic data masking."""
         data = "1234567890123456"
         masked = mask_sensitive_data(data)
-        
+
         # Should show first 4 and last 4
         assert masked.startswith("1234")
         assert masked.endswith("3456")
@@ -247,7 +244,7 @@ class TestDataMasking:
         """Test masking short data."""
         data = "12345678"
         masked = mask_sensitive_data(data)
-        
+
         # Too short to mask partially
         assert masked == "********"
 
@@ -255,7 +252,7 @@ class TestDataMasking:
         """Test custom visible character counts."""
         data = "ABCDEFGHIJKLMNOP"
         masked = mask_sensitive_data(data, visible_start=2, visible_end=2)
-        
+
         assert masked.startswith("AB")
         assert masked.endswith("OP")
         assert "************" in masked
@@ -264,13 +261,13 @@ class TestDataMasking:
         """Test custom mask character."""
         data = "1234567890"
         masked = mask_sensitive_data(data, mask_char="X", visible_start=2, visible_end=2)
-        
+
         assert masked == "12XXXXXX90"
 
     def test_mask_sensitive_data_empty(self):
         """Test masking empty data."""
         assert mask_sensitive_data("") == ""
-        assert mask_sensitive_data(None) == ""
+        assert mask_sensitive_data(None) == ""  # type: ignore[arg-type]
 
 
 class TestURLValidation:
@@ -291,7 +288,7 @@ class TestURLValidation:
     def test_is_safe_redirect_url_allowed_hosts(self):
         """Test URL validation with allowed hosts."""
         allowed = ["example.com", "app.example.com"]
-        
+
         assert is_safe_redirect_url("https://example.com/page", allowed)
         assert is_safe_redirect_url("https://app.example.com/page", allowed)
         assert not is_safe_redirect_url("https://evil.com/page", allowed)
@@ -299,7 +296,7 @@ class TestURLValidation:
     def test_is_safe_redirect_url_empty(self):
         """Test empty URL handling."""
         assert not is_safe_redirect_url("")
-        assert not is_safe_redirect_url(None)
+        assert not is_safe_redirect_url(None)  # type: ignore[arg-type]
 
 
 class TestConstantTimeCompare:
@@ -329,10 +326,10 @@ class TestCSRFToken:
     def test_generate_csrf_token(self):
         """Test CSRF token generation."""
         token = generate_csrf_token()
-        
+
         assert isinstance(token, str)
         assert len(token) > 20  # URL-safe tokens are longer
-        
+
         # Should be unique
         token2 = generate_csrf_token()
         assert token != token2
@@ -347,7 +344,7 @@ class TestClientIP:
             "X-Forwarded-For": "203.0.113.1, 198.51.100.2",
             "Remote-Addr": "10.0.0.1"
         }
-        
+
         ip = get_client_ip(headers)
         assert ip == "203.0.113.1"  # First IP in chain
 
@@ -357,7 +354,7 @@ class TestClientIP:
             "X-Real-IP": "203.0.113.1",
             "Remote-Addr": "10.0.0.1"
         }
-        
+
         ip = get_client_ip(headers)
         assert ip == "203.0.113.1"
 
@@ -366,7 +363,7 @@ class TestClientIP:
         headers = {
             "Remote-Addr": "203.0.113.1"
         }
-        
+
         ip = get_client_ip(headers)
         assert ip == "203.0.113.1"
 
@@ -377,12 +374,12 @@ class TestClientIP:
             "X-Real-IP": "",
             "Remote-Addr": "203.0.113.1"
         }
-        
+
         ip = get_client_ip(headers)
         assert ip == "203.0.113.1"
 
     def test_get_client_ip_no_headers(self):
         """Test with no IP headers."""
-        headers = {}
+        headers: dict[str, str] = {}
         ip = get_client_ip(headers)
         assert ip is None

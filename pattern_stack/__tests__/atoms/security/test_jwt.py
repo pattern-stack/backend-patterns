@@ -184,12 +184,12 @@ class TestJwtToken:
     def test_create_reset_token(self):
         """Test creating a password reset token."""
         subject = "user@example.com"
-        
+
         token = create_reset_token(subject)
-        
+
         assert isinstance(token, str)
         assert len(token) > 0
-        
+
         payload = decode_token(token)
         assert payload is not None
         assert payload["sub"] == subject
@@ -202,28 +202,28 @@ class TestJwtToken:
         """Test creating a reset token with custom expiration."""
         subject = "user@example.com"
         expires_delta = timedelta(minutes=30)
-        
+
         token = create_reset_token(subject, expires_delta)
-        
+
         payload = decode_token(token)
         assert payload is not None
-        
+
         # Verify expiration is approximately 30 minutes from now
         exp_time = datetime.fromtimestamp(payload["exp"], tz=UTC)
         expected_exp = datetime.now(UTC) + expires_delta
-        
+
         # Allow 60 second tolerance
         assert abs((exp_time - expected_exp).total_seconds()) < 60
 
     def test_create_verification_token(self):
         """Test creating an email verification token."""
         subject = "user-verify"
-        
+
         token = create_verification_token(subject)
-        
+
         assert isinstance(token, str)
         assert len(token) > 0
-        
+
         payload = decode_token(token)
         assert payload is not None
         assert payload["sub"] == subject
@@ -236,30 +236,30 @@ class TestJwtToken:
         """Test creating a verification token with custom expiration."""
         subject = "user-verify"
         expires_delta = timedelta(hours=2)
-        
+
         token = create_verification_token(subject, expires_delta)
-        
+
         payload = decode_token(token)
         assert payload is not None
-        
+
         # Verify expiration is approximately 2 hours from now
         exp_time = datetime.fromtimestamp(payload["exp"], tz=UTC)
         expected_exp = datetime.now(UTC) + expires_delta
-        
+
         # Allow 60 second tolerance
         assert abs((exp_time - expected_exp).total_seconds()) < 60
 
     def test_validate_token_with_reset_type(self):
         """Test validating a reset token."""
         subject = "reset-user"
-        
+
         reset_token = create_reset_token(subject)
-        
+
         # Validate as reset token - should succeed
         payload = validate_token(reset_token, "reset")
         assert payload is not None
         assert payload["type"] == "reset"
-        
+
         # Validate as access token - should fail
         payload = validate_token(reset_token, "access")
         assert payload is None
@@ -267,14 +267,14 @@ class TestJwtToken:
     def test_validate_token_with_verification_type(self):
         """Test validating a verification token."""
         subject = "verify-user"
-        
+
         verification_token = create_verification_token(subject)
-        
+
         # Validate as verification token - should succeed
         payload = validate_token(verification_token, "verification")
         assert payload is not None
         assert payload["type"] == "verification"
-        
+
         # Validate as access token - should fail
         payload = validate_token(verification_token, "access")
         assert payload is None
