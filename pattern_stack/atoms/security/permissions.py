@@ -1,5 +1,6 @@
 """Role-based access control (RBAC) decorators and utilities."""
 
+import asyncio
 from collections.abc import Callable
 from functools import wraps
 from typing import Any, Protocol, TypeVar
@@ -92,8 +93,6 @@ def require_permission(*permissions: str) -> Callable[[F], F]:
             return func(*args, **kwargs)
 
         # Return appropriate wrapper based on function type
-        import asyncio
-
         if asyncio.iscoroutinefunction(func):
             return async_wrapper  # type: ignore
         return sync_wrapper  # type: ignore
@@ -177,8 +176,6 @@ def require_role(*roles: str) -> Callable[[F], F]:
             return func(*args, **kwargs)
 
         # Return appropriate wrapper
-        import asyncio
-
         if asyncio.iscoroutinefunction(func):
             return async_wrapper  # type: ignore
         return sync_wrapper  # type: ignore

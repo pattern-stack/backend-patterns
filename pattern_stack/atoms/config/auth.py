@@ -1,11 +1,10 @@
 """Authentication configuration settings."""
 
-import secrets
 from datetime import timedelta
 from functools import lru_cache
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 from pattern_stack.atoms.config.settings import settings
 
@@ -15,7 +14,7 @@ class JWTConfig(BaseModel):
 
     # JWT Core Settings
     secret_key: str = Field(
-        default="",  # Will be generated if not provided
+        default="",  # Should be loaded from settings in production
         description="JWT secret key - should be loaded from settings in production",
     )
     algorithm: str = Field(default="HS256", description="JWT signing algorithm")
@@ -58,13 +57,6 @@ class JWTConfig(BaseModel):
     token_storage_prefix: str = Field(
         default="jwt_token:", description="Redis key prefix for token storage"
     )
-
-    @model_validator(mode="after")
-    def generate_secret_if_empty(self) -> "JWTConfig":
-        """Generate secret key if not provided (for testing)."""
-        if not self.secret_key:
-            self.secret_key = secrets.token_urlsafe(32)
-        return self
 
     @field_validator("algorithm")
     @classmethod

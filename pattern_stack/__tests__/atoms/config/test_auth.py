@@ -24,7 +24,7 @@ class TestJWTConfig:
         """Test default JWT values."""
         config = JWTConfig()
 
-        assert len(config.secret_key) > 20  # Generated secret
+        assert config.secret_key == ""  # Empty by default, loaded from settings
         assert config.algorithm == "HS256"
         assert config.issuer == "pattern-stack"
         assert config.audience == "pattern-stack-users"
@@ -104,15 +104,16 @@ class TestJWTConfig:
         assert config.get_reset_token_timedelta() == timedelta(minutes=60)
         assert config.get_verification_token_timedelta() == timedelta(minutes=1440)
 
-    def test_secret_key_generation(self):
-        """Test secret key generation."""
-        config1 = JWTConfig()
-        config2 = JWTConfig()
+    def test_secret_key_from_settings(self):
+        """Test secret key is loaded from settings via get_auth_config."""
+        # Direct instantiation has empty secret
+        config = JWTConfig()
+        assert config.secret_key == ""
 
-        # Should generate different keys
-        assert config1.secret_key != config2.secret_key
-        assert len(config1.secret_key) > 20
-        assert len(config2.secret_key) > 20
+        # When loaded through get_auth_config, it gets the settings value
+        from pattern_stack.atoms.config.auth import get_auth_config
+        auth_config = get_auth_config()
+        assert len(auth_config.jwt.secret_key) > 20  # Settings provides a value
 
 
 class TestPasswordConfig:
