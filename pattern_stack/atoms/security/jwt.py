@@ -221,6 +221,12 @@ def create_reset_token(
     if config.include_iat:
         payload["iat"] = datetime.now(UTC)
 
+    if config.issuer:
+        payload["iss"] = config.issuer
+
+    if config.audience:
+        payload["aud"] = config.audience
+
     return jwt.encode(payload, config.secret_key, algorithm=config.algorithm)
 
 
@@ -254,5 +260,11 @@ def create_verification_token(
 
     if config.include_iat:
         payload["iat"] = datetime.now(UTC)
+
+    if config.issuer:
+        payload["iss"] = config.issuer
+
+    if config.audience:
+        payload["aud"] = config.audience
 
     return jwt.encode(payload, config.secret_key, algorithm=config.algorithm)
