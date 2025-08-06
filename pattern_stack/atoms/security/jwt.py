@@ -1,13 +1,25 @@
 """JWT token creation and validation utilities."""
 
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import jwt
-from jwt.exceptions import InvalidTokenError
+from jwt.exceptions import (
+    DecodeError,
+    ExpiredSignatureError,
+    ImmatureSignatureError,
+    InvalidAudienceError,
+    InvalidIssuerError,
+    InvalidKeyError,
+    InvalidSignatureError,
+    InvalidTokenError,
+)
 
 from pattern_stack.atoms.config.auth import get_cached_auth_config
+
+logger = logging.getLogger(__name__)
 
 
 def create_access_token(
@@ -101,6 +113,9 @@ def create_refresh_token(
     if config.include_jti:
         payload["jti"] = str(uuid.uuid4())
 
+    if config.include_nbf:
+        payload["nbf"] = datetime.now(UTC)
+
     if config.issuer:
         payload["iss"] = config.issuer
 
@@ -141,6 +156,10 @@ def decode_token(token: str) -> dict[str, Any] | None:
             options["verify_aud"] = False
         if not config.verify_iss:
             options["verify_iss"] = False
+        
+        # NBF (Not Before) validation is enabled by default in PyJWT
+        # We explicitly control it here
+        options["verify_nbf"] = True
 
         # Prepare kwargs for decode
         decode_kwargs: dict[str, Any] = {
@@ -156,11 +175,45 @@ def decode_token(token: str) -> dict[str, Any] | None:
             decode_kwargs["issuer"] = config.issuer
 
         payload: dict[str, Any] = jwt.decode(token, config.secret_key, **decode_kwargs)
+        
+        # Additional custom NBF validation if token has the claim
+        if "nbf" in payload:
+            current_time = datetime.now(UTC)
+            nbf_time = datetime.fromtimestamp(payload["nbf"], tz=UTC)
+            if current_time < nbf_time:
+                logger.warning(
+                    f"Token not yet valid (nbf: {nbf_time}, current: {current_time})"
+                )
+                return None
+        
         return payload
 
-    except InvalidTokenError:
+    except ExpiredSignatureError:
+        logger.debug("Token has expired")
         return None
-    except Exception:
+    except ImmatureSignatureError:
+        logger.debug("Token is not yet valid (nbf claim)")
+        return None
+    except InvalidSignatureError:
+        logger.warning("Token has invalid signature")
+        return None
+    except InvalidAudienceError:
+        logger.warning("Token has invalid audience")
+        return None
+    except InvalidIssuerError:
+        logger.warning("Token has invalid issuer")
+        return None
+    except InvalidKeyError:
+        logger.error("Invalid key used for token verification")
+        return None
+    except DecodeError as e:
+        logger.warning(f"Token decode error: {e}")
+        return None
+    except InvalidTokenError as e:
+        logger.debug(f"Invalid token: {e}")
+        return None
+    except Exception as e:
+        logger.error(f"Unexpected error decoding token: {e}")
         return None
 
 

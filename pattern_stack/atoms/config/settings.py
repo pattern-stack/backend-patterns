@@ -1,5 +1,6 @@
 """Core application settings using pydantic BaseSettings."""
 
+import os
 import secrets
 from functools import lru_cache
 from pathlib import Path
@@ -78,7 +79,10 @@ class Settings(BaseSettings):
     )
 
     # Authentication & JWT
-    JWT_SECRET_KEY: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
+    JWT_SECRET_KEY: str = Field(
+        default_factory=lambda: os.getenv("JWT_SECRET_KEY") or secrets.token_urlsafe(32),
+        description="JWT secret key - should be set via environment variable in production"
+    )
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     JWT_REFRESH_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days

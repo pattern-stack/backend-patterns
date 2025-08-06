@@ -1,12 +1,19 @@
 """Role-based access control (RBAC) decorators and utilities."""
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from functools import wraps
-from typing import Any, TypeVar
+from typing import Any, Protocol, TypeVar
 
 from fastapi import HTTPException, status
 
 F = TypeVar("F", bound=Callable[..., Any])
+
+
+class User(Protocol):
+    """Protocol for user objects with permissions and roles."""
+    permissions: list[str]
+    roles: list[str]
+    is_superuser: bool = False
 
 
 def require_permission(*permissions: str) -> Callable[[F], F]:
@@ -179,7 +186,7 @@ def require_role(*roles: str) -> Callable[[F], F]:
 
 
 def check_permissions(
-    user: Any,
+    user: User | Any,
     required_permissions: list[str] | None = None,
     required_roles: list[str] | None = None,
     require_all: bool = False,
@@ -250,7 +257,7 @@ ROLE_HIERARCHY = {
 }
 
 
-def has_role_or_higher(user: Any, required_role: str) -> bool:
+def has_role_or_higher(user: User | Any, required_role: str) -> bool:
     """
     Check if user has a role or a higher role in the hierarchy.
 

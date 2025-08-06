@@ -7,8 +7,43 @@ from passlib.context import CryptContext
 
 from pattern_stack.atoms.config.auth import get_cached_auth_config
 
-# Initialize password context based on configuration
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# Initialize password context once at module level
+_pwd_context: CryptContext | None = None
+
+
+def _get_password_context() -> CryptContext:
+    """Get configured password context, creating it if needed."""
+    global _pwd_context
+    
+    if _pwd_context is None:
+        config = get_cached_auth_config().password
+        
+        # Configure context based on algorithm
+        if config.hash_algorithm == "bcrypt":
+            _pwd_context = CryptContext(
+                schemes=["bcrypt"], 
+                deprecated="auto",
+                bcrypt__rounds=config.bcrypt_rounds
+            )
+        elif config.hash_algorithm == "argon2":
+            _pwd_context = CryptContext(
+                schemes=["argon2"], 
+                deprecated="auto",
+                argon2__time_cost=config.argon2_time_cost,
+                argon2__memory_cost=config.argon2_memory_cost,
+                argon2__parallelism=config.argon2_parallelism,
+            )
+        elif config.hash_algorithm == "scrypt":
+            _pwd_context = CryptContext(schemes=["scrypt"], deprecated="auto")
+        else:
+            # Default to bcrypt
+            _pwd_context = CryptContext(
+                schemes=["bcrypt"], 
+                deprecated="auto",
+                bcrypt__rounds=config.bcrypt_rounds
+            )
+    
+    return _pwd_context
 
 
 def get_password_hash(password: str) -> str:
@@ -24,23 +59,7 @@ def get_password_hash(password: str) -> str:
     Performance:
         Target: <200ms per operation
     """
-    config = get_cached_auth_config().password
-
-    if config.hash_algorithm == "bcrypt":
-        # Configure bcrypt rounds
-        pwd_context.update(bcrypt__rounds=config.bcrypt_rounds)
-    elif config.hash_algorithm == "argon2":
-        # Configure argon2 if needed
-        pwd_context.update(
-            schemes=["argon2"],
-            argon2__time_cost=config.argon2_time_cost,
-            argon2__memory_cost=config.argon2_memory_cost,
-            argon2__parallelism=config.argon2_parallelism,
-        )
-    elif config.hash_algorithm == "scrypt":
-        # Configure scrypt if needed
-        pwd_context.update(schemes=["scrypt"])
-
+    pwd_context = _get_password_context()
     hashed: str = pwd_context.hash(password)
     return hashed
 
@@ -56,6 +75,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     Returns:
         True if password matches, False otherwise
     """
+    pwd_context = _get_password_context()
     result: bool = pwd_context.verify(plain_password, hashed_password)
     return result
 
