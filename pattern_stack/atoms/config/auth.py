@@ -13,8 +13,10 @@ class JWTConfig(BaseModel):
     """JWT (JSON Web Token) configuration."""
 
     # JWT Core Settings
+    # SECURITY FIX: Removed model_validator that auto-generated secrets
+    # Secret is now properly loaded from settings via get_auth_config()
     secret_key: str = Field(
-        default="",  # Should be loaded from settings in production
+        default="",  # Empty default - loaded from settings in production
         description="JWT secret key - should be loaded from settings in production",
     )
     algorithm: str = Field(default="HS256", description="JWT signing algorithm")

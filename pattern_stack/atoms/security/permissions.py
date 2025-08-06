@@ -1,5 +1,6 @@
 """Role-based access control (RBAC) decorators and utilities."""
 
+# PERFORMANCE FIX: Moved asyncio import to module level (was importing inline)
 import asyncio
 from collections.abc import Callable
 from functools import wraps
