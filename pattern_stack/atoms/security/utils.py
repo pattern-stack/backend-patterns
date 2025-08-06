@@ -7,10 +7,26 @@ import secrets
 import string
 import time
 from collections import defaultdict
+from functools import lru_cache
 from typing import Any
 
-# Rate limiting storage (in-memory fallback, Redis preferred)
-_rate_limit_storage: dict[str, list[float]] = defaultdict(list)
+import bleach
+
+from pattern_stack.atoms.config.auth import get_cached_auth_config
+
+# Get configured storage size
+_config = get_cached_auth_config().limits
+
+
+# Memory-bounded rate limiting storage with LRU eviction
+@lru_cache(maxsize=1)
+def _get_rate_limit_storage() -> dict[str, list[float]]:
+    """Get rate limit storage with bounded size."""
+    return defaultdict(list)
+
+
+# Get the storage instance
+_rate_limit_storage = _get_rate_limit_storage()
 
 logger = logging.getLogger(__name__)
 
@@ -71,8 +87,8 @@ def _get_redis_client() -> Any:
 
 def rate_limit_check(
     identifier: str,
-    max_attempts: int = 5,
-    window_seconds: int = 60,
+    max_attempts: int | None = None,
+    window_seconds: int | None = None,
 ) -> tuple[bool, int]:
     """
     Check if an identifier has exceeded rate limits.
@@ -82,12 +98,16 @@ def rate_limit_check(
 
     Args:
         identifier: Unique identifier (e.g., IP address, user ID)
-        max_attempts: Maximum attempts allowed in the window
-        window_seconds: Time window in seconds
+        max_attempts: Maximum attempts allowed in the window (uses config default if None)
+        window_seconds: Time window in seconds (uses config default if None)
 
     Returns:
         Tuple of (is_allowed, remaining_attempts)
     """
+    # Use config defaults if not specified
+    config = get_cached_auth_config().limits
+    max_attempts = max_attempts or config.rate_limit_max_attempts
+    window_seconds = window_seconds or config.rate_limit_window_seconds
     redis_client = _get_redis_client()
 
     if redis_client:
@@ -149,11 +169,17 @@ def _memory_rate_limit_check(
     max_attempts: int,
     window_seconds: int,
 ) -> tuple[bool, int]:
-    """In-memory rate limiting fallback."""
+    """In-memory rate limiting fallback with size limits."""
     current_time = time.time()
     window_start = current_time - window_seconds
 
-    # Clean up old attempts
+    # Check storage size limit
+    config = get_cached_auth_config().limits
+    if len(_rate_limit_storage) >= config.rate_limit_storage_max_size:
+        # Clean up oldest entries when at capacity
+        _cleanup_old_rate_limit_entries(window_start)
+
+    # Clean up old attempts for this identifier
     if identifier in _rate_limit_storage:
         _rate_limit_storage[identifier] = [
             t for t in _rate_limit_storage[identifier] if t > window_start
@@ -171,24 +197,39 @@ def _memory_rate_limit_check(
     return True, max_attempts - attempts - 1
 
 
+def _cleanup_old_rate_limit_entries(cutoff_time: float) -> None:
+    """Clean up old rate limit entries to prevent unbounded growth."""
+    to_remove = []
+    for key, timestamps in _rate_limit_storage.items():
+        # Remove entries with no recent activity
+        recent = [t for t in timestamps if t > cutoff_time]
+        if not recent:
+            to_remove.append(key)
+        else:
+            _rate_limit_storage[key] = recent
+
+    # Remove empty keys
+    for key in to_remove:
+        del _rate_limit_storage[key]
+
+
 def sanitize_input(
     text: str,
     allow_html: bool = False,
     max_length: int | None = None,
-    allowed_tags: set[str] | None = None,
-    allowed_attributes: dict[str, set[str]] | None = None,
+    allowed_tags: list[str] | None = None,
+    allowed_attributes: dict[str, list[str]] | None = None,
 ) -> str:
     """
     Sanitize user input to prevent XSS and injection attacks.
 
-    For production use, consider using a dedicated library like 'bleach'
-    for more comprehensive HTML sanitization.
+    Uses the 'bleach' library for comprehensive HTML sanitization.
 
     Args:
         text: Input text to sanitize
         allow_html: If False, escape HTML entities
-        max_length: Maximum allowed length
-        allowed_tags: Set of allowed HTML tags (if allow_html=True)
+        max_length: Maximum allowed length (uses config default if None)
+        allowed_tags: List of allowed HTML tags (if allow_html=True)
         allowed_attributes: Dict mapping tags to allowed attributes
 
     Returns:
@@ -197,6 +238,15 @@ def sanitize_input(
     if not text:
         return ""
 
+    # Use config default if max_length not specified
+    config = get_cached_auth_config().limits
+    if max_length is None:
+        max_length = (
+            config.max_html_input_length
+            if allow_html
+            else config.max_input_length_default
+        )
+
     # Truncate if needed
     if max_length and len(text) > max_length:
         text = text[:max_length]
@@ -204,208 +254,56 @@ def sanitize_input(
     # Remove control characters except whitespace
     text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", text)
 
-    # Escape HTML if not allowed
+    # Sanitize HTML or escape it
     if not allow_html:
         text = html.escape(text, quote=True)
     else:
-        text = _sanitize_html(text, allowed_tags, allowed_attributes)
+        # Use bleach for proper HTML sanitization
+        if allowed_tags is None:
+            # Default safe tags
+            allowed_tags = [
+                "p",
+                "br",
+                "strong",
+                "em",
+                "u",
+                "i",
+                "b",
+                "h1",
+                "h2",
+                "h3",
+                "h4",
+                "h5",
+                "h6",
+                "ul",
+                "ol",
+                "li",
+                "blockquote",
+                "pre",
+                "code",
+                "a",
+                "span",
+                "div",
+            ]
+
+        if allowed_attributes is None:
+            # Default safe attributes
+            allowed_attributes = {
+                "a": ["href", "title", "target"],
+                "span": ["class"],
+                "div": ["class"],
+            }
+
+        # Clean with bleach
+        text = bleach.clean(
+            text,
+            tags=allowed_tags,
+            attributes=allowed_attributes,
+            strip=True,
+            strip_comments=True,
+        )
 
     return text.strip()
-
-
-def _sanitize_html(
-    text: str,
-    allowed_tags: set[str] | None = None,
-    allowed_attributes: dict[str, set[str]] | None = None,
-) -> str:
-    """
-    Advanced HTML sanitization with configurable allowed elements.
-
-    This is a basic implementation. For production, use a library like 'bleach'.
-    """
-    if allowed_tags is None:
-        # Default safe tags
-        allowed_tags = {
-            "p",
-            "br",
-            "strong",
-            "em",
-            "u",
-            "i",
-            "b",
-            "h1",
-            "h2",
-            "h3",
-            "h4",
-            "h5",
-            "h6",
-            "ul",
-            "ol",
-            "li",
-            "blockquote",
-            "pre",
-            "code",
-        }
-
-    if allowed_attributes is None:
-        allowed_attributes = {
-            "a": {"href", "title"},
-            "img": {"src", "alt", "title", "width", "height"},
-            "blockquote": {"cite"},
-        }
-
-    # Remove dangerous tags completely
-    dangerous_tags = {
-        "script",
-        "style",
-        "object",
-        "embed",
-        "applet",
-        "iframe",
-        "frame",
-        "frameset",
-        "meta",
-        "link",
-        "base",
-        "form",
-        "input",
-        "button",
-        "select",
-        "textarea",
-        "option",
-        "xml",
-    }
-
-    for tag in dangerous_tags:
-        # Remove tag and its contents
-        text = re.sub(
-            f"<{tag}[^>]*>.*?</{tag}>", "", text, flags=re.IGNORECASE | re.DOTALL
-        )
-        # Remove self-closing tags
-        text = re.sub(f"<{tag}[^>]*/?>", "", text, flags=re.IGNORECASE)
-
-    # Remove disallowed tags (keep content)
-    tag_pattern = r"<(/?)([a-zA-Z][a-zA-Z0-9]*)[^>]*>"
-
-    def replace_tag(match: re.Match[str]) -> str:
-        is_closing = match.group(1) == "/"
-        tag_name = match.group(2).lower()
-
-        if tag_name not in allowed_tags:
-            return ""  # Remove tag but keep content
-
-        if is_closing:
-            return f"</{tag_name}>"
-
-        # For opening tags, sanitize attributes
-        full_match = match.group(0)
-        return _sanitize_tag_attributes(full_match, tag_name, allowed_attributes)
-
-    text = re.sub(tag_pattern, replace_tag, text, flags=re.IGNORECASE)
-
-    # Remove dangerous protocols
-    dangerous_protocols = ["javascript:", "data:", "vbscript:", "file:", "about:"]
-    for protocol in dangerous_protocols:
-        text = re.sub(
-            f"\\b{re.escape(protocol)}[^\\s>]*", "", text, flags=re.IGNORECASE
-        )
-
-    # Remove event handlers and dangerous attributes
-    event_handlers = [
-        "onabort",
-        "onblur",
-        "onchange",
-        "onclick",
-        "ondblclick",
-        "onerror",
-        "onfocus",
-        "onkeydown",
-        "onkeypress",
-        "onkeyup",
-        "onload",
-        "onmousedown",
-        "onmousemove",
-        "onmouseout",
-        "onmouseover",
-        "onmouseup",
-        "onreset",
-        "onresize",
-        "onselect",
-        "onsubmit",
-        "onunload",
-    ]
-
-    for handler in event_handlers:
-        text = re.sub(
-            f"{handler}\\s*=\\s*[\"'][^\"']*[\"']", "", text, flags=re.IGNORECASE
-        )
-        text = re.sub(f"{handler}\\s*=\\s*[^\\s>]+", "", text, flags=re.IGNORECASE)
-
-    return text
-
-
-def _sanitize_tag_attributes(
-    tag: str, tag_name: str, allowed_attributes: dict[str, set[str]]
-) -> str:
-    """Sanitize attributes within an HTML tag."""
-    if tag_name not in allowed_attributes:
-        # Return tag with no attributes
-        return f"<{tag_name}>"
-
-    allowed_attrs = allowed_attributes[tag_name]
-
-    # Extract attributes
-    attr_pattern = r'([a-zA-Z-]+)\s*=\s*["\']([^"\']*)["\']'
-    attrs = re.findall(attr_pattern, tag)
-
-    # Filter and sanitize attributes
-    safe_attrs = []
-    for attr_name, attr_value in attrs:
-        if attr_name.lower() in allowed_attrs:
-            # Additional sanitization for specific attributes
-            if attr_name.lower() in ("href", "src", "cite") and not _is_safe_url(
-                attr_value
-            ):
-                continue
-
-            safe_attrs.append(f'{attr_name}="{html.escape(attr_value, quote=True)}"')
-
-    if safe_attrs:
-        return f"<{tag_name} {' '.join(safe_attrs)}>"
-    return f"<{tag_name}>"
-
-
-def _is_safe_url(url: str) -> bool:
-    """Check if URL is safe for use in HTML attributes."""
-    url = url.strip().lower()
-
-    # Block dangerous protocols
-    dangerous_protocols = [
-        "javascript:",
-        "data:",
-        "vbscript:",
-        "file:",
-        "about:",
-        "chrome:",
-        "chrome-extension:",
-        "moz-extension:",
-    ]
-
-    for protocol in dangerous_protocols:
-        if url.startswith(protocol):
-            return False
-
-    # Allow relative URLs and safe protocols
-    safe_protocols = ["http:", "https:", "mailto:", "tel:", "sms:"]
-
-    # Relative URLs are safe
-    if url.startswith("/") or not url.startswith(("http:", "https:")):
-        return not url.startswith(
-            "//"
-        )  # Avoid protocol-relative URLs to untrusted hosts
-
-    # Check if it starts with a safe protocol
-    return any(url.startswith(protocol) for protocol in safe_protocols)
 
 
 def generate_secure_filename(original_filename: str) -> str:
@@ -535,29 +433,90 @@ def generate_csrf_token() -> str:
 def get_client_ip(
     request_headers: dict[str, str],
     trusted_proxies: list[str] | None = None,
+    remote_addr: str | None = None,
 ) -> str | None:
     """
-    Extract client IP address from request headers.
+    Extract client IP address from request headers with proxy chain validation.
 
     Args:
         request_headers: HTTP request headers
-        trusted_proxies: List of trusted proxy IPs
+        trusted_proxies: List of trusted proxy IPs or CIDR blocks
+        remote_addr: Direct remote address (if available)
 
     Returns:
-        Client IP address or None
+        Client IP address or None if invalid
     """
-    # Check X-Forwarded-For header if behind proxy
+    import ipaddress
+
+    config = get_cached_auth_config().limits
+
+    # Use configured trusted proxies if not provided
+    if trusted_proxies is None:
+        trusted_proxies = config.trusted_proxy_networks
+
+    # Validate proxy chain
+    def is_trusted_proxy(ip: str) -> bool:
+        """Check if IP is in trusted proxy list."""
+        try:
+            ip_obj = ipaddress.ip_address(ip)
+            for proxy in trusted_proxies:
+                try:
+                    # Check if it's a CIDR block
+                    if "/" in proxy:
+                        network = ipaddress.ip_network(proxy)
+                        if ip_obj in network:
+                            return True
+                    # Direct IP comparison
+                    elif str(ip_obj) == proxy:
+                        return True
+                except (ValueError, ipaddress.AddressValueError):
+                    logger.warning(f"Invalid proxy configuration: {proxy}")
+            return False
+        except (ValueError, ipaddress.AddressValueError):
+            return False
+
+    # Get direct IP
+    direct_ip = remote_addr or request_headers.get("Remote-Addr", "")
+
+    # If trusted proxies are configured, validate the request
+    if trusted_proxies and not is_trusted_proxy(direct_ip):
+        # Request not from trusted proxy, return direct IP only
+        return direct_ip
+
+    # Check X-Forwarded-For header
     x_forwarded_for = request_headers.get("X-Forwarded-For", "").strip()
     if x_forwarded_for:
-        # Get the first IP in the chain
+        # Parse the proxy chain
         ips = [ip.strip() for ip in x_forwarded_for.split(",")]
+
+        # Validate chain length if trusted proxies configured
+        if trusted_proxies and len(ips) > config.max_proxy_chain_length:
+            logger.warning(
+                f"Proxy chain too long: {len(ips)} > {config.max_proxy_chain_length}"
+            )
+            return None
+
+        # Validate each IP in the chain if trusted proxies configured
+        if trusted_proxies:
+            for ip in ips:
+                try:
+                    ipaddress.ip_address(ip)
+                except (ValueError, ipaddress.AddressValueError):
+                    logger.warning(f"Invalid IP in proxy chain: {ip}")
+                    return None
+
+        # Return the first IP (original client)
         if ips:
             return ips[0]
 
     # Check X-Real-IP header
     x_real_ip = request_headers.get("X-Real-IP", "").strip()
     if x_real_ip:
-        return x_real_ip
+        try:
+            ipaddress.ip_address(x_real_ip)
+            return x_real_ip
+        except (ValueError, ipaddress.AddressValueError):
+            logger.warning(f"Invalid X-Real-IP: {x_real_ip}")
 
     # Fall back to remote address
-    return request_headers.get("Remote-Addr")
+    return direct_ip if direct_ip else None

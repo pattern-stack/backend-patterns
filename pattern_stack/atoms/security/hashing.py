@@ -160,7 +160,14 @@ def validate_password_against_policy(
 
     # Check against password history if provided
     if previous_passwords and config.remember_password_history > 0:
-        for old_hash in previous_passwords[: config.remember_password_history]:
+        # Use the configured check limit for performance
+        auth_config = get_cached_auth_config()
+        check_limit = min(
+            config.remember_password_history,
+            auth_config.limits.password_history_check_limit,
+        )
+
+        for old_hash in previous_passwords[:check_limit]:
             if verify_password(password, old_hash):
                 errors.append(
                     f"Password cannot be the same as your last "

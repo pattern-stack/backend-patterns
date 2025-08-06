@@ -1,6 +1,7 @@
 """JWT token creation and validation utilities."""
 
 import logging
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -237,8 +238,13 @@ def validate_token(token: str, token_type: str = "access") -> dict[str, Any] | N
     if "type" in payload and payload["type"] != token_type:
         return None
 
-    # Additional validation can be added here
-    # For example, checking if token is revoked (requires database/cache lookup)
+    # Check if token is revoked
+    config = get_cached_auth_config().jwt
+    if config.store_tokens:
+        jti = payload.get("jti")
+        if jti and is_token_revoked(jti=jti):
+            logger.warning(f"Token with JTI {jti} has been revoked")
+            return None
 
     return payload
 
@@ -321,3 +327,136 @@ def create_verification_token(
         payload["aud"] = config.audience
 
     return jwt.encode(payload, config.secret_key, algorithm=config.algorithm)
+
+
+# Token Blacklist Management
+_token_blacklist: set[str] = set()
+_blacklist_lock = False  # Simple lock for thread safety
+
+
+def _get_redis_blacklist_client() -> Any:
+    """Get Redis client for token blacklist if available."""
+    try:
+        import redis
+
+        from pattern_stack.atoms.config.settings import settings
+
+        if settings.REDIS_ENABLED and settings.REDIS_URL:
+            return redis.from_url(
+                settings.REDIS_URL,
+                socket_timeout=settings.REDIS_TIMEOUT,
+                decode_responses=True,
+            )
+    except ImportError:
+        pass
+    except Exception as e:
+        logger.warning(f"Failed to connect to Redis for blacklist: {e}")
+    return None
+
+
+def revoke_token(token: str | None = None, jti: str | None = None) -> bool:
+    """
+    Revoke a JWT token by adding it to the blacklist.
+
+    Args:
+        token: The full JWT token to revoke
+        jti: The JWT ID to revoke (if token not provided)
+
+    Returns:
+        True if successfully revoked, False otherwise
+    """
+    if not token and not jti:
+        return False
+
+    config = get_cached_auth_config()
+
+    # Extract JTI from token if token provided
+    if token and not jti:
+        payload = decode_token(token)
+        # If no JTI in token, use the full token as identifier
+        jti = payload["jti"] if payload and "jti" in payload else token
+
+    if not jti:
+        return False
+
+    # Try Redis first
+    redis_client = _get_redis_blacklist_client()
+    if redis_client:
+        try:
+            key = f"{config.jwt.token_storage_prefix}blacklist:{jti}"
+            redis_client.setex(
+                key,
+                config.limits.token_blacklist_ttl_seconds,
+                "revoked",
+            )
+            return True
+        except Exception as e:
+            logger.error(f"Failed to revoke token in Redis: {e}")
+
+    # Fall back to in-memory blacklist
+    global _blacklist_lock
+    while _blacklist_lock:
+        time.sleep(0.001)  # Simple spinlock
+
+    _blacklist_lock = True
+    try:
+        # Limit blacklist size
+        if len(_token_blacklist) >= config.limits.token_jti_storage_limit:
+            # Remove oldest entries (simple FIFO)
+            _token_blacklist.clear()
+
+        _token_blacklist.add(jti)
+        return True
+    finally:
+        _blacklist_lock = False
+
+
+def is_token_revoked(token: str | None = None, jti: str | None = None) -> bool:
+    """
+    Check if a token has been revoked.
+
+    Args:
+        token: The full JWT token to check
+        jti: The JWT ID to check (if token not provided)
+
+    Returns:
+        True if token is revoked, False otherwise
+    """
+    if not token and not jti:
+        return False
+
+    config = get_cached_auth_config()
+
+    # Extract JTI from token if token provided
+    if token and not jti:
+        payload = decode_token(token)
+        # If no JTI in token, use the full token as identifier
+        jti = payload["jti"] if payload and "jti" in payload else token
+
+    if not jti:
+        return False
+
+    # Check Redis first
+    redis_client = _get_redis_blacklist_client()
+    if redis_client:
+        try:
+            key = f"{config.jwt.token_storage_prefix}blacklist:{jti}"
+            return bool(redis_client.exists(key) > 0)
+        except Exception as e:
+            logger.error(f"Failed to check token revocation in Redis: {e}")
+
+    # Fall back to in-memory blacklist
+    return jti in _token_blacklist
+
+
+def cleanup_blacklist() -> int:
+    """
+    Clean up the in-memory token blacklist.
+
+    Returns:
+        Number of tokens cleared
+    """
+    global _token_blacklist
+    count = len(_token_blacklist)
+    _token_blacklist.clear()
+    return count

@@ -5,7 +5,7 @@ from datetime import timedelta
 from functools import lru_cache
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
 from pattern_stack.atoms.config.settings import settings
 
@@ -14,7 +14,10 @@ class JWTConfig(BaseModel):
     """JWT (JSON Web Token) configuration."""
 
     # JWT Core Settings
-    secret_key: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
+    secret_key: str = Field(
+        default="",  # Will be generated if not provided
+        description="JWT secret key - should be loaded from settings in production",
+    )
     algorithm: str = Field(default="HS256", description="JWT signing algorithm")
     issuer: str = Field(default="pattern-stack", description="JWT issuer claim")
     audience: str = Field(
@@ -55,6 +58,13 @@ class JWTConfig(BaseModel):
     token_storage_prefix: str = Field(
         default="jwt_token:", description="Redis key prefix for token storage"
     )
+
+    @model_validator(mode="after")
+    def generate_secret_if_empty(self) -> "JWTConfig":
+        """Generate secret key if not provided (for testing)."""
+        if not self.secret_key:
+            self.secret_key = secrets.token_urlsafe(32)
+        return self
 
     @field_validator("algorithm")
     @classmethod
@@ -241,6 +251,84 @@ class SessionConfig(BaseModel):
         return timedelta(minutes=self.session_timeout_minutes)
 
 
+class SecurityLimitsConfig(BaseModel):
+    """Centralized security limits and thresholds configuration."""
+
+    # Rate Limiting
+    rate_limit_max_attempts: int = Field(
+        default=5, description="Maximum attempts allowed in rate limit window"
+    )
+    rate_limit_window_seconds: int = Field(
+        default=60, description="Rate limit time window in seconds"
+    )
+    rate_limit_storage_max_size: int = Field(
+        default=10000, description="Maximum size of in-memory rate limit storage"
+    )
+
+    # Password Verification
+    password_history_check_limit: int = Field(
+        default=5, description="Number of previous passwords to check"
+    )
+    password_verification_timeout_ms: int = Field(
+        default=200,
+        description="Maximum time for password verification in milliseconds",
+    )
+
+    # Token Management
+    token_blacklist_ttl_seconds: int = Field(
+        default=86400, description="Token blacklist entry TTL in seconds (24 hours)"
+    )
+    token_jti_storage_limit: int = Field(
+        default=100000, description="Maximum number of JTI tokens to store"
+    )
+
+    # Input Sanitization
+    max_input_length_default: int = Field(
+        default=10000, description="Default maximum input length"
+    )
+    max_html_input_length: int = Field(
+        default=50000, description="Maximum HTML input length"
+    )
+
+    # Client IP Validation
+    max_proxy_chain_length: int = Field(
+        default=5, description="Maximum allowed proxy chain length"
+    )
+    trusted_proxy_networks: list[str] = Field(
+        default_factory=list, description="List of trusted proxy network CIDR blocks"
+    )
+
+    @field_validator("rate_limit_max_attempts")
+    @classmethod
+    def validate_rate_limit_attempts(cls, v: int) -> int:
+        """Validate rate limit max attempts."""
+        if v <= 0:
+            raise ValueError("Rate limit max attempts must be positive")
+        if v > 1000:
+            raise ValueError("Rate limit max attempts should not exceed 1000")
+        return v
+
+    @field_validator("rate_limit_window_seconds")
+    @classmethod
+    def validate_rate_limit_window(cls, v: int) -> int:
+        """Validate rate limit window."""
+        if v <= 0:
+            raise ValueError("Rate limit window must be positive")
+        if v > 3600:  # 1 hour
+            raise ValueError("Rate limit window should not exceed 1 hour")
+        return v
+
+    @field_validator("password_history_check_limit")
+    @classmethod
+    def validate_password_history_limit(cls, v: int) -> int:
+        """Validate password history check limit."""
+        if v < 0:
+            raise ValueError("Password history check limit must be non-negative")
+        if v > 20:
+            raise ValueError("Password history check limit should not exceed 20")
+        return v
+
+
 class OAuthConfig(BaseModel):
     """OAuth provider configuration."""
 
@@ -325,6 +413,7 @@ class AuthConfig(BaseModel):
     password: PasswordConfig = Field(default_factory=PasswordConfig)
     session: SessionConfig = Field(default_factory=SessionConfig)
     oauth: OAuthConfig = Field(default_factory=OAuthConfig)
+    limits: SecurityLimitsConfig = Field(default_factory=SecurityLimitsConfig)
 
     @field_validator("max_login_attempts")
     @classmethod
@@ -378,6 +467,19 @@ def get_auth_config() -> AuthConfig:
         ),
         session=SessionConfig(
             storage_type="redis" if settings.REDIS_ENABLED else "memory",
+        ),
+        limits=SecurityLimitsConfig(
+            rate_limit_max_attempts=settings.RATE_LIMIT_MAX_ATTEMPTS,
+            rate_limit_window_seconds=settings.RATE_LIMIT_WINDOW_SECONDS,
+            rate_limit_storage_max_size=settings.RATE_LIMIT_STORAGE_MAX_SIZE,
+            password_history_check_limit=settings.PASSWORD_HISTORY_CHECK_LIMIT,
+            password_verification_timeout_ms=settings.PASSWORD_VERIFICATION_TIMEOUT_MS,
+            token_blacklist_ttl_seconds=settings.TOKEN_BLACKLIST_TTL_SECONDS,
+            token_jti_storage_limit=settings.TOKEN_JTI_STORAGE_LIMIT,
+            max_input_length_default=settings.MAX_INPUT_LENGTH_DEFAULT,
+            max_html_input_length=settings.MAX_HTML_INPUT_LENGTH,
+            max_proxy_chain_length=settings.MAX_PROXY_CHAIN_LENGTH,
+            trusted_proxy_networks=settings.TRUSTED_PROXY_NETWORKS,
         ),
     )
 
