@@ -14,20 +14,20 @@ _pwd_context: CryptContext | None = None
 def _get_password_context() -> CryptContext:
     """Get configured password context, creating it if needed."""
     global _pwd_context
-    
+
     if _pwd_context is None:
         config = get_cached_auth_config().password
-        
+
         # Configure context based on algorithm
         if config.hash_algorithm == "bcrypt":
             _pwd_context = CryptContext(
-                schemes=["bcrypt"], 
+                schemes=["bcrypt"],
                 deprecated="auto",
-                bcrypt__rounds=config.bcrypt_rounds
+                bcrypt__rounds=config.bcrypt_rounds,
             )
         elif config.hash_algorithm == "argon2":
             _pwd_context = CryptContext(
-                schemes=["argon2"], 
+                schemes=["argon2"],
                 deprecated="auto",
                 argon2__time_cost=config.argon2_time_cost,
                 argon2__memory_cost=config.argon2_memory_cost,
@@ -38,11 +38,11 @@ def _get_password_context() -> CryptContext:
         else:
             # Default to bcrypt
             _pwd_context = CryptContext(
-                schemes=["bcrypt"], 
+                schemes=["bcrypt"],
                 deprecated="auto",
-                bcrypt__rounds=config.bcrypt_rounds
+                bcrypt__rounds=config.bcrypt_rounds,
             )
-    
+
     return _pwd_context
 
 

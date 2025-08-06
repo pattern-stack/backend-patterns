@@ -156,7 +156,7 @@ def decode_token(token: str) -> dict[str, Any] | None:
             options["verify_aud"] = False
         if not config.verify_iss:
             options["verify_iss"] = False
-        
+
         # NBF (Not Before) validation is enabled by default in PyJWT
         # We explicitly control it here
         options["verify_nbf"] = True
@@ -175,7 +175,7 @@ def decode_token(token: str) -> dict[str, Any] | None:
             decode_kwargs["issuer"] = config.issuer
 
         payload: dict[str, Any] = jwt.decode(token, config.secret_key, **decode_kwargs)
-        
+
         # Additional custom NBF validation if token has the claim
         if "nbf" in payload:
             current_time = datetime.now(UTC)
@@ -185,7 +185,7 @@ def decode_token(token: str) -> dict[str, Any] | None:
                     f"Token not yet valid (nbf: {nbf_time}, current: {current_time})"
                 )
                 return None
-        
+
         return payload
 
     except ExpiredSignatureError:

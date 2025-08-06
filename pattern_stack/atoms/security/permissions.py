@@ -1,6 +1,6 @@
 """Role-based access control (RBAC) decorators and utilities."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from functools import wraps
 from typing import Any, Protocol, TypeVar
 
@@ -11,6 +11,7 @@ F = TypeVar("F", bound=Callable[..., Any])
 
 class User(Protocol):
     """Protocol for user objects with permissions and roles."""
+
     permissions: list[str]
     roles: list[str]
     is_superuser: bool = False

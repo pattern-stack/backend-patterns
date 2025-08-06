@@ -80,8 +80,9 @@ class Settings(BaseSettings):
 
     # Authentication & JWT
     JWT_SECRET_KEY: str = Field(
-        default_factory=lambda: os.getenv("JWT_SECRET_KEY") or secrets.token_urlsafe(32),
-        description="JWT secret key - should be set via environment variable in production"
+        default_factory=lambda: os.getenv("JWT_SECRET_KEY")
+        or secrets.token_urlsafe(32),
+        description="JWT secret key - should be set via environment variable in production",
     )
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 30

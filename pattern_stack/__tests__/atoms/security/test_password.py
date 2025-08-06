@@ -4,7 +4,6 @@ from unittest.mock import MagicMock, patch
 
 from pattern_stack.atoms.security.hashing import (
     get_password_hash,
-    pwd_context,
     validate_password_against_policy,
     validate_password_strength,
     verify_password,
@@ -14,55 +13,65 @@ from pattern_stack.atoms.security.hashing import (
 class TestPasswordHashing:
     """Test password hashing and verification."""
 
+    @patch("pattern_stack.atoms.security.hashing.CryptContext")
     @patch("pattern_stack.atoms.security.hashing.get_cached_auth_config")
-    def test_get_password_hash_with_argon2(self, mock_config):
+    @patch("pattern_stack.atoms.security.hashing._pwd_context", None)  # Reset global
+    def test_get_password_hash_with_argon2(self, mock_config, mock_crypt_context):
         """Test password hashing with Argon2 algorithm."""
         mock_password_config = MagicMock()
         mock_password_config.hash_algorithm = "argon2"
         mock_password_config.argon2_time_cost = 2
         mock_password_config.argon2_memory_cost = 65536
         mock_password_config.argon2_parallelism = 1
+        mock_password_config.bcrypt_rounds = 12
 
         mock_config.return_value.password = mock_password_config
+        
+        # Mock the CryptContext instance
+        mock_ctx_instance = MagicMock()
+        mock_ctx_instance.hash.return_value = "$argon2$hashed"
+        mock_crypt_context.return_value = mock_ctx_instance
 
         password = "test_password_123"
-        with (
-            patch.object(pwd_context, "update") as mock_update,
-            patch.object(
-                pwd_context, "hash", return_value="$argon2$hashed"
-            ) as mock_hash,
-        ):
-            hashed = get_password_hash(password)
+        hashed = get_password_hash(password)
+        
+        # Verify CryptContext was created with argon2 settings
+        mock_crypt_context.assert_called_once_with(
+            schemes=["argon2"],
+            deprecated="auto",
+            argon2__time_cost=2,
+            argon2__memory_cost=65536,
+            argon2__parallelism=1,
+        )
+        mock_ctx_instance.hash.assert_called_once_with(password)
+        assert hashed == "$argon2$hashed"
 
-            mock_update.assert_called_once_with(
-                schemes=["argon2"],
-                argon2__time_cost=2,
-                argon2__memory_cost=65536,
-                argon2__parallelism=1,
-            )
-            mock_hash.assert_called_once_with(password)
-            assert hashed == "$argon2$hashed"
-
+    @patch("pattern_stack.atoms.security.hashing.CryptContext")
     @patch("pattern_stack.atoms.security.hashing.get_cached_auth_config")
-    def test_get_password_hash_with_scrypt(self, mock_config):
+    @patch("pattern_stack.atoms.security.hashing._pwd_context", None)  # Reset global
+    def test_get_password_hash_with_scrypt(self, mock_config, mock_crypt_context):
         """Test password hashing with scrypt algorithm."""
         mock_password_config = MagicMock()
         mock_password_config.hash_algorithm = "scrypt"
+        mock_password_config.bcrypt_rounds = 12
 
         mock_config.return_value.password = mock_password_config
+        
+        # Mock the CryptContext instance
+        mock_ctx_instance = MagicMock()
+        mock_ctx_instance.hash.return_value = "$scrypt$hashed"
+        mock_crypt_context.return_value = mock_ctx_instance
 
         password = "test_password_123"
-        with (
-            patch.object(pwd_context, "update") as mock_update,
-            patch.object(
-                pwd_context, "hash", return_value="$scrypt$hashed"
-            ) as mock_hash,
-        ):
-            hashed = get_password_hash(password)
-
-            mock_update.assert_called_once_with(schemes=["scrypt"])
-            mock_hash.assert_called_once_with(password)
-            assert hashed == "$scrypt$hashed"
+        hashed = get_password_hash(password)
+        
+        # Verify CryptContext was created with scrypt settings
+        mock_crypt_context.assert_called_once_with(
+            schemes=["scrypt"],
+            deprecated="auto"
+        )
+        mock_ctx_instance.hash.assert_called_once_with(password)
+        assert hashed == "$scrypt$hashed"
 
     def test_get_password_hash_returns_hash(self):
         """Test that password hashing returns a hash string."""

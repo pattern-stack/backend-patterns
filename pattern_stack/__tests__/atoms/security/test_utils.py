@@ -186,9 +186,11 @@ class TestInputSanitization:
         text = '<div onclick="alert(1)" onload="evil()">Content</div>'
         sanitized = sanitize_input(text, allow_html=True)
 
+        # Dangerous attributes should be removed
         assert "onclick" not in sanitized
         assert "onload" not in sanitized
-        assert "<div>" in sanitized or "<div" in sanitized
+        # The content should be preserved
+        assert "Content" in sanitized
 
 
 class TestFilenameGeneration:

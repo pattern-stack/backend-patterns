@@ -1,7 +1,6 @@
 """Security utility functions."""
 
 import html
-import json
 import logging
 import re
 import secrets
@@ -53,19 +52,20 @@ def _get_redis_client() -> Any:
     """Get Redis client if available."""
     try:
         import redis
+
         from pattern_stack.atoms.config.settings import settings
-        
+
         if settings.REDIS_ENABLED and settings.REDIS_URL:
             return redis.from_url(
                 settings.REDIS_URL,
                 socket_timeout=settings.REDIS_TIMEOUT,
-                decode_responses=True
+                decode_responses=True,
             )
     except ImportError:
         logger.debug("Redis not available, falling back to in-memory storage")
     except Exception as e:
         logger.warning(f"Failed to connect to Redis: {e}")
-    
+
     return None
 
 
@@ -76,8 +76,8 @@ def rate_limit_check(
 ) -> tuple[bool, int]:
     """
     Check if an identifier has exceeded rate limits.
-    
-    Uses Redis for distributed rate limiting if available, 
+
+    Uses Redis for distributed rate limiting if available,
     falls back to in-memory storage for single-process scenarios.
 
     Args:
@@ -89,13 +89,12 @@ def rate_limit_check(
         Tuple of (is_allowed, remaining_attempts)
     """
     redis_client = _get_redis_client()
-    
+
     if redis_client:
         return _redis_rate_limit_check(
             redis_client, identifier, max_attempts, window_seconds
         )
-    else:
-        return _memory_rate_limit_check(identifier, max_attempts, window_seconds)
+    return _memory_rate_limit_check(identifier, max_attempts, window_seconds)
 
 
 def _redis_rate_limit_check(
@@ -109,36 +108,36 @@ def _redis_rate_limit_check(
         current_time = time.time()
         window_start = current_time - window_seconds
         key = f"rate_limit:{identifier}"
-        
+
         # Use Redis pipeline for atomic operations
         pipe = redis_client.pipeline()
-        
+
         # Remove expired entries
         pipe.zremrangebyscore(key, 0, window_start)
-        
+
         # Count current attempts
         pipe.zcard(key)
-        
+
         # Add current attempt (with small random component to avoid collisions)
         attempt_score = current_time + (time.time() % 1) * 0.001
         pipe.zadd(key, {str(attempt_score): attempt_score})
-        
+
         # Set expiration
         pipe.expire(key, window_seconds + 60)  # Extra buffer
-        
+
         # Execute pipeline
         results = pipe.execute()
-        
+
         # Get attempt count (after cleanup, before adding current)
         attempts = results[1]
-        
+
         if attempts >= max_attempts:
             # Remove the attempt we just added since we're over limit
             redis_client.zrem(key, str(attempt_score))
             return False, 0
-        
+
         return True, max_attempts - attempts - 1
-        
+
     except Exception as e:
         logger.error(f"Redis rate limiting failed: {e}")
         # Fall back to in-memory
@@ -181,8 +180,8 @@ def sanitize_input(
 ) -> str:
     """
     Sanitize user input to prevent XSS and injection attacks.
-    
-    For production use, consider using a dedicated library like 'bleach' 
+
+    For production use, consider using a dedicated library like 'bleach'
     for more comprehensive HTML sanitization.
 
     Args:
@@ -203,7 +202,7 @@ def sanitize_input(
         text = text[:max_length]
 
     # Remove control characters except whitespace
-    text = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', '', text)
+    text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", text)
 
     # Escape HTML if not allowed
     if not allow_html:
@@ -221,151 +220,189 @@ def _sanitize_html(
 ) -> str:
     """
     Advanced HTML sanitization with configurable allowed elements.
-    
+
     This is a basic implementation. For production, use a library like 'bleach'.
     """
     if allowed_tags is None:
         # Default safe tags
         allowed_tags = {
-            'p', 'br', 'strong', 'em', 'u', 'i', 'b', 
-            'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-            'ul', 'ol', 'li', 'blockquote', 'pre', 'code'
+            "p",
+            "br",
+            "strong",
+            "em",
+            "u",
+            "i",
+            "b",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "h6",
+            "ul",
+            "ol",
+            "li",
+            "blockquote",
+            "pre",
+            "code",
         }
-    
+
     if allowed_attributes is None:
         allowed_attributes = {
-            'a': {'href', 'title'},
-            'img': {'src', 'alt', 'title', 'width', 'height'},
-            'blockquote': {'cite'},
+            "a": {"href", "title"},
+            "img": {"src", "alt", "title", "width", "height"},
+            "blockquote": {"cite"},
         }
 
     # Remove dangerous tags completely
     dangerous_tags = {
-        'script', 'style', 'object', 'embed', 'applet', 'iframe', 'frame',
-        'frameset', 'meta', 'link', 'base', 'form', 'input', 'button',
-        'select', 'textarea', 'option', 'xml'
+        "script",
+        "style",
+        "object",
+        "embed",
+        "applet",
+        "iframe",
+        "frame",
+        "frameset",
+        "meta",
+        "link",
+        "base",
+        "form",
+        "input",
+        "button",
+        "select",
+        "textarea",
+        "option",
+        "xml",
     }
-    
+
     for tag in dangerous_tags:
         # Remove tag and its contents
         text = re.sub(
-            f'<{tag}[^>]*>.*?</{tag}>', 
-            '', 
-            text, 
-            flags=re.IGNORECASE | re.DOTALL
+            f"<{tag}[^>]*>.*?</{tag}>", "", text, flags=re.IGNORECASE | re.DOTALL
         )
         # Remove self-closing tags
-        text = re.sub(f'<{tag}[^>]*/?>', '', text, flags=re.IGNORECASE)
+        text = re.sub(f"<{tag}[^>]*/?>", "", text, flags=re.IGNORECASE)
 
     # Remove disallowed tags (keep content)
-    tag_pattern = r'<(/?)([a-zA-Z][a-zA-Z0-9]*)[^>]*>'
-    
+    tag_pattern = r"<(/?)([a-zA-Z][a-zA-Z0-9]*)[^>]*>"
+
     def replace_tag(match):
-        is_closing = match.group(1) == '/'
+        is_closing = match.group(1) == "/"
         tag_name = match.group(2).lower()
-        
+
         if tag_name not in allowed_tags:
-            return ''  # Remove tag but keep content
-        
+            return ""  # Remove tag but keep content
+
         if is_closing:
-            return f'</{tag_name}>'
-        
+            return f"</{tag_name}>"
+
         # For opening tags, sanitize attributes
         full_match = match.group(0)
         return _sanitize_tag_attributes(full_match, tag_name, allowed_attributes)
-    
+
     text = re.sub(tag_pattern, replace_tag, text, flags=re.IGNORECASE)
-    
+
     # Remove dangerous protocols
-    dangerous_protocols = ['javascript:', 'data:', 'vbscript:', 'file:', 'about:']
+    dangerous_protocols = ["javascript:", "data:", "vbscript:", "file:", "about:"]
     for protocol in dangerous_protocols:
         text = re.sub(
-            f'\\b{re.escape(protocol)}[^\\s>]*',
-            '',
-            text,
-            flags=re.IGNORECASE
+            f"\\b{re.escape(protocol)}[^\\s>]*", "", text, flags=re.IGNORECASE
         )
-    
+
     # Remove event handlers and dangerous attributes
     event_handlers = [
-        'onabort', 'onblur', 'onchange', 'onclick', 'ondblclick',
-        'onerror', 'onfocus', 'onkeydown', 'onkeypress', 'onkeyup',
-        'onload', 'onmousedown', 'onmousemove', 'onmouseout',
-        'onmouseover', 'onmouseup', 'onreset', 'onresize',
-        'onselect', 'onsubmit', 'onunload'
+        "onabort",
+        "onblur",
+        "onchange",
+        "onclick",
+        "ondblclick",
+        "onerror",
+        "onfocus",
+        "onkeydown",
+        "onkeypress",
+        "onkeyup",
+        "onload",
+        "onmousedown",
+        "onmousemove",
+        "onmouseout",
+        "onmouseover",
+        "onmouseup",
+        "onreset",
+        "onresize",
+        "onselect",
+        "onsubmit",
+        "onunload",
     ]
-    
+
     for handler in event_handlers:
         text = re.sub(
-            f'{handler}\\s*=\\s*["\'][^"\']*["\']',
-            '',
-            text,
-            flags=re.IGNORECASE
+            f"{handler}\\s*=\\s*[\"'][^\"']*[\"']", "", text, flags=re.IGNORECASE
         )
-        text = re.sub(
-            f'{handler}\\s*=\\s*[^\\s>]+',
-            '',
-            text,
-            flags=re.IGNORECASE
-        )
-    
+        text = re.sub(f"{handler}\\s*=\\s*[^\\s>]+", "", text, flags=re.IGNORECASE)
+
     return text
 
 
 def _sanitize_tag_attributes(
-    tag: str, 
-    tag_name: str, 
-    allowed_attributes: dict[str, set[str]]
+    tag: str, tag_name: str, allowed_attributes: dict[str, set[str]]
 ) -> str:
     """Sanitize attributes within an HTML tag."""
     if tag_name not in allowed_attributes:
         # Return tag with no attributes
-        return f'<{tag_name}>'
-    
+        return f"<{tag_name}>"
+
     allowed_attrs = allowed_attributes[tag_name]
-    
+
     # Extract attributes
     attr_pattern = r'([a-zA-Z-]+)\s*=\s*["\']([^"\']*)["\']'
     attrs = re.findall(attr_pattern, tag)
-    
+
     # Filter and sanitize attributes
     safe_attrs = []
     for attr_name, attr_value in attrs:
         if attr_name.lower() in allowed_attrs:
             # Additional sanitization for specific attributes
-            if attr_name.lower() in ('href', 'src', 'cite'):
+            if attr_name.lower() in ("href", "src", "cite"):
                 if not _is_safe_url(attr_value):
                     continue
-            
+
             safe_attrs.append(f'{attr_name}="{html.escape(attr_value, quote=True)}"')
-    
+
     if safe_attrs:
-        return f'<{tag_name} {" ".join(safe_attrs)}>'
-    else:
-        return f'<{tag_name}>'
+        return f"<{tag_name} {' '.join(safe_attrs)}>"
+    return f"<{tag_name}>"
 
 
 def _is_safe_url(url: str) -> bool:
     """Check if URL is safe for use in HTML attributes."""
     url = url.strip().lower()
-    
+
     # Block dangerous protocols
     dangerous_protocols = [
-        'javascript:', 'data:', 'vbscript:', 'file:', 'about:',
-        'chrome:', 'chrome-extension:', 'moz-extension:'
+        "javascript:",
+        "data:",
+        "vbscript:",
+        "file:",
+        "about:",
+        "chrome:",
+        "chrome-extension:",
+        "moz-extension:",
     ]
-    
+
     for protocol in dangerous_protocols:
         if url.startswith(protocol):
             return False
-    
+
     # Allow relative URLs and safe protocols
-    safe_protocols = ['http:', 'https:', 'mailto:', 'tel:', 'sms:']
-    
+    safe_protocols = ["http:", "https:", "mailto:", "tel:", "sms:"]
+
     # Relative URLs are safe
-    if url.startswith('/') or not url.startswith(('http:', 'https:')):
-        return not url.startswith('//')  # Avoid protocol-relative URLs to untrusted hosts
-    
+    if url.startswith("/") or not url.startswith(("http:", "https:")):
+        return not url.startswith(
+            "//"
+        )  # Avoid protocol-relative URLs to untrusted hosts
+
     # Check if it starts with a safe protocol
     return any(url.startswith(protocol) for protocol in safe_protocols)
 
