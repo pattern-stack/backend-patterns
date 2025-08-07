@@ -1,5 +1,6 @@
 """Core application settings using pydantic BaseSettings."""
 
+import os
 import secrets
 from functools import lru_cache
 from pathlib import Path
@@ -78,7 +79,11 @@ class Settings(BaseSettings):
     )
 
     # Authentication & JWT
-    JWT_SECRET_KEY: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
+    JWT_SECRET_KEY: str = Field(
+        default_factory=lambda: os.getenv("JWT_SECRET_KEY")
+        or secrets.token_urlsafe(32),
+        description="JWT secret key - should be set via environment variable in production",
+    )
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     JWT_REFRESH_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
@@ -97,7 +102,10 @@ class Settings(BaseSettings):
     REDIS_URL: str | None = Field(
         default=None, description="Redis connection URL for caching and sessions"
     )
-    REDIS_ENABLED: bool = Field(default=False, description="Enable Redis features")
+    REDIS_ENABLED: bool = Field(
+        default_factory=lambda: bool(os.getenv("REDIS_URL")),
+        description="Enable Redis features (auto-enabled when REDIS_URL is set)",
+    )
     REDIS_TIMEOUT: int = Field(
         default=5, description="Redis operation timeout in seconds"
     )
@@ -111,6 +119,42 @@ class Settings(BaseSettings):
     )
     CACHE_TTL_USER_SESSION: int = Field(
         default=3600, description="User session cache TTL"
+    )
+
+    # Security Limits Configuration
+    RATE_LIMIT_MAX_ATTEMPTS: int = Field(
+        default=5, description="Maximum attempts allowed in rate limit window"
+    )
+    RATE_LIMIT_WINDOW_SECONDS: int = Field(
+        default=60, description="Rate limit time window in seconds"
+    )
+    RATE_LIMIT_STORAGE_MAX_SIZE: int = Field(
+        default=10000, description="Maximum size of in-memory rate limit storage"
+    )
+    PASSWORD_HISTORY_CHECK_LIMIT: int = Field(
+        default=5, description="Number of previous passwords to check"
+    )
+    PASSWORD_VERIFICATION_TIMEOUT_MS: int = Field(
+        default=200,
+        description="Maximum time for password verification in milliseconds",
+    )
+    TOKEN_BLACKLIST_TTL_SECONDS: int = Field(
+        default=86400, description="Token blacklist entry TTL in seconds (24 hours)"
+    )
+    TOKEN_JTI_STORAGE_LIMIT: int = Field(
+        default=100000, description="Maximum number of JTI tokens to store"
+    )
+    MAX_INPUT_LENGTH_DEFAULT: int = Field(
+        default=10000, description="Default maximum input length"
+    )
+    MAX_HTML_INPUT_LENGTH: int = Field(
+        default=50000, description="Maximum HTML input length"
+    )
+    MAX_PROXY_CHAIN_LENGTH: int = Field(
+        default=5, description="Maximum allowed proxy chain length"
+    )
+    TRUSTED_PROXY_NETWORKS: list[str] = Field(
+        default_factory=list, description="List of trusted proxy network CIDR blocks"
     )
     CACHE_TTL_API_RESPONSE: int = Field(
         default=60, description="API response cache TTL"

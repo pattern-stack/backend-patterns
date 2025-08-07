@@ -1,7 +1,7 @@
 # Use uv run for all Python commands
 PYTHON := uv run
 
-.PHONY: help test test-unit test-integration test-benchmark test-watch test-fast test-parallel test-failed-first coverage-report lint format typecheck atomic-lint type-check type-check-strict validate pre-commit-install pre-commit-run install-dev clean quality-check ci ci-docker ci-docker-build ci-docker-run ci-docker-shell ci-docker-clean docker-build docker-up docker-down docker-test docker-shell db-up db-down db-reset migrate migration db-shell
+.PHONY: help test test-unit test-integration test-benchmark test-watch test-fast test-parallel test-failed-first coverage-report coverage-html lint format typecheck atomic-lint type-check type-check-strict validate pre-commit-install pre-commit-run install-dev clean quality-check ci ci-docker ci-docker-build ci-docker-run ci-docker-shell ci-docker-clean docker-build docker-up docker-down docker-test docker-shell db-up db-down db-reset migrate migration db-shell
 
 help:
 	@echo "Available commands:"
@@ -15,7 +15,8 @@ help:
 	@echo "  make test-parallel - Run tests in parallel (requires pytest-xdist)"
 	@echo "  make test-failed-first - Run previously failed tests first"
 	@echo "  make test-benchmark - Run performance benchmarks without coverage"
-	@echo "  make coverage-report - Generate and open HTML coverage report"
+	@echo "  make coverage-report - Generate HTML coverage report with terminal output"
+	@echo "  make coverage-html - Generate and open HTML coverage report"
 	@echo "  make lint          - Run linting checks"
 	@echo "  make format        - Format code"
 	@echo "  make typecheck     - Run type checking (alias for type-check)"
@@ -105,6 +106,17 @@ coverage-report:
 		xdg-open htmlcov/index.html; \
 	else \
 		echo "Coverage report generated at htmlcov/index.html"; \
+	fi
+
+coverage-html:
+	$(PYTHON) pytest --cov=pattern_stack --cov-report=html --no-cov-on-fail
+	@echo "HTML coverage report generated at htmlcov/index.html"
+	@if command -v open >/dev/null 2>&1; then \
+		open htmlcov/index.html; \
+	elif command -v xdg-open >/dev/null 2>&1; then \
+		xdg-open htmlcov/index.html; \
+	else \
+		echo "Open htmlcov/index.html in your browser to view the report"; \
 	fi
 
 lint:
