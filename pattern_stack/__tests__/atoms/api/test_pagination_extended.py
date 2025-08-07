@@ -167,7 +167,8 @@ class TestGetTotalCount:
     def test_get_total_count_value_error(self) -> None:
         """Test _get_total_count handles ValueError."""
         mock_query = Mock()
-        mock_query.count.return_value = "not_a_number"  # Non-integer return value
+        # Return a non-integer value that would cause issues if not handled properly
+        mock_query.count.return_value = "not_a_number"
 
         count = _get_total_count(mock_query)
         assert count == 0

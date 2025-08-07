@@ -90,8 +90,10 @@ class TestValidatorExtendedCoverage:
         validator = ArchitectureValidator()
 
         with tempfile.NamedTemporaryFile(mode="wb", suffix=".py", delete=False) as f:
-            # Write invalid UTF-8 bytes (continuation bytes 0x80-0xBF without a valid start byte)
-            # These bytes cannot be decoded as UTF-8 and will trigger UnicodeDecodeError
+            # Write invalid UTF-8 bytes to trigger UnicodeDecodeError
+            # These are continuation bytes (0x80-0x83) without a valid UTF-8 start byte
+            # In UTF-8, continuation bytes must follow a valid start byte (0xC0-0xFF)
+            # Using them alone creates an invalid sequence that cannot be decoded
             f.write(b"\x80\x81\x82\x83")
             f.flush()
 
