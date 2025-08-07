@@ -31,6 +31,7 @@ dependencies = [
     "tomli>=2.2.1",
     "pyjwt>=2.10.1",
     "bleach>=6.2.0",
+    "email-validator>=2.2.0",
 ]
 
 [tool.setuptools.packages.find]
