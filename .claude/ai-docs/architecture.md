@@ -141,6 +141,54 @@ app/features/{feature}/
 - No imports from other features
 - No imports from molecules or organisms
 
+#### Feature Splitting Decision Framework
+
+**When to Split Features:**
+
+Split into separate features when you have:
+1. **Different Business Entities**: Distinct concepts with independent existence (e.g., Player vs PlayerStats)
+2. **Independent Lifecycles**: Created, updated, and deleted at different times and rates
+3. **Separate Query Patterns**: Often queried independently without needing the related data
+4. **Different Bounded Contexts**: Belong to different business domains or could be owned by different teams
+5. **Different Data Patterns**: Entity data vs time-series records vs configuration data
+
+**When to Keep in Single Feature:**
+
+Combine into a single feature when you have:
+1. **Cohesive Bounded Context**: All models part of the same business concept
+2. **Coupled Usage**: Models are typically used together in operations
+3. **Shared Lifecycle**: Created and managed in the same workflows
+4. **Artificial Separation**: Splitting would create tiny features with high coupling
+
+**Examples:**
+
+✅ **Separate Features:**
+```
+features/
+├── player/           # Player entity (name, team, jersey)
+├── player_stats/     # Performance records (per-game stats)
+└── player_positions/ # Position assignments
+```
+Why: Player is an entity, stats are time-series records with independent queries
+
+✅ **Single Feature:**
+```
+features/
+└── auth/
+    ├── models.py     # AuthToken, RefreshToken, Session, LoginAttempt
+    └── service.py    # All auth-related operations
+```
+Why: All part of authentication bounded context, used together in auth flows
+
+❌ **Avoid Over-Splitting:**
+```
+features/
+├── access_token/     # Just AccessToken model
+├── refresh_token/    # Just RefreshToken model
+└── session/          # Just Session model
+```
+Why: Creates artificial boundaries, high coupling, tiny services
+
 #### Example: Player Features
 
 ```python
