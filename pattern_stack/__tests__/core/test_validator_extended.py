@@ -68,17 +68,18 @@ class TestValidatorExtendedCoverage:
             f.flush()
 
             # Make file unreadable
-            Path(f.name).chmod(0o000)
+            try:
+                Path(f.name).chmod(0o000)
 
-            with patch.object(validator, "_get_layer_from_path", return_value="atoms"):
-                violations = validator._validate_imports(f.name)
+                with patch.object(validator, "_get_layer_from_path", return_value="atoms"):
+                    violations = validator._validate_imports(f.name)
 
-                # Restore permissions before cleanup
+                    assert len(violations) == 1
+                    assert "Permission denied" in violations[0]
+                    assert str(f.name) in violations[0]
+            finally:
+                # Always restore permissions, even if test fails
                 Path(f.name).chmod(0o644)
-
-                assert len(violations) == 1
-                assert "Permission denied" in violations[0]
-                assert str(f.name) in violations[0]
 
             Path(f.name).unlink()
 
@@ -87,7 +88,8 @@ class TestValidatorExtendedCoverage:
         validator = ArchitectureValidator()
 
         with tempfile.NamedTemporaryFile(mode="wb", suffix=".py", delete=False) as f:
-            # Write binary data that can't be decoded as UTF-8
+            # Write invalid UTF-8 bytes (continuation bytes 0x80-0xBF without a valid start byte)
+            # These bytes cannot be decoded as UTF-8 and will trigger UnicodeDecodeError
             f.write(b"\x80\x81\x82\x83")
             f.flush()
 
