@@ -71,7 +71,9 @@ class TestValidatorExtendedCoverage:
             try:
                 Path(f.name).chmod(0o000)
 
-                with patch.object(validator, "_get_layer_from_path", return_value="atoms"):
+                with patch.object(
+                    validator, "_get_layer_from_path", return_value="atoms"
+                ):
                     violations = validator._validate_imports(f.name)
 
                     assert len(violations) == 1
