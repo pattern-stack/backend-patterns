@@ -481,14 +481,29 @@ class TradeWorkflow:
 **Structure**:
 ```
 app/organisms/
-├── api/              # HTTP APIs
-│   ├── v1/
-│   │   ├── players.py
-│   │   └── teams.py
-│   └── deps.py       # Dependencies (entity injection)
-├── cli/              # Command line interface
-├── graphql/          # GraphQL interface
-└── mcp/              # Model Context Protocol
+├── api/                    # HTTP APIs
+│   ├── v1/                 # API version 1
+│   │   ├── __init__.py     # Router aggregation
+│   │   ├── auth.py         # Auth endpoints
+│   │   ├── players.py      # Player endpoints
+│   │   └── teams.py        # Team endpoints
+│   ├── dependencies/       # Shared dependencies
+│   │   ├── __init__.py     # Re-exports common deps
+│   │   ├── database.py     # Database session deps
+│   │   ├── auth.py         # Auth validation deps
+│   │   ├── entities.py     # Entity injection deps
+│   │   └── pagination.py   # Pagination deps
+│   └── middleware/         # HTTP middleware
+│       ├── __init__.py
+│       ├── cors.py         # CORS configuration
+│       └── logging.py      # Request logging
+├── cli/                    # Command line interface
+│   ├── __init__.py
+│   └── commands/
+│       ├── auth.py         # Auth CLI commands
+│       └── admin.py        # Admin CLI commands
+├── graphql/                # GraphQL interface
+└── mcp/                    # Model Context Protocol
 ```
 
 **Key Principles**:
@@ -496,17 +511,49 @@ app/organisms/
 - NO business logic
 - Handle protocol-specific concerns only
 - Use dependency injection for entities
+- Dependencies organized by concern
 
-**Example with Dependency Injection**:
+**Dependency Organization**:
 
 ```python
-# organisms/api/deps.py
+# organisms/api/dependencies/database.py
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     """Database session dependency."""
     async with async_session() as session:
         yield session
 
-async def get_player_entity(db: AsyncSession = Depends(get_db)) -> Player:
+# organisms/api/dependencies/auth.py
+async def get_current_token(
+    authorization: str = Header(...)
+) -> TokenPayload:
+    """Extract and validate token from header."""
+    # Token validation logic
+    pass
+
+async def get_current_user(
+    token: TokenPayload = Depends(get_current_token),
+    db: AsyncSession = Depends(get_db)
+) -> User:
+    """Get current authenticated user."""
+    # User lookup logic
+    pass
+
+class RequirePermissions:
+    """Dependency for permission checking."""
+    def __init__(self, permissions: list[str]):
+        self.permissions = permissions
+    
+    async def __call__(
+        self, 
+        user: User = Depends(get_current_user)
+    ) -> User:
+        # Check permissions
+        return user
+
+# organisms/api/dependencies/entities.py
+async def get_player_entity(
+    db: AsyncSession = Depends(get_db)
+) -> Player:
     """Inject Player entity with db session."""
     return Player(db)
 
@@ -514,8 +561,29 @@ async def get_player_api() -> PlayerAPI:
     """Inject Player API facade."""
     return PlayerAPI()
 
+# organisms/api/dependencies/__init__.py
+"""Re-export common dependencies for convenience."""
+from .database import get_db
+from .auth import get_current_user, RequirePermissions
+from .entities import get_player_entity, get_player_api
+
+__all__ = [
+    "get_db",
+    "get_current_user", 
+    "RequirePermissions",
+    "get_player_entity",
+    "get_player_api",
+]
+
 # organisms/api/v1/players.py
 from fastapi import APIRouter, Depends, HTTPException
+from app.organisms.api.dependencies import (
+    get_db,
+    get_current_user,
+    get_player_api,
+    get_player_entity,
+    RequirePermissions
+)
 from app.molecules.apis.player_api import PlayerAPI
 from app.molecules.entities.player import Player
 
@@ -533,6 +601,16 @@ async def create_player(
         return await player_api.create_player(db, player_data, current_user)
     except PermissionError as e:
         raise HTTPException(status_code=403, detail=str(e))
+
+# Using permission dependencies
+@router.delete("/{player_id}")
+async def delete_player(
+    player_id: UUID,
+    player_api: PlayerAPI = Depends(get_player_api),
+    current_user: User = Depends(RequirePermissions(["admin", "team_manager"]))
+):
+    """Delete a player (requires admin or team_manager role)."""
+    return await player_api.delete_player(player_id, current_user)
 
 # Direct entity usage (for simpler operations)
 @router.get("/{player_id}/stats")
