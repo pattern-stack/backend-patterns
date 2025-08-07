@@ -8,9 +8,8 @@ actual authentication logic (password verification) is in atoms/security.
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import cast
 
-from sqlalchemy import and_, func, select, update
+from sqlalchemy import and_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pattern_stack.atoms.config.auth import get_cached_auth_config
@@ -21,11 +20,7 @@ from pattern_stack.features.auth.models import (
     RefreshToken,
     Session,
 )
-from pattern_stack.features.auth.schemas import (
-    LoginAttemptStats,
-    TokenPair,
-    TokenPayload,
-)
+from pattern_stack.features.auth.schemas import TokenPair, TokenPayload
 
 
 class AuthService:
@@ -87,7 +82,7 @@ class AuthService:
         # Decode tokens to get JTI and expiration
         access_payload = jwt_utils.decode_token(access_token)
         refresh_payload = jwt_utils.decode_token(refresh_token)
-        
+
         if not access_payload or not refresh_payload:
             raise ValueError("Failed to decode tokens")
 
@@ -136,11 +131,10 @@ class AuthService:
 
         # Check if token is blacklisted using ORM
         result = await db.execute(
-            select(AuthToken)
-            .where(
+            select(AuthToken).where(
                 and_(
                     AuthToken.token_jti == payload.get("jti"),
-                    AuthToken.deleted_at.is_(None)
+                    AuthToken.deleted_at.is_(None),
                 )
             )
         )
@@ -174,11 +168,10 @@ class AuthService:
         """
         # Get refresh token record using ORM
         result = await db.execute(
-            select(RefreshToken)
-            .where(
+            select(RefreshToken).where(
                 and_(
                     RefreshToken.token == refresh_token,
-                    RefreshToken.deleted_at.is_(None)
+                    RefreshToken.deleted_at.is_(None),
                 )
             )
         )
@@ -215,8 +208,7 @@ class AuthService:
 
         # Update family ID for rotation tracking using ORM
         result = await db.execute(
-            select(RefreshToken)
-            .where(RefreshToken.token == new_tokens.refresh_token)
+            select(RefreshToken).where(RefreshToken.token == new_tokens.refresh_token)
         )
         new_refresh = result.scalar_one_or_none()
         if new_refresh:
@@ -237,12 +229,8 @@ class AuthService:
         """
         # Get token using ORM
         result = await db.execute(
-            select(AuthToken)
-            .where(
-                and_(
-                    AuthToken.token_jti == token_jti,
-                    AuthToken.deleted_at.is_(None)
-                )
+            select(AuthToken).where(
+                and_(AuthToken.token_jti == token_jti, AuthToken.deleted_at.is_(None))
             )
         )
         token = result.scalar_one_or_none()
@@ -342,12 +330,8 @@ class AuthService:
         """
         # Get session using ORM
         result = await db.execute(
-            select(Session)
-            .where(
-                and_(
-                    Session.session_id == session_id,
-                    Session.deleted_at.is_(None)
-                )
+            select(Session).where(
+                and_(Session.session_id == session_id, Session.deleted_at.is_(None))
             )
         )
         session = result.scalar_one_or_none()
@@ -378,12 +362,8 @@ class AuthService:
         """
         # Get session using ORM
         result = await db.execute(
-            select(Session)
-            .where(
-                and_(
-                    Session.session_id == session_id,
-                    Session.deleted_at.is_(None)
-                )
+            select(Session).where(
+                and_(Session.session_id == session_id, Session.deleted_at.is_(None))
             )
         )
         session = result.scalar_one_or_none()
@@ -469,158 +449,3 @@ class AuthService:
         await db.refresh(attempt)
 
         return attempt
-
-    async def is_account_locked(self, db: AsyncSession, email: str) -> bool:
-        """Check if an account is locked due to failed attempts.
-
-        Args:
-            db: Database session
-            email: Email to check
-
-        Returns:
-            True if account is locked, False otherwise
-
-        Performance target: <30ms
-        """
-        # Calculate time window (use lockout duration as window)
-        window_minutes = self._config.lockout_duration_minutes
-        since = datetime.now(UTC) - timedelta(minutes=window_minutes)
-
-        # Count failed attempts in window using ORM
-        result = await db.execute(
-            select(func.count(LoginAttempt.id))
-            .where(
-                and_(
-                    LoginAttempt.email == email.lower(),
-                    LoginAttempt.attempted_at >= since,
-                    ~LoginAttempt.success,
-                    LoginAttempt.deleted_at.is_(None),
-                )
-            )
-        )
-        failed_count = result.scalar() or 0
-
-        # Check if locked
-        if failed_count >= self._config.max_login_attempts:
-            # Get most recent failed attempt to check if lockout expired
-            result = await db.execute(
-                select(LoginAttempt.attempted_at)
-                .where(
-                    and_(
-                        LoginAttempt.email == email.lower(),
-                        LoginAttempt.attempted_at >= since,
-                        ~LoginAttempt.success,
-                        LoginAttempt.deleted_at.is_(None),
-                    )
-                )
-                .order_by(LoginAttempt.attempted_at.desc())
-                .limit(1)
-            )
-            last_failed = cast(datetime | None, result.scalar())
-
-            if last_failed:
-                lock_expires = last_failed + timedelta(
-                    minutes=self._config.lockout_duration_minutes
-                )
-                # Account is locked if lockout hasn't expired
-                return lock_expires > datetime.now(UTC)
-
-        return False
-
-    async def get_login_stats(
-        self, db: AsyncSession, email: str
-    ) -> LoginAttemptStats:
-        """Get login attempt statistics for monitoring.
-
-        Args:
-            db: Database session
-            email: Email to check
-
-        Returns:
-            Login attempt statistics
-
-        Performance target: <50ms
-        """
-        # Get recent attempts for stats (use lockout duration as window)
-        window_minutes = self._config.lockout_duration_minutes
-        since = datetime.now(UTC) - timedelta(minutes=window_minutes)
-
-        result = await db.execute(
-            select(LoginAttempt)
-            .where(
-                and_(
-                    LoginAttempt.email == email.lower(),
-                    LoginAttempt.attempted_at >= since,
-                    LoginAttempt.deleted_at.is_(None),
-                )
-            )
-            .order_by(LoginAttempt.attempted_at.desc())
-            .limit(100)
-        )
-        attempts = result.scalars().all()
-
-        # Calculate statistics
-        total = len(attempts)
-        failed = sum(1 for a in attempts if not a.success)
-        successful = total - failed
-
-        # Determine lockout status
-        is_locked = await self.is_account_locked(db, email)
-        lock_expires_at = None
-
-        if is_locked and attempts:
-            # Calculate when lockout expires
-            last_failed = max(
-                (a.attempted_at for a in attempts if not a.success), default=None
-            )
-            if last_failed:
-                lock_expires_at = last_failed + timedelta(
-                    minutes=self._config.lockout_duration_minutes
-                )
-
-        # Get unique IPs
-        unique_ips = list({a.ip_address for a in attempts})
-
-        return LoginAttemptStats(
-            email=email,
-            total_attempts=total,
-            failed_attempts=failed,
-            successful_attempts=successful,
-            last_attempt=attempts[0].attempted_at if attempts else None,
-            last_success=max(
-                (a.attempted_at for a in attempts if a.success), default=None
-            ),
-            last_failure=max(
-                (a.attempted_at for a in attempts if not a.success), default=None
-            ),
-            is_locked=is_locked,
-            lock_expires_at=lock_expires_at,
-            unique_ips=unique_ips,
-        )
-
-    async def clear_login_attempts(self, db: AsyncSession, email: str) -> int:
-        """Clear login attempts for an email (e.g., after password reset).
-
-        Args:
-            db: Database session
-            email: Email to clear attempts for
-
-        Returns:
-            Number of attempts cleared
-        """
-        result = await db.execute(
-            select(LoginAttempt)
-            .where(
-                and_(
-                    LoginAttempt.email == email.lower(),
-                    LoginAttempt.deleted_at.is_(None),
-                )
-            )
-        )
-        attempts = result.scalars().all()
-
-        for attempt in attempts:
-            attempt.soft_delete()
-
-        await db.commit()
-        return len(attempts)
