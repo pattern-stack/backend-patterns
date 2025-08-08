@@ -8,8 +8,14 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pattern_stack.atoms.security import jwt as jwt_utils
-from pattern_stack.features.auth.models import AuthToken, LoginAttempt, RefreshToken, Session
+from pattern_stack.features.auth.models import (
+    AuthToken,
+    LoginAttempt,
+    RefreshToken,
+    Session,
+)
 from pattern_stack.features.auth.service import AuthService
+
 # Import database fixtures to make them available in this test module
 from pattern_stack.testing.fixtures.database import (  # noqa: F401
     async_engine,
@@ -74,13 +80,13 @@ def session_id() -> str:
 
 @pytest.fixture
 async def auth_token_in_db(
-    db: AsyncSession, user_id: uuid.UUID, valid_jwt_token: str
+    db: AsyncSession, user_id: uuid.UUID, valid_jwt_token: str  # noqa: F811
 ) -> AuthToken:
     """Create an AuthToken record in the database."""
     payload = jwt_utils.decode_token(valid_jwt_token)
     if not payload:
         raise ValueError("Failed to decode token")
-    
+
     token = AuthToken(
         token_jti=payload["jti"],
         user_id=user_id,
@@ -95,13 +101,13 @@ async def auth_token_in_db(
 
 @pytest.fixture
 async def refresh_token_in_db(
-    db: AsyncSession, user_id: uuid.UUID, valid_refresh_token: str
+    db: AsyncSession, user_id: uuid.UUID, valid_refresh_token: str  # noqa: F811
 ) -> RefreshToken:
     """Create a RefreshToken record in the database."""
     payload = jwt_utils.decode_token(valid_refresh_token)
     if not payload:
         raise ValueError("Failed to decode token")
-    
+
     token = RefreshToken(
         token=valid_refresh_token,
         user_id=user_id,
@@ -116,7 +122,7 @@ async def refresh_token_in_db(
 
 @pytest.fixture
 async def session_in_db(
-    db: AsyncSession, user_id: uuid.UUID, session_id: str
+    db: AsyncSession, user_id: uuid.UUID, session_id: str  # noqa: F811
 ) -> Session:
     """Create a Session record in the database."""
     session = Session(
@@ -134,9 +140,7 @@ async def session_in_db(
 
 
 @pytest.fixture
-async def login_attempt_in_db(
-    db: AsyncSession, user_email: str
-) -> LoginAttempt:
+async def login_attempt_in_db(db: AsyncSession, user_email: str) -> LoginAttempt:  # noqa: F811
     """Create a LoginAttempt record in the database."""
     attempt = LoginAttempt(
         email=user_email.lower(),

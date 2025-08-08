@@ -2,12 +2,17 @@
 
 import uuid
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from pattern_stack.features.auth.models import AuthToken, LoginAttempt, RefreshToken, Session
+from pattern_stack.features.auth.models import (
+    AuthToken,
+    LoginAttempt,
+    RefreshToken,
+    Session,
+)
 from pattern_stack.features.auth.schemas import TokenPair
 from pattern_stack.features.auth.service import AuthService
 from pattern_stack.testing.base import BaseServiceTest
@@ -70,7 +75,9 @@ class TestAuthService(BaseServiceTest):
         )
 
         # Remember me should give 30 days for refresh token
-        expected_refresh_exp = datetime.now(UTC) + timedelta(days=29)  # Allow some margin
+        expected_refresh_exp = datetime.now(UTC) + timedelta(
+            days=29
+        )  # Allow some margin
         assert tokens.refresh_expires_at > expected_refresh_exp
 
     async def test_validate_token_valid(
@@ -111,7 +118,7 @@ class TestAuthService(BaseServiceTest):
         """Test validation of token not in database."""
         # Token is valid JWT but not in DB
         payload = await auth_service.validate_token(db, valid_jwt_token)
-        
+
         # Should still return payload since token isn't blacklisted
         assert payload is not None
 
@@ -124,7 +131,7 @@ class TestAuthService(BaseServiceTest):
     ) -> None:
         """Test validation fails for invalid JWT."""
         mock_decode.return_value = None  # Invalid token
-        
+
         payload = await auth_service.validate_token(db, "invalid.jwt.token")
         assert payload is None
 
@@ -142,7 +149,7 @@ class TestAuthService(BaseServiceTest):
         assert isinstance(new_tokens, TokenPair)
         assert new_tokens.access_token
         assert new_tokens.refresh_token
-        
+
         # Old refresh token should be marked as used
         await db.refresh(refresh_token_in_db)
         assert refresh_token_in_db.used_at is not None
@@ -187,7 +194,7 @@ class TestAuthService(BaseServiceTest):
         success = await auth_service.revoke_token(db, auth_token_in_db.token_jti)
 
         assert success is True
-        
+
         # Verify token is revoked
         await db.refresh(auth_token_in_db)
         assert auth_token_in_db.revoked_at is not None
@@ -249,9 +256,7 @@ class TestAuthService(BaseServiceTest):
         assert session.expires_at > datetime.now(UTC)
 
         # Verify saved to database
-        await self.assert_db_object_exists(
-            db, Session, session_id=session.session_id
-        )
+        await self.assert_db_object_exists(db, Session, session_id=session.session_id)
 
     async def test_validate_session_valid(
         self,
@@ -264,7 +269,7 @@ class TestAuthService(BaseServiceTest):
 
         assert validated is not None
         assert validated.session_id == session_in_db.session_id
-        
+
         # Last activity should be updated
         await db.refresh(session_in_db)
         assert session_in_db.last_activity > session_in_db.created_at
@@ -302,7 +307,7 @@ class TestAuthService(BaseServiceTest):
         success = await auth_service.terminate_session(db, session_in_db.session_id)
 
         assert success is True
-        
+
         # Session should be soft deleted
         await db.refresh(session_in_db)
         assert session_in_db.deleted_at is not None

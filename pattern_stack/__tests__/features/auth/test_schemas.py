@@ -182,7 +182,7 @@ class TestTokenPayload:
         """Test valid token payload creation."""
         now = datetime.now(UTC)
         exp = now + timedelta(minutes=30)
-        
+
         data = TokenPayload(
             sub="user-uuid",
             exp=exp,
@@ -200,7 +200,7 @@ class TestTokenPayload:
         """Test that token payload has no default for type."""
         now = datetime.now(UTC)
         exp = now + timedelta(minutes=30)
-        
+
         # Type is required, not defaulted
         data = TokenPayload(
             sub="user-uuid",
@@ -215,7 +215,7 @@ class TestTokenPayload:
         """Test that expired token payload can still be created."""
         now = datetime.now(UTC)
         exp = now - timedelta(minutes=30)  # Expired
-        
+
         # Should not raise error during creation
         data = TokenPayload(
             sub="user-uuid",
@@ -237,7 +237,7 @@ class TestTokenPair:
         now = datetime.now(UTC)
         access_exp = now + timedelta(minutes=30)
         refresh_exp = now + timedelta(days=7)
-        
+
         data = TokenPair(
             access_token="access.jwt.token",
             refresh_token="refresh.jwt.token",
@@ -254,7 +254,7 @@ class TestTokenPair:
         now = datetime.now(UTC)
         access_exp = now - timedelta(minutes=30)  # Expired
         refresh_exp = now - timedelta(days=1)  # Expired
-        
+
         # Should not raise error
         data = TokenPair(
             access_token="access.jwt.token",

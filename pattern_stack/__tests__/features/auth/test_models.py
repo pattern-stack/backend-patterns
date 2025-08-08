@@ -6,7 +6,12 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from pattern_stack.features.auth.models import AuthToken, LoginAttempt, RefreshToken, Session
+from pattern_stack.features.auth.models import (
+    AuthToken,
+    LoginAttempt,
+    RefreshToken,
+    Session,
+)
 from pattern_stack.testing.base import BaseServiceTest
 
 
@@ -23,7 +28,7 @@ class TestAuthToken(BaseServiceTest):
             token_type="access",
             expires_at=datetime.now(UTC) + timedelta(hours=1),
         )
-        
+
         db.add(token)
         await db.commit()
         await db.refresh(token)
@@ -45,7 +50,7 @@ class TestAuthToken(BaseServiceTest):
             token_type="access",
             expires_at=datetime.now(UTC) + timedelta(hours=1),
         )
-        
+
         db.add(token)
         await db.commit()
 
@@ -65,7 +70,7 @@ class TestAuthToken(BaseServiceTest):
             token_type="refresh",
             expires_at=datetime.now(UTC) + timedelta(days=7),
         )
-        
+
         db.add(token)
         await db.commit()
 
@@ -94,7 +99,7 @@ class TestSession(BaseServiceTest):
             user_agent="Test Browser/1.0",
             device_name="Test Device",
         )
-        
+
         db.add(session)
         await db.commit()
         await db.refresh(session)
@@ -116,7 +121,7 @@ class TestSession(BaseServiceTest):
             last_activity=datetime.now(UTC) - timedelta(minutes=30),
             ip_address="127.0.0.1",
         )
-        
+
         db.add(session)
         await db.commit()
 
@@ -137,7 +142,7 @@ class TestSession(BaseServiceTest):
             last_activity=datetime.now(UTC),
             ip_address="127.0.0.1",
         )
-        
+
         db.add(session)
         await db.commit()
 
@@ -162,7 +167,7 @@ class TestLoginAttempt(BaseServiceTest):
             attempted_at=datetime.now(UTC),
             user_agent="Test Browser",
         )
-        
+
         db.add(attempt)
         await db.commit()
         await db.refresh(attempt)
@@ -183,7 +188,7 @@ class TestLoginAttempt(BaseServiceTest):
             attempted_at=datetime.now(UTC),
             failure_reason="Invalid password",
         )
-        
+
         db.add(attempt)
         await db.commit()
         await db.refresh(attempt)
@@ -199,7 +204,7 @@ class TestLoginAttempt(BaseServiceTest):
             success=True,
             attempted_at=datetime.now(UTC),
         )
-        
+
         db.add(attempt)
         await db.commit()
 
@@ -224,7 +229,7 @@ class TestRefreshToken(BaseServiceTest):
             expires_at=datetime.now(UTC) + timedelta(days=7),
             family_id="family-123",
         )
-        
+
         db.add(token)
         await db.commit()
         await db.refresh(token)
@@ -245,7 +250,7 @@ class TestRefreshToken(BaseServiceTest):
             expires_at=datetime.now(UTC) + timedelta(days=7),
             family_id="family-456",
         )
-        
+
         db.add(token)
         await db.commit()
 
@@ -265,7 +270,7 @@ class TestRefreshToken(BaseServiceTest):
             expires_at=datetime.now(UTC) + timedelta(days=7),
             family_id="family-789",
         )
-        
+
         db.add(token)
         await db.commit()
 
@@ -284,7 +289,7 @@ class TestRefreshToken(BaseServiceTest):
             expires_at=datetime.now(UTC) + timedelta(days=7),
             family_id="family-000",
         )
-        
+
         db.add(token)
         await db.commit()
 

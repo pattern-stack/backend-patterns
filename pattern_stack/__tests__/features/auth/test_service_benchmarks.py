@@ -22,22 +22,22 @@ class TestAuthCriticalPathBenchmarks:
         self, benchmark: Any, db: AsyncSession
     ) -> None:
         """Token validation should complete in <20ms.
-        
+
         This is the most critical operation as it's called on every
         authenticated request.
         """
         service = AuthService()
         user_id = uuid.uuid4()
-        
+
         # Create a valid token
         from pattern_stack.atoms.security import jwt as jwt_utils
-        
+
         token = jwt_utils.create_access_token(
             subject=str(user_id),
             claims={"email": "test@example.com"},
             expires_delta=timedelta(minutes=30),
         )
-        
+
         # Store token in DB for blacklist check
         payload = jwt_utils.decode_token(token)
         if payload:
@@ -49,10 +49,10 @@ class TestAuthCriticalPathBenchmarks:
             )
             db.add(auth_token)
             await db.commit()
-        
+
         async def validate_operation() -> Any:
             return await service.validate_token(db, token)
-        
+
         result = await benchmark(validate_operation)
         assert result is not None
         assert result.sub == str(user_id)
@@ -62,13 +62,13 @@ class TestAuthCriticalPathBenchmarks:
         self, benchmark: Any, db: AsyncSession
     ) -> None:
         """Token creation should complete in <10ms.
-        
+
         This operation is called on every login and needs to be fast
         to provide good user experience.
         """
         service = AuthService()
         user_id = uuid.uuid4()
-        
+
         async def create_tokens_operation() -> Any:
             return await service.create_auth_tokens(
                 db=db,
@@ -77,7 +77,7 @@ class TestAuthCriticalPathBenchmarks:
                 session_id="test-session",
                 remember_me=False,
             )
-        
+
         result = await benchmark(create_tokens_operation)
         assert result.access_token
         assert result.refresh_token
@@ -87,21 +87,21 @@ class TestAuthCriticalPathBenchmarks:
         self, benchmark: Any, db: AsyncSession
     ) -> None:
         """Token refresh should complete in <50ms.
-        
+
         This operation is less frequent but still needs to be
         responsive for seamless user experience.
         """
         service = AuthService()
         user_id = uuid.uuid4()
-        
+
         # Create initial tokens
         from pattern_stack.atoms.security import jwt as jwt_utils
-        
+
         refresh_token = jwt_utils.create_refresh_token(
             subject=str(user_id),
             expires_delta=timedelta(days=7),
         )
-        
+
         # Store refresh token in DB
         payload = jwt_utils.decode_token(refresh_token)
         if payload:
@@ -113,10 +113,10 @@ class TestAuthCriticalPathBenchmarks:
             )
             db.add(refresh_record)
             await db.commit()
-        
+
         async def refresh_operation() -> Any:
             return await service.refresh_tokens(db, refresh_token)
-        
+
         result = await benchmark(refresh_operation)
         # First refresh should succeed
         if result:
@@ -133,13 +133,13 @@ class TestAuthSessionBenchmarks:
         self, benchmark: Any, db: AsyncSession
     ) -> None:
         """Session validation should complete in <20ms.
-        
+
         This is called frequently for session-based authentication
         and needs to be fast.
         """
         service = AuthService()
         user_id = uuid.uuid4()
-        
+
         # Create a session
         session = Session(
             session_id="test-session-perf",
@@ -150,10 +150,10 @@ class TestAuthSessionBenchmarks:
         )
         db.add(session)
         await db.commit()
-        
+
         async def validate_session_operation() -> Any:
             return await service.validate_session(db, "test-session-perf")
-        
+
         result = await benchmark(validate_session_operation)
         assert result is not None
         assert result.session_id == "test-session-perf"
@@ -165,7 +165,7 @@ class TestAuthSessionBenchmarks:
         """Session creation should be fast for good login experience."""
         service = AuthService()
         user_id = uuid.uuid4()
-        
+
         async def create_session_operation() -> Any:
             return await service.create_session(
                 db=db,
@@ -174,7 +174,7 @@ class TestAuthSessionBenchmarks:
                 user_agent="Test Browser",
                 device_name="Test Device",
             )
-        
+
         result = await benchmark(create_session_operation)
         assert result.session_id
         assert result.user_id == user_id
@@ -189,21 +189,21 @@ class TestAuthConcurrentBenchmarks:
         self, benchmark: Any, db: AsyncSession
     ) -> None:
         """Test performance of concurrent token validations.
-        
+
         Simulates multiple simultaneous API requests with authentication.
         """
         service = AuthService()
         user_id = uuid.uuid4()
-        
+
         # Create a valid token
         from pattern_stack.atoms.security import jwt as jwt_utils
-        
+
         token = jwt_utils.create_access_token(
             subject=str(user_id),
             claims={"email": "test@example.com"},
             expires_delta=timedelta(minutes=30),
         )
-        
+
         # Store token in DB
         payload = jwt_utils.decode_token(token)
         if payload:
@@ -215,16 +215,13 @@ class TestAuthConcurrentBenchmarks:
             )
             db.add(auth_token)
             await db.commit()
-        
+
         async def concurrent_validations() -> int:
             """Validate token 100 times concurrently."""
-            tasks = [
-                service.validate_token(db, token)
-                for _ in range(100)
-            ]
+            tasks = [service.validate_token(db, token) for _ in range(100)]
             results = await asyncio.gather(*tasks)
             return sum(1 for r in results if r is not None)
-        
+
         result = await benchmark(concurrent_validations)
         assert result == 100  # All validations should succeed
 
@@ -235,7 +232,7 @@ class TestAuthConcurrentBenchmarks:
         """Test performance of concurrent session validations."""
         service = AuthService()
         user_id = uuid.uuid4()
-        
+
         # Create multiple sessions
         sessions = []
         for i in range(10):
@@ -249,7 +246,7 @@ class TestAuthConcurrentBenchmarks:
             db.add(session)
             sessions.append(session)
         await db.commit()
-        
+
         async def concurrent_session_validations() -> int:
             """Validate multiple sessions concurrently."""
             tasks = []
@@ -261,7 +258,7 @@ class TestAuthConcurrentBenchmarks:
                     )
             results = await asyncio.gather(*tasks)
             return sum(1 for r in results if r is not None)
-        
+
         result = await benchmark(concurrent_session_validations)
         assert result == 100  # All validations should succeed
 
@@ -276,24 +273,24 @@ class TestAuthPerformanceRegression:
         """Verify that critical auth operations meet performance requirements."""
         service = AuthService()
         user_id = uuid.uuid4()
-        
+
         # Test token validation speed (<20ms requirement)
         from pattern_stack.atoms.security import jwt as jwt_utils
-        
+
         token = jwt_utils.create_access_token(
             subject=str(user_id),
             claims={"email": "test@example.com"},
             expires_delta=timedelta(minutes=30),
         )
-        
+
         start_time = time.time()
-        result = await service.validate_token(db, token)
+        await service.validate_token(db, token)
         validation_time = time.time() - start_time
-        
+
         assert validation_time < 0.020, (
             f"Token validation took {validation_time:.3f}s, should be < 0.020s"
         )
-        
+
         # Test token creation speed (<10ms requirement)
         start_time = time.time()
         tokens = await service.create_auth_tokens(
@@ -302,23 +299,23 @@ class TestAuthPerformanceRegression:
             email="test@example.com",
         )
         creation_time = time.time() - start_time
-        
+
         assert creation_time < 0.010, (
             f"Token creation took {creation_time:.3f}s, should be < 0.010s"
         )
         assert tokens.access_token
-        
+
         # Test session validation speed (<20ms requirement)
         session = await service.create_session(
             db=db,
             user_id=user_id,
             ip_address="127.0.0.1",
         )
-        
+
         start_time = time.time()
         validated = await service.validate_session(db, session.session_id)
         session_validation_time = time.time() - start_time
-        
+
         assert session_validation_time < 0.020, (
             f"Session validation took {session_validation_time:.3f}s, should be < 0.020s"
         )
