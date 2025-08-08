@@ -51,7 +51,7 @@ class TestAuthCriticalPathPerformance:
         start_time = time.time()
         result = await service.validate_token(db, token)
         elapsed = time.time() - start_time
-        
+
         assert result is not None
         assert result.sub == str(user_id)
         assert elapsed < 0.050, f"Token validation took {elapsed:.3f}s"
@@ -76,7 +76,7 @@ class TestAuthCriticalPathPerformance:
             remember_me=False,
         )
         elapsed = time.time() - start_time
-        
+
         assert result.access_token
         assert result.refresh_token
         assert elapsed < 0.050, f"Token creation took {elapsed:.3f}s"
@@ -115,7 +115,7 @@ class TestAuthCriticalPathPerformance:
         start_time = time.time()
         result = await service.refresh_tokens(db, refresh_token)
         elapsed = time.time() - start_time
-        
+
         # First refresh should succeed
         if result:
             assert result.access_token
@@ -152,7 +152,7 @@ class TestAuthSessionPerformance:
         start_time = time.time()
         result = await service.validate_session(db, "test-session-perf")
         elapsed = time.time() - start_time
-        
+
         assert result is not None
         assert result.session_id == "test-session-perf"
         assert elapsed < 0.050, f"Session validation took {elapsed:.3f}s"
@@ -163,7 +163,7 @@ class TestAuthSessionPerformance:
         service = AuthService()
         user_id = uuid.uuid4()
 
-        # Measure performance  
+        # Measure performance
         start_time = time.time()
         result = await service.create_session(
             db=db,
@@ -173,7 +173,7 @@ class TestAuthSessionPerformance:
             device_name="Test Device",
         )
         elapsed = time.time() - start_time
-        
+
         assert result.session_id
         assert result.user_id == user_id
         assert elapsed < 0.050, f"Session creation took {elapsed:.3f}s"
@@ -183,7 +183,7 @@ class TestAuthSessionPerformance:
 @pytest.mark.skip(reason="Concurrent DB operations need connection pool configuration")
 class TestAuthConcurrentOperations:
     """Test concurrent authentication operations.
-    
+
     Note: These tests are skipped by default as they require proper connection
     pool configuration. They can be enabled when the database layer supports
     concurrent operations with multiple sessions.
@@ -224,17 +224,21 @@ class TestAuthConcurrentOperations:
         tasks = [service.validate_token(db, token) for _ in range(10)]
         results = await asyncio.gather(*tasks, return_exceptions=True)
         elapsed = time.time() - start_time
-        
+
         # Count successful validations, ignore exceptions
-        successful = sum(1 for r in results if r is not None and not isinstance(r, Exception))
-        
+        successful = sum(
+            1 for r in results if r is not None and not isinstance(r, Exception)
+        )
+
         assert successful >= 8, f"Only {successful}/10 validations succeeded"
-        assert elapsed < 1.0, f"Concurrent validations took {elapsed:.3f}s, should be < 1s"
+        assert elapsed < 1.0, (
+            f"Concurrent validations took {elapsed:.3f}s, should be < 1s"
+        )
 
     @pytest.mark.asyncio
     async def test_concurrent_session_validation(self, db: AsyncSession) -> None:
         """Test that multiple concurrent session validations work correctly.
-        
+
         Creates 5 sessions and validates each 5 times concurrently (25 total).
         """
         service = AuthService()
@@ -260,17 +264,19 @@ class TestAuthConcurrentOperations:
         for i in range(5):
             # Each session validated 5 times
             for _ in range(5):
-                tasks.append(
-                    service.validate_session(db, f"concurrent-session-{i}")
-                )
+                tasks.append(service.validate_session(db, f"concurrent-session-{i}"))
         results = await asyncio.gather(*tasks, return_exceptions=True)
         elapsed = time.time() - start_time
-        
+
         # Count successful validations, ignore exceptions
-        successful = sum(1 for r in results if r is not None and not isinstance(r, Exception))
-        
+        successful = sum(
+            1 for r in results if r is not None and not isinstance(r, Exception)
+        )
+
         assert successful >= 20, f"Only {successful}/25 validations succeeded"
-        assert elapsed < 2.0, f"Concurrent validations took {elapsed:.3f}s, should be < 2s"
+        assert elapsed < 2.0, (
+            f"Concurrent validations took {elapsed:.3f}s, should be < 2s"
+        )
 
 
 class TestAuthPerformanceRegression:
@@ -281,7 +287,7 @@ class TestAuthPerformanceRegression:
         self, db: AsyncSession
     ) -> None:
         """Verify that critical auth operations meet performance requirements.
-        
+
         Performance targets (with acceptable thresholds):
         - Token validation: <20ms (acceptable: <25ms)
         - Token creation: <10ms

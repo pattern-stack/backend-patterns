@@ -80,7 +80,9 @@ def session_id() -> str:
 
 @pytest.fixture
 async def auth_token_in_db(
-    db: AsyncSession, user_id: uuid.UUID, valid_jwt_token: str  # noqa: F811
+    db: AsyncSession,  # noqa: F811
+    user_id: uuid.UUID,
+    valid_jwt_token: str,
 ) -> AuthToken:
     """Create an AuthToken record in the database."""
     payload = jwt_utils.decode_token(valid_jwt_token)
@@ -101,7 +103,9 @@ async def auth_token_in_db(
 
 @pytest.fixture
 async def refresh_token_in_db(
-    db: AsyncSession, user_id: uuid.UUID, valid_refresh_token: str  # noqa: F811
+    db: AsyncSession,  # noqa: F811
+    user_id: uuid.UUID,
+    valid_refresh_token: str,
 ) -> RefreshToken:
     """Create a RefreshToken record in the database."""
     payload = jwt_utils.decode_token(valid_refresh_token)
@@ -122,7 +126,9 @@ async def refresh_token_in_db(
 
 @pytest.fixture
 async def session_in_db(
-    db: AsyncSession, user_id: uuid.UUID, session_id: str  # noqa: F811
+    db: AsyncSession,  # noqa: F811
+    user_id: uuid.UUID,
+    session_id: str,
 ) -> Session:
     """Create a Session record in the database."""
     session = Session(
