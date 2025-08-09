@@ -19,16 +19,16 @@ class EnvironmentProfile(Enum):
     """Predefined environment profiles matching common deployments"""
     # GitHub Actions standard runner
     CI_STANDARD = "ci-standard"  # 2 vCPU, 7GB RAM
-    
+
     # AWS Instance equivalents
     AWS_T2_MICRO = "aws-t2-micro"  # 1 vCPU, 1GB RAM
     AWS_T3_SMALL = "aws-t3-small"  # 2 vCPU, 2GB RAM
     AWS_T3_MEDIUM = "aws-t3-medium"  # 2 vCPU, 4GB RAM
-    
+
     # GCP equivalents
     GCP_E2_MICRO = "gcp-e2-micro"  # 0.25-2 vCPU, 1GB RAM
     GCP_E2_SMALL = "gcp-e2-small"  # 0.5-2 vCPU, 2GB RAM
-    
+
     # Container orchestration
     K8S_SMALL_POD = "k8s-small"  # 0.5 CPU, 512MB RAM
     K8S_MEDIUM_POD = "k8s-medium"  # 1 CPU, 2GB RAM
@@ -80,7 +80,7 @@ services:
         limits:
           cpus: '1.0'
           memory: 1G
-          
+
   aws-t3-medium:
     <<: *test-defaults
     deploy:
@@ -103,42 +103,42 @@ import statistics
 
 class PerformanceBaseline:
     """Manages performance baselines for regression testing"""
-    
+
     def __init__(self, profile: str, baseline_dir: Path = Path(".performance")):
         self.profile = profile
         self.baseline_file = baseline_dir / f"baseline_{profile}.json"
         self.current_run = {}
         self.baseline = self._load_baseline()
-    
+
     def _load_baseline(self) -> Dict:
         """Load existing baseline or return empty dict"""
         if self.baseline_file.exists():
             return json.loads(self.baseline_file.read_text())
         return {}
-    
+
     def record(self, operation: str, duration: float):
         """Record a performance measurement"""
         if operation not in self.current_run:
             self.current_run[operation] = []
         self.current_run[operation].append(duration)
-    
+
     def check_regression(self, operation: str, threshold: float = 1.5) -> bool:
         """Check if current performance regressed vs baseline"""
         if operation not in self.baseline:
             return False  # No baseline to compare
-        
+
         baseline_p95 = self.baseline[operation]["p95"]
         current_p95 = self._calculate_percentile(
             self.current_run.get(operation, []), 95
         )
-        
+
         return current_p95 > baseline_p95 * threshold
-    
+
     def establish_baseline(self, runs: int = 10):
         """Run operations multiple times to establish baseline"""
         # Implementation for baseline establishment
         pass
-    
+
     def save_baseline(self):
         """Save current measurements as new baseline"""
         baseline_data = {}
@@ -175,7 +175,7 @@ def perf_tracker(performance_profile: str) -> Generator[PerformanceBaseline, Non
     """Provide performance tracking for tests"""
     tracker = PerformanceBaseline(performance_profile)
     yield tracker
-    
+
     # After test, check for regressions
     for operation, measurements in tracker.current_run.items():
         if tracker.check_regression(operation):
@@ -187,11 +187,11 @@ def perf_tracker(performance_profile: str) -> Generator[PerformanceBaseline, Non
 # Usage in tests
 async def test_token_validation(db: AsyncSession, perf_tracker: PerformanceBaseline):
     service = AuthService()
-    
+
     start = time.time()
     result = await service.validate_token(db, token)
     duration = time.time() - start
-    
+
     perf_tracker.record("auth.token_validation", duration)
     assert result is not None
 ```
@@ -273,7 +273,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
-      
+
       - name: Download baseline
         uses: actions/cache@v3
         with:
@@ -281,13 +281,13 @@ jobs:
           key: perf-baseline-${{ hashFiles('pattern_stack/**') }}
           restore-keys: |
             perf-baseline-
-      
+
       - name: Run performance tests
         run: |
           docker-compose -f docker/performance-profiles.yml \
             run --rm ci-standard \
             pytest -m performance --perf-compare
-      
+
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v3
@@ -327,7 +327,7 @@ profiles:
       auth.token_validation: 1.2  # Allow 20% regression
       auth.token_creation: 1.5    # Allow 50% regression
       database.query: 2.0          # Allow 100% regression
-  
+
   aws-t3-medium:
     thresholds:
       auth.token_validation: 1.1  # Stricter for production-like env

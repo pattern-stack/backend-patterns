@@ -27,7 +27,7 @@ make test-ci
 
 # Run specific test types
 make test-unit        # Unit tests only
-make test-integration # Integration tests  
+make test-integration # Integration tests
 make test-benchmark   # Performance benchmarks
 make test-watch      # Watch mode for development
 make test-fast       # Quick tests without slow tests
@@ -101,7 +101,7 @@ Pattern Stack follows Atomic Architecture v2.1 with four distinct layers:
 ### Key Principles
 
 1. **Unidirectional Dependencies**: Dependencies flow downward only (Organisms → Molecules → Features → Atoms)
-2. **Services vs Entities**: 
+2. **Services vs Entities**:
    - Services (Features) handle data for ONE model
    - Entities (Molecules) compose multiple services into domain objects
 3. **No Cross-Feature Imports**: Features are isolated from each other

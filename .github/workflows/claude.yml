@@ -39,19 +39,19 @@ jobs:
           # This is an optional setting that allows Claude to read CI results on PRs
           additional_permissions: |
             actions: read
-          
+
           # Optional: Specify model (defaults to Claude Sonnet 4, uncomment for Claude Opus 4)
           model: "claude-opus-4-1-20250805"
-          
+
           # Optional: Customize the trigger phrase (default: @claude)
           # trigger_phrase: "/claude"
-          
+
           # Optional: Trigger when specific user is assigned to an issue
           assignee_trigger: "claude"
-          
+
           # Optional: Allow Claude to run specific commands
           allowed_tools: "Bash(uv sync*),Bash(uv run pytest*),Bash(uv run ruff*),Bash(uv run mypy*),Bash(make test*),Bash(make lint*),Bash(make format*),Bash(make typecheck*),Bash(make type-check*),Bash(make validate*),Bash(make ci*),Read,Write,Edit,MultiEdit,Grep,Glob,LS"
-          
+
           # Optional: Add custom instructions for Claude to customize its behavior for your project
           custom_instructions: |
             Follow Pattern Stack's Atomic Architecture v2.1:
@@ -60,8 +60,7 @@ jobs:
             - No cross-feature imports
             - Ensure 80% test coverage minimum
             - Use type hints and async patterns throughout
-          
+
           # Optional: Custom environment variables for Claude
           # claude_env: |
           #   NODE_ENV: test
-

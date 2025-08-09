@@ -134,7 +134,7 @@ Coverage: 78% → 92%
 # 1. Create the foundation
 feat(features/episodes): Add Episode model (BACK-200)
 
-# 2. Add data schemas  
+# 2. Add data schemas
 feat(features/episodes): Add Episode input/output schemas (BACK-200)
 
 # 3. Implement core logic
@@ -259,7 +259,7 @@ When instructing agents about commits:
 ```
 "Implement the feature with these commits:
 1. Create model file - feat(features/X): Add X model
-2. Add schemas - feat(features/X): Add X schemas  
+2. Add schemas - feat(features/X): Add X schemas
 3. Implement logic - feat(features/X): Add X domain object
 4. Add tests - test(features/X): Add X tests"
 ```

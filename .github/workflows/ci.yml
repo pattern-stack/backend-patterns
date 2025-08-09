@@ -28,15 +28,15 @@ jobs:
     strategy:
       matrix:
         python-version: ["3.11", "3.12"]
-    
+
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      
+
       - name: Install uv
         uses: astral-sh/setup-uv@v6
         with:
@@ -45,7 +45,7 @@ jobs:
           cache-dependency-glob: |
             **/pyproject.toml
             **/uv.lock
-      
+
       - name: Check for Python code
         id: check-python
         run: |
@@ -56,17 +56,17 @@ jobs:
             echo "has-python=false" >> $GITHUB_OUTPUT
             echo "No Python code found - skipping tests"
           fi
-      
+
       - name: Install dependencies
         if: steps.check-python.outputs.has-python == 'true'
         run: |
           uv sync --all-groups --all-extras
-      
+
       - name: Run tests with coverage
         if: steps.check-python.outputs.has-python == 'true'
         run: |
           uv run pytest --cov=pattern_stack --cov-report=xml --cov-report=html --cov-report=term
-      
+
       - name: Upload coverage data
         if: matrix.python-version == '3.11' && steps.check-python.outputs.has-python == 'true'
         uses: actions/upload-artifact@v4
@@ -74,7 +74,7 @@ jobs:
           name: coverage-data
           path: coverage.xml
           retention-days: 1
-      
+
       - name: Coverage comment
         if: matrix.python-version == '3.11' && github.event_name == 'pull_request' && steps.check-python.outputs.has-python == 'true'
         uses: py-cov-action/python-coverage-comment-action@v3
@@ -85,7 +85,7 @@ jobs:
           ANNOTATE_MISSING_LINES: true
           ANNOTATION_TYPE: warning
           VERBOSE: true
-      
+
       - name: Run architecture validation tests
         if: steps.check-python.outputs.has-python == 'true'
         run: |
@@ -95,16 +95,16 @@ jobs:
           else
             uv run pytest -m architecture --verbose --no-cov
           fi
-      
+
       # Codecov upload removed - using built-in coverage reporting instead
-      
+
       - name: Upload coverage reports
         if: steps.check-python.outputs.has-python == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: coverage-${{ matrix.python-version }}
           path: htmlcov/
-      
+
       - name: Generate coverage summary
         if: matrix.python-version == '3.11' && steps.check-python.outputs.has-python == 'true'
         run: |
@@ -120,28 +120,28 @@ jobs:
     name: Lint and Format
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    
+
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      
+
       - name: Install uv
         uses: astral-sh/setup-uv@v6
         with:
           version: ${{ env.UV_VERSION }}
           enable-cache: true
-      
+
       - name: Install ruff
         run: |
           uv tool install ruff
-      
+
       - name: Run ruff linter
         run: uv tool run ruff check .
-      
+
       - name: Run ruff formatter
         run: uv tool run ruff format --check .
 
@@ -149,15 +149,15 @@ jobs:
     name: Type Check
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    
+
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      
+
       - name: Install uv
         uses: astral-sh/setup-uv@v6
         with:
@@ -166,7 +166,7 @@ jobs:
           cache-dependency-glob: |
             **/pyproject.toml
             **/uv.lock
-      
+
       - name: Check for Python code
         id: check-python
         run: |
@@ -177,12 +177,12 @@ jobs:
             echo "has-python=false" >> $GITHUB_OUTPUT
             echo "No Python code found - skipping type checking"
           fi
-      
+
       - name: Install dependencies
         if: steps.check-python.outputs.has-python == 'true'
         run: |
           uv sync --all-groups --all-extras
-      
+
       - name: Run mypy
         if: steps.check-python.outputs.has-python == 'true'
         run: uv run mypy pattern_stack
@@ -191,15 +191,15 @@ jobs:
     name: Architecture Validation
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    
+
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      
+
       - name: Install uv
         uses: astral-sh/setup-uv@v6
         with:
@@ -208,7 +208,7 @@ jobs:
           cache-dependency-glob: |
             **/pyproject.toml
             **/uv.lock
-      
+
       - name: Check for Python code
         id: check-python
         run: |
@@ -219,31 +219,31 @@ jobs:
             echo "has-python=false" >> $GITHUB_OUTPUT
             echo "No Python code found - skipping architecture validation"
           fi
-      
+
       - name: Install dependencies
         if: steps.check-python.outputs.has-python == 'true'
         run: |
           uv sync --all-groups --all-extras
-      
+
       - name: Run architecture validation
         if: steps.check-python.outputs.has-python == 'true'
         run: |
           uv run python -m pattern_stack.organisms.cli.validate --verbose
-  
+
   benchmark:
     name: Performance Benchmarks
     runs-on: ubuntu-latest
     timeout-minutes: 20
     if: github.event_name == 'pull_request'
-    
+
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      
+
       - name: Install uv
         uses: astral-sh/setup-uv@v6
         with:
@@ -252,7 +252,7 @@ jobs:
           cache-dependency-glob: |
             **/pyproject.toml
             **/uv.lock
-      
+
       - name: Check for benchmark tests
         id: check-benchmarks
         run: |
@@ -267,12 +267,12 @@ jobs:
             echo "has-benchmarks=false" >> $GITHUB_OUTPUT
             echo "No benchmark tests found - skipping performance benchmarks"
           fi
-      
+
       - name: Install dependencies
         if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
         run: |
           uv sync --all-groups --all-extras
-      
+
       - name: Run performance benchmarks
         if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
         run: |
@@ -283,14 +283,14 @@ jobs:
             --benchmark-autosave \
             --no-cov \
             -v
-      
+
       - name: Download previous benchmark data
         if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
         uses: actions/cache@v3
         with:
           path: ./cache
           key: ${{ runner.os }}-benchmark
-      
+
       - name: Store benchmark result
         if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
         uses: benchmark-action/github-action-benchmark@v1.20.4
@@ -307,15 +307,15 @@ jobs:
           alert-comment-cc-users: '@dugshub'
           summary-always: true
           comment-always: true  # v1.20 feature - auto-update existing comment
-      
+
       - name: Upload benchmark results
         if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: benchmark-results
           path: benchmark_results.json
-      
-  
+
+
   # This job ensures all required checks pass
   # It's used as the single required status check for branch protection
   ci-success:
@@ -323,7 +323,7 @@ jobs:
     needs: [test, lint, type-check, architecture-check]
     runs-on: ubuntu-latest
     if: always()
-    
+
     steps:
       - name: Check all job statuses
         run: |

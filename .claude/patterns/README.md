@@ -31,7 +31,7 @@ This directory contains the core patterns, principles, and workflows that guide 
    - Each commit maintains working state
    - Proper Linear ticket references
 
-2. **Agent Orchestration** 
+2. **Agent Orchestration**
    - Developer agents → Tester agents → Reviewer agents
    - GitHub agent manages version control
    - Linear agent tracks progress throughout

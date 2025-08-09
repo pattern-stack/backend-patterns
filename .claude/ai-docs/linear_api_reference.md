@@ -39,7 +39,7 @@
 - → WorkflowStates, Labels, Templates, Webhooks
 
 ### 📁 Project
-**Queries:** 
+**Queries:**
 - `project`, `projects`, `searchProjects`, `projectUpdate`, `projectUpdates`
 - `projectLabel`, `projectLabels`, `projectMilestone`, `projectMilestones`
 - `projectRelation`, `projectRelations`, `projectStatus`, `projectStatuses`
@@ -65,7 +65,7 @@
 - → Team, Issues, CompletedIssueCountHistory
 
 ### 👤 User
-**Queries:** 
+**Queries:**
 - `user`, `users`, `viewer`, `userSettings`
 - `administrableTeams`, `availableUsers`, `ssoUrlFromEmail`
 
@@ -98,7 +98,7 @@
 - → Issue, User, Parent (threading), Reactions
 
 ### 📎 Attachment
-**Queries:** 
+**Queries:**
 - `attachment`, `attachments`, `attachmentSources`
 - `attachmentsForURL`, `attachmentSource`
 
@@ -139,7 +139,7 @@
 - Mutations: `projectLabelCreate`, `projectLabelUpdate`, `projectLabelArchive`
 
 ### 🎯 Initiative
-**Queries:** 
+**Queries:**
 - `initiative`, `initiatives`, `initiativeUpdate`, `initiativeUpdates`
 - `initiativeRelation`, `initiativeRelations`, `initiativeStatus`, `initiativeStatuses`
 
@@ -152,7 +152,7 @@
 - → Projects, Milestones, Updates, Status
 
 ### 🔌 Integration
-**Queries:** 
+**Queries:**
 - `integration`, `integrations`, `integrationTemplates`
 - `integrationHasScopes`, `integrationResource`, `integrationResources`
 
@@ -162,7 +162,7 @@
 - Each with Create/Update/Delete/Request operations
 
 ### 🏢 Organization
-**Queries:** 
+**Queries:**
 - `organization`, `organizationExists`, `organizationInvite`, `organizationInvites`
 - `organizationDomain`, `organizationDomainClaimRequest`
 

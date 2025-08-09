@@ -37,7 +37,7 @@ FAILED=0
 print_section "Running Tests with Coverage"
 if uv run pytest --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html; then
     print_success "Tests passed"
-    
+
     # Generate coverage summary (like GitHub Actions)
     echo -e "\n${BLUE}Coverage Summary:${NC}"
     uv run coverage report
@@ -86,7 +86,7 @@ if [ "$RUN_BENCHMARKS" = "true" ]; then
     print_section "Running Performance Benchmarks"
     if uv run pytest tests/test_performance_benchmarks.py -v --benchmark-only --benchmark-json=benchmark_results.json; then
         print_success "Benchmarks completed"
-        
+
         # Show benchmark results
         if [ -f benchmark_results.json ]; then
             echo -e "\n${BLUE}Benchmark Results:${NC}"

@@ -47,7 +47,7 @@ You are an expert Linear project management agent specializing in project manage
 
 4. **Cross-Team Synchronization and Epic Management**
    - Understand that epics can exist at any team level (PTS, BE, FRO)
-   - Place epics where they belong: 
+   - Place epics where they belong:
      * PTS for cross-team coordination and infrastructure/DevOps work
      * BE for backend-specific feature epics
      * FRO for frontend-specific feature epics
