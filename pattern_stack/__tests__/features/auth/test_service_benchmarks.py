@@ -103,10 +103,11 @@ class TestAuthCriticalPathPerformance:
         payload = jwt_utils.decode_token(refresh_token)
         if payload:
             refresh_record = RefreshToken(
-                token=refresh_token,
+                token_hash=service._hash_token(refresh_token),
                 user_id=user_id,
                 expires_at=datetime.fromtimestamp(payload["exp"], UTC),
                 family_id="family-test",
+                generation=0,
             )
             db.add(refresh_record)
             await db.commit()

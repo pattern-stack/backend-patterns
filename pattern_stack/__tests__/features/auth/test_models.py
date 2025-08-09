@@ -224,10 +224,11 @@ class TestRefreshToken(BaseServiceTest):
         """Test creating a RefreshToken."""
         user_id = uuid.uuid4()
         token = RefreshToken(
-            token="refresh.jwt.token",
+            token_hash="refresh.jwt.token",
             user_id=user_id,
             expires_at=datetime.now(UTC) + timedelta(days=7),
             family_id="family-123",
+            generation=0,
         )
 
         db.add(token)
@@ -235,7 +236,7 @@ class TestRefreshToken(BaseServiceTest):
         await db.refresh(token)
 
         assert token.id is not None
-        assert token.token == "refresh.jwt.token"
+        assert token.token_hash == "refresh.jwt.token"
         assert token.user_id == user_id
         assert token.expires_at > datetime.now(UTC)
         assert token.family_id == "family-123"
@@ -245,7 +246,7 @@ class TestRefreshToken(BaseServiceTest):
     async def test_refresh_token_mark_used(self, db: AsyncSession) -> None:
         """Test marking a RefreshToken as used."""
         token = RefreshToken(
-            token="refresh.jwt.token.2",
+            token_hash="refresh.jwt.token.2",
             user_id=uuid.uuid4(),
             expires_at=datetime.now(UTC) + timedelta(days=7),
             family_id="family-456",
@@ -265,7 +266,7 @@ class TestRefreshToken(BaseServiceTest):
     async def test_refresh_token_revocation(self, db: AsyncSession) -> None:
         """Test revoking a RefreshToken."""
         token = RefreshToken(
-            token="refresh.jwt.token.3",
+            token_hash="refresh.jwt.token.3",
             user_id=uuid.uuid4(),
             expires_at=datetime.now(UTC) + timedelta(days=7),
             family_id="family-789",
@@ -284,7 +285,7 @@ class TestRefreshToken(BaseServiceTest):
     async def test_refresh_token_soft_delete(self, db: AsyncSession) -> None:
         """Test soft deleting a RefreshToken."""
         token = RefreshToken(
-            token="refresh.jwt.token.4",
+            token_hash="refresh.jwt.token.4",
             user_id=uuid.uuid4(),
             expires_at=datetime.now(UTC) + timedelta(days=7),
             family_id="family-000",

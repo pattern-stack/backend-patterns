@@ -7,7 +7,7 @@ All models inherit from BaseModel which provides UUID, timestamps, and soft-dele
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Index, String, Text
+from sqlalchemy import Boolean, DateTime, Index, Integer, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -76,6 +76,9 @@ class LoginAttempt(BaseModel):
     __table_args__ = (
         Index("ix_login_attempts_email_time", "email", "attempted_at"),
         Index("ix_login_attempts_ip_time", "ip_address", "attempted_at"),
+        Index(
+            "ix_login_attempts_lockout", "email", "attempted_at", "success"
+        ),  # Optimized for lockout queries
     )
 
 
@@ -130,9 +133,9 @@ class RefreshToken(BaseModel):
     __tablename__ = "refresh_tokens"
 
     # Token data
-    token: Mapped[str] = mapped_column(
+    token_hash: Mapped[str] = mapped_column(
         Text, unique=True, nullable=False
-    )  # The actual refresh token
+    )  # SHA-256 hash of the refresh token for security
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), nullable=False, index=True
     )
@@ -152,6 +155,9 @@ class RefreshToken(BaseModel):
     family_id: Mapped[str | None] = mapped_column(
         String(255), nullable=True, index=True
     )  # Track token rotation chains
+    generation: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0
+    )  # Generation number within family for security auditing
 
     # Indexes for token queries
     __table_args__ = (

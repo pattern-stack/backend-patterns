@@ -1,5 +1,6 @@
 """Shared fixtures for auth feature tests."""
 
+import hashlib
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -113,10 +114,11 @@ async def refresh_token_in_db(
         raise ValueError("Failed to decode token")
 
     token = RefreshToken(
-        token=valid_refresh_token,
+        token_hash=hashlib.sha256(valid_refresh_token.encode()).hexdigest(),
         user_id=user_id,
         expires_at=datetime.fromtimestamp(payload["exp"], UTC),
         family_id=secrets.token_urlsafe(16),
+        generation=0,
     )
     db.add(token)
     await db.commit()
