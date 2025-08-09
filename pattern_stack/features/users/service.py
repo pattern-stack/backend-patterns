@@ -347,13 +347,18 @@ class UserService:
         # Create all users
         users = []
         for user_data in users_data:
+            # Auto-generate display name if not provided
+            display_name = user_data.display_name
+            if not display_name:
+                display_name = f"{user_data.first_name} {user_data.last_name}"
+
             user = User(
                 email=user_data.email.lower(),
                 hashed_password=get_password_hash(user_data.password),
                 first_name=user_data.first_name,
                 last_name=user_data.last_name,
                 username=user_data.username,
-                display_name=user_data.display_name,
+                display_name=display_name,
                 timezone=user_data.timezone,
                 locale=user_data.locale,
             )

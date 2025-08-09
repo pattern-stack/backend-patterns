@@ -85,7 +85,7 @@ class UserUpdate(BaseModel):
     @classmethod
     def validate_timezone(cls, v: str | None) -> str | None:
         """Validate timezone if provided."""
-        if v is not None and v not in pytz.all_timezones:
+        if v is not None and v not in VALID_TIMEZONES:
             raise ValueError(f"Invalid timezone: {v}")
         return v
 
@@ -118,17 +118,14 @@ class UserPasswordChange(BaseModel):
     @classmethod
     def validate_password_strength(cls, v: str, info: Any) -> str:
         """Validate new password meets requirements and is different from current."""
-        if len(v) < 8:
-            raise ValueError("Password must be at least 8 characters long")
+        from pattern_stack.atoms.security.hashing import validate_password_strength
 
         # Check it's different from current password
         if "current_password" in info.data and v == info.data["current_password"]:
             raise ValueError("New password must be different from current password")
 
-        # Basic password strength checks
-        if not re.search(r"[A-Za-z]", v):
-            raise ValueError("Password must contain at least one letter")
-        if not re.search(r"\d", v):
-            raise ValueError("Password must contain at least one digit")
-
+        # Use centralized validation
+        is_valid, errors = validate_password_strength(v)
+        if not is_valid:
+            raise ValueError("; ".join(errors))
         return v
