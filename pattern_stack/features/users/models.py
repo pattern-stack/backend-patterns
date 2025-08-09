@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Index, String
+from sqlalchemy import Boolean, DateTime, Index, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pattern_stack.atoms.data.models import BaseModel, SoftDeleteMixin, TimestampMixin
@@ -61,6 +61,8 @@ class User(BaseModel, TimestampMixin, SoftDeleteMixin):
     __table_args__ = (
         Index("ix_users_email_active", "email", "is_active"),
         Index("ix_users_username_active", "username", "is_active"),
+        # Functional index for case-insensitive email searches (non-unique for compatibility)
+        Index("ix_users_email_lower", func.lower("email")),
     )
 
     def __init__(self, **kwargs: Any) -> None:

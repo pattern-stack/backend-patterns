@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pattern_stack.atoms.security.hashing import get_password_hash, verify_password
+from pattern_stack.atoms.security.utils import rate_limit_check
 from pattern_stack.features.users.models import User
 from pattern_stack.features.users.schemas import (
     UserCreate,
@@ -43,10 +44,25 @@ class UserService:
             user_data: User creation data
 
         Returns:
-            Created user
+            Created user instance
 
         Raises:
             ValueError: If email or username already exists
+
+        Example:
+            >>> user_data = UserCreate(
+            ...     email="john.doe@example.com",
+            ...     password="SecurePassword123!",
+            ...     first_name="John",
+            ...     last_name="Doe",
+            ...     username="johndoe",
+            ...     timezone="America/New_York"
+            ... )
+            >>> user = await user_service.create_user(db, user_data)
+            >>> print(user.email)
+            'john.doe@example.com'
+            >>> print(user.id)  # UUID automatically generated
+            UUID('...')
 
         Performance target: <100ms
         """
@@ -89,11 +105,11 @@ class UserService:
             await db.refresh(user)
         except IntegrityError as e:
             await db.rollback()
-            # Handle race condition where user was created between checks
-            if "email" in str(e):
-                raise ValueError("User with this email already exists") from e
-            if "username" in str(e):
-                raise ValueError("User with this username already exists") from e
+            # Parse the error more robustly using the original exception
+            error_msg = self._parse_integrity_error(e)
+            if error_msg:
+                raise ValueError(error_msg) from e
+            # If we can't parse it, re-raise the original error
             raise
 
         return user
@@ -125,12 +141,23 @@ class UserService:
 
         Args:
             db: Database session
-            email: User email
+            email: User email (case-insensitive)
 
         Returns:
             User if found, None otherwise
 
-        Performance target: <10ms
+        Example:
+            >>> # Email lookup is case-insensitive
+            >>> user = await user_service.get_by_email(db, "JOHN.DOE@EXAMPLE.COM")
+            >>> if user:
+            ...     print(user.email)  # Stored as lowercase
+            'john.doe@example.com'
+            >>> # Returns None if not found
+            >>> user = await user_service.get_by_email(db, "nonexistent@example.com")
+            >>> print(user)
+            None
+
+        Performance target: <10ms (uses functional index)
         """
         result = await db.execute(
             select(User).where(func.lower(User.email) == email.lower())
@@ -170,13 +197,25 @@ class UserService:
         Args:
             db: Database session
             user_id: User UUID
-            update_data: Fields to update
+            update_data: Fields to update (only provided fields are updated)
 
         Returns:
-            Updated user
+            Updated user instance
 
         Raises:
             ValueError: If user not found or email/username conflict
+            IntegrityError: If database constraint violated
+
+        Example:
+            >>> # Update only specific fields
+            >>> update_data = UserUpdate(
+            ...     first_name="Jane",
+            ...     timezone="Europe/London"
+            ... )
+            >>> user = await user_service.update_user(db, user_id, update_data)
+            >>> print(user.first_name)
+            'Jane'
+            >>> # Email and other fields remain unchanged
 
         Performance target: <50ms
         """
@@ -204,8 +243,16 @@ class UserService:
             else:
                 setattr(user, field, value)
 
-        await db.commit()
-        await db.refresh(user)
+        try:
+            await db.commit()
+            await db.refresh(user)
+        except IntegrityError as e:
+            await db.rollback()
+            # Parse the error robustly
+            error_msg = self._parse_integrity_error(e)
+            if error_msg:
+                raise ValueError(error_msg) from e
+            raise
 
         return user
 
@@ -240,6 +287,193 @@ class UserService:
         return True
 
     # ============================================================
+    # Batch Operations
+    # ============================================================
+
+    async def create_users_batch(
+        self,
+        db: AsyncSession,
+        users_data: list[UserCreate],
+    ) -> list[User]:
+        """Create multiple users efficiently in batch.
+
+        Args:
+            db: Database session
+            users_data: List of user creation data
+
+        Returns:
+            List of created users
+
+        Raises:
+            ValueError: If any email or username already exists
+
+        Example:
+            >>> users_data = [
+            ...     UserCreate(email="user1@example.com", password="Pass123!", ...),
+            ...     UserCreate(email="user2@example.com", password="Pass456!", ...),
+            ... ]
+            >>> users = await user_service.create_users_batch(db, users_data)
+            >>> len(users)
+            2
+
+        Performance: Significantly faster than individual creates for large batches
+        """
+        # Pre-validate all emails and usernames to avoid partial commits
+        emails_to_check = [data.email.lower() for data in users_data]
+        usernames_to_check = [data.username for data in users_data if data.username]
+
+        # Check for existing emails
+        if emails_to_check:
+            existing_emails = await db.execute(
+                select(User.email).where(func.lower(User.email).in_(emails_to_check))
+            )
+            existing = {email.lower() for (email,) in existing_emails}
+            for data in users_data:
+                if data.email.lower() in existing:
+                    raise ValueError(f"User with email {data.email} already exists")
+
+        # Check for existing usernames
+        if usernames_to_check:
+            existing_usernames = await db.execute(
+                select(User.username).where(User.username.in_(usernames_to_check))
+            )
+            existing = {username for (username,) in existing_usernames}
+            for data in users_data:
+                if data.username and data.username in existing:
+                    raise ValueError(
+                        f"User with username {data.username} already exists"
+                    )
+
+        # Create all users
+        users = []
+        for user_data in users_data:
+            user = User(
+                email=user_data.email.lower(),
+                hashed_password=get_password_hash(user_data.password),
+                first_name=user_data.first_name,
+                last_name=user_data.last_name,
+                username=user_data.username,
+                display_name=user_data.display_name,
+                timezone=user_data.timezone,
+                locale=user_data.locale,
+            )
+            db.add(user)
+            users.append(user)
+
+        try:
+            await db.commit()
+            # Refresh all users to get their IDs
+            for user in users:
+                await db.refresh(user)
+        except IntegrityError as e:
+            await db.rollback()
+            error_msg = self._parse_integrity_error(e)
+            if error_msg:
+                raise ValueError(error_msg) from e
+            raise
+
+        return users
+
+    async def update_users_batch(
+        self,
+        db: AsyncSession,
+        updates: list[tuple[uuid.UUID, UserUpdate]],
+    ) -> list[User]:
+        """Update multiple users efficiently in batch.
+
+        Args:
+            db: Database session
+            updates: List of tuples (user_id, update_data)
+
+        Returns:
+            List of updated users
+
+        Raises:
+            ValueError: If any user not found or email/username conflict
+
+        Example:
+            >>> updates = [
+            ...     (user1_id, UserUpdate(first_name="John")),
+            ...     (user2_id, UserUpdate(last_name="Smith")),
+            ... ]
+            >>> users = await user_service.update_users_batch(db, updates)
+            >>> len(users)
+            2
+
+        Performance: More efficient than individual updates for multiple users
+        """
+        user_ids = [user_id for user_id, _ in updates]
+
+        # Fetch all users to update
+        result = await db.execute(select(User).where(User.id.in_(user_ids)))
+        users_by_id = {user.id: user for user in result.scalars().all()}
+
+        # Validate all users exist
+        for user_id, _ in updates:
+            if user_id not in users_by_id:
+                raise ValueError(f"User {user_id} not found")
+
+        # Pre-validate emails and usernames for conflicts
+        email_updates = {}
+        username_updates = {}
+
+        for user_id, update_data in updates:
+            if update_data.email:
+                email_updates[user_id] = update_data.email.lower()
+            if update_data.username:
+                username_updates[user_id] = update_data.username
+
+        # Check email conflicts
+        if email_updates:
+            existing_emails = await db.execute(
+                select(User.id, User.email).where(
+                    func.lower(User.email).in_(list(email_updates.values()))
+                )
+            )
+            for existing_id, existing_email in existing_emails:
+                for user_id, new_email in email_updates.items():
+                    if existing_email.lower() == new_email and existing_id != user_id:
+                        raise ValueError(f"Email {new_email} already in use")
+
+        # Check username conflicts
+        if username_updates:
+            existing_usernames = await db.execute(
+                select(User.id, User.username).where(
+                    User.username.in_(list(username_updates.values()))
+                )
+            )
+            for existing_id, existing_username in existing_usernames:
+                for user_id, new_username in username_updates.items():
+                    if existing_username == new_username and existing_id != user_id:
+                        raise ValueError(f"Username {new_username} already in use")
+
+        # Apply updates
+        updated_users = []
+        for user_id, update_data in updates:
+            user = users_by_id[user_id]
+            update_dict = update_data.model_dump(exclude_unset=True)
+            for field, value in update_dict.items():
+                if field == "email" and value:
+                    setattr(user, field, value.lower())
+                else:
+                    setattr(user, field, value)
+            updated_users.append(user)
+
+        try:
+            await db.commit()
+            # Refresh all users
+            for user in updated_users:
+                await db.refresh(user)
+        except IntegrityError as e:
+            await db.rollback()
+            error_msg = self._parse_integrity_error(e)
+            if error_msg:
+                raise ValueError(error_msg) from e
+            raise
+
+        return updated_users
+
+    # ============================================================
     # Essential Business Operations
     # ============================================================
 
@@ -262,16 +496,31 @@ class UserService:
             True if password changed
 
         Raises:
-            ValueError: If user not found or current password incorrect
+            ValueError: If user not found, current password incorrect, or rate limit exceeded
 
         Performance target: <200ms (includes hashing)
         """
+        # Rate limit check for password change attempts
+        identifier = f"password_change:{user_id}"
+        allowed, remaining = rate_limit_check(
+            identifier,
+            max_attempts=5,
+            window_seconds=3600,  # 5 attempts per hour
+        )
+        if not allowed:
+            raise ValueError("Too many password change attempts. Try again later.")
+
         user = await self.get_user(db, user_id)
         if not user:
             raise ValueError("User not found")
 
         # Verify current password
         if not verify_password(old_password, user.hashed_password):
+            # Track failed attempt for rate limiting
+            identifier = f"password_change_failed:{user_id}"
+            rate_limit_check(
+                identifier, max_attempts=3, window_seconds=900
+            )  # 3 failures per 15 min
             raise ValueError("Current password is incorrect")
 
         # Hash and set new password
@@ -328,10 +577,20 @@ class UserService:
             Updated user
 
         Raises:
-            ValueError: If user not found
+            ValueError: If user not found or rate limit exceeded
 
         Performance target: <50ms
         """
+        # Rate limit check for account lock operations
+        identifier = f"account_lock:{user_id}"
+        allowed, remaining = rate_limit_check(
+            identifier,
+            max_attempts=3,
+            window_seconds=3600,  # 3 lock attempts per hour
+        )
+        if not allowed:
+            raise ValueError("Too many account lock attempts. Try again later.")
+
         user = await self.get_user(db, user_id)
         if not user:
             raise ValueError("User not found")
@@ -359,10 +618,20 @@ class UserService:
             Updated user
 
         Raises:
-            ValueError: If user not found
+            ValueError: If user not found or rate limit exceeded
 
         Performance target: <50ms
         """
+        # Rate limit check for account unlock operations
+        identifier = f"account_unlock:{user_id}"
+        allowed, remaining = rate_limit_check(
+            identifier,
+            max_attempts=3,
+            window_seconds=3600,  # 3 unlock attempts per hour
+        )
+        if not allowed:
+            raise ValueError("Too many account unlock attempts. Try again later.")
+
         user = await self.get_user(db, user_id)
         if not user:
             raise ValueError("User not found")
@@ -374,3 +643,46 @@ class UserService:
         await db.refresh(user)
 
         return user
+
+    def _parse_integrity_error(self, error: IntegrityError) -> str | None:
+        """Parse IntegrityError to provide user-friendly messages.
+
+        Args:
+            error: The IntegrityError exception
+
+        Returns:
+            User-friendly error message or None if cannot parse
+        """
+        # Get the original database error if available
+        orig_error = getattr(error, "orig", None)
+        error_str = str(orig_error).lower() if orig_error else str(error).lower()
+
+        # Check for common constraint violations
+        # PostgreSQL patterns
+        if "duplicate key" in error_str:
+            if "email" in error_str or "users_email_key" in error_str:
+                return "User with this email already exists"
+            if "username" in error_str or "users_username_key" in error_str:
+                return "User with this username already exists"
+
+        # MySQL patterns
+        if "duplicate entry" in error_str:
+            if "email" in error_str:
+                return "User with this email already exists"
+            if "username" in error_str:
+                return "User with this username already exists"
+
+        # SQLite patterns
+        if "unique constraint failed" in error_str:
+            if "email" in error_str:
+                return "User with this email already exists"
+            if "username" in error_str:
+                return "User with this username already exists"
+
+        # Generic fallback
+        if "email" in error_str:
+            return "User with this email already exists"
+        if "username" in error_str:
+            return "User with this username already exists"
+
+        return None

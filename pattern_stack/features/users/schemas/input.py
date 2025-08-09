@@ -6,6 +6,9 @@ from typing import Any
 import pytz
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
+# Cache timezone set at module level for performance
+VALID_TIMEZONES = set(pytz.all_timezones)
+
 
 class UserCreate(BaseModel):
     """Schema for creating a new user."""
@@ -22,23 +25,26 @@ class UserCreate(BaseModel):
     @field_validator("password")
     @classmethod
     def validate_password_strength(cls, v: str) -> str:
-        """Validate password meets minimum requirements."""
-        if len(v) < 8:
-            raise ValueError("Password must be at least 8 characters long")
+        """Validate password meets comprehensive security requirements.
 
-        # Basic password strength checks
-        if not re.search(r"[A-Za-z]", v):
-            raise ValueError("Password must contain at least one letter")
-        if not re.search(r"\d", v):
-            raise ValueError("Password must contain at least one digit")
+        Uses the centralized password validation from atoms.security.hashing
+        to ensure consistent password policies across the application.
+        """
+        from pattern_stack.atoms.security.hashing import validate_password_strength
 
+        is_valid, errors = validate_password_strength(v)
+        if not is_valid:
+            raise ValueError("; ".join(errors))
         return v
 
     @field_validator("timezone")
     @classmethod
     def validate_timezone(cls, v: str) -> str:
-        """Validate timezone is valid."""
-        if v not in pytz.all_timezones:
+        """Validate timezone is valid.
+
+        Uses cached timezone set for performance optimization.
+        """
+        if v not in VALID_TIMEZONES:
             raise ValueError(f"Invalid timezone: {v}")
         return v
 

@@ -1,7 +1,11 @@
 # Pre-commit hooks for Pattern Stack
 # Runs code quality checks before each commit
+# Aligned with CI workflow (.github/workflows/ci.yml)
+
+default_stages: [pre-commit]
 
 repos:
+  # Standard pre-commit hooks for file hygiene
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.6.0
     hooks:
@@ -20,6 +24,7 @@ repos:
       - id: check-docstring-first
       - id: debug-statements
 
+  # Ruff for linting and formatting (matches CI lint job)
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.7.0
     hooks:
@@ -27,6 +32,7 @@ repos:
         args: [--fix, --exit-non-zero-on-fix]
       - id: ruff-format
 
+  # MyPy for type checking (matches CI type-check job)
   - repo: https://github.com/pre-commit/mirrors-mypy
     rev: v1.13.0
     hooks:
@@ -37,24 +43,38 @@ repos:
           - types-pyyaml>=6.0.12
           - types-passlib
           - types-python-jose
+          - types-redis  # Added missing type stub
+          - types-bleach  # Added missing type stub
         args: [--config-file=pyproject.toml]
         files: ^pattern_stack/
-        exclude: ^(tests|alembic|migrations)/
+        exclude: ^(tests|alembic|migrations|__tests__)/
 
+  # Local hooks for Pattern Stack specific checks
   - repo: local
     hooks:
+      # Architecture validation (matches CI architecture-check job)
       - id: architecture-check
         name: Check architecture boundaries
-        entry: python -m pattern_stack.cli.validate
+        entry: uv run python -m pattern_stack.organisms.cli.validate
         language: system
         pass_filenames: false
         always_run: true
         stages: [pre-push]
 
+      # Prevent direct commits to main branch
       - id: no-commit-to-main
         name: Prevent commits to main branch
         entry: bash -c 'if [ "$(git rev-parse --abbrev-ref HEAD)" = "main" ]; then echo "Direct commits to main branch are not allowed. Please use a feature branch."; exit 1; fi'
         language: system
         pass_filenames: false
         always_run: true
-        stages: [commit]
+        stages: [pre-commit]
+
+      # Run unit tests (optional - can be slow)
+      # Disabled: The fast unit test check doesn't provide meaningful coverage
+      # - id: unit-tests
+      #   name: Run fast unit tests
+      #   entry: uv run pytest -m "unit and not slow" --tb=short -q
+      #   language: system
+      #   pass_filenames: false
+      #   stages: [pre-push]
