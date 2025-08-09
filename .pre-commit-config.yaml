@@ -50,7 +50,7 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-push]
-      
+
       - id: no-commit-to-main
         name: Prevent commits to main branch
         entry: bash -c 'if [ "$(git rev-parse --abbrev-ref HEAD)" = "main" ]; then echo "Direct commits to main branch are not allowed. Please use a feature branch."; exit 1; fi'
