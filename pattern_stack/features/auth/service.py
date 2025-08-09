@@ -5,6 +5,7 @@ session tracking, and login monitoring. This service only handles data;
 actual authentication logic (password verification) is in atoms/security.
 """
 
+import hashlib
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -33,6 +34,18 @@ class AuthService:
     def __init__(self) -> None:
         """Initialize the auth service."""
         self._config = get_cached_auth_config()
+
+    @staticmethod
+    def _hash_token(token: str) -> str:
+        """Hash a token using SHA-256 for secure storage.
+
+        Args:
+            token: Plain text token to hash
+
+        Returns:
+            Hex-encoded SHA-256 hash of the token
+        """
+        return hashlib.sha256(token.encode()).hexdigest()
 
     # ============================================================
     # Token Operations
@@ -83,8 +96,10 @@ class AuthService:
         access_payload = jwt_utils.decode_token(access_token)
         refresh_payload = jwt_utils.decode_token(refresh_token)
 
-        if not access_payload or not refresh_payload:
-            raise ValueError("Failed to decode tokens")
+        if not access_payload:
+            raise ValueError("Failed to decode access token")
+        if not refresh_payload:
+            raise ValueError("Failed to decode refresh token")
 
         # Store token records for blacklisting
         auth_token = AuthToken(
@@ -96,10 +111,13 @@ class AuthService:
         db.add(auth_token)
 
         refresh_record = RefreshToken(
-            token=refresh_token,
+            token_hash=self._hash_token(
+                refresh_token
+            ),  # Store hash instead of plaintext
             user_id=user_id,
             expires_at=datetime.fromtimestamp(refresh_payload["exp"], UTC),
             family_id=secrets.token_urlsafe(16),
+            generation=0,  # First token in family
         )
         db.add(refresh_record)
 
@@ -166,11 +184,12 @@ class AuthService:
 
         Performance target: <50ms
         """
-        # Get refresh token record using ORM
+        # Get refresh token record using ORM (lookup by hash)
+        token_hash = self._hash_token(refresh_token)
         result = await db.execute(
             select(RefreshToken).where(
                 and_(
-                    RefreshToken.token == refresh_token,
+                    RefreshToken.token_hash == token_hash,
                     RefreshToken.deleted_at.is_(None),
                 )
             )
@@ -206,13 +225,15 @@ class AuthService:
             session_id=payload.get("session_id"),
         )
 
-        # Update family ID for rotation tracking using ORM
+        # Update family ID and generation for rotation tracking using ORM (lookup by hash)
+        new_token_hash = self._hash_token(new_tokens.refresh_token)
         result = await db.execute(
-            select(RefreshToken).where(RefreshToken.token == new_tokens.refresh_token)
+            select(RefreshToken).where(RefreshToken.token_hash == new_token_hash)
         )
         new_refresh = result.scalar_one_or_none()
         if new_refresh:
             new_refresh.family_id = token_record.family_id
+            new_refresh.generation = token_record.generation + 1  # Increment generation
             await db.commit()
 
         return new_tokens
@@ -313,6 +334,52 @@ class AuthService:
         await db.refresh(session)
 
         return session
+
+    async def regenerate_session_id(
+        self,
+        db: AsyncSession,
+        session_id: str,
+        reason: str = "privilege_change",
+    ) -> str | None:
+        """Regenerate session ID for security (prevents session fixation).
+
+        Should be called when:
+        - User privileges change (role/permission updates)
+        - After successful authentication
+        - After password change
+
+        Args:
+            db: Database session
+            session_id: Current session ID
+            reason: Reason for regeneration (for audit logging)
+
+        Returns:
+            New session ID if successful, None if session not found
+        """
+        # Find existing session
+        result = await db.execute(
+            select(Session).where(
+                and_(
+                    Session.session_id == session_id,
+                    Session.deleted_at.is_(None),
+                )
+            )
+        )
+        session = result.scalar_one_or_none()
+
+        if not session:
+            return None
+
+        # Generate new session ID
+        new_session_id = secrets.token_urlsafe(32)
+
+        # Update session with new ID
+        session.session_id = new_session_id
+        session.last_activity = datetime.now(UTC)
+
+        await db.commit()
+
+        return new_session_id
 
     async def validate_session(
         self, db: AsyncSession, session_id: str
@@ -449,3 +516,50 @@ class AuthService:
         await db.refresh(attempt)
 
         return attempt
+
+    async def is_account_locked(
+        self,
+        db: AsyncSession,
+        email: str,
+        lockout_threshold: int = 5,
+        lockout_window_minutes: int = 15,
+    ) -> tuple[bool, int, datetime | None]:
+        """Check if account is locked due to failed login attempts.
+
+        Uses optimized single query to get both count and last attempt time.
+
+        Args:
+            db: Database session
+            email: Email to check
+            lockout_threshold: Number of failures to trigger lockout
+            lockout_window_minutes: Time window to count failures
+
+        Returns:
+            Tuple of (is_locked, failure_count, last_attempt_time)
+        """
+        from sqlalchemy import func
+
+        # Calculate cutoff time
+        cutoff_time = datetime.now(UTC) - timedelta(minutes=lockout_window_minutes)
+
+        # Single query to get failure count and last attempt time
+        result = await db.execute(
+            select(
+                func.count(LoginAttempt.id).label("failure_count"),
+                func.max(LoginAttempt.attempted_at).label("last_attempt"),
+            ).where(
+                and_(
+                    LoginAttempt.email == email.lower(),
+                    LoginAttempt.attempted_at > cutoff_time,
+                    LoginAttempt.success == False,  # noqa: E712
+                )
+            )
+        )
+
+        row = result.one()
+        failure_count = row.failure_count or 0
+        last_attempt = row.last_attempt
+
+        is_locked = failure_count >= lockout_threshold
+
+        return is_locked, failure_count, last_attempt
