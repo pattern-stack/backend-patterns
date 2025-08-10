@@ -71,7 +71,7 @@ When starting work on any task:
 You: "Let's implement [feature]"
 Me: "I'll use the atomic-commit-workflow to break this down:
      - Component A: 3 commits
-     - Component B: 2 commits  
+     - Component B: 2 commits
      - Tests: 2 commits
      - Documentation: 1 commit"
 ```
@@ -208,7 +208,7 @@ When planning commits, use this template:
 1. `feat(scope): Create base structure` - Files: X, Y
 2. `feat(scope): Add core types` - Files: Z
 
-### Phase 2: Implementation (3 commits)  
+### Phase 2: Implementation (3 commits)
 1. `feat(scope): Implement method A` - Files: X
 2. `feat(scope): Implement method B` - Files: X
 3. `test(scope): Add unit tests` - Files: test_X

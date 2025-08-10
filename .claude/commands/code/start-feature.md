@@ -38,7 +38,7 @@ git checkout -b feature/BACK-123-upload-endpoint
 
 # Branch naming convention:
 # feature/[TICKET-ID]-[brief-description]
-# bugfix/[TICKET-ID]-[brief-description]  
+# bugfix/[TICKET-ID]-[brief-description]
 # chore/[TICKET-ID]-[brief-description]
 ```
 
@@ -80,12 +80,12 @@ from app.features.podcast.schemas.input import PodcastCreate
 
 class Podcast:
     """I am the Podcast domain object. I know everything about being a podcast."""
-    
+
     def __init__(self):
         """Initialize podcast domain object."""
         # TODO: Initialize dependencies
         pass
-    
+
     async def create(
         self,
         db: AsyncSession,
@@ -93,15 +93,15 @@ class Podcast:
         user_id: UUID
     ) -> PodcastModel:
         """Create a new podcast.
-        
+
         Args:
             db: Database session
             podcast_data: Podcast creation data
             user_id: ID of user creating podcast
-            
+
         Returns:
             Created podcast model
-            
+
         Raises:
             # TODO: Document exceptions
         """
@@ -123,12 +123,12 @@ from app.features.podcast.schemas.input import PodcastCreate
 
 class TestPodcast:
     """Test podcast domain object."""
-    
+
     @pytest.fixture
     def podcast_domain(self):
         """Create podcast domain instance."""
         return Podcast()
-    
+
     @pytest.fixture
     def sample_podcast_data(self):
         """Create sample podcast data."""
@@ -136,7 +136,7 @@ class TestPodcast:
             title="Test Episode",
             # TODO: Add required fields
         )
-    
+
     async def test_create_podcast(
         self,
         podcast_domain: Podcast,
@@ -146,14 +146,14 @@ class TestPodcast:
         """Test creating a podcast."""
         # Arrange
         user_id = uuid4()
-        
+
         # Act
         podcast = await podcast_domain.create(
             db_session,
             sample_podcast_data,
             user_id
         )
-        
+
         # Assert
         assert podcast.id is not None
         assert podcast.title == sample_podcast_data.title
@@ -185,7 +185,7 @@ The workflow monitors your progress:
 ```
 Feature Progress: BACK-123
 ├── ✅ Branch created
-├── ✅ Files scaffolded  
+├── ✅ Files scaffolded
 ├── 🔄 Tests written (1 passing, 3 pending)
 ├── 🔄 Implementation (60% complete)
 ├── ⏳ Documentation
@@ -278,7 +278,7 @@ Suggested commit message:
 feat(podcast): implement podcast domain object
 
 - Add PodcastModel with media path tracking
-- Create Podcast domain object with CRUD operations  
+- Create Podcast domain object with CRUD operations
 - Add input/output schemas with validation
 - Include comprehensive test coverage (95%)
 

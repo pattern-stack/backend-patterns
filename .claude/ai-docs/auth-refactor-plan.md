@@ -27,12 +27,12 @@ class AuthService:
     async def validate_token(...)    # Check token validity
     async def refresh_tokens(...)    # Refresh token flow
     async def revoke_token(...)      # Single token revocation
-    
+
     # Session management
     async def create_session(...)    # New session
     async def validate_session(...)  # Check session
     async def terminate_session(...) # End session
-    
+
     # Login security
     async def track_login_attempt(...)  # Record attempt
     async def is_account_locked(...)    # Check lockout (simplified)
@@ -41,13 +41,13 @@ class AuthService:
 ### 3. Remove Analytics Queries (for now)
 These would move to a future analytics component:
 - Login attempts by time window
-- Token usage statistics  
+- Token usage statistics
 - Session metrics
 - Failed login patterns
 
 ## Files to Update
 1. Delete `repository.py`
-2. Simplify `service.py` 
+2. Simplify `service.py`
 3. Update `__init__.py` exports
 
 ## Future State

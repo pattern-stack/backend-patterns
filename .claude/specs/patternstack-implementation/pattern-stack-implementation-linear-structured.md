@@ -712,7 +712,7 @@
 ## Dependencies Graph
 
 ```
-PTS-001 (CI/CD) 
+PTS-001 (CI/CD)
     ↓
 PTS-005 (Package Identity) ← BE-004 (Root Migration)
     ↓

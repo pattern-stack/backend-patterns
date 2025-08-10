@@ -10,7 +10,7 @@ PodPal is a transcript-based podcast editor that transforms 10-15 hours of editi
 
 ### Team Structure
 - **PodPal (POD)**: Main parent team with 1 issue
-- **PodPal-Backend (BACK)**: Backend development team with 13 issues  
+- **PodPal-Backend (BACK)**: Backend development team with 13 issues
 - **Lead Developer**: dug.mcfarlane@icloud.com (Admin)
 
 ### Active Phase: Foundation & Setup (BACK-1)
@@ -282,7 +282,7 @@ All Linear issues are linked to GitHub issues in the PodcastPartner organization
 # Install dependencies
 uv sync
 
-# Run development server  
+# Run development server
 uv run uvicorn app.main:app --reload
 
 # Run tests

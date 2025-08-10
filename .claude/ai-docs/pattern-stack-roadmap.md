@@ -88,7 +88,7 @@ pattern-stack generate feature customer
 
 #### 3. Built-in Atoms
 - **Data**: SQLAlchemy base, session management, mixins
-- **Security**: JWT tokens, password hashing, authentication utilities  
+- **Security**: JWT tokens, password hashing, authentication utilities
 - **Validators**: Email, phone, common business rules
 - **Shared**: Application settings, event system, infrastructure
 
@@ -123,7 +123,7 @@ pattern-stack generate feature customer
   - Time-based queries
 - **Blocks**: Update/delete after certain time periods
 
-#### 2. CategoricalEntity  
+#### 2. CategoricalEntity
 - **For**: Classification data (tags, statuses, types, categories)
 - **Provides**:
   - Soft-delete only
@@ -209,7 +209,7 @@ pattern-stack generate feature purchase --type transactional
 # Core only
 pip install pattern-stack
 
-# With common addons  
+# With common addons
 pip install pattern-stack[enhanced]
 
 # With specific domains
@@ -231,7 +231,7 @@ from pattern_stack.plugin import AtomicPlugin
 )
 class EcommercePlugin(AtomicPlugin):
     """Add e-commerce capabilities to Pattern Stack."""
-    
+
     def register_atoms(self):
         return {
             "cart": CartAtom,
@@ -273,7 +273,7 @@ Timeline TBD based on adoption and needs
 - 90%+ test coverage on framework code
 - Clear migration path from existing codebases
 
-### Phase 2  
+### Phase 2
 - 50%+ reduction in boilerplate for CRM entities
 - Type-specific validation prevents common mistakes
 - Entity patterns are self-documenting
@@ -294,6 +294,6 @@ Timeline TBD based on adoption and needs
 ## Notes
 
 - Phase 1 is extracted from proven patterns in FantasyHoops
-- Phase 2 adds intelligence based on CRM domain experience  
+- Phase 2 adds intelligence based on CRM domain experience
 - Phase 3 enables extensibility without sacrificing integrity
 - Each phase builds on the previous, maintaining backward compatibility where possible

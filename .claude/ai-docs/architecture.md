@@ -200,12 +200,12 @@ from app.atoms.data.base import Base
 class Player(Base):
     """Pure database representation."""
     __tablename__ = "players"
-    
+
     id: Mapped[UUID] = mapped_column(primary_key=True)
     team_id: Mapped[UUID] = mapped_column(ForeignKey("teams.id"))
     name: Mapped[str] = mapped_column(String(255))
     jersey_number: Mapped[int]
-    
+
     # Relationships
     team: Mapped["Team"] = relationship(back_populates="players")
     stats: Mapped[List["PlayerStat"]] = relationship(back_populates="player")
@@ -214,7 +214,7 @@ class Player(Base):
 # features/player/service.py - DATA SERVICE
 class PlayerService:
     """Handles player data operations."""
-    
+
     async def create(
         self,
         db: AsyncSession,
@@ -225,11 +225,11 @@ class PlayerService:
         db.add(player)
         await db.commit()
         return player
-    
+
     async def get(self, db: AsyncSession, player_id: UUID) -> Optional[Player]:
         """Get player by ID."""
         return await db.get(Player, player_id)
-    
+
     async def update(
         self,
         db: AsyncSession,
@@ -245,7 +245,7 @@ class PlayerService:
 # features/player_stats/service.py - SEPARATE SERVICE
 class PlayerStatsService:
     """Handles player statistics operations."""
-    
+
     async def get_season_stats(
         self,
         db: AsyncSession,
@@ -259,7 +259,7 @@ class PlayerStatsService:
             .where(PlayerStat.season == season)
         )
         return result.scalars().all()
-    
+
     async def calculate_average(
         self,
         db: AsyncSession,
@@ -273,7 +273,7 @@ class PlayerStatsService:
 # features/player_positions/service.py - SEPARATE SERVICE
 class PlayerPositionsService:
     """Handles player position operations."""
-    
+
     async def get_positions(
         self,
         db: AsyncSession,
@@ -326,53 +326,53 @@ from app.features.player_positions.service import PlayerPositionsService
 
 class Player:
     """The complete Player domain entity."""
-    
+
     def __init__(self, db: AsyncSession):
         self.db = db
         self._player_service = PlayerService()
         self._stats_service = PlayerStatsService()
         self._positions_service = PlayerPositionsService()
-    
+
     # Core player operations
     async def get(self, player_id: UUID) -> PlayerModel:
         """Get player data."""
         return await self._player_service.get(self.db, player_id)
-    
+
     async def create(self, player_data: PlayerCreate) -> PlayerModel:
         """Create new player."""
         return await self._player_service.create(self.db, player_data)
-    
+
     async def update(self, player_id: UUID, update_data: PlayerUpdate) -> PlayerModel:
         """Update player."""
         player = await self.get(player_id)
         if not player:
             raise NotFoundError("Player not found")
         return await self._player_service.update(self.db, player, update_data)
-    
+
     # Stats namespace
     @property
     def stats(self) -> 'PlayerStats':
         """Access player statistics."""
         return PlayerStats(self.db, self._stats_service)
-    
+
     # Positions namespace
     @property
     def positions(self) -> 'PlayerPositions':
         """Access player positions."""
         return PlayerPositions(self.db, self._positions_service)
-    
+
     # Composite operations that need multiple services
     async def get_complete_profile(self, player_id: UUID) -> PlayerProfile:
         """Get player with all related data."""
         player = await self.get(player_id)
         if not player:
             raise NotFoundError("Player not found")
-        
+
         current_positions = await self._positions_service.get_positions(self.db, player_id)
         season_stats = await self._stats_service.get_season_stats(
             self.db, player_id, datetime.now().year
         )
-        
+
         return PlayerProfile(
             player=player,
             positions=current_positions,
@@ -381,16 +381,16 @@ class Player:
 
 class PlayerStats:
     """Stats namespace for Player entity."""
-    
+
     def __init__(self, db: AsyncSession, stats_service: PlayerStatsService):
         self.db = db
         self._service = stats_service
-    
+
     async def last_n_games(self, player_id: UUID, n: int = 10) -> List[PlayerStat]:
         """Get stats for last N games."""
         # Implementation
         pass
-    
+
     async def season_average(self, player_id: UUID, season: int) -> StatsSummary:
         """Get season averages."""
         stats = await self._service.get_season_stats(self.db, player_id, season)
@@ -400,11 +400,11 @@ class PlayerStats:
 # molecules/apis/player_api.py - PERMISSION LAYER
 class PlayerAPI:
     """External API with permission checks."""
-    
+
     def __init__(self):
         # Note: We don't initialize entity here, we create per-request with db
         pass
-    
+
     async def get_player(
         self,
         db: AsyncSession,
@@ -415,17 +415,17 @@ class PlayerAPI:
         # Permission check
         if not self._can_view_player(current_user, player_id):
             raise PermissionError("Cannot view player")
-        
+
         # Create entity with db session
         player_entity = Player(db)
-        
+
         # Use entity to get data
         player = await player_entity.get(player_id)
         if not player:
             raise NotFoundError("Player not found")
-        
+
         return PlayerResponse.from_orm(player)
-    
+
     def _can_view_player(self, user: User, player_id: UUID) -> bool:
         """Check if user can view player."""
         # Permission logic
@@ -434,7 +434,7 @@ class PlayerAPI:
 # molecules/workflows/trade_workflow.py - MULTI-ENTITY ORCHESTRATION
 class TradeWorkflow:
     """Orchestrate player trades between teams."""
-    
+
     async def execute_trade(
         self,
         db: AsyncSession,
@@ -445,32 +445,32 @@ class TradeWorkflow:
         player_entity = Player(db)
         team_entity = Team(db)
         transaction_entity = Transaction(db)
-        
+
         # Orchestrate the trade
         async with db.begin():
             # Get players
             player1 = await player_entity.get(trade_data.player1_id)
             player2 = await player_entity.get(trade_data.player2_id)
-            
+
             # Validate teams
             team1 = await team_entity.get(player1.team_id)
             team2 = await team_entity.get(player2.team_id)
-            
+
             # Create transaction record
             transaction = await transaction_entity.create_trade(
                 player1, player2, team1, team2
             )
-            
+
             # Update player teams
             await player_entity.update(player1.id, PlayerUpdate(team_id=team2.id))
             await player_entity.update(player2.id, PlayerUpdate(team_id=team1.id))
-            
+
             # Update team rosters
             await team_entity.roster.remove_player(team1.id, player1.id)
             await team_entity.roster.add_player(team1.id, player2.id)
             await team_entity.roster.remove_player(team2.id, player2.id)
             await team_entity.roster.add_player(team2.id, player1.id)
-        
+
         return TradeResult(transaction=transaction)
 ```
 
@@ -542,9 +542,9 @@ class RequirePermissions:
     """Dependency for permission checking."""
     def __init__(self, permissions: list[str]):
         self.permissions = permissions
-    
+
     async def __call__(
-        self, 
+        self,
         user: User = Depends(get_current_user)
     ) -> User:
         # Check permissions
@@ -569,7 +569,7 @@ from .entities import get_player_entity, get_player_api
 
 __all__ = [
     "get_db",
-    "get_current_user", 
+    "get_current_user",
     "RequirePermissions",
     "get_player_entity",
     "get_player_api",
@@ -689,7 +689,7 @@ Player Entity
     ├── PlayerService (core data)
     ├── PlayerStatsService (statistics)
     └── PlayerPositionsService (positions)
-    
+
 Team Entity
     ├── TeamService (core data)
     ├── TeamRosterService (roster management)
@@ -725,7 +725,7 @@ TradeWorkflow
 # features/{feature}/service.py
 class {Feature}Service:
     """Pure data operations for {feature}."""
-    
+
     async def create(
         self,
         db: AsyncSession,
@@ -735,13 +735,13 @@ class {Feature}Service:
         # Simple validation
         if await self._exists(db, data.name):
             raise ValueError(f"{Feature} already exists")
-        
+
         # Create
         entity = {Feature}Model(**data.model_dump())
         db.add(entity)
         await db.commit()
         return entity
-    
+
     async def get(
         self,
         db: AsyncSession,
@@ -757,24 +757,24 @@ class {Feature}Service:
 # molecules/entities/{entity}.py
 class {Entity}:
     """Domain entity composing multiple services."""
-    
+
     def __init__(self, db: AsyncSession):
         self.db = db
         self._{feature}_service = {Feature}Service()
         self._{related}_service = {Related}Service()
-    
+
     # Delegate simple operations
     async def get(self, id: UUID) -> {Feature}Model:
         """Get entity."""
         return await self._{feature}_service.get(self.db, id)
-    
+
     # Composite operations
     async def get_with_related(self, id: UUID) -> {Entity}Complete:
         """Get entity with all related data."""
         entity = await self.get(id)
         related = await self._{related}_service.get_for_entity(self.db, id)
         return {Entity}Complete(entity=entity, related=related)
-    
+
     # Namespace for related operations
     @property
     def related(self) -> '{Entity}Related':
@@ -788,7 +788,7 @@ class {Entity}:
 # molecules/apis/{entity}_api.py
 class {Entity}API:
     """External API with permissions."""
-    
+
     async def get_{entity}(
         self,
         db: AsyncSession,
@@ -799,11 +799,11 @@ class {Entity}API:
         # Check permission
         if not self._can_view(current_user, id):
             raise PermissionError()
-        
+
         # Create entity and get data
         entity = {Entity}(db)
         data = await entity.get_with_related(id)
-        
+
         return {Entity}Response.from_complete(data)
 ```
 
@@ -946,7 +946,7 @@ async def get_player(
    ```python
    # Before (direct service use)
    from app.features.player.service import PlayerService
-   
+
    # After (use entity)
    from app.molecules.entities.player import Player
    ```
@@ -992,10 +992,10 @@ class Player:
         self.db = db
         self._player_service = PlayerService()
         self._stats_service = PlayerStatsService()
-    
+
     async def get(self, player_id: UUID):
         return await self._player_service.get(self.db, player_id)
-    
+
     @property
     def stats(self):
         return PlayerStats(self.db, self._stats_service)
@@ -1006,7 +1006,7 @@ class PlayerAPI:
     async def get_player(self, db: AsyncSession, player_id: UUID, current_user: User):
         if not self._can_view(current_user, player_id):
             raise PermissionError()
-        
+
         player = Player(db)
         return await player.get(player_id)
 

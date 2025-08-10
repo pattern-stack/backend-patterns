@@ -16,7 +16,7 @@ updates:
       include: "scope"
     reviewers:
       - "dugshub"
-    
+
   # GitHub Actions
   - package-ecosystem: "github-actions"
     directory: "/"

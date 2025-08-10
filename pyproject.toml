@@ -32,6 +32,7 @@ dependencies = [
     "pyjwt>=2.10.1",
     "bleach>=6.2.0",
     "email-validator>=2.2.0",
+    "pytz>=2025.2",
 ]
 
 [tool.setuptools.packages.find]
@@ -260,6 +261,7 @@ dev = [
     "ruff>=0.12.5",
     "testcontainers[postgres]>=4.10.0",
     "types-bleach>=6.2.0.20250514",
+    "types-pytz>=2025.2.0.20250809",
     "types-pyyaml>=6.0.12.20250516",
     "types-toml>=0.10.8.20240310",
 ]
