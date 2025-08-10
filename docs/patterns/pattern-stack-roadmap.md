@@ -2,298 +2,302 @@
 
 ## Overview
 
-Pattern Stack packages the Atomic Architecture pattern as a reusable Python framework for building maintainable, scalable applications with a focus on CRM-style systems.
+Pattern Stack is an importable Python framework that provides both "Rails-like magic" for rapid development AND "enterprise patterns" for complex systems, built on Atomic Architecture principles.
 
-**Core Value Proposition**: Transform the battle-tested Atomic Architecture into an installable framework that enforces best practices while remaining flexible for different domains.
+**Core Value Proposition**: Start with single-file "magic" features and progressively enhance to full enterprise architecture without rewriting.
 
-## Phase 1: Core Framework (Current - Q1 2025)
+## Phase 1: Core Framework & Patterns (Current - 4 weeks)
 
-### Goals
-- Extract and package the Atomic Architecture pattern from FantasyHoops
-- Create a framework that enforces architectural boundaries
-- Provide essential built-in functionality (auth, data, validation)
-- Enable rapid project scaffolding with proper structure
+### Week 1: Framework Foundation
 
-### Core Components (BE-12)
-
-#### 1. AtomicLoader (`pattern_stack/core/loader.py`)
-- **Purpose**: Auto-discover and load atomic components at runtime
+#### PatternStack Core (BE-10)
+- **Purpose**: Main framework class for application management
 - **Features**:
-  - Automatic discovery of atoms, features, molecules, organisms
-  - Smart import resolution
-  - Lazy loading capabilities
-  - Component registration
-- **User Benefit**: Zero configuration - components are found automatically
+  - Auto-discovery of components
+  - Domain enablement (auth, users)
+  - Dependency injection
+  - Auto API/CLI generation flags
+- **Deliverable**: `pattern_stack/__init__.py` with PatternStack class
 
-#### 2. DomainRegistry (`pattern_stack/core/registry.py`)
-- **Purpose**: Track all components to enable framework services
+#### Base Pattern Library (BE-11)
+- **Purpose**: Implement 7 core patterns as base classes
+- **Patterns**:
+  1. **TransactionalPattern**: State-changing operations (orders, tasks, invoices)
+  2. **CatalogPattern**: Inventory/resource items (products, locations, assets)
+  3. **ActorPattern**: Entities that perform actions (users, organizations, devices)
+  4. **TemporalPattern**: Time-bound entities (events, appointments, schedules)
+  5. **HierarchicalPattern**: Tree structures (departments, categories, folders)
+  6. **CategoricalPattern**: Classification/tagging (tags, statuses, types)
+  7. **RelationalPattern**: Entity relationships (assignments, dependencies)
+- **Deliverable**: `pattern_stack/base/` module with all pattern classes
+
+#### Decorator System (BE-12)
+- **Purpose**: Registration and validation decorators
 - **Features**:
-  - Register discovered components
-  - Track component relationships
-  - Enable dependency injection
-  - Support for future plugin system
-- **User Benefit**: Framework can provide intelligent tooling and validation
+  - `@feature`, `@molecule`, `@organism` decorators
+  - Import validation for strict_mode
+  - Automatic registration with framework
+- **Deliverable**: `pattern_stack/decorators/` module
 
-#### 3. ArchitectureValidator (`pattern_stack/core/validator.py`)
-- **Purpose**: Enforce Atomic Architecture rules
+### Week 2: Auto-Generation Systems
+
+#### Automatic API Generation (BE-13)
+- **Purpose**: Generate REST APIs from patterns
 - **Features**:
-  - Validate import directions (downward only)
-  - Check layer boundaries
-  - Ensure naming conventions
-  - Generate violation reports
-- **User Benefit**: Catch architecture violations before they become technical debt
+  - CRUD endpoints from features
+  - Workflow endpoints from molecules
+  - State machine transitions
+  - OpenAPI schema generation
+- **Deliverable**: `pattern_stack/base/organisms.py` with AutoAPI
 
-### Deliverables
+#### Automatic CLI Generation (BE-14)
+- **Purpose**: Generate CLI commands from patterns
+- **Features**:
+  - Management commands from features
+  - Workflow commands from molecules
+  - Bulk operations support
+- **Deliverable**: AutoCLI in `pattern_stack/base/organisms.py`
 
-#### 1. Core Package Structure
-```
-pattern-stack/
-├── pattern_stack/
-│   ├── __init__.py
-│   ├── core/              # Framework components
-│   │   ├── loader.py      # AtomicLoader
-│   │   ├── registry.py    # DomainRegistry
-│   │   └── validator.py   # ArchitectureValidator
-│   ├── atoms/             # Built-in atoms
-│   │   ├── data/          # Database, sessions, base models
-│   │   ├── security/      # Auth, JWT, hashing
-│   │   ├── validators/    # Common validators
-│   │   └── shared/        # Settings, events, infrastructure
-│   ├── features/          # Built-in features
-│   │   └── users/         # User management
-│   ├── testing/           # Test utilities
-│   │   ├── fixtures.py    # Common test fixtures
-│   │   └── factories.py   # Test data factories
-│   └── cli/               # Command line tools
-│       └── commands.py    # Project management commands
-├── tests/
-├── docs/
-└── pyproject.toml
-```
+### Week 3: Built-in Domains
 
-#### 2. CLI Tools
-```bash
-# Create new project with proper structure
-pattern-stack init my-app
+#### Auth Domain Package (BE-15)
+- **Purpose**: Complete authentication vertical slice
+- **Components**:
+  - JWT authentication
+  - Session management
+  - Permission system
+  - Password reset workflows
+- **Deliverable**: `pattern_stack/domains/auth/` package
 
-# Validate architecture
-pattern-stack validate
+#### Users Domain Package (BE-16)
+- **Purpose**: User management vertical slice
+- **Components**:
+  - User CRUD operations
+  - Profile management
+  - Role assignment
+  - User preferences
+- **Deliverable**: `pattern_stack/domains/users/` package
 
-# List discovered components
-pattern-stack list
+### Week 4: Developer Tools
 
-# Generate new feature
-pattern-stack generate feature customer
-```
+#### CLI Scaffolding Tool (BE-17)
+- **Purpose**: Project and component generation
+- **Commands**:
+  - `pattern-stack init` - Initialize new project
+  - `pattern-stack generate feature` - Generate features
+  - `pattern-stack generate molecule` - Generate molecules
+  - `pattern-stack expand` - Convert magic to explicit
+  - `pattern-stack validate` - Check architecture
+- **Deliverable**: `pattern_stack/cli/` package
 
-#### 3. Built-in Atoms
-- **Data**: SQLAlchemy base, session management, mixins
-- **Security**: JWT tokens, password hashing, authentication utilities
-- **Validators**: Email, phone, common business rules
-- **Shared**: Application settings, event system, infrastructure
+#### Domain Types Library (BE-18)
+- **Purpose**: Common domain-specific types
+- **Types**:
+  - Money, Currency with validation
+  - Email, Phone with formatting
+  - DateRange, Schedule for temporal data
+  - Address, Location for geographic data
+- **Deliverable**: `pattern_stack/types/` module
 
-#### 4. Testing Framework
-- Base test classes for each layer
-- Async test utilities
-- Mock factories for common patterns
-- Architecture compliance tests
+## Phase 2: Progressive Enhancement Support (Weeks 5-6)
 
-### Success Metrics
-- [ ] Package installable via `pip install pattern-stack`
-- [ ] CLI can scaffold a complete project structure
-- [ ] Built-in auth system functional out of the box
-- [ ] Architecture validator catches common violations
-- [ ] All FantasyHoops-specific code removed
+### Magic Mode Implementation
 
-## Phase 2: CRM Intelligence (Q2 2025)
-
-### Goals
-- Add CRM-specific base classes that encode common patterns
-- Provide intelligent defaults based on entity types
-- Reduce boilerplate for common CRM operations
-
-### Entity Base Classes
-
-#### 1. TransactionalEntity
-- **For**: Events with timestamps (tasks, visits, transactions, activities)
-- **Provides**:
-  - Automatic timestamp tracking
-  - Event stream generation
-  - Audit logging
-  - Time-based queries
-- **Blocks**: Update/delete after certain time periods
-
-#### 2. CategoricalEntity
-- **For**: Classification data (tags, statuses, types, categories)
-- **Provides**:
-  - Soft-delete only
-  - Usage tracking
-  - Hierarchical support
-  - Merge capabilities
-- **Blocks**: Hard delete if in use
-
-#### 3. CoreEntity
-- **For**: Primary business objects (users, customers, products, locations)
-- **Provides**:
-  - Full CRUD operations
-  - Relationship management
-  - Search/filter capabilities
-  - Export functionality
-
-#### 4. AssociativeEntity
-- **For**: Many-to-many relationships (permissions, assignments, configurations)
-- **Provides**:
-  - Unique constraint handling
-  - Bulk operations
-  - Validation of both sides
-  - Cascade behaviors
-
-### Smart Framework Services
-
-#### Type-Aware Validation
+#### Single-File Features (BE-19)
 ```python
-# Framework knows SiteVisit is transactional
-validator.validate()
-# Error: SiteVisit allows updates after 30 days (transactional entities should be immutable)
-```
+class Orders(TransactionalPattern):
+    fields = [
+        Field("customer_id", UUID),
+        Field("shipping_address", str),
+    ]
 
-#### Auto-Configuration
+    state_machine = {
+        "pending": ["processing", "cancelled"],
+        "processing": ["shipped", "failed"],
+    }
+```
+- Auto-generates: Model, Schemas, Service, API, CLI
+
+#### Pattern Composition (BE-20)
 ```python
-class CustomerTag(CategoricalEntity):
-    pass  # Automatically gets soft-delete, usage tracking, etc.
+class Task(MagicFeature):
+    patterns = ["transactional", "hierarchical", "temporal"]
+    fields = [Field("title", str)]
+    # Gets all capabilities from all patterns
 ```
 
-#### Intelligent CLI Generation
-```bash
-pattern-stack generate feature purchase --type transactional
-# Generates with timestamp fields, event tracking, appropriate schemas
+#### Expansion Tools (BE-21)
+- `pattern-stack expand` command
+- Converts magic features to full structure
+- Preserves custom methods
+- Generates tests
+
+### Multi-Pattern Support
+
+#### Pattern Combination Logic (BE-22)
+- Multiple inheritance resolution
+- Property mapping between patterns
+- Method combination strategies
+- Constraint enforcement across patterns
+
+#### Generic State Mapping (BE-23)
+- Map domain states to generic states
+- Universal state machine logic
+- Domain-specific naming preserved
+- Transition validation
+
+## Phase 3: Enterprise Features (Weeks 7-8)
+
+### Advanced Patterns
+
+#### Event Sourcing Support (BE-24)
+- Event store integration
+- Event replay capabilities
+- Snapshot management
+- Projection builders
+
+#### CQRS Implementation (BE-25)
+- Separate read/write models
+- Command handlers
+- Query handlers
+- Eventual consistency support
+
+### Integration Capabilities
+
+#### GraphQL Generation (BE-26)
+- Auto-generate GraphQL schema
+- Resolver generation from patterns
+- Subscription support
+- DataLoader integration
+
+#### gRPC Support (BE-27)
+- Protocol buffer generation
+- Service definition from patterns
+- Streaming support
+- Client generation
+
+## Package Structure
+
+```
+pattern_stack/
+├── __init__.py              # PatternStack main class
+├── base/                    # Base patterns (7 core patterns)
+│   ├── patterns.py          # Pattern implementations
+│   ├── features.py          # Feature base classes
+│   ├── molecules.py         # Molecule base classes
+│   └── organisms.py         # AutoAPI, AutoCLI
+├── decorators/              # Registration decorators
+├── domains/                 # Built-in domains
+│   ├── auth/               # Authentication
+│   └── users/              # User management
+├── types/                   # Domain types
+├── magic/                   # Magic mode support
+│   ├── feature.py          # MagicFeature class
+│   └── discovery.py        # Auto-discovery
+├── testing/                 # Test utilities
+├── cli/                     # CLI tools
+│   ├── init.py             # Project initialization
+│   ├── generate.py         # Code generation
+│   └── validate.py         # Architecture validation
+└── core/                    # Framework internals
+    ├── loader.py           # Component loader
+    ├── registry.py         # Domain registry
+    └── validator.py        # Architecture validator
 ```
 
-### Deliverables
-- Base entity classes in `pattern_stack.bases`
-- Type detection in AtomicLoader
-- Enhanced validation rules per type
-- Updated CLI with type awareness
+## Usage Examples
 
-## Phase 3: Plugin Architecture (Future)
-
-### Goals
-- Enable domain-specific extensions without modifying core
-- Support community contributions (when/if open sourced)
-- Allow composable feature sets
-
-### Domain System
-
-#### Core Domains (Always Included)
-- `data`: Database management
-- `security`: Authentication/authorization
-- `validators`: Input validation
-- `shared`: Common utilities
-
-#### Enhanced Domains (Common Addons)
-- `events`: Event bus system
-- `notifications`: Multi-channel notifications
-- `tasks`: Background job processing
-- `search`: Full-text search
-- `files`: File upload/storage
-
-#### Specialized Domains (Optional)
-- `payments`: Payment processing
-- `messaging`: Chat/messaging features
-- `analytics`: Metrics and reporting
-- `ai`: AI/ML integrations
-- `media`: Audio/video processing
-
-### Installation Modes
-```bash
-# Core only
-pip install pattern-stack
-
-# With common addons
-pip install pattern-stack[enhanced]
-
-# With specific domains
-pip install pattern-stack[payments,analytics]
-
-# Everything
-pip install pattern-stack[all]
-```
-
-### Plugin Development
+### Stage 1: Magic Mode (Prototype)
 ```python
-# Third-party or internal plugin
-from pattern_stack.plugin import AtomicPlugin
+from pattern_stack import PatternStack
+from pattern_stack.magic import TransactionalFeature, Field
 
-@plugin(
-    name="ecommerce",
-    version="1.0.0",
-    requires=["payments", "inventory"]
+app = PatternStack(
+    name="My App",
+    domains=['auth', 'users'],
+    auto_api=True
 )
-class EcommercePlugin(AtomicPlugin):
-    """Add e-commerce capabilities to Pattern Stack."""
 
-    def register_atoms(self):
-        return {
-            "cart": CartAtom,
-            "checkout": CheckoutAtom,
-            "orders": OrderAtom
-        }
+@app.feature
+class Orders(TransactionalFeature):
+    fields = [Field("customer_id", UUID)]
+    state_machine = {"pending": ["shipped"]}
+
+app.run()  # Full API with auth, users, orders!
 ```
 
-### Deliverables
-- Plugin base class and decorators
-- Domain dependency resolution
-- Registry enhancement for plugins
-- Documentation for plugin development
-- Example plugins
+### Stage 2: Enhanced Magic (Production)
+```python
+@app.feature
+class Orders(TransactionalFeature):
+    fields = [Field("customer_id", UUID)]
 
-## Implementation Timeline
+    async def apply_discount(self, order_id: UUID, code: str):
+        # Custom business logic
+        pass
+```
 
-### Q1 2025: Phase 1 Completion
-- Week 1-2: Core framework components (BE-12)
-- Week 3-4: Built-in atoms and features
-- Week 5-6: CLI tools and project scaffolding
-- Week 7-8: Testing framework and utilities
-- Week 9-10: Documentation and examples
-- Week 11-12: Package preparation and initial release
+### Stage 3: Explicit Mode (Scale)
+```python
+# features/orders/service.py
+from pattern_stack.base import TransactionalService
 
-### Q2 2025: Phase 2 Development
-- Month 1: Entity base classes
-- Month 2: Smart services and validation
-- Month 3: Enhanced CLI and tooling
+class OrderService(TransactionalService[Order]):
+    model = Order
 
-### Future: Phase 3
-Timeline TBD based on adoption and needs
+    async def complex_business_logic(self):
+        # Full control
+        pass
+```
 
-## Success Criteria
+## Success Metrics
 
-### Phase 1
-- Developers can create a new project in <5 minutes
-- Architecture violations caught automatically
-- 90%+ test coverage on framework code
-- Clear migration path from existing codebases
+### Phase 1 (Core Framework)
+- [ ] Package installable via `pip install pattern-stack`
+- [ ] All 7 patterns implemented with tests
+- [ ] Auth/users domains functional
+- [ ] CLI can scaffold projects
+- [ ] 90%+ test coverage
 
-### Phase 2
-- 50%+ reduction in boilerplate for CRM entities
-- Type-specific validation prevents common mistakes
-- Entity patterns are self-documenting
+### Phase 2 (Progressive Enhancement)
+- [ ] Magic mode reduces code by 80%
+- [ ] Seamless progression between stages
+- [ ] Pattern composition works correctly
+- [ ] State mapping handles all cases
 
-### Phase 3
-- Plugins can be developed independently
-- Domain conflicts handled gracefully
-- Community can contribute without core changes
+### Phase 3 (Enterprise)
+- [ ] Event sourcing operational
+- [ ] GraphQL generation works
+- [ ] Performance benchmarks met
+- [ ] Production-ready
+
+## Key Differentiators
+
+1. **Progressive Enhancement**: Start simple, add complexity without rewriting
+2. **7 Core Patterns**: Cover 90% of business application needs
+3. **Multi-Pattern Entities**: Combine patterns for complex behaviors
+4. **Magic to Explicit**: Smooth path from prototype to production
+5. **Built-in Domains**: Auth and users ready out of the box
 
 ## Open Questions
 
-1. **Versioning Strategy**: How do we handle breaking changes between phases?
-2. **Migration Tools**: Should we provide tools to migrate existing codebases?
-3. **Database Support**: Initially SQLAlchemy only, or multiple ORMs?
-4. **Async First**: Should everything be async by default?
-5. **Type Hints**: Require Python 3.10+ for better typing?
+1. **Python Version**: Require 3.11+ for better typing?
+2. **Async Default**: Everything async or sync with async option?
+3. **Database**: SQLAlchemy only or multiple ORM support?
+4. **Deployment**: How to handle production deployment patterns?
+5. **Monitoring**: Built-in observability or plugin?
+
+## Next Steps
+
+1. Implement BE-10 (PatternStack Core)
+2. Create base pattern classes (BE-11)
+3. Build magic mode prototype
+4. Test with real application
+5. Iterate based on usage
 
 ## Notes
 
-- Phase 1 is extracted from proven patterns in FantasyHoops
-- Phase 2 adds intelligence based on CRM domain experience
-- Phase 3 enables extensibility without sacrificing integrity
-- Each phase builds on the previous, maintaining backward compatibility where possible
+- Each pattern is thoroughly tested with real-world use cases
+- Magic mode inspired by Rails but with Python idioms
+- Enterprise features added based on actual needs, not speculation
+- Framework dog-fooded on Pattern Stack itself
