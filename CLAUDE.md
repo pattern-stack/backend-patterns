@@ -145,3 +145,104 @@ The framework is in Phase 1 (Core Framework) development:
 - Async-first design
 - Type hints throughout (enforced by MyPy)
 - Ruff for linting and formatting
+
+## AI Workflows & Commands
+
+> **Session Reminder**: When starting a new session, consider using one of these structured workflows:
+> - `"Let's start a discovery on [topic]"` - For new features or architectural decisions
+> - `"Review my notes in the design docs"` - For design review and feedback
+> - `"Convert the [topic] decision to issues"` - For creating Linear tickets from designs
+
+### Available Workflows
+
+#### 1. Discovery Workflow (`discovery-*`)
+**Purpose**: Explore technical decisions and create actionable work items
+
+**Commands**:
+- `discovery-init`: Start exploration with problem statement
+- `discovery-analyze`: Compare approaches systematically
+- `discovery-decide`: Document decision in ADR
+- `discovery-to-issues`: Generate Linear/GitHub issues
+
+**Example Usage**:
+```
+User: "Let's start a discovery on caching strategy"
+User: "Let's analyze the caching approaches"
+User: "Document the Redis decision"
+User: "Convert this to Linear issues"
+```
+
+#### 2. Design Workflow (`design-*`)
+**Purpose**: Create and refine architectural designs iteratively
+
+**Commands**:
+- `design-explore`: Create multiple design drafts
+- `design-review`: Review inline notes systematically
+- `design-consolidate`: Organize and finalize documents
+
+**Example Usage**:
+```
+User: "Let's explore how Pattern Stack handles multi-tenancy"
+User: "Review my notes in the design docs"
+User: "Let's consolidate these designs"
+```
+
+#### 3. AI-Assisted Design Process
+**Purpose**: Collaborative design iteration with structured phases
+
+**Process**:
+1. Open exploration of approaches
+2. Challenge and refine proposals
+3. Validate with real examples
+4. Document decisions in ADRs
+
+**Key Phrases**:
+- "This doesn't feel right" - Triggers refinement
+- "How does this handle [case]?" - Prompts validation
+- "Let's go with [option]" - Makes decisions
+- "Document this decision" - Creates ADR
+
+#### 4. Linear Integration Workflow
+**Purpose**: Manage Linear issues directly from design decisions
+
+**Commands**:
+- Create epics from design documents
+- Update issue states based on progress
+- Add implementation notes to issues
+- Link issues to ADRs and specs
+
+**Example Usage**:
+```
+User: "Create a Linear epic for the Pattern Stack framework"
+User: "Update BE-10 to in-progress"
+User: "Add these notes to the issue"
+```
+
+### Workflow Best Practices
+
+1. **Start with Discovery**: For new features or major decisions
+2. **Use Design Review**: When you have notes/questions in documents
+3. **Document in ADRs**: Capture the "why" behind decisions
+4. **Create Issues Early**: Convert decisions to actionable work items
+5. **Link Everything**: ADRs → Issues → PRs → Documentation
+
+### Quick Reference
+
+| Need | Command/Phrase | Creates |
+|------|---------------|---------|
+| Explore new feature | "Let's start a discovery on X" | Context doc, exploration drafts |
+| Compare approaches | "Let's analyze the X approaches" | Comparison matrix, recommendations |
+| Make decision | "Document the decision for X" | ADR with rationale |
+| Create work items | "Convert this to Linear issues" | Epic and task hierarchy |
+| Review design | "Review my notes" | Structured feedback document |
+| Refine design | "This doesn't feel right" | Alternative approaches |
+
+### Session Startup Checklist
+
+When starting a new session, consider:
+- [ ] Any pending discoveries to continue?
+- [ ] Design documents with unresolved notes?
+- [ ] ADRs that need Linear issues created?
+- [ ] Implementation work that needs design first?
+
+Use the workflows above to maintain structured, traceable development from idea to implementation
