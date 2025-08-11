@@ -1,5 +1,60 @@
 # Pattern Stack Implementation - Linear Project Structure
 
+> **Note**: This implementation plan is the result of the design process documented in [ADR-001: Pattern Stack Framework Design Process](../../../docs/patterns/ADR-001-pattern-stack-framework-design.md)
+
+## Design Evolution & Current Status
+
+This implementation plan has evolved through iterative AI-assisted design. The original plan (below) focused on migrating from FantasyHoops. The **current architecture** has evolved to:
+
+### Updated Framework Architecture (2025-01-11)
+
+Based on our design iteration, the framework now features:
+
+1. **7 Core Patterns** (replacing simple migration):
+   - EventPattern (formerly TransactionalPattern)
+   - CatalogPattern
+   - ActorPattern
+   - TemporalPattern
+   - HierarchicalPattern
+   - CategoricalPattern
+   - RelationalPattern
+
+2. **Progressive Enhancement Approach**:
+   - Magic Mode (single-file features)
+   - Enhanced Magic (add custom logic)
+   - Explicit Mode (full control)
+
+3. **Configuration via Inner Pattern Class**:
+   ```python
+   class Order(EventPattern):
+       class Pattern:  # Not PatternMeta - this is PatternStack!
+           reference_prefix = "ORD"
+           reference_reset = "yearly"
+   ```
+
+### Design Artifacts Created
+
+The following documents define the new architecture:
+
+1. **[Core Patterns Analysis](../../../docs/patterns/pattern-stack-abstraction-analysis.md)** - Defines the 7 core patterns with real-world validation
+2. **[Framework Architecture v2](../../../docs/patterns/pattern-stack-framework-architecture-v2.md)** - Complete technical architecture with vertical slices
+3. **[Progressive Enhancement](../../../docs/patterns/pattern-stack-progressive-enhancement.md)** - Three-stage development approach
+4. **[Multi-Pattern Examples](../../../docs/patterns/pattern-stack-multi-pattern-examples.md)** - How to combine patterns for complex entities
+5. **[Updated Roadmap](../../../docs/patterns/pattern-stack-roadmap.md)** - New timeline with BE-10 through BE-27
+
+### New Implementation Plan (Supersedes Below)
+
+The updated implementation focuses on:
+- **Phase 1 (4 weeks)**: Core Framework & Patterns (BE-10 to BE-18)
+- **Phase 2 (2 weeks)**: Progressive Enhancement Support (BE-19 to BE-23)
+- **Phase 3 (2 weeks)**: Enterprise Features (BE-24 to BE-27)
+
+See the [Updated Roadmap](../../../docs/patterns/pattern-stack-roadmap.md) for details.
+
+---
+
+## Original Implementation Plan (For Reference)
+
 ## Implementation Status
 
 ### ✅ Created in Linear (2025-07-30)
