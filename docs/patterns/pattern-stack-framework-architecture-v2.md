@@ -339,10 +339,10 @@ pattern-stack generate feature orders --type transactional
 ## Questions to Resolve
 
 1. **Schema Inheritance**: Should we provide base schemas or let users define their own?
-2. **Repository Pattern**: Should we have separate repository classes or merge with service?
-3. **Model Mixins**: Should common patterns be mixins (TimestampMixin, AuditMixin) or base classes?
-4. **Discovery Scope**: Should we discover only in `features/` or scan the entire package?
-5. **Override Mechanism**: How do users override auto-generated APIs?
+2. **Repository Pattern**: Should we have separate repository classes or merge with service? NOTE: No - we're going to build a reporting service/layer later that will manage this automatically so for now it's just crud and basic operations but no reporting
+3. **Model Mixins**: Should common patterns be mixins (TimestampMixin, AuditMixin) or base classes? Note: yes - this is a good idea. Default to it but allow override to remove probably, we generally want audit and created at to be there always. Though i think we have this as part of base already.
+4. **Discovery Scope**: Should we discover only in `features/` or scan the entire package? NOTE: Probaly starting just features - do we need to scan? Any way to just infer based on the inheritance? not sure
+5. **Override Mechanism**: How do users override auto-generated APIs? NOTE: Not sure - let's chat about it
 
 ## Next Evolution
 

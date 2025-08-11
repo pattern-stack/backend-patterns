@@ -19,7 +19,7 @@ We need to identify the right abstraction buckets that are:
 - Usually **immutable** after certain states
 - Needs **event emission** for downstream effects
 
-#### Real-World Applications
+#### Real-World Applications NOTES: Let's add the numeric (if exists) in this list - I'm wondering if it should be included ny deafault or if it should be left out. The word choice "Transactional" seems to have influenced plans a bit more than intended - this may be more of an `EventPattern` vs anything else.
 | Domain | Entity | States |
 |--------|--------|--------|
 | E-commerce | Order | draft → pending → processing → completed → archived |
@@ -31,6 +31,9 @@ We need to identify the right abstraction buckets that are:
 | Logistics | Shipment | prepared → dispatched → in_transit → delivered → returned |
 
 #### Generic State Machine
+
+NOTE: I'm uncertain how I feel about the defaults - should this be more generic? Should it not be? If its too generic
+does it confuse the user? If it's too specific do we risk influencing direction too much?
 ```python
 class TransactionalStates:
     # Universal states that map to domain-specific states
@@ -71,6 +74,8 @@ class TransactionalStates:
 | Inventory | Asset | Conditions, Warranties, Assignments |
 
 #### Generic Catalog Structure
+
+Why is this so different from transactional above? Is this just deomnstrating a different way of organizing it or is this an oversight?
 ```python
 class CatalogPattern:
     # Universal catalog properties
@@ -203,6 +208,7 @@ class CatalogPattern:
 ```python
 # pattern_stack/base/patterns.py
 
+#NOTE - is there any value in adding an incremental ID? Or is this just an optional thing we add later? Just thinking about user interactions for admin panels and whatnot but UUID is obviously better from an operational perspective
 class BasePattern:
     """Root pattern with common functionality."""
 
@@ -279,6 +285,7 @@ class TemporalPattern(BasePattern):
     """For time-bound entities."""
 
     # Time bounds
+    #NOTE - this is incredibly pedantic but do we need all 3? What happens if start time and end time dont compute to the supplied duration? We probably want to enforce 2 of 3 then calculate the 3rd? Maybe im overthinking
     start_time: datetime
     end_time: Optional[datetime]
     duration: Optional[timedelta]
@@ -357,6 +364,7 @@ Instead of hard-coding states, we use a mapping system:
 class StateMapping:
     """Maps generic states to domain-specific states."""
 
+    #note - love this - just want to make sure we're covering all cases - do we want to predefine the inactive/active/waiting as we have or  should we be keeping it more generic? state_1, state_2, state_3 ? I genuinely don't know what i prefer as a baseline/
     GENERIC_STATES = {
         "initial": ["draft", "new", "created", "pending"],
         "active": ["in_progress", "processing", "working", "assigned"],
@@ -539,3 +547,9 @@ class Task(TransactionalPattern):
 3. **Test flexibility** with different domains
 4. **Refine abstractions** based on usage
 5. **Document patterns** with extensive examples
+
+
+
+## NOTES FOR REFINEMENT:
+- lets add AirBnb as a primary example across the board - this covers "marketplace" style applications like RIdeShare, Rentals, etc
+- add basic code examples aacross the board - only have it now for Transactional and Categorical (and they're both different)
