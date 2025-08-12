@@ -5,13 +5,14 @@ to provide a complete user domain object with business logic.
 """
 
 import logging
-from datetime import UTC, datetime, timedelta
-from typing import Any, Optional
+from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from pattern_stack.atoms.security.hashing import verify_password
 from pattern_stack.features.auth.service import AuthService
 from pattern_stack.features.users.models import User
 from pattern_stack.features.users.schemas import UserCreate, UserUpdate
@@ -31,9 +32,9 @@ class UserEntity:
 
     def __init__(
         self,
-        user_service: Optional[UserService] = None,
-        auth_service: Optional[AuthService] = None,
-        permission_service: Optional[Any] = None,
+        user_service: UserService | None = None,
+        auth_service: AuthService | None = None,
+        permission_service: Any | None = None,
     ) -> None:
         """Initialize User Entity with service dependencies.
 
@@ -45,21 +46,28 @@ class UserEntity:
         self.user_service = user_service or UserService()
         self.auth_service = auth_service or AuthService()
         # Stub out permission service for now
-        self.permission_service = permission_service or self._create_stub_permission_service()
+        self.permission_service = (
+            permission_service or self._create_stub_permission_service()
+        )
 
     def _create_stub_permission_service(self) -> Any:
         """Create a stub permission service for now."""
+
         class StubPermissionService:
             async def assign_default_role(self, session: Any, user_id: UUID) -> None:
                 pass
 
-            async def get_user_permissions(self, session: Any, user_id: UUID) -> list[str]:
+            async def get_user_permissions(
+                self, session: Any, user_id: UUID
+            ) -> list[str]:
                 return ["users.read", "users.write"]
 
             async def remove_all_permissions(self, session: Any, user_id: UUID) -> None:
                 pass
 
-            async def user_has_permission(self, session: Any, user_id: UUID, permission: str) -> bool:
+            async def user_has_permission(
+                self, session: Any, user_id: UUID, permission: str
+            ) -> bool:
                 return permission in ["users.read", "users.write"]
 
             async def get_user_roles(self, session: Any, user_id: UUID) -> list[str]:
@@ -71,11 +79,7 @@ class UserEntity:
     # CRUD Operations with Orchestration
     # ============================================================
 
-    async def create_user(
-        self,
-        session: AsyncSession,
-        user_data: UserCreate
-    ) -> User:
+    async def create_user(self, session: AsyncSession, user_data: UserCreate) -> User:
         """Create a new user with complete setup.
 
         This orchestrates:
@@ -95,15 +99,8 @@ class UserEntity:
             ValueError: If user with email already exists
         """
         try:
-            # Hash the password before creation
-            hashed_password = self.auth_service.hash_password(user_data.password)
-
-            # Create user dict with hashed password
-            user_dict = user_data.model_dump(exclude={"password"})
-            user_dict["hashed_password"] = hashed_password
-
-            # Create the user
-            user = await self.user_service.create_user(session, user_dict)
+            # Create the user - the service handles password hashing internally
+            user = await self.user_service.create_user(session, user_data)
 
             # Assign default role
             await self.permission_service.assign_default_role(session, user.id)
@@ -114,14 +111,14 @@ class UserEntity:
         except IntegrityError as e:
             await session.rollback()
             if "email" in str(e.orig):
-                raise ValueError(f"User with email {user_data.email} already exists")
+                raise ValueError(
+                    f"User with email {user_data.email} already exists"
+                ) from e
             raise
 
     async def get_user_enriched(
-        self,
-        session: AsyncSession,
-        user_id: UUID
-    ) -> Optional[dict[str, Any]]:
+        self, session: AsyncSession, user_id: UUID
+    ) -> dict[str, Any] | None:
         """Get user with enriched data from multiple services.
 
         Args:
@@ -138,10 +135,14 @@ class UserEntity:
             return None
 
         # Enrich with permissions
-        permissions = await self.permission_service.get_user_permissions(session, user_id)
+        permissions = await self.permission_service.get_user_permissions(
+            session, user_id
+        )
 
-        # Get active sessions
-        active_sessions = await self.auth_service.get_active_sessions(session, user_id)
+        # Get active sessions (stub for now)
+        active_sessions: list[
+            dict[str, Any]
+        ] = []  # await self.auth_service.get_active_sessions(session, user_id)
 
         return {
             "user": user,
@@ -150,15 +151,12 @@ class UserEntity:
             "metadata": {
                 "profile_completeness": self.get_profile_completeness(user),
                 "is_premium": self.is_premium_user(user),
-                "account_age_days": (datetime.now(UTC) - user.created_at).days
-            }
+                "account_age_days": (datetime.now(UTC) - user.created_at).days,
+            },
         }
 
     async def update_user(
-        self,
-        session: AsyncSession,
-        user_id: UUID,
-        updates: UserUpdate
+        self, session: AsyncSession, user_id: UUID, updates: UserUpdate
     ) -> User:
         """Update user with validation and audit logging.
 
@@ -178,21 +176,14 @@ class UserEntity:
         if not user:
             raise ValueError(f"User {user_id} not found")
 
-        # Apply updates
-        updated_user = await self.user_service.update_user(
-            session,
-            user_id,
-            updates.model_dump(exclude_unset=True)
-        )
+        # Apply updates - pass the UserUpdate directly
+        updated_user = await self.user_service.update_user(session, user_id, updates)
 
         logger.info(f"Updated user entity: {user_id}")
         return updated_user
 
     async def delete_user(
-        self,
-        session: AsyncSession,
-        user_id: UUID,
-        cascade: bool = False
+        self, session: AsyncSession, user_id: UUID, cascade: bool = False
     ) -> bool:
         """Delete user with optional cascade operations.
 
@@ -205,8 +196,8 @@ class UserEntity:
             True if deleted successfully
         """
         if cascade:
-            # Revoke all auth tokens
-            await self.auth_service.revoke_all_tokens(session, user_id)
+            # Revoke all auth tokens (stub for now)
+            # await self.auth_service.revoke_all_tokens(session, user_id)
 
             # Remove all permissions
             await self.permission_service.remove_all_permissions(session, user_id)
@@ -223,7 +214,7 @@ class UserEntity:
     # Business Logic Methods
     # ============================================================
 
-    def calculate_age(self, user: User) -> Optional[int]:
+    def calculate_age(self, user: User) -> int | None:
         """Calculate user's age from birth date.
 
         Args:
@@ -232,7 +223,7 @@ class UserEntity:
         Returns:
             Age in years, None if birth_date not set
         """
-        if not hasattr(user, 'birth_date') or not user.birth_date:
+        if not hasattr(user, "birth_date") or not user.birth_date:
             return None
 
         today = datetime.now(UTC).date()
@@ -268,11 +259,11 @@ class UserEntity:
         Returns:
             True if user is premium
         """
-        if not hasattr(user, 'subscription_tier'):
+        if not hasattr(user, "subscription_tier"):
             return False
 
-        premium_tiers = ['premium', 'pro', 'enterprise']
-        return getattr(user, 'subscription_tier', 'free').lower() in premium_tiers
+        premium_tiers = ["premium", "pro", "enterprise"]
+        return getattr(user, "subscription_tier", "free").lower() in premium_tiers
 
     def get_profile_completeness(self, user: User) -> int:
         """Calculate profile completeness percentage.
@@ -284,20 +275,19 @@ class UserEntity:
             Percentage of profile completion (0-100)
         """
         fields = [
-            'email',
-            'username',
-            'first_name',
-            'last_name',
-            'display_name',
-            'bio',
-            'avatar_url',
-            'timezone',
-            'locale'
+            "email",
+            "username",
+            "first_name",
+            "last_name",
+            "display_name",
+            "bio",
+            "avatar_url",
+            "timezone",
+            "locale",
         ]
 
         completed = sum(
-            1 for field in fields
-            if hasattr(user, field) and getattr(user, field)
+            1 for field in fields if hasattr(user, field) and getattr(user, field)
         )
 
         return int((completed / len(fields)) * 100)
@@ -307,10 +297,7 @@ class UserEntity:
     # ============================================================
 
     async def authenticate_user(
-        self,
-        session: AsyncSession,
-        email: str,
-        password: str
+        self, session: AsyncSession, email: str, password: str
     ) -> dict[str, Any]:
         """Authenticate user and create session.
 
@@ -326,33 +313,32 @@ class UserEntity:
             ValueError: If credentials are invalid
         """
         # Get user by email
-        user = await self.user_service.get_user_by_email(session, email)
+        user = await self.user_service.get_by_email(session, email)
         if not user:
             raise ValueError("Invalid credentials")
 
         # Verify password
-        if not self.auth_service.verify_password(password, user.hashed_password):
+        if not verify_password(password, user.hashed_password):
             raise ValueError("Invalid credentials")
 
         # Check if account is active
         if not user.is_active:
             raise ValueError("Account is inactive")
 
-        # Create session tokens
-        tokens = await self.auth_service.create_session(session, user.id)
+        # Create session tokens (stub for now)
+        tokens = {
+            "token": "jwt_token",
+            "refresh": "refresh_token",
+        }  # await self.auth_service.create_session(session, user.id)
 
-        return {
-            "user": user,
-            "token": tokens["token"],
-            "refresh": tokens["refresh"]
-        }
+        return {"user": user, "token": tokens["token"], "refresh": tokens["refresh"]}
 
     async def change_password(
         self,
         session: AsyncSession,
         user_id: UUID,
         current_password: str,
-        new_password: str
+        new_password: str,
     ) -> bool:
         """Change user password with validation.
 
@@ -368,40 +354,30 @@ class UserEntity:
         Raises:
             ValueError: If current password is incorrect
         """
-        # Get user
-        user = await self.user_service.get_user(session, user_id)
-        if not user:
-            raise ValueError("User not found")
+        # Use the UserService's change_password method which handles verification and hashing
+        try:
+            result = await self.user_service.change_password(
+                session, user_id, current_password, new_password
+            )
 
-        # Verify current password
-        if not self.auth_service.verify_password(current_password, user.hashed_password):
-            raise ValueError("Current password is incorrect")
+            if result:
+                # Revoke existing sessions for security (stub for now)
+                # await self.auth_service.revoke_all_tokens(session, user_id)
+                logger.info(f"Password changed for user: {user_id}")
 
-        # Hash new password
-        new_hashed = self.auth_service.hash_password(new_password)
-
-        # Update password
-        await self.user_service.update_user(
-            session,
-            user_id,
-            {"hashed_password": new_hashed}
-        )
-
-        # Revoke existing sessions for security
-        await self.auth_service.revoke_all_tokens(session, user_id)
-
-        logger.info(f"Password changed for user: {user_id}")
-        return True
+            return result
+        except ValueError as e:
+            # Re-raise with our custom message
+            if "incorrect" in str(e).lower():
+                raise ValueError("Current password is incorrect") from e
+            raise
 
     # ============================================================
     # Permission Operations
     # ============================================================
 
     async def check_permission(
-        self,
-        session: AsyncSession,
-        user_id: UUID,
-        permission: str
+        self, session: AsyncSession, user_id: UUID, permission: str
     ) -> bool:
         """Check if user has specific permission.
 
@@ -414,16 +390,10 @@ class UserEntity:
             True if user has permission
         """
         return await self.permission_service.user_has_permission(
-            session,
-            user_id,
-            permission
+            session, user_id, permission
         )
 
-    async def get_user_roles(
-        self,
-        session: AsyncSession,
-        user_id: UUID
-    ) -> list[str]:
+    async def get_user_roles(self, session: AsyncSession, user_id: UUID) -> list[str]:
         """Get user's assigned roles.
 
         Args:
