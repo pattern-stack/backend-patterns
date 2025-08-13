@@ -222,7 +222,7 @@ def generate_event_service(model_class: type) -> type:
         for _current_state, transitions in states.items():
             for target_state in transitions:
                 # Generate method name (e.g., confirm, check_in)
-                method_name = target_state.replace("_", "_")
+                method_name = target_state
 
                 # Skip if method already exists
                 if method_name in methods:

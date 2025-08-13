@@ -204,7 +204,7 @@ class TestRentalStateTransitions:
         )
 
         # Can't skip states - can't go from requested to checked_out
-        from pattern_stack.atoms.patterns import InvalidStateTransitionError
+        from pattern_stack.atoms.patterns.event import InvalidStateTransitionError
 
         with pytest.raises(InvalidStateTransitionError) as exc_info:
             rental.validate_transition("checked_out")

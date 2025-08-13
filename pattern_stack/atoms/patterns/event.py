@@ -23,14 +23,32 @@ T = TypeVar("T", bound="EventPattern")
 class InvalidStateTransitionError(Exception):
     """Raised when an invalid state transition is attempted."""
 
-    def __init__(self, current_state: str, target_state: str, allowed: list[str]):
-        super().__init__(
-            f"Cannot transition from '{current_state}' to '{target_state}'. "
-            f"Allowed transitions: {allowed}"
-        )
+    def __init__(
+        self,
+        current_state: str,
+        target_state: str,
+        allowed: list[str],
+        message: str | None = None,
+    ):
+        if message:
+            super().__init__(message)
+        else:
+            super().__init__(
+                f"Cannot transition from '{current_state}' to '{target_state}'. "
+                f"Allowed transitions: {allowed}"
+            )
         self.current_state = current_state
         self.target_state = target_state
         self.allowed = allowed
+
+
+class StateTransitionHookError(Exception):
+    """Raised when a state transition hook fails."""
+
+    def __init__(self, hook_name: str, original_error: Exception):
+        super().__init__(f"State transition hook '{hook_name}' failed: {original_error}")
+        self.hook_name = hook_name
+        self.original_error = original_error
 
 
 class EventPattern(Base):
@@ -197,7 +215,16 @@ class EventPattern(Base):
             self.reference_number = self._generate_reference_number()
 
     def _generate_reference_number(self) -> str:
-        """Generate a unique reference number based on pattern configuration."""
+        """Generate a unique reference number based on pattern configuration.
+        
+        TODO: Implement proper database-backed sequence generation to ensure
+        true uniqueness and sequential numbering. This would require:
+        1. A sequences table or database sequences
+        2. Atomic increment operations
+        3. Period-based reset logic in the database
+        
+        Current implementation uses UUID suffix as a temporary solution.
+        """
         pattern_config = getattr(self, "Pattern", None)
         if not pattern_config:
             return str(uuid.uuid4())[:8].upper()
@@ -217,9 +244,9 @@ class EventPattern(Base):
         else:  # never
             period = ""
 
-        # TODO: Query database for next sequence number
-        # For now, use a simple UUID suffix
-        sequence = str(uuid.uuid4())[:4].upper()
+        # Use UUID suffix for uniqueness until proper sequences are implemented
+        # This provides collision resistance but not sequential ordering
+        sequence = str(uuid.uuid4())[:6].upper()
 
         if period:
             return f"{prefix}-{period}-{sequence}"
@@ -252,8 +279,19 @@ class EventPattern(Base):
                 return
             raise InvalidStateTransitionError(current_state, target_state, [])
 
-        # Check if transition is allowed
+        # Get allowed transitions for current state
         allowed_transitions = states[current_state]
+        
+        # Check if current state is terminal (no allowed transitions)
+        if not allowed_transitions:
+            raise InvalidStateTransitionError(
+                current_state,
+                target_state,
+                [],
+                f"Cannot transition from terminal state '{current_state}'",
+            )
+
+        # Check if transition is allowed
         if target_state not in allowed_transitions:
             raise InvalidStateTransitionError(
                 current_state, target_state, allowed_transitions
@@ -267,22 +305,32 @@ class EventPattern(Base):
 
         Raises:
             InvalidStateTransition: If the transition is not allowed
+            StateTransitionHookError: If a transition hook fails
         """
         # Validate transition
         self.validate_transition(target_state)
 
-        # Call exit hook for current state
+        # Call exit hook for current state with error handling
         exit_method = f"on_exit_{self.state}"
         if hasattr(self, exit_method):
-            await getattr(self, exit_method)()
+            try:
+                await getattr(self, exit_method)()
+            except Exception as e:
+                raise StateTransitionHookError(exit_method, e) from e
 
         # Update state
+        old_state = self.state
         self.state = target_state
 
-        # Call enter hook for new state
+        # Call enter hook for new state with error handling
         enter_method = f"on_enter_{target_state}"
         if hasattr(self, enter_method):
-            await getattr(self, enter_method)()
+            try:
+                await getattr(self, enter_method)()
+            except Exception as e:
+                # Rollback state change on enter hook failure
+                self.state = old_state
+                raise StateTransitionHookError(enter_method, e) from e
 
         # Update timestamp
         self.updated_at = datetime.now(UTC)

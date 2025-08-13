@@ -19,6 +19,9 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    and_,
+    column,
+    func,
 )
 from sqlalchemy.dialects.postgresql import UUID as PostgresUUID  # noqa: N811
 
@@ -131,26 +134,25 @@ class Field:
         # Build constraints list
         constraints = []
 
-        # Add check constraints for min/max
+        # Add check constraints for min/max using parameterized constraints
         if self.min is not None and self.max is not None:
             constraints.append(
-                CheckConstraint(f"{name} >= {self.min} AND {name} <= {self.max}")
+                CheckConstraint(
+                    and_(column(name) >= self.min, column(name) <= self.max)
+                )
             )
         elif self.min is not None:
-            constraints.append(CheckConstraint(f"{name} >= {self.min}"))
+            constraints.append(CheckConstraint(column(name) >= self.min))
         elif self.max is not None:
-            constraints.append(CheckConstraint(f"{name} <= {self.max}"))
+            constraints.append(CheckConstraint(column(name) <= self.max))
 
-        # Add length constraints for strings
+        # Add length constraints for strings using SQLAlchemy functions
         if self.min_length is not None:
-            constraints.append(CheckConstraint(f"length({name}) >= {self.min_length}"))
+            constraints.append(CheckConstraint(func.length(column(name)) >= self.min_length))
 
-        # Add choices constraint
+        # Add choices constraint using SQLAlchemy's in_ operator
         if self.choices:
-            choices_str = ", ".join(
-                f"'{c}'" if isinstance(c, str) else str(c) for c in self.choices
-            )
-            constraints.append(CheckConstraint(f"{name} IN ({choices_str})"))
+            constraints.append(CheckConstraint(column(name).in_(self.choices)))
 
         # Create the column with constraints as additional args
         return Column(
