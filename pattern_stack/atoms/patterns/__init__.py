@@ -4,10 +4,11 @@ This module provides base pattern classes that enable rapid development
 through configuration-driven code generation and progressive enhancement.
 """
 
-from pattern_stack.atoms.patterns.event import EventPattern
+from pattern_stack.atoms.patterns.event import EventPattern, InvalidStateTransitionError
 from pattern_stack.atoms.patterns.fields import Field
 
 __all__ = [
     "EventPattern",
     "Field",
+    "InvalidStateTransitionError",
 ]

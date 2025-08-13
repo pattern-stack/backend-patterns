@@ -105,7 +105,7 @@ class Field:
             SQLAlchemy Column with appropriate type and constraints
         """
         # Determine SQLAlchemy type
-        column_type: "TypeEngine[Any]"
+        column_type: TypeEngine[Any]
         if self.field_type in self.TYPE_MAP:
             if self.field_type is str:
                 column_type = String(self.max_length) if self.max_length else Text()
