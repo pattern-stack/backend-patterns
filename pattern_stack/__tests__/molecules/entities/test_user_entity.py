@@ -217,7 +217,7 @@ class TestUserEntity(BaseServiceTest):
         entity = user_entity_class()
         today = datetime.now(UTC).date()
         # Set birth date to exactly 25 years ago
-        mock_user.birth_date = today.replace(year=today.year - 25)
+        mock_user.birth_date = today.replace(year=today.year - 25)  # type: ignore[attr-defined]
 
         age = entity.calculate_age(mock_user)
 
@@ -238,11 +238,11 @@ class TestUserEntity(BaseServiceTest):
         entity = user_entity_class()
 
         # Test non-premium user
-        mock_user.subscription_tier = "free"
+        mock_user.subscription_tier = "free"  # type: ignore[attr-defined]
         assert entity.is_premium_user(mock_user) is False
 
         # Test premium user
-        mock_user.subscription_tier = "premium"
+        mock_user.subscription_tier = "premium"  # type: ignore[attr-defined]
         assert entity.is_premium_user(mock_user) is True
 
     @pytest.mark.unit
@@ -258,7 +258,7 @@ class TestUserEntity(BaseServiceTest):
 
         # Incomplete profile
         mock_user.display_name = None
-        mock_user.timezone = None
+        # timezone doesn't exist on User model, so profile will be less complete
         completeness = entity.get_profile_completeness(mock_user)
         assert completeness < 70
 
@@ -611,7 +611,7 @@ class TestUserEntity(BaseServiceTest):
     ) -> None:
         """Test age calculation when birth_date is not set."""
         entity = user_entity_class()
-        mock_user.birth_date = None
+        mock_user.birth_date = None  # type: ignore[attr-defined]
 
         age = entity.calculate_age(mock_user)
         assert age is None
@@ -625,7 +625,7 @@ class TestUserEntity(BaseServiceTest):
         today = datetime.now(UTC).date()
 
         # Set birth date to 25 years ago but birthday later this year
-        mock_user.birth_date = today.replace(year=today.year - 25, month=12, day=31)
+        mock_user.birth_date = today.replace(year=today.year - 25, month=12, day=31)  # type: ignore[attr-defined]
 
         # If today is before December 31, age should be 24, not 25
         if today.month < 12 or (today.month == 12 and today.day < 31):
