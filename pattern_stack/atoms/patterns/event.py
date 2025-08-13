@@ -169,7 +169,7 @@ class EventPattern(Base):
         service_class = generate_event_service(cls)
         cls.service_class = service_class
         cls.service = service_class()
-        cls._services[cls.__name__] = cls.service
+        cls._services[cls.__name__] = cls.service  # type: ignore[attr-defined]
 
     def __init__(self, **kwargs: Any) -> None:
         """Initialize an EventPattern instance."""

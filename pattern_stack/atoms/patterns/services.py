@@ -78,7 +78,7 @@ class EventService(Generic[T]):
         Returns:
             Entity instance or None if not found
         """
-        stmt = select(self.model).where(self.model.id == id)
+        stmt = select(self.model).where(self.model.id == id)  # type: ignore[arg-type]
         result = await db.execute(stmt)
         return result.scalar_one_or_none()
 
@@ -110,7 +110,7 @@ class EventService(Generic[T]):
 
         # Apply soft delete filter by default
         if hasattr(self.model, "deleted_at"):
-            stmt = stmt.where(self.model.deleted_at == None)
+            stmt = stmt.where(self.model.deleted_at.is_(None))  # type: ignore[union-attr]
 
         # Apply pagination
         stmt = stmt.limit(limit).offset(offset)

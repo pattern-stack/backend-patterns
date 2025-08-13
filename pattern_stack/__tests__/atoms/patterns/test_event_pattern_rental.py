@@ -88,8 +88,8 @@ class TestEventPatternMagicMode:
 
     def test_rental_service_has_state_methods(self):
         """Rental service should have methods for state transitions."""
-        # Remove type ignore by explicitly casting
-        service = Rental.service
+        # Type ignore needed for dynamically added attribute
+        service = Rental.service  # type: ignore[attr-defined]
 
         # Check that state transition methods exist
         assert hasattr(service, "confirmed")
@@ -276,7 +276,8 @@ class TestRentalAuditTrail:
             rental.soft_delete()
 
         assert rental.deleted_at is not None
-        # assert rental.is_deleted  # Temporarily comment out as it's detected as unreachable
+        # Check is_deleted property (mypy incorrectly thinks this is unreachable)
+        assert rental.is_deleted  # type: ignore[unreachable]
 
         # Restore
         rental.restore()
@@ -332,7 +333,7 @@ class EnhancedRental(EventPattern):
         """Ensure listing is available for these dates."""
         # Custom business logic here
         # At this point, check_in_date and check_out_date are date objects, not Fields
-        if self.check_in_date >= self.check_out_date:
+        if self.check_in_date >= self.check_out_date:  # type: ignore[operator]
             raise ValueError("Check-out must be after check-in")
 
     # State transition hooks
