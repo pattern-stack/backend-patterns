@@ -33,7 +33,7 @@ This implementation can be parallelized across multiple agents working simultane
 #### Tasks:
 1. Write database dependency tests
 2. Implement database dependency (`organisms/api/dependencies/database.py`)
-3. Write pagination dependency tests  
+3. Write pagination dependency tests
 4. Implement pagination dependency (`organisms/api/dependencies/pagination.py`)
 
 #### Test Cases:

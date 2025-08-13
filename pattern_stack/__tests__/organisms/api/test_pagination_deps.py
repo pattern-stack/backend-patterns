@@ -1,7 +1,6 @@
 """Tests for pagination dependencies."""
 
 import pytest
-from fastapi import Query
 from pydantic import ValidationError
 
 from pattern_stack.atoms.api.pagination import PaginationParams
@@ -15,7 +14,7 @@ class TestGetPaginationParams:
         """Test extracting pagination parameters from query params."""
         # Test with valid parameters
         params = get_pagination_params(page=2, size=10)
-        
+
         assert isinstance(params, PaginationParams)
         assert params.page == 2
         assert params.size == 10
@@ -25,7 +24,7 @@ class TestGetPaginationParams:
         """Test pagination parameters with default values."""
         # Test with default parameters (simulating FastAPI behavior)
         params = get_pagination_params(page=1, size=20)  # Explicit defaults
-        
+
         assert isinstance(params, PaginationParams)
         assert params.page == 1  # Default
         assert params.size == 20  # Default
@@ -36,16 +35,18 @@ class TestGetPaginationParams:
         # Test with size exceeding max_size
         with pytest.raises(ValidationError) as exc_info:
             get_pagination_params(page=1, size=150)  # Exceeds default max_size of 100
-        
+
         error_details = exc_info.value.errors()
         assert len(error_details) > 0
-        assert any("Size cannot exceed max_size" in str(error) for error in error_details)
+        assert any(
+            "Size cannot exceed max_size" in str(error) for error in error_details
+        )
 
     def test_pagination_params_validation_negative_page(self):
         """Test that negative page numbers are rejected."""
         with pytest.raises(ValidationError) as exc_info:
             get_pagination_params(page=0, size=20)
-        
+
         error_details = exc_info.value.errors()
         assert len(error_details) > 0
         # Should have validation error for page being less than 1
@@ -54,7 +55,7 @@ class TestGetPaginationParams:
         """Test that negative or zero size is rejected."""
         with pytest.raises(ValidationError) as exc_info:
             get_pagination_params(page=1, size=0)
-        
+
         error_details = exc_info.value.errors()
         assert len(error_details) > 0
         # Should have validation error for size being less than 1
@@ -62,19 +63,19 @@ class TestGetPaginationParams:
     def test_pagination_offset_calculation(self):
         """Test that offset calculation is correct."""
         # Test offset calculation for various page/size combinations
-        
+
         # Page 1, size 20: offset should be 0
         params = get_pagination_params(page=1, size=20)
         assert params.offset == 0
-        
+
         # Page 2, size 20: offset should be 20
         params = get_pagination_params(page=2, size=20)
         assert params.offset == 20
-        
+
         # Page 3, size 10: offset should be 20
         params = get_pagination_params(page=3, size=10)
         assert params.offset == 20
-        
+
         # Page 5, size 25: offset should be 100
         params = get_pagination_params(page=5, size=25)
         assert params.offset == 100
@@ -92,7 +93,7 @@ class TestGetPaginationParams:
         params = get_pagination_params(page=1, size=100)
         assert params.size == 100
         assert params.max_size == 100
-        
+
         # Test with size just under limit
         params = get_pagination_params(page=1, size=99)
         assert params.size == 99
@@ -104,12 +105,12 @@ class TestGetPaginationParams:
         assert params.page == 1
         assert params.size == 1
         assert params.offset == 0
-        
+
         # Test maximum valid size
         params = get_pagination_params(page=1, size=100)
         assert params.page == 1
         assert params.size == 100
-        
+
         # Test large page number
         params = get_pagination_params(page=1000, size=20)
         assert params.page == 1000
@@ -119,21 +120,21 @@ class TestGetPaginationParams:
         """Test that the function works with FastAPI Query parameters."""
         # This tests the function signature and default Query() parameters
         # The actual FastAPI integration would be tested in integration tests
-        
+
         # Verify the function can be called with Query defaults
         # This is testing the function signature compatibility
         import inspect
-        
+
         sig = inspect.signature(get_pagination_params)
-        
+
         # Check that parameters have Query defaults
-        page_param = sig.parameters['page']
-        size_param = sig.parameters['size']
-        
+        page_param = sig.parameters["page"]
+        size_param = sig.parameters["size"]
+
         # Verify the parameters exist and have appropriate defaults
-        assert page_param.name == 'page'
-        assert size_param.name == 'size'
-        
+        assert page_param.name == "page"
+        assert size_param.name == "size"
+
         # The actual Query objects with constraints are tested by calling the function
         # with explicit values (simulating what FastAPI would do)
         params = get_pagination_params(page=1, size=20)
@@ -146,7 +147,7 @@ class TestGetPaginationParams:
         params = get_pagination_params(page=1, size=20)
         assert isinstance(params.page, int)
         assert isinstance(params.size, int)
-        
+
         # Test with string numbers (should be converted by Pydantic)
         # Note: FastAPI would handle this conversion before calling our function,
         # but we test the underlying PaginationParams model
