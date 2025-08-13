@@ -8,7 +8,7 @@ import asyncio
 import logging
 from datetime import UTC, datetime
 from enum import Enum
-from typing import Any, TypedDict
+from typing import Any, TypedDict, cast
 from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
@@ -284,7 +284,8 @@ class UserEntity:
         # Handle results with error checking
         permissions: list[str] = []
         if not isinstance(results[0], Exception):
-            permissions = results[0]
+            # Cast the result since we know it's not an Exception
+            permissions = cast("list[str]", results[0])
         else:
             logger.warning(
                 f"Failed to fetch permissions for user {user_id}: {results[0]}"
@@ -410,17 +411,20 @@ class UserEntity:
             >>> age = entity.calculate_age(user)
             >>> print(f"User is {age} years old")
         """
-        if not hasattr(user, "birth_date") or not user.birth_date:
+        if not hasattr(user, "birth_date"):
+            return None
+
+        birth_date = getattr(user, "birth_date", None)
+        if not birth_date:
             return None
 
         today = datetime.now(UTC).date()
-        birth_date = user.birth_date
 
         # Handle timezone-aware dates properly
         if hasattr(birth_date, "date"):
             birth_date = birth_date.date()
 
-        age = today.year - birth_date.year
+        age: int = today.year - birth_date.year
 
         # Adjust for birthday not yet occurred this year
         if (today.month, today.day) < (birth_date.month, birth_date.day):
@@ -598,9 +602,10 @@ class UserEntity:
         Returns:
             True if user has permission
         """
-        return await self.permission_service.user_has_permission(
+        result = await self.permission_service.user_has_permission(
             session, user_id, permission
         )
+        return cast("bool", result)
 
     async def get_user_roles(self, session: AsyncSession, user_id: UUID) -> list[str]:
         """Get user's assigned roles.
@@ -612,7 +617,8 @@ class UserEntity:
         Returns:
             List of role names
         """
-        return await self.permission_service.get_user_roles(session, user_id)
+        result = await self.permission_service.get_user_roles(session, user_id)
+        return cast("list[str]", result)
 
     # ============================================================
     # Helper Methods
@@ -660,7 +666,7 @@ class UserEntity:
             if isinstance(message, dict) and constraint_name in error_str:
                 for field, field_message in message.items():
                     if field in error_str:
-                        return field_message
+                        return cast("str", field_message)
 
         # Foreign key violations
         if "foreign key constraint" in error_str:

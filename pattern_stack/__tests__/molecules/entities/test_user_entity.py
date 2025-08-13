@@ -650,9 +650,9 @@ class TestUserEntity(BaseServiceTest):
         """Test full name with various field combinations."""
         entity = user_entity_class()
 
-        # No first/last name, has display name
-        mock_user.first_name = None
-        mock_user.last_name = None
+        # Empty first/last name, has display name
+        mock_user.first_name = ""
+        mock_user.last_name = ""
         assert entity.get_full_name(mock_user) == "Test User"
 
         # No names at all, fallback to username
