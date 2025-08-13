@@ -235,7 +235,7 @@ class UserEntity:
         ):
             age -= 1
 
-        return age
+        return int(age)
 
     def get_full_name(self, user: User) -> str:
         """Get user's full name.
@@ -389,9 +389,10 @@ class UserEntity:
         Returns:
             True if user has permission
         """
-        return await self.permission_service.user_has_permission(
+        result = await self.permission_service.user_has_permission(
             session, user_id, permission
         )
+        return bool(result)
 
     async def get_user_roles(self, session: AsyncSession, user_id: UUID) -> list[str]:
         """Get user's assigned roles.
@@ -403,4 +404,5 @@ class UserEntity:
         Returns:
             List of role names
         """
-        return await self.permission_service.get_user_roles(session, user_id)
+        result = await self.permission_service.get_user_roles(session, user_id)
+        return list(result) if result else []
