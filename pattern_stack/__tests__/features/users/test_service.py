@@ -387,6 +387,195 @@ class TestUserService(BaseServiceTest):
         assert user.locked_at is None
         assert user.is_active is True
 
+    async def test_list_users_basic(
+        self, user_service: UserService, db_session: AsyncSession
+    ) -> None:
+        """Test basic user listing functionality."""
+        # Create test users
+        users_data = [
+            UserCreate(
+                email=f"list_test_{i}@example.com",
+                password="SecurePass123!",
+                first_name=f"User{i}",
+                last_name="List",
+                username=f"listuser{i}",
+            )
+            for i in range(5)
+        ]
+
+        with patch(
+            "pattern_stack.features.users.service.get_password_hash"
+        ) as mock_hash:
+            mock_hash.return_value = "$2b$12$hashed"
+            created_users = []
+            for user_data in users_data:
+                user = await user_service.create_user(db_session, user_data)
+                created_users.append(user)
+
+        # Test basic listing
+        users, total_count = await user_service.list_users(db_session)
+
+        assert len(users) >= 5  # At least our test users
+        assert total_count >= 5
+        assert isinstance(users, list)
+        assert isinstance(total_count, int)
+
+    async def test_list_users_pagination(
+        self, user_service: UserService, db_session: AsyncSession
+    ) -> None:
+        """Test user listing with pagination."""
+        # Create test users
+        users_data = [
+            UserCreate(
+                email=f"page_test_{i}@example.com",
+                password="SecurePass123!",
+                first_name=f"Page{i}",
+                last_name="Test",
+            )
+            for i in range(10)
+        ]
+
+        with patch(
+            "pattern_stack.features.users.service.get_password_hash"
+        ) as mock_hash:
+            mock_hash.return_value = "$2b$12$hashed"
+            for user_data in users_data:
+                await user_service.create_user(db_session, user_data)
+
+        # Test first page
+        users_page1, total_count = await user_service.list_users(
+            db_session, offset=0, limit=5
+        )
+        assert len(users_page1) == 5
+        assert total_count >= 10
+
+        # Test second page
+        users_page2, total_count2 = await user_service.list_users(
+            db_session, offset=5, limit=5
+        )
+        assert len(users_page2) >= 5
+        assert total_count2 == total_count
+
+        # Ensure different users in different pages
+        page1_ids = {user.id for user in users_page1}
+        page2_ids = {user.id for user in users_page2}
+        assert page1_ids.isdisjoint(page2_ids)
+
+    async def test_list_users_filtering(
+        self, user_service: UserService, db_session: AsyncSession
+    ) -> None:
+        """Test user listing with filtering."""
+        # Create active and inactive users
+        active_user = User(
+            email="active@example.com",
+            first_name="Active",
+            last_name="User",
+            hashed_password="$2b$12$hashed",
+            is_active=True,
+            is_superuser=False,
+        )
+        inactive_user = User(
+            email="inactive@example.com",
+            first_name="Inactive",
+            last_name="User",
+            hashed_password="$2b$12$hashed",
+            is_active=False,
+            is_superuser=False,
+        )
+        superuser = User(
+            email="super@example.com",
+            first_name="Super",
+            last_name="User",
+            hashed_password="$2b$12$hashed",
+            is_active=True,
+            is_superuser=True,
+        )
+
+        db_session.add_all([active_user, inactive_user, superuser])
+        await db_session.commit()
+
+        # Test filtering by active status
+        active_users, active_count = await user_service.list_users(
+            db_session, is_active=True
+        )
+        inactive_users, inactive_count = await user_service.list_users(
+            db_session, is_active=False
+        )
+
+        assert all(user.is_active for user in active_users)
+        assert all(not user.is_active for user in inactive_users)
+
+        # Test filtering by superuser status
+        superusers, super_count = await user_service.list_users(
+            db_session, is_superuser=True
+        )
+        regular_users, regular_count = await user_service.list_users(
+            db_session, is_superuser=False
+        )
+
+        assert all(user.is_superuser for user in superusers)
+        assert all(not user.is_superuser for user in regular_users)
+
+    async def test_list_users_ordering(
+        self, user_service: UserService, db_session: AsyncSession
+    ) -> None:
+        """Test user listing with different ordering."""
+        # Create users with different creation times and emails
+        import time
+
+        users_data = [
+            ("zzz@example.com", "ZUser"),
+            ("aaa@example.com", "AUser"),
+            ("mmm@example.com", "MUser"),
+        ]
+
+        created_users = []
+        with patch(
+            "pattern_stack.features.users.service.get_password_hash"
+        ) as mock_hash:
+            mock_hash.return_value = "$2b$12$hashed"
+            for email, name in users_data:
+                user_data = UserCreate(
+                    email=email,
+                    password="SecurePass123!",
+                    first_name=name,
+                    last_name="Order",
+                )
+                user = await user_service.create_user(db_session, user_data)
+                created_users.append(user)
+                time.sleep(0.01)  # Small delay to ensure different creation times
+
+        # Test ordering by email ascending
+        users_email_asc, _ = await user_service.list_users(
+            db_session, order_by="email", order_desc=False, limit=3
+        )
+        emails_asc = [
+            user.email
+            for user in users_email_asc
+            if user.email in [u[0] for u in users_data]
+        ]
+        assert emails_asc == sorted(emails_asc)
+
+        # Test ordering by email descending
+        users_email_desc, _ = await user_service.list_users(
+            db_session, order_by="email", order_desc=True, limit=3
+        )
+        emails_desc = [
+            user.email
+            for user in users_email_desc
+            if user.email in [u[0] for u in users_data]
+        ]
+        assert emails_desc == sorted(emails_desc, reverse=True)
+
+        # Test ordering by created_at (default is descending)
+        users_created_desc, _ = await user_service.list_users(
+            db_session, order_by="created_at", order_desc=True, limit=10
+        )
+        created_times = [user.created_at for user in users_created_desc]
+        # Should be ordered from newest to oldest
+        for i in range(len(created_times) - 1):
+            assert created_times[i] >= created_times[i + 1]
+
 
 @pytest.mark.benchmark
 class TestUserServicePerformance(BaseServiceTest):
@@ -739,15 +928,15 @@ class TestUserServicePerformanceMetrics(BaseServiceTest):
         assert len(delete_times) == iterations, "All delete operations should complete"
 
         # Ensure all operations took measurable time
-        assert all(t > 0 for t in create_times), (
-            "All operations should take measurable time"
-        )
-        assert all(t > 0 for t in lookup_times), (
-            "All operations should take measurable time"
-        )
-        assert all(t > 0 for t in update_times), (
-            "All operations should take measurable time"
-        )
-        assert all(t > 0 for t in delete_times), (
-            "All operations should take measurable time"
-        )
+        assert all(
+            t > 0 for t in create_times
+        ), "All operations should take measurable time"
+        assert all(
+            t > 0 for t in lookup_times
+        ), "All operations should take measurable time"
+        assert all(
+            t > 0 for t in update_times
+        ), "All operations should take measurable time"
+        assert all(
+            t > 0 for t in delete_times
+        ), "All operations should take measurable time"
