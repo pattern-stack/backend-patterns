@@ -318,6 +318,35 @@ class TestPermissions:
         assert result["data"]["is_active"] is False
         user_api.user_entity.update_user.assert_called_once()
 
+    async def test_get_user_not_found(self, user_api, mock_session, sample_user):
+        """Get user should raise NotFoundException when user doesn't exist."""
+        # Mock entity to return None (user not found)
+        user_api.user_entity.get_user_enriched.return_value = None
+
+        with pytest.raises(NotFoundException, match="User not found"):
+            await user_api.get_user(mock_session, uuid.uuid4(), sample_user)
+
+        user_api.user_entity.get_user_enriched.assert_called_once()
+
+    async def test_get_user_permission_denied_no_auth(
+        self, user_api, mock_session, sample_user
+    ):
+        """Get user should raise ForbiddenException when viewer is None."""
+        # Mock entity to return enriched user data
+        enriched_data = {
+            "user": sample_user,
+            "permissions": ["users.read"],
+            "active_sessions": [],
+            "metadata": {"profile_completeness": 80},
+        }
+        user_api.user_entity.get_user_enriched.return_value = enriched_data
+
+        # None user should be denied access
+        with pytest.raises(ForbiddenException, match="Access denied"):
+            await user_api.get_user(mock_session, sample_user.id, None)
+
+        user_api.user_entity.get_user_enriched.assert_called_once()
+
 
 # ============================================================
 # CRUD Tests
@@ -393,33 +422,94 @@ class TestCRUDOperations:
 
     async def test_list_users_with_pagination(self, user_api, mock_session, admin_user):
         """List users should support pagination."""
-        # TODO: This test will be updated when list_users is implemented in UserService (BE-48)
-        # Currently returns empty list as placeholder
+        # Mock the user_service.list_users method
+        mock_users = [
+            User(
+                id=uuid.uuid4(),
+                email=f"user{i}@example.com",
+                first_name=f"User{i}",
+                last_name="Test",
+                hashed_password="$2b$12$hashed",
+            )
+            for i in range(3)
+        ]
 
-        pagination = PaginationParams(page=1, size=10)
+        user_api.user_entity.user_service = AsyncMock()
+        user_api.user_entity.user_service.list_users.return_value = (mock_users, 25)
+
+        pagination = PaginationParams(page=2, size=10)
 
         result = await user_api.list_users(mock_session, pagination, admin_user)
 
-        # Currently returns empty list - will be updated when service method exists
-        assert len(result["data"]) == 0
-        assert result["pagination"]["page"] == 1
+        # Verify service was called with correct pagination
+        user_api.user_entity.user_service.list_users.assert_called_once_with(
+            mock_session, offset=10, limit=10
+        )
+
+        # Verify response structure
+        assert len(result["data"]) == 3
+        assert result["pagination"]["page"] == 2
         assert result["pagination"]["size"] == 10
-        assert result["pagination"]["total"] == 0
+        assert result["pagination"]["total"] == 25
+
+        # Verify users are properly shaped
+        for user_data in result["data"]:
+            assert "id" in user_data
+            assert "email" in user_data
+            assert "first_name" in user_data
 
     async def test_list_users_filters_by_permission(
         self, user_api, mock_session, other_user
     ):
         """List users should filter results based on viewer permissions."""
-        # TODO: This test will be updated when list_users is implemented in UserService (BE-48)
-        # Currently returns empty list as placeholder
+        # Mock users with different permission levels
+        mock_users = [
+            User(
+                id=uuid.uuid4(),
+                email="public@example.com",
+                first_name="Public",
+                last_name="User",
+                hashed_password="$2b$12$hashed",
+            ),
+            User(
+                id=other_user.id,  # The viewer themselves
+                email=other_user.email,
+                first_name=other_user.first_name,
+                last_name=other_user.last_name,
+                hashed_password="$2b$12$hashed",
+            ),
+        ]
+
+        user_api.user_entity.user_service = AsyncMock()
+        user_api.user_entity.user_service.list_users.return_value = (mock_users, 2)
 
         pagination = PaginationParams(page=1, size=10)
 
         result = await user_api.list_users(mock_session, pagination, other_user)
 
-        # Currently returns empty list - when implemented, will test field filtering
-        assert len(result["data"]) == 0
-        assert result["pagination"]["total"] == 0
+        # Verify service was called
+        user_api.user_entity.user_service.list_users.assert_called_once_with(
+            mock_session, offset=0, limit=10
+        )
+
+        # Verify response structure
+        assert len(result["data"]) == 2
+        assert result["pagination"]["total"] == 2
+
+        # Non-admin users should see limited fields of others but full fields of themselves
+        for user_data in result["data"]:
+            assert "id" in user_data
+            # For non-admin users, they can only see public fields (id, username, display_name) of others
+            # and full fields of themselves. Since we have mixed users in the result,
+            # we can't assume email is visible in all cases
+            if user_data["id"] == other_user.id:
+                # User can see their own email
+                assert "email" in user_data
+            else:
+                # User can only see public fields of others
+                assert set(user_data.keys()).issubset(
+                    {"id", "username", "display_name"}
+                )
 
     async def test_update_user_partial_update(
         self, user_api, mock_session, sample_user
@@ -467,6 +557,18 @@ class TestCRUDOperations:
                 mock_session, sample_user.id, updates, sample_user
             )
 
+    async def test_update_user_general_value_error(
+        self, user_api, mock_session, sample_user
+    ):
+        """Update user should re-raise ValueError that doesn't contain 'not found'."""
+        updates = UserUpdate(first_name="Updated")
+        user_api.user_entity.update_user.side_effect = ValueError("Invalid data format")
+
+        with pytest.raises(ValueError, match="Invalid data format"):
+            await user_api.update_user(
+                mock_session, sample_user.id, updates, sample_user
+            )
+
     async def test_delete_user_cascades(
         self, user_api, mock_session, sample_user, admin_user
     ):
@@ -487,6 +589,159 @@ class TestCRUDOperations:
 
         with pytest.raises(NotFoundException):
             await user_api.delete_user(mock_session, user_id, admin_user)
+
+    async def test_create_user_rate_limiting(self, user_api, mock_session):
+        """User creation should be rate limited per IP."""
+        from unittest.mock import patch
+
+        from pattern_stack.atoms.api.exceptions import TooManyRequestsException
+
+        user_data = UserCreate(
+            email="test@example.com",
+            password="SecurePass123!",
+            first_name="Test",
+            last_name="User",
+        )
+
+        # Mock rate_limit_check to return False (rate limit exceeded)
+        with patch(
+            "pattern_stack.molecules.apis.user.rate_limit_check",
+            return_value=(False, 0),
+        ):
+            with pytest.raises(TooManyRequestsException) as exc_info:
+                await user_api.create_user(
+                    mock_session, user_data, client_ip="192.168.1.1"
+                )
+
+            assert "Too many account creation attempts" in str(exc_info.value.message)
+
+        # Verify that the entity method was not called when rate limited
+        user_api.user_entity.create_user.assert_not_called()
+
+    async def test_create_user_rate_limiting_allowed(self, user_api, mock_session):
+        """User creation should work when rate limit is not exceeded."""
+        from unittest.mock import patch
+
+        user_data = UserCreate(
+            email="test@example.com",
+            password="SecurePass123!",
+            first_name="Test",
+            last_name="User",
+        )
+
+        created_user = User(
+            id=uuid.uuid4(),
+            email="test@example.com",
+            username="test@example.com",
+            first_name="Test",
+            last_name="User",
+            display_name="Test User",
+            hashed_password="hashed",
+            is_active=True,
+            is_superuser=False,
+            email_verified_at=datetime.now(UTC),
+            created_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
+            timezone="UTC",
+            locale="en-US",
+        )
+
+        user_api.user_entity.create_user.return_value = created_user
+
+        # Mock rate_limit_check to return True (rate limit not exceeded)
+        with patch(
+            "pattern_stack.molecules.apis.user.rate_limit_check", return_value=(True, 4)
+        ):
+            result = await user_api.create_user(
+                mock_session, user_data, client_ip="192.168.1.1"
+            )
+
+        # Verify that rate limiting was checked with correct parameters
+        # This is a bit tricky to test directly, but we verify the entity method was called
+        user_api.user_entity.create_user.assert_called_once_with(
+            mock_session, user_data
+        )
+        assert result["data"]["email"] == "test@example.com"
+
+    async def test_create_user_no_client_ip(self, user_api, mock_session):
+        """User creation should work without client_ip (no rate limiting)."""
+        user_data = UserCreate(
+            email="test@example.com",
+            password="SecurePass123!",
+            first_name="Test",
+            last_name="User",
+        )
+
+        created_user = User(
+            id=uuid.uuid4(),
+            email="test@example.com",
+            username="test@example.com",
+            first_name="Test",
+            last_name="User",
+            display_name="Test User",
+            hashed_password="hashed",
+            is_active=True,
+            is_superuser=False,
+            email_verified_at=datetime.now(UTC),
+            created_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
+            timezone="UTC",
+            locale="en-US",
+        )
+
+        user_api.user_entity.create_user.return_value = created_user
+
+        result = await user_api.create_user(mock_session, user_data)
+
+        # Should work without rate limiting when no client_ip is provided
+        user_api.user_entity.create_user.assert_called_once_with(
+            mock_session, user_data
+        )
+        assert result["data"]["email"] == "test@example.com"
+
+    async def test_create_user_entity_value_error(self, user_api, mock_session):
+        """Create user should re-raise ValueError from entity."""
+        user_data = UserCreate(
+            email="test@example.com",
+            password="SecurePass123!",
+            first_name="Test",
+            last_name="User",
+        )
+
+        # Mock entity to raise ValueError (should be re-raised as-is)
+        user_api.user_entity.create_user.side_effect = ValueError(
+            "Email already exists"
+        )
+
+        with pytest.raises(ValueError, match="Email already exists"):
+            await user_api.create_user(mock_session, user_data)
+
+        user_api.user_entity.create_user.assert_called_once_with(
+            mock_session, user_data
+        )
+
+    async def test_create_user_entity_general_exception(self, user_api, mock_session):
+        """Create user should wrap general exceptions in ValueError."""
+        user_data = UserCreate(
+            email="test@example.com",
+            password="SecurePass123!",
+            first_name="Test",
+            last_name="User",
+        )
+
+        # Mock entity to raise generic Exception (should be wrapped in ValueError)
+        user_api.user_entity.create_user.side_effect = Exception(
+            "Database connection failed"
+        )
+
+        with pytest.raises(
+            ValueError, match="User creation failed: Database connection failed"
+        ):
+            await user_api.create_user(mock_session, user_data)
+
+        user_api.user_entity.create_user.assert_called_once_with(
+            mock_session, user_data
+        )
 
 
 # ============================================================
@@ -594,9 +849,45 @@ class TestCompositeOperations:
             mock_session, sample_user.id, sample_user
         )
 
+        # Verify user-specific overrides are applied
         assert result["data"]["timezone"] == sample_user.timezone
         assert result["data"]["locale"] == sample_user.locale
-        assert result["data"]["email_notifications"] is True  # Default
+
+        # Verify configuration defaults are included
+        assert result["data"]["email_notifications"] is True  # Default from config
+        assert result["data"]["marketing_emails"] is False  # Default from config
+        assert result["data"]["security_alerts"] is True  # Default from config
+        assert result["data"]["theme"] == "system"  # Default from config
+        assert result["data"]["language"] == "en"  # Default from config
+        assert result["data"]["profile_public"] is True  # Default from config
+
+        # Verify all expected setting categories are present
+        expected_keys = {
+            "email_notifications",
+            "marketing_emails",
+            "security_alerts",
+            "push_notifications",
+            "notification_frequency",
+            "theme",
+            "language",
+            "timezone",
+            "locale",
+            "date_format",
+            "time_format",
+            "number_format",
+            "profile_public",
+            "show_email",
+            "show_real_name",
+            "track_activity",
+            "share_analytics",
+            "keep_data_on_delete",
+            "high_contrast",
+            "large_text",
+            "reduce_motion",
+            "screen_reader_mode",
+            "keyboard_navigation",
+        }
+        assert set(result["data"].keys()) == expected_keys
 
     async def test_get_user_settings_other_denied(
         self, user_api, mock_session, sample_user, other_user
@@ -604,6 +895,54 @@ class TestCompositeOperations:
         """Settings should not be accessible by other users."""
         with pytest.raises(ForbiddenException):
             await user_api.get_user_settings(mock_session, sample_user.id, other_user)
+
+    async def test_get_user_dashboard_not_found(
+        self, user_api, mock_session, sample_user
+    ):
+        """Dashboard should raise NotFoundException when user not found."""
+        # Mock entity to return None (user not found)
+        user_api.user_entity.get_user_enriched.return_value = None
+
+        with pytest.raises(NotFoundException, match="User not found"):
+            await user_api.get_user_dashboard(mock_session, sample_user.id, sample_user)
+
+        user_api.user_entity.get_user_enriched.assert_called_once()
+
+    async def test_get_user_profile_not_found(
+        self, user_api, mock_session, sample_user
+    ):
+        """Profile should raise NotFoundException when user not found."""
+        # Mock entity to return None (user not found)
+        user_api.user_entity.get_user_enriched.return_value = None
+
+        with pytest.raises(NotFoundException, match="User not found"):
+            await user_api.get_user_profile(mock_session, sample_user.id, sample_user)
+
+        user_api.user_entity.get_user_enriched.assert_called_once()
+
+    async def test_get_user_settings_not_found(
+        self, user_api, mock_session, sample_user
+    ):
+        """Settings should raise NotFoundException when user not found."""
+        # Mock entity to return None (user not found)
+        user_api.user_entity.get_user_enriched.return_value = None
+
+        with pytest.raises(NotFoundException, match="User not found"):
+            await user_api.get_user_settings(mock_session, sample_user.id, sample_user)
+
+        user_api.user_entity.get_user_enriched.assert_called_once()
+
+    async def test_suspend_user_cascades_to_update_error(
+        self, user_api, mock_session, sample_user, admin_user
+    ):
+        """Suspend user should handle update_user errors properly."""
+        # Mock update_user to raise ValueError (user not found)
+        user_api.user_entity.update_user.side_effect = ValueError("User not found")
+
+        with pytest.raises(NotFoundException, match="User not found"):
+            await user_api.suspend_user(mock_session, sample_user.id, admin_user)
+
+        user_api.user_entity.update_user.assert_called_once()
 
 
 # ============================================================
@@ -766,3 +1105,31 @@ class TestResponseShaping:
         private_fields = ["email", "is_active", "is_superuser", "created_at"]
         for field in private_fields:
             assert field not in visible_fields
+
+    async def test_check_permissions_with_none_user(self, user_api):
+        """Permission check should return False for None user."""
+        result = await user_api.check_permissions("read", None)
+        assert result is False
+
+    async def test_check_permissions_unknown_operation(self, user_api, sample_user):
+        """Permission check should return False for unknown operations."""
+        result = await user_api.check_permissions("unknown_operation", sample_user)
+        assert result is False
+
+    async def test_check_permissions_create_all_users(self, user_api, sample_user):
+        """Create permission should be allowed for all authenticated users."""
+        result = await user_api.check_permissions("create", sample_user)
+        assert result is True
+
+    async def test_get_visible_fields_no_viewer(self, user_api, sample_user):
+        """get_visible_fields should return empty list for no viewer."""
+        visible_fields = user_api.get_visible_fields(None, sample_user)
+        assert visible_fields == []
+
+    async def test_get_visible_fields_no_target_user(self, user_api, sample_user):
+        """get_visible_fields should work without target_user."""
+        visible_fields = user_api.get_visible_fields(sample_user, None)
+        # Should default to public fields since no target user info available
+        public_fields = ["id", "username", "display_name"]
+        for field in public_fields:
+            assert field in visible_fields
