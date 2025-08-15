@@ -39,12 +39,14 @@ repos:
       - id: mypy
         additional_dependencies:
           - pydantic>=2.0.0
+          - pydantic-settings>=2.0.0
           - sqlalchemy>=2.0.0
           - types-pyyaml>=6.0.12
           - types-passlib
           - types-python-jose
           - types-redis  # Added missing type stub
           - types-bleach  # Added missing type stub
+          - types-pytz  # Added missing type stub
         args: [--config-file=pyproject.toml]
         files: ^pattern_stack/
         exclude: ^(tests|alembic|migrations|__tests__)/

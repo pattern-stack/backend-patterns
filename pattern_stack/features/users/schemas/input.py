@@ -3,7 +3,7 @@
 import re
 from typing import Any
 
-import pytz  # type: ignore[import-untyped]
+import pytz
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 # Cache timezone set at module level for performance

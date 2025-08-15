@@ -11,7 +11,7 @@ from pydantic.networks import AnyHttpUrl
 from pydantic_settings import BaseSettings
 
 
-class Settings(BaseSettings):  # type: ignore[misc]
+class Settings(BaseSettings):
     """Core application settings with environment variable support."""
 
     # Application
