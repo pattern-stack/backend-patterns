@@ -278,9 +278,9 @@ class TestPerformanceRegression:
         end_time = time.time()
 
         initialization_time = end_time - start_time
-        assert (
-            initialization_time < 0.1
-        ), f"Pool initialization took {initialization_time:.3f}s, should be < 0.1s"
+        assert initialization_time < 0.1, (
+            f"Pool initialization took {initialization_time:.3f}s, should be < 0.1s"
+        )
 
         # Test model creation performance
         start_time = time.time()
@@ -290,9 +290,9 @@ class TestPerformanceRegression:
         end_time = time.time()
 
         model_creation_time = end_time - start_time
-        assert (
-            model_creation_time < 1.0
-        ), f"1000 model creation took {model_creation_time:.3f}s, should be < 1.0s"
+        assert model_creation_time < 1.0, (
+            f"1000 model creation took {model_creation_time:.3f}s, should be < 1.0s"
+        )
         assert len(models) == 1000
 
     @pytest.mark.asyncio
@@ -315,9 +315,9 @@ class TestPerformanceRegression:
 
             session_operation_time = end_time - start_time
             # Allow more time for async operations including potential I/O
-            assert (
-                session_operation_time < 5.0
-            ), f"Session operation took {session_operation_time:.3f}s, should be < 5.0s"
+            assert session_operation_time < 5.0, (
+                f"Session operation took {session_operation_time:.3f}s, should be < 5.0s"
+            )
 
         finally:
             await db_manager.close()

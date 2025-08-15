@@ -57,9 +57,9 @@ class BaseServiceTest:
         result = await session.execute(stmt)
         obj = result.scalar_one_or_none()
 
-        assert (
-            obj is not None
-        ), f"{model_class.__name__} not found with filters: {filters}"
+        assert obj is not None, (
+            f"{model_class.__name__} not found with filters: {filters}"
+        )
         return obj
 
     async def assert_db_object_not_exists(
@@ -81,9 +81,9 @@ class BaseServiceTest:
         result = await session.execute(stmt)
         obj = result.scalar_one_or_none()
 
-        assert (
-            obj is None
-        ), f"{model_class.__name__} unexpectedly found with filters: {filters}"
+        assert obj is None, (
+            f"{model_class.__name__} unexpectedly found with filters: {filters}"
+        )
 
 
 class BaseAPITest:
@@ -137,6 +137,6 @@ class BaseAPITest:
             field_errors = [e for e in errors if e.get("loc", [""])[0] == field]
             assert field_errors, f"No validation error found for field: {field}"
         else:
-            assert field in str(
-                errors
-            ), f"Field '{field}' not mentioned in error: {errors}"
+            assert field in str(errors), (
+                f"Field '{field}' not mentioned in error: {errors}"
+            )

@@ -1552,9 +1552,9 @@ class TestExhaustiveFunctionCoverage:
             expected = hasattr(value, "__iter__") and not isinstance(
                 value, (str, bytes)
             )
-            assert (
-                result == expected
-            ), f"is_collection failed for {type(value).__name__}: {value}"
+            assert result == expected, (
+                f"is_collection failed for {type(value).__name__}: {value}"
+            )
 
             # Test specific type checks
             assert is_list(value) == isinstance(value, list)

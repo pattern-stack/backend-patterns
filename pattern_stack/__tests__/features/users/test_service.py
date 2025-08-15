@@ -928,15 +928,15 @@ class TestUserServicePerformanceMetrics(BaseServiceTest):
         assert len(delete_times) == iterations, "All delete operations should complete"
 
         # Ensure all operations took measurable time
-        assert all(
-            t > 0 for t in create_times
-        ), "All operations should take measurable time"
-        assert all(
-            t > 0 for t in lookup_times
-        ), "All operations should take measurable time"
-        assert all(
-            t > 0 for t in update_times
-        ), "All operations should take measurable time"
-        assert all(
-            t > 0 for t in delete_times
-        ), "All operations should take measurable time"
+        assert all(t > 0 for t in create_times), (
+            "All operations should take measurable time"
+        )
+        assert all(t > 0 for t in lookup_times), (
+            "All operations should take measurable time"
+        )
+        assert all(t > 0 for t in update_times), (
+            "All operations should take measurable time"
+        )
+        assert all(t > 0 for t in delete_times), (
+            "All operations should take measurable time"
+        )
