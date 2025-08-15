@@ -143,9 +143,9 @@ class TestPasswordHashing:
         for password in passwords:
             hashed = get_password_hash(password)
             assert verify_password(password, hashed), f"Failed for password: {password}"
-            assert not verify_password(password + "wrong", hashed), (
-                f"False positive for: {password}"
-            )
+            assert not verify_password(
+                password + "wrong", hashed
+            ), f"False positive for: {password}"
 
     def test_password_hash_bcrypt_format(self):
         """Test that password hash uses bcrypt format."""

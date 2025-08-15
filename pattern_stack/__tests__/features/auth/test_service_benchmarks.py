@@ -232,9 +232,9 @@ class TestAuthConcurrentOperations:
         )
 
         assert successful >= 8, f"Only {successful}/10 validations succeeded"
-        assert elapsed < 1.0, (
-            f"Concurrent validations took {elapsed:.3f}s, should be < 1s"
-        )
+        assert (
+            elapsed < 1.0
+        ), f"Concurrent validations took {elapsed:.3f}s, should be < 1s"
 
     @pytest.mark.asyncio
     async def test_concurrent_session_validation(self, db: AsyncSession) -> None:
@@ -275,9 +275,9 @@ class TestAuthConcurrentOperations:
         )
 
         assert successful >= 20, f"Only {successful}/25 validations succeeded"
-        assert elapsed < 2.0, (
-            f"Concurrent validations took {elapsed:.3f}s, should be < 2s"
-        )
+        assert (
+            elapsed < 2.0
+        ), f"Concurrent validations took {elapsed:.3f}s, should be < 2s"
 
 
 class TestAuthPerformanceRegression:

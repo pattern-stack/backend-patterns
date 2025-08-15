@@ -353,6 +353,6 @@ class TestEntityAPIBase:
         ]
 
         for method_name in expected_methods:
-            assert method_name in methods or hasattr(EntityAPIBase, method_name), (
-                f"Missing method: {method_name}"
-            )
+            assert method_name in methods or hasattr(
+                EntityAPIBase, method_name
+            ), f"Missing method: {method_name}"
