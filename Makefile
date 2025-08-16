@@ -139,7 +139,7 @@ atomic-lint:
 	@echo "This target is reserved for future atomic architecture linting tools"
 
 validate:
-	$(PYTHON) -m pattern_stack.cli.validate --verbose
+	$(PYTHON) -m pattern_stack.organisms.cli.validate --verbose
 
 pre-commit-install:
 	$(PYTHON) -m pre_commit install

@@ -620,7 +620,6 @@ class UserEntity:
         result = await self.permission_service.get_user_roles(session, user_id)
 
         return list(result) if result else []
-        return cast("list[str]", result)
 
     # ============================================================
     # Helper Methods

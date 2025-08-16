@@ -216,13 +216,13 @@ class EventPattern(Base):
 
     def _generate_reference_number(self) -> str:
         """Generate a unique reference number based on pattern configuration.
-        
+
         TODO: Implement proper database-backed sequence generation to ensure
         true uniqueness and sequential numbering. This would require:
         1. A sequences table or database sequences
         2. Atomic increment operations
         3. Period-based reset logic in the database
-        
+
         Current implementation uses UUID suffix as a temporary solution.
         """
         pattern_config = getattr(self, "Pattern", None)
@@ -281,7 +281,7 @@ class EventPattern(Base):
 
         # Get allowed transitions for current state
         allowed_transitions = states[current_state]
-        
+
         # Check if current state is terminal (no allowed transitions)
         if not allowed_transitions:
             raise InvalidStateTransitionError(
