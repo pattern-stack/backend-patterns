@@ -63,6 +63,11 @@ class EventService(Generic[T]):
             Created entity instance
         """
         instance = self.model(**data)
+
+        # Ensure reference number is generated before saving
+        if hasattr(instance, "ensure_reference_number"):
+            await instance.ensure_reference_number(db)
+
         db.add(instance)
         await db.commit()
         await db.refresh(instance)

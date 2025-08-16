@@ -204,20 +204,33 @@ class EventPattern(UUIDMixin, Base):
                 if pattern_config and hasattr(pattern_config, "states"):
                     self.state = next(iter(pattern_config.states.keys()))
 
-        # Generate reference number if not provided
+        # Handle reference number generation
         if not hasattr(self, "reference_number") or self.reference_number is None:
-            self.reference_number = self._generate_reference_number()
+            # For backward compatibility, generate a temporary reference
+            # This will be replaced with a sequential one on save
+            pattern_config = getattr(self, "Pattern", None)
+            if pattern_config and getattr(
+                pattern_config, "generate_temp_reference", True
+            ):
+                self.reference_number = self._generate_temp_reference()
+            else:
+                self.reference_number = None
+            self._needs_reference_number = True
+        else:
+            self._needs_reference_number = False
 
-    def _generate_reference_number(self) -> str:
-        """Generate a unique reference number based on pattern configuration.
+    def _generate_temp_reference(self) -> str:
+        """Generate a temporary reference number that follows the pattern format.
 
-        This is a synchronous fallback that uses UUID for uniqueness.
-        For proper sequential numbering, use generate_reference_number_async()
-        which leverages database sequences.
+        This generates a reference that looks correct but uses UUID for uniqueness.
+        It will be replaced with a proper sequential number when saved to database.
+
+        The format follows the pattern configuration but adds more UUID characters
+        (12 instead of 6) to reduce collision risk while maintaining the format.
         """
         pattern_config = getattr(self, "Pattern", None)
         if not pattern_config:
-            return str(uuid.uuid4())[:8].upper()
+            return f"TEMP-{uuid.uuid4().hex[:12].upper()}"
 
         # Get prefix from pattern config
         prefix = getattr(pattern_config, "reference_prefix", "REF")
@@ -234,13 +247,43 @@ class EventPattern(UUIDMixin, Base):
         else:  # never
             period = ""
 
-        # Use UUID suffix for uniqueness as fallback
-        # The async method should be preferred for sequential numbering
-        sequence = str(uuid.uuid4())[:6].upper()
+        # Use 12 characters from UUID for very low collision probability
+        # This provides 48 bits of randomness (~281 trillion combinations)
+        sequence = uuid.uuid4().hex[:12].upper()
 
         if period:
             return f"{prefix}-{period}-{sequence}"
         return f"{prefix}-{sequence}"
+
+    def _generate_reference_number(self) -> str:
+        """Deprecated: Use _generate_temp_reference() instead."""
+        return self._generate_temp_reference()
+
+    @property
+    def has_permanent_reference(self) -> bool:
+        """Check if entity has a permanent reference number.
+
+        Returns:
+            False if reference is None or starts with PENDING-, True otherwise
+        """
+        if not self.reference_number:
+            return False
+        return not self.reference_number.startswith("PENDING-")
+
+    async def ensure_reference_number(self, session: Any) -> None:
+        """Ensure entity has a proper sequential reference number.
+
+        This replaces any temporary reference with a database-backed sequential one.
+        It's automatically called by EventService.create() and can be
+        manually called when using the entity directly.
+
+        Args:
+            session: AsyncSession for database operations
+        """
+        if self._needs_reference_number:
+            # Replace temporary or missing reference with sequential one
+            await self.generate_reference_number_async(session)
+            self._needs_reference_number = False
 
     async def generate_reference_number_async(self, session: Any) -> str:
         """Generate a sequential reference number using database sequences.
