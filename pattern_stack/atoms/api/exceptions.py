@@ -121,6 +121,22 @@ class UnprocessableEntityException(APIException):
         )
 
 
+class TooManyRequestsException(APIException):
+    """Exception for 429 Too Many Requests errors."""
+
+    def __init__(
+        self,
+        message: str = "Too many requests",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            error_code="TOO_MANY_REQUESTS",
+            details=details,
+        )
+
+
 class InternalServerErrorException(APIException):
     """Exception for 500 Internal Server Error."""
 

@@ -286,6 +286,76 @@ class UserService:
         await db.commit()
         return True
 
+    async def list_users(
+        self,
+        db: AsyncSession,
+        offset: int = 0,
+        limit: int = 100,
+        is_active: bool | None = None,
+        is_superuser: bool | None = None,
+        order_by: str = "created_at",
+        order_desc: bool = True,
+    ) -> tuple[list[User], int]:
+        """List users with pagination, filtering, and sorting.
+
+        Args:
+            db: Database session
+            offset: Number of records to skip
+            limit: Maximum number of records to return
+            is_active: Filter by active status (None for all)
+            is_superuser: Filter by superuser status (None for all)
+            order_by: Field to order by ('created_at', 'email', 'username')
+            order_desc: Whether to order in descending order
+
+        Returns:
+            Tuple of (users list, total count) for proper pagination
+
+        Example:
+            >>> # Get first 10 active users ordered by creation date (newest first)
+            >>> users, total = await user_service.list_users(
+            ...     db, offset=0, limit=10, is_active=True
+            ... )
+            >>> print(f"Found {len(users)} users out of {total} total")
+            >>> # Get page 2 of inactive users ordered by email
+            >>> users, total = await user_service.list_users(
+            ...     db, offset=10, limit=10, is_active=False,
+            ...     order_by="email", order_desc=False
+            ... )
+
+        Performance target: <100ms for typical pagination queries
+        """
+        # Build base query
+        query = select(User)
+        count_query = select(func.count(User.id))
+
+        # Apply filters
+        if is_active is not None:
+            query = query.where(User.is_active == is_active)
+            count_query = count_query.where(User.is_active == is_active)
+
+        if is_superuser is not None:
+            query = query.where(User.is_superuser == is_superuser)
+            count_query = count_query.where(User.is_superuser == is_superuser)
+
+        # Apply ordering
+        order_field = getattr(User, order_by, User.created_at)
+        if order_desc:
+            query = query.order_by(order_field.desc())
+        else:
+            query = query.order_by(order_field.asc())
+
+        # Apply pagination
+        query = query.offset(offset).limit(limit)
+
+        # Execute both queries
+        users_result = await db.execute(query)
+        users = users_result.scalars().all()
+
+        total_result = await db.execute(count_query)
+        total_count = total_result.scalar() or 0
+
+        return list(users), total_count
+
     # ============================================================
     # Batch Operations
     # ============================================================

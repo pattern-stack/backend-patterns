@@ -75,7 +75,7 @@ def create_access_token(
     if claims:
         payload.update(claims)
 
-    return jwt.encode(payload, config.secret_key, algorithm=config.algorithm)
+    return str(jwt.encode(payload, config.secret_key, algorithm=config.algorithm))
 
 
 def create_refresh_token(
@@ -127,7 +127,7 @@ def create_refresh_token(
     if claims:
         payload.update(claims)
 
-    return jwt.encode(payload, config.secret_key, algorithm=config.algorithm)
+    return str(jwt.encode(payload, config.secret_key, algorithm=config.algorithm))
 
 
 def decode_token(token: str) -> dict[str, Any] | None:
@@ -286,7 +286,7 @@ def create_reset_token(
     if config.audience:
         payload["aud"] = config.audience
 
-    return jwt.encode(payload, config.secret_key, algorithm=config.algorithm)
+    return str(jwt.encode(payload, config.secret_key, algorithm=config.algorithm))
 
 
 def create_verification_token(
@@ -326,7 +326,7 @@ def create_verification_token(
     if config.audience:
         payload["aud"] = config.audience
 
-    return jwt.encode(payload, config.secret_key, algorithm=config.algorithm)
+    return str(jwt.encode(payload, config.secret_key, algorithm=config.algorithm))
 
 
 # Token Blacklist Management

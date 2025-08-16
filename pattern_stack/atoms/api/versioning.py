@@ -10,10 +10,20 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 
-class VersionedAPIRouter(APIRouter):
-    """Extended APIRouter with version management support."""
+class VersionedAPIRouter(APIRouter):  # type: ignore[misc,unused-ignore]
+    """Extended APIRouter with version management support.
+
+    Note: APIRouter from FastAPI doesn't have complete type annotations,
+    so we extend it while maintaining runtime compatibility. The type: ignore
+    is required because FastAPI's APIRouter is typed as Any in the stubs.
+    """
 
     version_manager: "VersionManager"
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Initialize versioned router."""
+        super().__init__(*args, **kwargs)
+        # version_manager will be set after initialization
 
 
 @total_ordering
