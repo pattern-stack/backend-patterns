@@ -257,8 +257,9 @@ class TestUserEntity(BaseServiceTest):
         assert completeness >= 70  # Adjusted for actual available fields
 
         # Incomplete profile
+        # These attributes don't exist on the User model but are set dynamically for testing
         mock_user.display_name = None
-        # timezone doesn't exist on User model, so profile will be less complete
+        mock_user.timezone = None  # type: ignore[assignment]
         completeness = entity.get_profile_completeness(mock_user)
         assert completeness < 70
 

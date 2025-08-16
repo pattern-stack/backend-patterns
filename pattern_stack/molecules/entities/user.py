@@ -430,7 +430,7 @@ class UserEntity:
         if (today.month, today.day) < (birth_date.month, birth_date.day):
             age -= 1
 
-        return max(0, age)
+        return int(age)
 
     def is_premium_user(self, user: User) -> bool:
         """Check if user has premium subscription.
@@ -605,7 +605,7 @@ class UserEntity:
         result = await self.permission_service.user_has_permission(
             session, user_id, permission
         )
-        return cast("bool", result)
+        return bool(result)
 
     async def get_user_roles(self, session: AsyncSession, user_id: UUID) -> list[str]:
         """Get user's assigned roles.
@@ -618,7 +618,8 @@ class UserEntity:
             List of role names
         """
         result = await self.permission_service.get_user_roles(session, user_id)
-        return cast("list[str]", result)
+
+        return list(result) if result else []
 
     # ============================================================
     # Helper Methods
