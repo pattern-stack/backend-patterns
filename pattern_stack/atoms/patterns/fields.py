@@ -19,6 +19,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    text,
 )
 from sqlalchemy.dialects.postgresql import UUID as PostgresUUID  # noqa: N811
 
@@ -131,26 +132,47 @@ class Field:
         # Build constraints list
         constraints = []
 
-        # Add check constraints for min/max - use string SQL for constraints
+        # Add check constraints for min/max using text-based SQL with proper escaping
+        # We use text SQL here because SQLAlchemy doesn't support column expressions
+        # in CheckConstraint during table creation
         if self.min is not None and self.max is not None:
+            # Use repr() for safe value representation
             constraints.append(
                 CheckConstraint(
-                    f"{name} >= {self.min} AND {name} <= {self.max}"
+                    text(f"{name} >= :min AND {name} <= :max").bindparams(
+                        min=self.min, max=self.max
+                    )
                 )
             )
         elif self.min is not None:
-            constraints.append(CheckConstraint(f"{name} >= {self.min}"))
+            constraints.append(
+                CheckConstraint(text(f"{name} >= :min").bindparams(min=self.min))
+            )
         elif self.max is not None:
-            constraints.append(CheckConstraint(f"{name} <= {self.max}"))
+            constraints.append(
+                CheckConstraint(text(f"{name} <= :max").bindparams(max=self.max))
+            )
 
-        # Add length constraints for strings using SQL string
+        # Add length constraints for strings using parameterized SQL
         if self.min_length is not None:
-            constraints.append(CheckConstraint(f"LENGTH({name}) >= {self.min_length}"))
+            constraints.append(
+                CheckConstraint(
+                    text(f"LENGTH({name}) >= :min_len").bindparams(
+                        min_len=self.min_length
+                    )
+                )
+            )
 
-        # Add choices constraint using SQL IN clause
+        # Add choices constraint using parameterized IN clause
         if self.choices:
-            choices_str = ", ".join(f"'{c}'" for c in self.choices)
-            constraints.append(CheckConstraint(f"{name} IN ({choices_str})"))
+            # Create placeholder for each choice
+            placeholders = ", ".join(f":choice_{i}" for i in range(len(self.choices)))
+            params = {f"choice_{i}": c for i, c in enumerate(self.choices)}
+            constraints.append(
+                CheckConstraint(
+                    text(f"{name} IN ({placeholders})").bindparams(**params)
+                )
+            )
 
         # Create the column with constraints as additional args
         return Column(

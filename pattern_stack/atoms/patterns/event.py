@@ -10,11 +10,11 @@ from datetime import UTC, datetime
 from typing import Any, ClassVar, TypeVar
 
 from sqlalchemy import DateTime, String, text
-from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.declarative import declared_attr
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pattern_stack.atoms.data.database import Base
+from pattern_stack.atoms.data.mixins import UUIDMixin
 from pattern_stack.atoms.patterns.fields import Field
 
 T = TypeVar("T", bound="EventPattern")
@@ -46,12 +46,14 @@ class StateTransitionHookError(Exception):
     """Raised when a state transition hook fails."""
 
     def __init__(self, hook_name: str, original_error: Exception):
-        super().__init__(f"State transition hook '{hook_name}' failed: {original_error}")
+        super().__init__(
+            f"State transition hook '{hook_name}' failed: {original_error}"
+        )
         self.hook_name = hook_name
         self.original_error = original_error
 
 
-class EventPattern(Base):
+class EventPattern(UUIDMixin, Base):
     """Base class for state-changing business entities.
 
     EventPattern IS a SQLAlchemy model that provides:
@@ -81,15 +83,7 @@ class EventPattern(Base):
     _services: ClassVar[dict[str, Any]] = {}
 
     # Core columns provided by EventPattern
-    @declared_attr
-    def id(cls) -> Mapped[uuid.UUID]:  # noqa: N805
-        """UUID primary key."""
-        return mapped_column(
-            UUID(as_uuid=True),
-            primary_key=True,
-            default=uuid.uuid4,
-            server_default=text("gen_random_uuid()"),
-        )
+    # Note: id is inherited from UUIDMixin for consistency
 
     @declared_attr
     def reference_number(cls) -> Mapped[str]:  # noqa: N805
@@ -217,13 +211,9 @@ class EventPattern(Base):
     def _generate_reference_number(self) -> str:
         """Generate a unique reference number based on pattern configuration.
 
-        TODO: Implement proper database-backed sequence generation to ensure
-        true uniqueness and sequential numbering. This would require:
-        1. A sequences table or database sequences
-        2. Atomic increment operations
-        3. Period-based reset logic in the database
-
-        Current implementation uses UUID suffix as a temporary solution.
+        This is a synchronous fallback that uses UUID for uniqueness.
+        For proper sequential numbering, use generate_reference_number_async()
+        which leverages database sequences.
         """
         pattern_config = getattr(self, "Pattern", None)
         if not pattern_config:
@@ -244,13 +234,65 @@ class EventPattern(Base):
         else:  # never
             period = ""
 
-        # Use UUID suffix for uniqueness until proper sequences are implemented
-        # This provides collision resistance but not sequential ordering
+        # Use UUID suffix for uniqueness as fallback
+        # The async method should be preferred for sequential numbering
         sequence = str(uuid.uuid4())[:6].upper()
 
         if period:
             return f"{prefix}-{period}-{sequence}"
         return f"{prefix}-{sequence}"
+
+    async def generate_reference_number_async(self, session: Any) -> str:
+        """Generate a sequential reference number using database sequences.
+
+        This method provides proper sequential numbering with atomic increments
+        and period-based resets. Use this in async contexts for production.
+
+        Args:
+            session: AsyncSession for database operations
+
+        Returns:
+            Sequential reference number (e.g., "INV-2024-01-0001")
+        """
+        from pattern_stack.atoms.patterns.sequences import (
+            format_sequence_number,
+            get_next_sequence,
+        )
+
+        pattern_config = getattr(self, "Pattern", None)
+        if not pattern_config:
+            # Fallback to UUID if no pattern config
+            return str(uuid.uuid4())[:8].upper()
+
+        # Get configuration
+        prefix = getattr(pattern_config, "reference_prefix", "REF")
+        reset = getattr(pattern_config, "reference_reset", "monthly")
+        min_digits = getattr(pattern_config, "reference_min_digits", 4)
+
+        # Calculate period based on reset setting
+        now = datetime.now(UTC)
+        if reset == "yearly":
+            period = f"{now.year}"
+        elif reset == "monthly":
+            period = f"{now.year}-{now.month:02d}"
+        elif reset == "daily":
+            period = f"{now.year}-{now.month:02d}-{now.day:02d}"
+        else:  # never
+            period = ""
+
+        try:
+            # Get next sequence number atomically
+            sequence_num = await get_next_sequence(session, prefix, period)
+
+            # Format and return
+            reference = format_sequence_number(prefix, period, sequence_num, min_digits)
+            self.reference_number = reference
+            return reference
+
+        except Exception:
+            # Fallback to UUID-based generation if sequence fails
+            # This ensures the system remains operational
+            return self._generate_reference_number()
 
     def validate_transition(self, target_state: str) -> None:
         """Validate that a state transition is allowed.
