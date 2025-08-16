@@ -10,6 +10,9 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pattern_stack.atoms.api.pagination import PaginationParams
+from pattern_stack.atoms.config.preferences import user_preferences
+from pattern_stack.atoms.security.audit import auditor
+from pattern_stack.atoms.security.rate_limit import rate_limiter
 from pattern_stack.features.users.models import User
 from pattern_stack.features.users.schemas import UserCreate, UserUpdate
 from pattern_stack.molecules.apis.base import EntityAPIBase
@@ -53,10 +56,27 @@ class UserAPI(EntityAPIBase):
             True if operation is allowed, False otherwise
         """
         if not user:
+            # Log failed permission check for unauthenticated user
+            auditor.log_permission_check(
+                user_id=None,
+                operation=operation,
+                resource_type="user",
+                resource_id=resource.id if hasattr(resource, "id") else resource,
+                granted=False,
+                reason="Unauthenticated user",
+            )
             return False
 
         # Admin can do everything
         if getattr(user, "is_superuser", False):
+            auditor.log_permission_check(
+                user_id=user.id,
+                operation=operation,
+                resource_type="user",
+                resource_id=resource.id if hasattr(resource, "id") else resource,
+                granted=True,
+                reason="Admin access",
+            )
             return True
 
         # Handle resource identification
@@ -67,27 +87,61 @@ class UserAPI(EntityAPIBase):
             resource_user_id = resource
 
         # Operation-specific permissions
+        granted = False
+        reason = None
+
         if operation == "read":
-            return True  # All authenticated users can read (with field filtering)
-        if operation == "write":
+            granted = True  # All authenticated users can read (with field filtering)
+            reason = "Authenticated user can read"
+        elif operation == "write":
             # Users can only update themselves
-            return resource_user_id == user.id if resource_user_id else False
-        if operation == "delete":
-            return False  # Only admins can delete (already handled above)
-        if operation == "suspend":
-            return False  # Only admins can suspend (already handled above)
-        if operation == "create":
-            return True  # All authenticated users can create accounts
-        if operation == "dashboard":
+            granted = resource_user_id == user.id if resource_user_id else False
+            reason = (
+                "User can update own profile"
+                if granted
+                else "Cannot update other users"
+            )
+        elif operation == "delete":
+            granted = False  # Only admins can delete (already handled above)
+            reason = "Admin-only operation"
+        elif operation == "suspend":
+            granted = False  # Only admins can suspend (already handled above)
+            reason = "Admin-only operation"
+        elif operation == "create":
+            granted = True  # All authenticated users can create accounts
+            reason = "Authenticated user can create accounts"
+        elif operation == "dashboard":
             # Users can only see their own dashboard
-            return resource_user_id == user.id if resource_user_id else False
-        if operation == "settings":
+            granted = resource_user_id == user.id if resource_user_id else False
+            reason = (
+                "User can view own dashboard"
+                if granted
+                else "Cannot view other users' dashboards"
+            )
+        elif operation == "settings":
             # Users can only see their own settings
-            return resource_user_id == user.id if resource_user_id else False
+            granted = resource_user_id == user.id if resource_user_id else False
+            reason = (
+                "User can view own settings"
+                if granted
+                else "Cannot view other users' settings"
+            )
+        else:
+            reason = f"Unknown operation: {operation}"
 
-        return False
+        # Log the permission check
+        auditor.log_permission_check(
+            user_id=user.id,
+            operation=operation,
+            resource_type="user",
+            resource_id=resource_user_id,
+            granted=granted,
+            reason=reason,
+        )
 
-    def get_visible_fields(self, viewer: Any, target_user: Any = None) -> list[str]:
+        return granted
+
+    def get_visible_fields(self, viewer: Any) -> list[str]:
         """Get list of fields visible to the viewer for the target user.
 
         Field visibility rules:
@@ -96,14 +150,16 @@ class UserAPI(EntityAPIBase):
         - Admin fields: + is_superuser, all other fields
 
         Args:
-            viewer: The user viewing the data (required for base class compatibility)
-            target_user: The user whose data is being viewed (optional)
+            viewer: The user viewing the data
 
         Returns:
             List of field names visible to the viewer
         """
         if not viewer:
             return []
+
+        # Get target_user from temporary storage (set by shape_response)
+        target_user = getattr(self, "_current_target_user", None)
 
         # Public fields visible to everyone
         public_fields = ["id", "username", "display_name"]
@@ -155,7 +211,7 @@ class UserAPI(EntityAPIBase):
     ) -> dict[str, Any]:
         """Shape response data based on viewer permissions.
 
-        Override of base class method to support target_user parameter.
+        Uses composition to leverage base class implementation.
 
         Args:
             data: The raw data to be shaped
@@ -165,41 +221,11 @@ class UserAPI(EntityAPIBase):
         Returns:
             Dictionary containing the shaped response data
         """
-        if data is None:
-            return {"data": None}
-
-        # Get visible fields for this viewer and target user
-        visible_fields = self.get_visible_fields(viewer, target_user)
-
-        filtered_data: Any
-        if isinstance(data, dict):
-            # Filter dictionary to only include visible fields
-            if visible_fields:
-                filtered_data = {
-                    key: value for key, value in data.items() if key in visible_fields
-                }
-            else:
-                # If no visible fields specified, return all data
-                filtered_data = data.copy()
-        elif isinstance(data, list):
-            # For lists, shape each item
-            filtered_data = [
-                self._filter_item_fields(item, visible_fields) for item in data
-            ]
-        else:
-            # For other types, attempt to convert to dict if possible
-            if hasattr(data, "__dict__"):
-                item_dict = {
-                    key: value
-                    for key, value in data.__dict__.items()
-                    if not key.startswith("_")
-                }
-                filtered_data = self._filter_item_fields(item_dict, visible_fields)
-            else:
-                # Fallback: return as-is
-                filtered_data = data
-
-        return {"data": filtered_data}
+        # Temporarily store target_user for get_visible_fields
+        self._current_target_user = target_user
+        result = super().shape_response(data, viewer)
+        self._current_target_user = None
+        return result
 
     async def create_user(
         self, session: AsyncSession, user_data: UserCreate
@@ -215,14 +241,36 @@ class UserAPI(EntityAPIBase):
 
         Raises:
             ValueError: If creation fails due to validation or constraint violations
+            RateLimitExceededError: If rate limit is exceeded
         """
+        # Check rate limit for user creation
+        # Note: In a real implementation, you'd get the IP from the request context
+        rate_limiter.check_user_creation(user_id=None, ip_address=None)
+
         try:
             user = await self.user_entity.create_user(session, user_data)
+
+            # Log successful user creation
+            auditor.log_user_management(
+                admin_id=None,  # Self-registration
+                action="create",
+                target_user_id=user.id,
+                success=True,
+            )
+
             # Always return clean response (no sensitive data)
             return self.shape_response(user, user, user)  # User sees their own data
         except ValueError:
             raise
         except Exception as e:
+            # Log failed user creation
+            auditor.log_user_management(
+                admin_id=None,
+                action="create",
+                target_user_id=user_data.email,  # Use email as identifier
+                success=False,
+                reason=str(e),
+            )
             raise ValueError(f"User creation failed: {e}") from e
 
     async def get_user(
@@ -251,11 +299,24 @@ class UserAPI(EntityAPIBase):
         if not await self.check_permissions("read", viewer, user):
             raise self.handle_permission_denied("Access denied")
 
+        # Log data access
+        visible_fields = self.get_visible_fields(viewer)
+        auditor.log_data_access(
+            user_id=viewer.id,
+            operation="read",
+            resource_type="user",
+            resource_id=user_id,
+            fields=visible_fields,
+            success=True,
+        )
+
         # Convert user to dictionary first
         user_dict = self._user_to_dict(user)
 
-        # Filter based on visible fields for this viewer
-        visible_fields = self.get_visible_fields(viewer, user)
+        # Store target_user temporarily for get_visible_fields
+        self._current_target_user = user
+        visible_fields = self.get_visible_fields(viewer)
+        self._current_target_user = None
         response_data = {
             field: value
             for field, value in user_dict.items()
@@ -289,23 +350,41 @@ class UserAPI(EntityAPIBase):
         # Validate pagination
         validated_pagination = self.validate_pagination(pagination)
 
-        # Get users from service layer
-        # TODO: Implement list_users method in UserService (BE-48)
-        # For now, return empty list as placeholder
-        users: list[User] = []
+        # Get users from entity layer with efficient pagination
+        users, total_count = await self.user_entity.list_users(
+            session,
+            offset=(validated_pagination.page - 1) * validated_pagination.size,
+            limit=validated_pagination.size,
+            is_active=None,  # Show all users (filtering done at field level)
+            order_by="created_at",
+            order_desc=True,
+        )
+
+        # Log list operation
+        auditor.log_data_access(
+            user_id=viewer.id,
+            operation="read",
+            resource_type="user_list",
+            success=True,
+        )
 
         # Shape each user based on viewer permissions
         shaped_users = []
         for user in users:
-            visible_fields = self.get_visible_fields(viewer, user)
-            user_data = {}
+            # Store target_user temporarily for get_visible_fields
+            self._current_target_user = user
+            visible_fields = self.get_visible_fields(viewer)
+            self._current_target_user = None
 
+            user_data = {}
             for field in visible_fields:
                 if hasattr(user, field):
                     value = getattr(user, field)
                     # Convert datetime objects to ISO format
                     if hasattr(value, "isoformat"):
                         value = value.isoformat()
+                    elif isinstance(value, UUID):
+                        value = str(value)
                     user_data[field] = value
 
             shaped_users.append(user_data)
@@ -315,7 +394,9 @@ class UserAPI(EntityAPIBase):
             "pagination": {
                 "page": validated_pagination.page,
                 "size": validated_pagination.size,
-                "total": len(users),
+                "total": total_count,
+                "pages": (total_count + validated_pagination.size - 1)
+                // validated_pagination.size,
             },
         }
 
@@ -342,9 +423,30 @@ class UserAPI(EntityAPIBase):
             raise self.handle_permission_denied("Cannot update this user")
 
         try:
+            # Convert updates to dict for logging
+            changes = updates.model_dump(exclude_unset=True)
+
             updated_user = await self.user_entity.update_user(session, user_id, updates)
+
+            # Log successful update
+            auditor.log_user_management(
+                admin_id=viewer.id,
+                action="update",
+                target_user_id=user_id,
+                changes=changes,
+                success=True,
+            )
+
             return self.shape_response(updated_user, viewer, updated_user)
         except ValueError as e:
+            # Log failed update
+            auditor.log_user_management(
+                admin_id=viewer.id,
+                action="update",
+                target_user_id=user_id,
+                success=False,
+                reason=str(e),
+            )
             if "not found" in str(e).lower():
                 raise self.handle_not_found("User not found") from e
             raise
@@ -373,7 +475,23 @@ class UserAPI(EntityAPIBase):
         success = await self.user_entity.delete_user(session, user_id, cascade=True)
 
         if not success:
+            # Log failed deletion
+            auditor.log_user_management(
+                admin_id=viewer.id,
+                action="delete",
+                target_user_id=user_id,
+                success=False,
+                reason="User not found",
+            )
             raise self.handle_not_found("User not found")
+
+        # Log successful deletion
+        auditor.log_user_management(
+            admin_id=viewer.id,
+            action="delete",
+            target_user_id=user_id,
+            success=True,
+        )
 
         return {"data": {"success": True}}
 
@@ -396,6 +514,14 @@ class UserAPI(EntityAPIBase):
         # Check suspend permissions (admin only)
         if not await self.check_permissions("suspend", viewer, user_id):
             raise self.handle_permission_denied("Only administrators can suspend users")
+
+        # Log suspension attempt
+        auditor.log_user_management(
+            admin_id=viewer.id,
+            action="suspend",
+            target_user_id=user_id,
+            success=True,
+        )
 
         # Update user to inactive
         updates = UserUpdate(is_active=False)
@@ -501,11 +627,25 @@ class UserAPI(EntityAPIBase):
 
         user = enriched_data["user"]
 
-        # Prepare settings data
+        # Prepare settings data using UserPreferences configuration
+        user_settings = user_preferences.get_user_settings(
+            user_timezone=user.timezone,
+            user_locale=user.locale,
+        )
+
+        # Extract relevant settings for this endpoint
         settings_data = {
-            "timezone": user.timezone,
-            "locale": user.locale,
-            "email_notifications": True,  # Default value - TODO: implement preferences
+            "timezone": user_settings.get("timezone", user.timezone),
+            "locale": user_settings.get("locale", user.locale),
+            "email_notifications": user_settings.get("email_notifications", True),
+            "marketing_emails": user_settings.get("marketing_emails", False),
+            "security_alerts": user_settings.get("security_alerts", True),
+            "notification_frequency": user_settings.get(
+                "notification_frequency", "immediate"
+            ),
+            "theme": user_settings.get("theme", "system"),
+            "date_format": user_settings.get("date_format", "LOCAL"),
+            "time_format": user_settings.get("time_format", "12"),
         }
 
         return {"data": settings_data}

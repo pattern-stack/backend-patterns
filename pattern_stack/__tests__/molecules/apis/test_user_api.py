@@ -422,7 +422,9 @@ class TestCRUDOperations:
 
     async def test_list_users_with_pagination(self, user_api, mock_session, admin_user):
         """List users should support pagination."""
-        # Current implementation returns empty list - placeholder test
+        # Mock the entity list_users method
+        user_api.user_entity.list_users = AsyncMock(return_value=([], 0))
+
         pagination = PaginationParams(page=1, size=10)
 
         result = await user_api.list_users(mock_session, pagination, admin_user)
@@ -437,7 +439,9 @@ class TestCRUDOperations:
         self, user_api, mock_session, other_user
     ):
         """List users should filter results based on viewer permissions."""
-        # Current implementation returns empty list - placeholder test
+        # Mock the entity list_users method
+        user_api.user_entity.list_users = AsyncMock(return_value=([], 0))
+
         pagination = PaginationParams(page=1, size=10)
 
         result = await user_api.list_users(mock_session, pagination, other_user)
@@ -881,7 +885,8 @@ class TestResponseShaping:
 
     async def test_get_visible_fields_owner(self, user_api, sample_user):
         """Owner should see owner-level fields."""
-        visible_fields = user_api.get_visible_fields(sample_user, sample_user)
+        user_api._current_target_user = sample_user
+        visible_fields = user_api.get_visible_fields(sample_user)
 
         expected_fields = [
             "id",
@@ -903,7 +908,8 @@ class TestResponseShaping:
 
     async def test_get_visible_fields_admin(self, user_api, sample_user, admin_user):
         """Admin should see all fields."""
-        visible_fields = user_api.get_visible_fields(admin_user, sample_user)
+        user_api._current_target_user = sample_user
+        visible_fields = user_api.get_visible_fields(admin_user)
 
         admin_fields = [
             "id",
@@ -926,7 +932,8 @@ class TestResponseShaping:
 
     async def test_get_visible_fields_public(self, user_api, sample_user, other_user):
         """Other users should see only public fields."""
-        visible_fields = user_api.get_visible_fields(other_user, sample_user)
+        user_api._current_target_user = sample_user
+        visible_fields = user_api.get_visible_fields(other_user)
 
         public_fields = ["id", "username", "display_name"]
 
@@ -955,13 +962,160 @@ class TestResponseShaping:
 
     async def test_get_visible_fields_no_viewer(self, user_api, sample_user):
         """get_visible_fields should return empty list for no viewer."""
-        visible_fields = user_api.get_visible_fields(None, sample_user)
+        user_api._current_target_user = sample_user
+        visible_fields = user_api.get_visible_fields(None)
         assert visible_fields == []
 
     async def test_get_visible_fields_no_target_user(self, user_api, sample_user):
         """get_visible_fields should work without target_user."""
-        visible_fields = user_api.get_visible_fields(sample_user, None)
+        user_api._current_target_user = None
+        visible_fields = user_api.get_visible_fields(sample_user)
         # Should default to public fields since no target user info available
         public_fields = ["id", "username", "display_name"]
         for field in public_fields:
             assert field in visible_fields
+
+
+# ============================================================
+# Test List Users
+# ============================================================
+
+
+class TestListUsers:
+    """Test suite for list_users functionality."""
+
+    async def test_list_users_success(
+        self, user_api, mock_session, sample_user, other_user
+    ):
+        """List users with pagination."""
+        # Setup
+        users = [sample_user, other_user]
+        total_count = 2
+        user_api.user_entity.list_users = AsyncMock(return_value=(users, total_count))
+
+        pagination = PaginationParams(page=1, size=10)
+
+        # Execute
+        result = await user_api.list_users(mock_session, pagination, sample_user)
+
+        # Verify
+        assert "data" in result
+        assert "pagination" in result
+        assert len(result["data"]) == 2
+        assert result["pagination"]["total"] == 2
+        assert result["pagination"]["page"] == 1
+        assert result["pagination"]["size"] == 10
+        assert result["pagination"]["pages"] == 1
+
+        # Check proper field filtering
+        for user_data in result["data"]:
+            # All users should have public fields
+            assert "id" in user_data
+            assert "username" in user_data
+            assert "display_name" in user_data
+
+    async def test_list_users_field_filtering(
+        self, user_api, mock_session, sample_user, other_user, admin_user
+    ):
+        """List users should filter fields based on viewer permissions."""
+        # Setup - Create a third user to be the viewer
+        viewer_user = User(
+            id=uuid.uuid4(),
+            email="viewer@example.com",
+            username="viewer",
+            first_name="Viewer",
+            last_name="User",
+            display_name="Viewer User",
+            hashed_password="hashed_password",
+            is_active=True,
+            is_superuser=False,
+            created_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
+        )
+
+        # Users in the list (not including the viewer)
+        users = [sample_user, other_user]
+        total_count = 2
+        user_api.user_entity.list_users = AsyncMock(return_value=(users, total_count))
+
+        pagination = PaginationParams(page=1, size=10)
+
+        # Test as regular user (sees public fields only for others)
+        result = await user_api.list_users(mock_session, pagination, viewer_user)
+
+        for user_data in result["data"]:
+            assert "email" not in user_data  # Email should be hidden from others
+            assert "is_active" not in user_data  # Private field
+            assert "username" in user_data  # Public field
+
+        # Test as admin (sees all fields)
+        result = await user_api.list_users(mock_session, pagination, admin_user)
+
+        for user_data in result["data"]:
+            assert "email" in user_data  # Admin sees email
+            assert "is_active" in user_data  # Admin sees all fields
+            assert "is_superuser" in user_data  # Admin field
+
+    async def test_list_users_pagination(self, user_api, mock_session, sample_user):
+        """List users should handle pagination correctly."""
+        # Setup for page 2
+        users = [sample_user]  # Only 1 user on page 2
+        total_count = 15  # Total of 15 users
+        user_api.user_entity.list_users = AsyncMock(return_value=(users, total_count))
+
+        pagination = PaginationParams(page=2, size=10)
+
+        # Execute
+        result = await user_api.list_users(mock_session, pagination, sample_user)
+
+        # Verify pagination calculation
+        assert result["pagination"]["page"] == 2
+        assert result["pagination"]["size"] == 10
+        assert result["pagination"]["total"] == 15
+        assert result["pagination"]["pages"] == 2  # 15 items / 10 per page = 2 pages
+
+        # Verify correct offset was calculated
+        user_api.user_entity.list_users.assert_called_once_with(
+            mock_session,
+            offset=10,  # (page 2 - 1) * size 10 = 10
+            limit=10,
+            is_active=None,
+            order_by="created_at",
+            order_desc=True,
+        )
+
+    async def test_list_users_empty_list(self, user_api, mock_session, sample_user):
+        """List users should handle empty results."""
+        # Setup
+        user_api.user_entity.list_users = AsyncMock(return_value=([], 0))
+
+        pagination = PaginationParams(page=1, size=10)
+
+        # Execute
+        result = await user_api.list_users(mock_session, pagination, sample_user)
+
+        # Verify
+        assert result["data"] == []
+        assert result["pagination"]["total"] == 0
+        assert result["pagination"]["pages"] == 0
+
+    async def test_list_users_datetime_conversion(
+        self, user_api, mock_session, sample_user
+    ):
+        """List users should convert datetime fields to ISO format."""
+        # Setup
+        users = [sample_user]
+        total_count = 1
+        user_api.user_entity.list_users = AsyncMock(return_value=(users, total_count))
+
+        pagination = PaginationParams(page=1, size=10)
+
+        # Execute (as user to see their own created_at)
+        result = await user_api.list_users(mock_session, pagination, sample_user)
+
+        # Verify datetime conversion
+        user_data = result["data"][0]
+        if "created_at" in user_data:
+            # Should be ISO format string, not datetime object
+            assert isinstance(user_data["created_at"], str)
+            assert "T" in user_data["created_at"]  # ISO format indicator

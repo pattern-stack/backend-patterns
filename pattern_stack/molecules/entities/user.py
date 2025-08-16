@@ -6,7 +6,7 @@ to provide a complete user domain object with business logic.
 
 import asyncio
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from enum import Enum
 from typing import Any, TypedDict, cast
 from uuid import UUID
@@ -18,6 +18,7 @@ from pattern_stack.atoms.security.hashing import (
     validate_password_strength,
     verify_password,
 )
+from pattern_stack.atoms.shared.cache import cache_manager
 from pattern_stack.atoms.validators import validate_email
 from pattern_stack.features.auth.service import AuthService
 from pattern_stack.features.users.models import User
@@ -246,25 +247,43 @@ class UserEntity:
             raise ValueError("Unable to create user due to data conflict") from e
 
     async def get_user_enriched(
-        self, session: AsyncSession, user_id: UUID
+        self, session: AsyncSession, user_id: UUID, use_cache: bool = True
     ) -> UserEnrichedData | None:
         """Get user with enriched data from multiple services.
+
+        This method uses caching to improve performance for frequently
+        accessed user data. The cache has a 2-minute TTL to balance
+        freshness with performance.
 
         Args:
             session: Database session
             user_id: User ID to fetch
+            use_cache: Whether to use cache (default: True)
 
         Returns:
             Dictionary with user data, permissions, and active sessions
             None if user not found
 
-        Performance target: <50ms for complete enrichment
+        Performance target: <50ms for complete enrichment (<5ms with cache hit)
 
         Example:
             >>> enriched = await entity.get_user_enriched(session, user_id)
             >>> print(enriched["permissions"])
             >>> print(enriched["metadata"]["profile_completeness"])
         """
+        # Try to get from cache first
+        cache_key = f"user_enriched:{user_id}"
+        if use_cache:
+            cache = cache_manager.get_cache(
+                "user_enriched",
+                max_size=500,  # Cache up to 500 users
+                default_ttl=timedelta(minutes=2),  # 2 minute TTL
+            )
+            cached_data = cache.get(cache_key)
+            if cached_data is not None:
+                logger.debug(f"Cache hit for user {user_id}")
+                return cast("UserEnrichedData", cached_data)
+
         # Get base user data first to check if user exists
         user = await self.user_service.get_user(session, user_id)
         if not user:
@@ -295,7 +314,7 @@ class UserEntity:
             dict[str, Any]
         ] = []  # Will be results[1] when implemented
 
-        return UserEnrichedData(
+        enriched_data = UserEnrichedData(
             user=user,
             permissions=permissions,
             active_sessions=active_sessions,
@@ -306,6 +325,13 @@ class UserEntity:
                 # TODO (BE-43): Add more metadata (last_login, subscription_info, etc.)
             },
         )
+
+        # Cache the result
+        if use_cache:
+            cache.set(cache_key, enriched_data)
+            logger.debug(f"Cached enriched data for user {user_id}")
+
+        return enriched_data
 
     def _calculate_account_age_days(self, user: User) -> int:
         """Calculate account age in days.
@@ -360,6 +386,10 @@ class UserEntity:
         # Apply updates - pass the UserUpdate directly
         updated_user = await self.user_service.update_user(session, user_id, updates)
 
+        # Invalidate cache for this user
+        cache = cache_manager.get_cache("user_enriched")
+        cache.delete(f"user_enriched:{user_id}")
+
         logger.info(f"Updated user entity: {user_id}")
         return updated_user
 
@@ -390,6 +420,10 @@ class UserEntity:
         result = await self.user_service.delete_user(session, user_id)
 
         if result:
+            # Invalidate cache for this user
+            cache = cache_manager.get_cache("user_enriched")
+            cache.delete(f"user_enriched:{user_id}")
+
             logger.info(f"Deleted user entity: {user_id} (cascade={cascade})")
 
         return result
@@ -620,6 +654,45 @@ class UserEntity:
         result = await self.permission_service.get_user_roles(session, user_id)
 
         return list(result) if result else []
+
+    async def list_users(
+        self,
+        session: AsyncSession,
+        offset: int = 0,
+        limit: int = 100,
+        is_active: bool | None = None,
+        is_superuser: bool | None = None,
+        order_by: str = "created_at",
+        order_desc: bool = True,
+    ) -> tuple[list[User], int]:
+        """List users with pagination and filtering.
+
+        This method delegates to UserService.list_users for efficient
+        database queries with proper pagination support.
+
+        Args:
+            session: Database session
+            offset: Number of records to skip
+            limit: Maximum number of records to return
+            is_active: Filter by active status (None for all)
+            is_superuser: Filter by superuser status (None for all)
+            order_by: Field to order by ('created_at', 'email', 'username')
+            order_desc: Whether to order in descending order
+
+        Returns:
+            Tuple of (users list, total count) for proper pagination
+
+        Performance target: <100ms for typical pagination queries
+        """
+        return await self.user_service.list_users(
+            session,
+            offset=offset,
+            limit=limit,
+            is_active=is_active,
+            is_superuser=is_superuser,
+            order_by=order_by,
+            order_desc=order_desc,
+        )
 
     # ============================================================
     # Helper Methods
