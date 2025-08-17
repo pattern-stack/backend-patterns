@@ -4,42 +4,36 @@ BasePattern provides the common foundation that all patterns inherit from,
 including core fields, pattern registration, and service generation hooks.
 """
 
+from abc import ABC, abstractmethod
 from datetime import UTC, datetime
 from typing import Any, ClassVar
+import logging
 
 from sqlalchemy import DateTime, text
 from sqlalchemy.ext.declarative import declared_attr
 from sqlalchemy.orm import Mapped, mapped_column
+from threading import Lock
+from functools import cached_property
 
 from pattern_stack.atoms.data.database import Base
 from pattern_stack.atoms.data.mixins import UUIDMixin
 from pattern_stack.atoms.patterns.fields import Field
 
 
-class BasePattern(UUIDMixin, Base):
-    """Abstract base class for all Pattern Stack patterns.
+class BasePattern(UUIDMixin, Base, ABC):
+    """Abstract base class providing universal functionality for Pattern Stack patterns.
 
-    BasePattern provides the core functionality shared by all patterns:
-    - Common fields (id via UUIDMixin, created_at, updated_at)
-    - Pattern registration and service generation
-    - Field processing (transforms Field instances to SQLAlchemy columns)
-    - Pattern configuration processing
-
-    Each pattern type (EventPattern, CatalogPattern, etc.) extends this
-    base and adds its specific behavior.
-
-    Example:
-        >>> class MyPattern(BasePattern):
-        ...     class Pattern:
-        ...         entity = "my_entity"
-        ...         features = ["audit", "validation"]
-        ...
-        ...     name = Field(str, required=True)
+    Provides core pattern functionality:
+    - Unique identifier
+    - Timestamps (created_at, updated_at)
+    - Pattern registration
+    - Field processing
+    - Service generation hooks
     """
 
-    __abstract__ = True
-
-    # Registry of all pattern subclasses
+    # Thread-safe registries with locks for synchronized access
+    _registry_lock: ClassVar[Lock] = Lock()
+    _services_lock: ClassVar[Lock] = Lock()
     _registry: ClassVar[dict[str, type["BasePattern"]]] = {}
     _services: ClassVar[dict[str, Any]] = {}
 
@@ -76,8 +70,7 @@ class BasePattern(UUIDMixin, Base):
             return
 
         # Transform Field instances to Columns
-        for attr_name in list(cls.__dict__.keys()):
-            attr_value = getattr(cls, attr_name)
+        for attr_name, attr_value in vars(cls).items():
             if isinstance(attr_value, Field):
                 # Transform Field to Column and set it
                 column = attr_value.to_column(attr_name)
@@ -90,12 +83,14 @@ class BasePattern(UUIDMixin, Base):
     @classmethod
     def _register_pattern(cls) -> None:
         """Register this pattern and generate associated components."""
-        # Skip if already registered
-        if cls.__name__ in cls._registry:
-            return
+        # Use thread-safe lock for registry updates
+        with cls._registry_lock:
+            # Warn if pattern already registered
+            if cls.__name__ in cls._registry:
+                logging.warning(f"Pattern {cls.__name__} was previously registered. Overwriting.")
 
-        # Register in the pattern registry
-        cls._registry[cls.__name__] = cls
+            # Register in the pattern registry
+            cls._registry[cls.__name__] = cls
 
         # Get pattern configuration
         pattern_config = cls.Pattern if hasattr(cls, "Pattern") else None
@@ -111,18 +106,18 @@ class BasePattern(UUIDMixin, Base):
 
         Override in subclasses to provide pattern-specific service generation.
         """
+        pass  # Base implementation does nothing
 
     def __init__(self, **kwargs: Any) -> None:
         """Initialize a BasePattern instance."""
         super().__init__(**kwargs)
 
-        # Set timestamps if not provided
+        # Timestamp initialization with direct assignment
         now = datetime.now(UTC)
-        if not hasattr(self, "created_at") or self.created_at is None:
-            self.created_at = now
-        if not hasattr(self, "updated_at") or self.updated_at is None:
-            self.updated_at = now
+        self.created_at = now
+        self.updated_at = now
 
+    @abstractmethod
     def validate(self) -> None:
         """Validate the pattern instance.
 
@@ -132,11 +127,9 @@ class BasePattern(UUIDMixin, Base):
         Raises:
             ValidationError: If validation fails
         """
-        raise NotImplementedError(
-            f"{self.__class__.__name__} must implement validate() method"
-        )
+        pass
 
-    @property
+    @cached_property
     def pattern_type(self) -> str:
         """Return the pattern type name.
 
@@ -147,4 +140,4 @@ class BasePattern(UUIDMixin, Base):
 
     def __repr__(self) -> str:
         """Return a string representation of the entity."""
-        return f"{self.__class__.__name__}(id={self.id})"
+        return f"{self.__class__.__name__}(id={self.id}, type={self.pattern_type})"

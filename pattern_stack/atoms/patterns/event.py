@@ -387,17 +387,34 @@ class EventPattern(BasePattern):
         pattern_config = getattr(self, "Pattern", None)
         if pattern_config and hasattr(pattern_config, "states"):
             states = pattern_config.states
-            # Check if state is invalid (not in states and not the initial state)
+            
+            # If state is empty or None, set to initial state
+            if not self.state and hasattr(pattern_config, "initial_state"):
+                self.state = pattern_config.initial_state
+            
+            # Check if state is invalid 
             if (
-                self.state
+                self.state 
                 and self.state not in states
                 and not (
                     hasattr(pattern_config, "initial_state")
                     and self.state == pattern_config.initial_state
                 )
             ):
+                valid_states = list(states.keys())
                 raise ValueError(
-                    f"Invalid state '{self.state}'. Must be one of: {list(states.keys())}"
+                    f"Invalid state '{self.state}'. Must be one of: {valid_states}. "
+                    f"Suggested initial state: {valid_states[0] if valid_states else 'N/A'}"
+                )
+            
+        # Validate reference number if present
+        if self.reference_number:
+            pattern_config = getattr(self, "Pattern", None)
+            prefix = getattr(pattern_config, "reference_prefix", "REF")
+            
+            if not self.reference_number.startswith(prefix):
+                raise ValueError(
+                    f"Invalid reference number. Must start with prefix '{prefix}'"
                 )
 
     def __repr__(self) -> str:
