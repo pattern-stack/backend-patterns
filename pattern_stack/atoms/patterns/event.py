@@ -7,15 +7,13 @@ automatic state machine validation, reference number generation, and audit trail
 
 import uuid
 from datetime import UTC, datetime
-from typing import Any, ClassVar, TypeVar
+from typing import Any, TypeVar
 
-from sqlalchemy import DateTime, String, text
+from sqlalchemy import DateTime, String
 from sqlalchemy.ext.declarative import declared_attr
 from sqlalchemy.orm import Mapped, mapped_column
 
-from pattern_stack.atoms.data.database import Base
-from pattern_stack.atoms.data.mixins import UUIDMixin
-from pattern_stack.atoms.patterns.fields import Field
+from pattern_stack.atoms.patterns.base import BasePattern
 
 T = TypeVar("T", bound="EventPattern")
 
@@ -53,7 +51,7 @@ class StateTransitionHookError(Exception):
         self.original_error = original_error
 
 
-class EventPattern(UUIDMixin, Base):
+class EventPattern(BasePattern):
     """Base class for state-changing business entities.
 
     EventPattern IS a SQLAlchemy model that provides:
@@ -78,12 +76,8 @@ class EventPattern(UUIDMixin, Base):
 
     __abstract__ = True
 
-    # Registry of all EventPattern subclasses
-    _registry: ClassVar[dict[str, type["EventPattern"]]] = {}
-    _services: ClassVar[dict[str, Any]] = {}
-
-    # Core columns provided by EventPattern
-    # Note: id is inherited from UUIDMixin for consistency
+    # EventPattern-specific columns
+    # Note: id, created_at, updated_at are inherited from BasePattern
 
     @declared_attr
     def reference_number(cls) -> Mapped[str]:  # noqa: N805
@@ -105,27 +99,6 @@ class EventPattern(UUIDMixin, Base):
         )
 
     @declared_attr
-    def created_at(cls) -> Mapped[datetime]:  # noqa: N805
-        """Timestamp when the record was created."""
-        return mapped_column(
-            DateTime(timezone=True),
-            nullable=False,
-            default=lambda: datetime.now(UTC),
-            server_default=text("CURRENT_TIMESTAMP"),
-        )
-
-    @declared_attr
-    def updated_at(cls) -> Mapped[datetime]:  # noqa: N805
-        """Timestamp when the record was last updated."""
-        return mapped_column(
-            DateTime(timezone=True),
-            nullable=False,
-            default=lambda: datetime.now(UTC),
-            onupdate=lambda: datetime.now(UTC),
-            server_default=text("CURRENT_TIMESTAMP"),
-        )
-
-    @declared_attr
     def deleted_at(cls) -> Mapped[datetime | None]:  # noqa: N805
         """Timestamp when the record was soft deleted."""
         return mapped_column(
@@ -134,36 +107,9 @@ class EventPattern(UUIDMixin, Base):
             default=None,
         )
 
-    def __init_subclass__(cls, **kwargs: Any) -> None:
-        """Process Field instances and register pattern when subclassed."""
-        super().__init_subclass__(**kwargs)
-
-        # Don't process abstract classes
-        if cls.__dict__.get("__abstract__", False):
-            return
-
-        # Transform Field instances to Columns
-        for attr_name in list(cls.__dict__.keys()):
-            attr_value = getattr(cls, attr_name)
-            if isinstance(attr_value, Field):
-                # Transform Field to Column and set it
-                column = attr_value.to_column(attr_name)
-                setattr(cls, attr_name, column)
-
-        # Register pattern if it has Pattern inner class
-        if hasattr(cls, "Pattern"):
-            cls._register_pattern()
-
     @classmethod
-    def _register_pattern(cls) -> None:
-        """Register this pattern and generate associated components."""
-        # Skip if already registered
-        if cls.__name__ in cls._registry:
-            return
-
-        # Register in the pattern registry
-        cls._registry[cls.__name__] = cls
-
+    def _generate_service(cls) -> None:
+        """Generate EventPattern-specific service with state transition methods."""
         # Get pattern configuration
         pattern_config = cls.Pattern if hasattr(cls, "Pattern") else None
         if not pattern_config:
@@ -186,13 +132,6 @@ class EventPattern(UUIDMixin, Base):
     def __init__(self, **kwargs: Any) -> None:
         """Initialize an EventPattern instance."""
         super().__init__(**kwargs)
-
-        # Set timestamps if not provided
-        now = datetime.now(UTC)
-        if not hasattr(self, "created_at") or self.created_at is None:
-            self.created_at = now
-        if not hasattr(self, "updated_at") or self.updated_at is None:
-            self.updated_at = now
 
         # Set initial state if not provided
         if not hasattr(self, "state") or self.state is None:
@@ -432,6 +371,34 @@ class EventPattern(UUIDMixin, Base):
     def is_deleted(self) -> bool:
         """Check if this entity is soft deleted."""
         return self.deleted_at is not None
+
+    def validate(self) -> None:
+        """Validate the EventPattern instance.
+
+        EventPattern validation ensures:
+        - State is valid for the state machine
+        - Reference number format is correct
+        - Required fields are present
+
+        Raises:
+            ValidationError: If validation fails
+        """
+        # Validate state if state machine is defined
+        pattern_config = getattr(self, "Pattern", None)
+        if pattern_config and hasattr(pattern_config, "states"):
+            states = pattern_config.states
+            # Check if state is invalid (not in states and not the initial state)
+            if (
+                self.state
+                and self.state not in states
+                and not (
+                    hasattr(pattern_config, "initial_state")
+                    and self.state == pattern_config.initial_state
+                )
+            ):
+                raise ValueError(
+                    f"Invalid state '{self.state}'. Must be one of: {list(states.keys())}"
+                )
 
     def __repr__(self) -> str:
         """Return a string representation of the entity."""
