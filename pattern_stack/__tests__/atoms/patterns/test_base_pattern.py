@@ -5,8 +5,6 @@ foundation for all pattern types.
 """
 
 from datetime import datetime
-from typing import Any
-from uuid import UUID
 
 import pytest
 from sqlalchemy import String
@@ -22,11 +20,11 @@ class ConcretePattern(BasePattern):
 
     class Pattern:
         entity = "test"
-        features = ["validation"]
+        features = ["validation"]  # noqa: RUF012
 
     # Custom field using Field
     name = Field(str, required=True)
-    
+
     # Custom field using mapped_column directly
     description: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
@@ -78,7 +76,7 @@ class TestBasePattern:
     def test_timestamps_initialization(self):
         """Timestamps are initialized on instance creation."""
         instance = ConcretePattern(name="test")
-        
+
         # Should have timestamps even though not saved to DB
         assert isinstance(instance.created_at, datetime)
         assert isinstance(instance.updated_at, datetime)
@@ -99,7 +97,7 @@ class TestBasePattern:
         """Test string representation of pattern instances."""
         instance = ConcretePattern(name="test")
         repr_str = repr(instance)
-        
+
         # Should include class name and id
         assert "ConcretePattern" in repr_str
         assert "id=" in repr_str
@@ -108,7 +106,7 @@ class TestBasePattern:
         """Pattern inner class is processed correctly."""
         assert hasattr(ConcretePattern, "Pattern")
         pattern_config = ConcretePattern.Pattern
-        
+
         # Check Pattern config attributes
         assert hasattr(pattern_config, "entity")
         assert pattern_config.entity == "test"
@@ -116,57 +114,57 @@ class TestBasePattern:
         assert "validation" in pattern_config.features
 
 
-@pytest.mark.unit 
+@pytest.mark.unit
 class TestBasePatternInheritance:
     """Test that BasePattern works correctly with inheritance."""
 
     def test_multiple_patterns_separate_registries(self):
         """Multiple pattern types maintain separate registrations."""
-        
+
         class AnotherPattern(BasePattern):
             __tablename__ = "another_patterns"
-            
+
             class Pattern:
                 entity = "another"
-            
+
             name = Field(str, required=True)
-            
+
             def validate(self) -> None:
                 pass
-        
+
         # Both should be registered (patterns with Pattern inner class are registered)
         assert "ConcretePattern" in BasePattern._registry
         assert "AnotherPattern" in BasePattern._registry
-        
+
         # They should be different classes
         assert BasePattern._registry["ConcretePattern"] is not BasePattern._registry["AnotherPattern"]
 
     def test_abstract_intermediate_pattern(self):
         """Abstract intermediate patterns don't get registered."""
-        
+
         class IntermediatePattern(BasePattern):
             __abstract__ = True
-            
+
             # Add some intermediate functionality
             status: Mapped[str] = mapped_column(String(50), default="active")
-        
+
         class FinalPattern(IntermediatePattern):
             __tablename__ = "final_patterns"
-            
+
             class Pattern:
                 entity = "final"
-            
+
             name = Field(str, required=True)
-            
+
             def validate(self) -> None:
                 pass
-        
+
         # IntermediatePattern should NOT be registered (it's abstract)
         assert "IntermediatePattern" not in BasePattern._registry
-        
+
         # FinalPattern should be registered
         assert "FinalPattern" in BasePattern._registry
-        
+
         # FinalPattern should have fields from both BasePattern and IntermediatePattern
         assert hasattr(FinalPattern, "id")
         assert hasattr(FinalPattern, "created_at")
