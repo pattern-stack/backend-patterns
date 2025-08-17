@@ -10,8 +10,11 @@ from uuid import UUID
 
 import pytest
 from freezegun import freeze_time
+from sqlalchemy import Date, Integer, Numeric
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
+from sqlalchemy.orm import mapped_column
 
-from pattern_stack.atoms.patterns import EventPattern, Field
+from pattern_stack.atoms.patterns import DBEventPattern, EventPattern
 from pattern_stack.testing.patterns import pattern_factory
 
 
@@ -19,35 +22,45 @@ def create_rental_pattern():
     """Create a Rental pattern for testing with unique table name."""
     return pattern_factory(
         "Rental",
+        base_class=DBEventPattern,  # Use DBEventPattern as base
         __tablename__="rentals",
         __doc__="Vacation rental booking with state management.",
-        
-        # Pattern configuration
-        Pattern=type("Pattern", (), {
-            "entity": "rental",
-            "reference_prefix": "BKG",
-            "reference_reset": "monthly",
-            "states": {
-                "requested": ["confirmed", "rejected"],
-                "confirmed": ["checked_in", "cancelled"],
-                "checked_in": ["checked_out"],
-                "checked_out": ["completed"],
-                "cancelled": [],  # Terminal
-                "rejected": [],  # Terminal
-                "completed": [],  # Terminal
+        # Pattern configuration - use Meta class for EventPattern config
+        Meta=type(
+            "Meta",
+            (),
+            {
+                "abstract": False,
+                "reference_prefix": "BKG",
+                "reference_reset": "monthly",
+                "states": {
+                    "requested": ["confirmed", "rejected"],
+                    "confirmed": ["checked_in", "cancelled"],
+                    "checked_in": ["checked_out"],
+                    "checked_out": ["completed"],
+                    "cancelled": [],  # Terminal
+                    "rejected": [],  # Terminal
+                    "completed": [],  # Terminal
+                },
+                "initial_state": "requested",
             },
-            "initial_state": "requested",
-            "features": ["state_machine", "audit", "soft_delete"],
-        }),
-        
-        # Rental fields
-        listing_id=Field(UUID, required=True),
-        guest_id=Field(UUID, required=True),
-        check_in_date=Field(date, required=True),
-        check_out_date=Field(date, required=True),
-        total_price=Field(Decimal, required=True),
-        guest_count=Field(int, required=True, min=1, max=16),
-        
+        ),
+        # Pattern configuration for legacy compatibility
+        Pattern=type(
+            "Pattern",
+            (),
+            {
+                "entity": "rental",
+                "features": ["state_machine", "audit", "soft_delete"],
+            },
+        ),
+        # Rental fields using SQLAlchemy mapped columns
+        listing_id=mapped_column(PGUUID(as_uuid=True), nullable=False),
+        guest_id=mapped_column(PGUUID(as_uuid=True), nullable=False),
+        check_in_date=mapped_column(Date, nullable=False),
+        check_out_date=mapped_column(Date, nullable=False),
+        total_price=mapped_column(Numeric(10, 2), nullable=False),
+        guest_count=mapped_column(Integer, nullable=False),
         # EventPattern requires this
         validate=lambda self: None,
     )
@@ -59,47 +72,47 @@ class TestEventPatternMagicMode:
 
     def test_rental_model_has_tablename(self):
         """Rental model should have a table name."""
-        Rental = create_rental_pattern()
-        assert hasattr(Rental, "__tablename__")
-        assert Rental.__tablename__.startswith("rentals_")
+        rental = create_rental_pattern()
+        assert hasattr(rental, "__tablename__")
+        assert rental.__tablename__.startswith("rentals_")
 
     def test_rental_has_core_columns(self):
         """Rental should have all EventPattern core columns."""
-        Rental = create_rental_pattern()
-        
+        rental = create_rental_pattern()
+
         # Check core EventPattern columns exist
-        assert hasattr(Rental, "id")
-        assert hasattr(Rental, "reference_number")
-        assert hasattr(Rental, "state")
-        assert hasattr(Rental, "created_at")
-        assert hasattr(Rental, "updated_at")
-        assert hasattr(Rental, "deleted_at")
+        assert hasattr(rental, "id")
+        assert hasattr(rental, "reference_number")
+        assert hasattr(rental, "state")
+        assert hasattr(rental, "created_at")
+        assert hasattr(rental, "updated_at")
+        assert hasattr(rental, "deleted_at")
 
     def test_rental_has_custom_fields(self):
         """Rental should have custom fields defined."""
-        Rental = create_rental_pattern()
-        
-        assert hasattr(Rental, "listing_id")
-        assert hasattr(Rental, "guest_id")
-        assert hasattr(Rental, "check_in_date")
-        assert hasattr(Rental, "check_out_date")
-        assert hasattr(Rental, "total_price")
-        assert hasattr(Rental, "guest_count")
+        rental = create_rental_pattern()
+
+        assert hasattr(rental, "listing_id")
+        assert hasattr(rental, "guest_id")
+        assert hasattr(rental, "check_in_date")
+        assert hasattr(rental, "check_out_date")
+        assert hasattr(rental, "total_price")
+        assert hasattr(rental, "guest_count")
 
     def test_rental_has_service(self):
         """Rental should have auto-generated service."""
-        Rental = create_rental_pattern()
-        
-        assert hasattr(Rental, "service")
-        assert hasattr(Rental, "service_class")
-        assert Rental.service is not None
+        rental = create_rental_pattern()
+
+        assert hasattr(rental, "service")
+        assert hasattr(rental, "service_class")
+        assert rental.service is not None
 
     def test_rental_service_has_state_methods(self):
         """Rental service should have methods for state transitions."""
-        Rental = create_rental_pattern()
-        
+        rental = create_rental_pattern()
+
         # Type ignore needed for dynamically added attribute
-        service = Rental.service  # type: ignore[attr-defined]
+        service = rental.service  # type: ignore[attr-defined]
 
         # Check that state transition methods exist
         assert hasattr(service, "confirmed")
@@ -111,10 +124,10 @@ class TestEventPatternMagicMode:
 
     def test_rental_service_has_crud_methods(self):
         """Rental service should have standard CRUD methods."""
-        Rental = create_rental_pattern()
-        
+        rental = create_rental_pattern()
+
         # Type ignore needed for dynamically added attribute
-        service = Rental.service  # type: ignore[attr-defined]
+        service = rental.service  # type: ignore[attr-defined]
 
         # Standard CRUD methods should exist
         assert hasattr(service, "create")
@@ -131,10 +144,10 @@ class TestBusinessScenario:
     @freeze_time("2024-01-15")
     def test_rental_booking_flow(self):
         """Test complete rental booking flow."""
-        Rental = create_rental_pattern()
-        
+        rental_class = create_rental_pattern()
+
         # Create a rental booking
-        rental = Rental(
+        rental = rental_class(
             listing_id=UUID("12345678-1234-5678-1234-567812345678"),
             guest_id=UUID("87654321-4321-8765-4321-876543218765"),
             check_in_date=date(2024, 2, 1),
@@ -149,10 +162,10 @@ class TestBusinessScenario:
 
     def test_reference_number_generation(self):
         """Test that reference numbers are generated correctly."""
-        Rental = create_rental_pattern()
-        
+        rental_class = create_rental_pattern()
+
         with freeze_time("2024-01-15"):
-            rental1 = Rental(
+            rental1 = rental_class(
                 listing_id=UUID("12345678-1234-5678-1234-567812345678"),
                 guest_id=UUID("87654321-4321-8765-4321-876543218765"),
                 check_in_date=date(2024, 2, 1),
@@ -166,9 +179,9 @@ class TestBusinessScenario:
 
     def test_soft_delete_support(self):
         """Test that soft delete fields are present."""
-        Rental = create_rental_pattern()
-        
-        rental = Rental(
+        rental_class = create_rental_pattern()
+
+        rental = rental_class(
             listing_id=UUID("12345678-1234-5678-1234-567812345678"),
             guest_id=UUID("87654321-4321-8765-4321-876543218765"),
             check_in_date=date(2024, 2, 1),
@@ -183,10 +196,10 @@ class TestBusinessScenario:
 
     def test_field_validation(self):
         """Test that field validation constraints work."""
-        Rental = create_rental_pattern()
-        
+        rental_class = create_rental_pattern()
+
         # Guest count should be between 1 and 16
-        rental = Rental(
+        rental = rental_class(
             listing_id=UUID("12345678-1234-5678-1234-567812345678"),
             guest_id=UUID("87654321-4321-8765-4321-876543218765"),
             check_in_date=date(2024, 2, 1),
@@ -196,7 +209,7 @@ class TestBusinessScenario:
         )
         assert rental.guest_count == 1
 
-        rental2 = Rental(
+        rental2 = rental_class(
             listing_id=UUID("12345678-1234-5678-1234-567812345678"),
             guest_id=UUID("87654321-4321-8765-4321-876543218765"),
             check_in_date=date(2024, 2, 1),
@@ -213,19 +226,19 @@ class TestEventPatternCapabilities:
 
     def test_pattern_metadata_accessible(self):
         """Test that Pattern metadata is accessible."""
-        Rental = create_rental_pattern()
-        
-        assert hasattr(Rental, "Pattern")
-        assert Rental.Pattern.entity == "rental"
-        assert Rental.Pattern.reference_prefix == "BKG"
-        assert Rental.Pattern.reference_reset == "monthly"
-        assert "state_machine" in Rental.Pattern.features
+        rental_class = create_rental_pattern()
+
+        assert hasattr(rental_class, "Pattern")
+        assert rental_class.Pattern.entity == "rental"
+        assert rental_class.Pattern.reference_prefix == "BKG"
+        assert rental_class.Pattern.reference_reset == "monthly"
+        assert "state_machine" in rental_class.Pattern.features
 
     def test_state_machine_configuration(self):
         """Test that state machine is properly configured."""
-        Rental = create_rental_pattern()
-        
-        states = Rental.Pattern.states
+        rental_class = create_rental_pattern()
+
+        states = rental_class.Pattern.states
         assert "requested" in states
         assert "confirmed" in states["requested"]
         assert "rejected" in states["requested"]
@@ -233,13 +246,13 @@ class TestEventPatternCapabilities:
 
     def test_pattern_inheritance_works(self):
         """Test that EventPattern inheritance provides expected functionality."""
-        Rental = create_rental_pattern()
-        
+        rental_class = create_rental_pattern()
+
         # Should inherit from EventPattern
-        assert issubclass(Rental, EventPattern)
+        assert issubclass(rental_class, EventPattern)
 
         # Should have EventPattern methods
-        rental = Rental(
+        rental = rental_class(
             listing_id=UUID("12345678-1234-5678-1234-567812345678"),
             guest_id=UUID("87654321-4321-8765-4321-876543218765"),
             check_in_date=date(2024, 2, 1),

@@ -1,133 +1,100 @@
 """BasePattern abstract class for all Pattern Stack patterns.
 
 BasePattern provides the common foundation that all patterns inherit from,
-including core fields, pattern registration, and service generation hooks.
+WITHOUT forcing database dependencies. Patterns can optionally use DBPattern
+for database persistence.
 """
 
-from abc import ABC, abstractmethod
-from datetime import UTC, datetime
-from typing import Any, ClassVar
 import logging
-
-from sqlalchemy import DateTime, text
-from sqlalchemy.ext.declarative import declared_attr
-from sqlalchemy.orm import Mapped, mapped_column
-from threading import Lock
+from abc import ABC, abstractmethod
 from functools import cached_property
+from threading import Lock
+from typing import Any, ClassVar
 
-from pattern_stack.atoms.data.database import Base
-from pattern_stack.atoms.data.mixins import UUIDMixin
-from pattern_stack.atoms.patterns.fields import Field
+from pydantic import BaseModel, ConfigDict
 
 
-class BasePattern(UUIDMixin, Base, ABC):
-    """Abstract base class providing universal functionality for Pattern Stack patterns.
+class BasePattern(ABC):
+    """Abstract base class providing core pattern functionality.
 
-    Provides core pattern functionality:
-    - Unique identifier
-    - Timestamps (created_at, updated_at)
+    This pure Python base class provides:
     - Pattern registration
-    - Field processing
+    - Pydantic-based validation
+    - Pattern configuration via inner classes
     - Service generation hooks
+
+    Does NOT include:
+    - Database dependencies (use DBPattern for that)
+    - SQLAlchemy columns
+    - Persistence logic
     """
 
-    # Thread-safe registries with locks for synchronized access
+    # Thread-safe pattern registry
     _registry_lock: ClassVar[Lock] = Lock()
-    _services_lock: ClassVar[Lock] = Lock()
     _registry: ClassVar[dict[str, type["BasePattern"]]] = {}
-    _services: ClassVar[dict[str, Any]] = {}
 
-    # Core columns provided by BasePattern
-    # Note: id is inherited from UUIDMixin for consistency
+    class Config(BaseModel):
+        """Pydantic model for pattern fields and validation.
 
-    @declared_attr
-    def created_at(cls) -> Mapped[datetime]:  # noqa: N805
-        """Timestamp when the record was created."""
-        return mapped_column(
-            DateTime(timezone=True),
-            nullable=False,
-            default=lambda: datetime.now(UTC),
-            server_default=text("CURRENT_TIMESTAMP"),
+        Override this in subclasses to define your pattern's fields.
+        These will be used for validation and can be auto-converted
+        to SQLAlchemy columns in DBPattern.
+        """
+
+        model_config = ConfigDict(
+            validate_assignment=True,
+            arbitrary_types_allowed=True,
         )
 
-    @declared_attr
-    def updated_at(cls) -> Mapped[datetime]:  # noqa: N805
-        """Timestamp when the record was last updated."""
-        return mapped_column(
-            DateTime(timezone=True),
-            nullable=False,
-            default=lambda: datetime.now(UTC),
-            onupdate=lambda: datetime.now(UTC),
-            server_default=text("CURRENT_TIMESTAMP"),
-        )
+    class Meta:
+        """Pattern configuration.
+
+        Override this in subclasses to configure pattern behavior.
+        """
+
+        abstract = False
+
+    def __init__(self, **data: Any) -> None:
+        """Initialize pattern with data validation via Pydantic."""
+        # Validate data through Pydantic
+        config = self.Config(**data)
+        # Store validated data as attributes
+        for key, value in config.model_dump().items():
+            setattr(self, key, value)
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
-        """Process Field instances and register pattern when subclassed."""
+        """Register pattern when subclassed."""
         super().__init_subclass__(**kwargs)
 
-        # Don't process abstract classes
-        if cls.__dict__.get("__abstract__", False):
+        # Don't register abstract patterns
+        meta = getattr(cls, "Meta", None)
+        if meta and getattr(meta, "abstract", False):
             return
 
-        # Transform Field instances to Columns
-        for attr_name, attr_value in vars(cls).items():
-            if isinstance(attr_value, Field):
-                # Transform Field to Column and set it
-                column = attr_value.to_column(attr_name)
-                setattr(cls, attr_name, column)
-
-        # Register pattern if it has Pattern inner class
-        if hasattr(cls, "Pattern"):
-            cls._register_pattern()
+        # Register pattern
+        cls._register_pattern()
 
     @classmethod
     def _register_pattern(cls) -> None:
-        """Register this pattern and generate associated components."""
-        # Use thread-safe lock for registry updates
+        """Register this pattern in the global registry."""
         with cls._registry_lock:
-            # Warn if pattern already registered
             if cls.__name__ in cls._registry:
-                logging.warning(f"Pattern {cls.__name__} was previously registered. Overwriting.")
-
-            # Register in the pattern registry
+                logging.warning(
+                    f"Pattern {cls.__name__} already registered. Overwriting."
+                )
             cls._registry[cls.__name__] = cls
-
-        # Get pattern configuration
-        pattern_config = cls.Pattern if hasattr(cls, "Pattern") else None
-        if not pattern_config:
-            return
-
-        # Hook for pattern-specific service generation
-        cls._generate_service()
-
-    @classmethod
-    def _generate_service(cls) -> None:
-        """Generate service for this pattern.
-
-        Override in subclasses to provide pattern-specific service generation.
-        """
-        pass  # Base implementation does nothing
-
-    def __init__(self, **kwargs: Any) -> None:
-        """Initialize a BasePattern instance."""
-        super().__init__(**kwargs)
-
-        # Timestamp initialization with direct assignment
-        now = datetime.now(UTC)
-        self.created_at = now
-        self.updated_at = now
+            logging.debug(f"Registered pattern: {cls.__name__}")
 
     @abstractmethod
     def validate(self) -> None:
-        """Validate the pattern instance.
+        """Validate the pattern instance with business logic.
 
-        Each pattern must implement its own validation logic.
-        This is called before saving to ensure data integrity.
+        This is for custom business validation beyond Pydantic's
+        field validation. Called before saving/processing.
 
         Raises:
             ValidationError: If validation fails
         """
-        pass
 
     @cached_property
     def pattern_type(self) -> str:
@@ -138,6 +105,22 @@ class BasePattern(UUIDMixin, Base, ABC):
         """
         return self.__class__.__name__.replace("Pattern", "").lower()
 
+    def to_dict(self) -> dict[str, Any]:
+        """Convert pattern to dictionary.
+
+        Returns validated data as a dictionary.
+        """
+        # Re-validate current state
+        config = self.Config(
+            **{
+                key: getattr(self, key)
+                for key in self.Config.model_fields
+                if hasattr(self, key)
+            }
+        )
+        return config.model_dump()
+
     def __repr__(self) -> str:
-        """Return a string representation of the entity."""
-        return f"{self.__class__.__name__}(id={self.id}, type={self.pattern_type})"
+        """Return string representation of the pattern."""
+        attrs = ", ".join(f"{k}={v!r}" for k, v in self.to_dict().items())
+        return f"{self.__class__.__name__}({attrs})"

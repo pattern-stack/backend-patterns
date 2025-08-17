@@ -44,8 +44,8 @@ __all__ = [
     "assert_follows_atomic_architecture",
     "configure_pytest_markers",
     "db",
-    "shared_db",
     "pattern_factory",
+    "shared_db",
 ]
 
 __version__ = "0.1.0"

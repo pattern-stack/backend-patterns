@@ -7,13 +7,16 @@ automatic state machine validation, reference number generation, and audit trail
 
 import uuid
 from datetime import UTC, datetime
-from typing import Any, TypeVar
+from typing import Any, ClassVar, TypeVar
 
+from pydantic import BaseModel
+from pydantic import Field as PydanticField
 from sqlalchemy import DateTime, String
 from sqlalchemy.ext.declarative import declared_attr
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pattern_stack.atoms.patterns.base import BasePattern
+from pattern_stack.atoms.patterns.db_pattern import DBPattern
 
 T = TypeVar("T", bound="EventPattern")
 
@@ -52,32 +55,194 @@ class StateTransitionHookError(Exception):
 
 
 class EventPattern(BasePattern):
-    """Base class for state-changing business entities.
+    """Pure Python EventPattern for state-changing business entities.
 
-    EventPattern IS a SQLAlchemy model that provides:
+    This is the pure pattern logic without database dependencies.
+    Use DBEventPattern for database-enabled patterns.
+
+    Provides:
     - State machine with transition validation
-    - Reference number generation
-    - Audit trail (created_at, updated_at, deleted_at)
-    - Automatic service generation
-    - Progressive enhancement support
+    - Reference number generation logic
+    - State transition hooks
+    - Business logic validation
+    """
 
-    Example:
-        >>> class Rental(EventPattern):
-        ...     class Pattern:
-        ...         reference_prefix = 'BKG'
-        ...         states = {
-        ...             'requested': ['confirmed', 'rejected'],
-        ...             'confirmed': ['checked_in', 'cancelled'],
-        ...         }
-        ...
-        ...     listing_id = Field(UUID, required=True)
-        ...     guest_id = Field(UUID, required=True)
+    class Config(BaseModel):
+        """Default Pydantic schema for event patterns."""
+
+        reference_number: str = PydanticField(
+            ..., description="Unique reference number", max_length=50
+        )
+        state: str = PydanticField(
+            ..., description="Current state in state machine", max_length=50
+        )
+
+    class Meta:
+        """Pattern configuration."""
+
+        abstract = True  # This is still abstract
+        reference_prefix = "REF"
+        reference_reset = "yearly"  # yearly, monthly, never
+        states: ClassVar[dict[str, list[str]]] = {}  # State machine definition
+        initial_state = "draft"
+
+    def __init__(self, **data: Any) -> None:
+        """Initialize with state machine setup."""
+        # Set initial state if not provided
+        meta = getattr(self.__class__, "Meta", None)
+        if "state" not in data and meta:
+            data["state"] = getattr(meta, "initial_state", "draft")
+
+        # Generate reference number if not provided
+        if "reference_number" not in data:
+            data["reference_number"] = self._generate_temp_reference()
+
+        super().__init__(**data)
+
+    def _generate_temp_reference(self) -> str:
+        """Generate a temporary reference number.
+
+        Returns:
+            Temporary reference like 'TEMP-123e4567'
+        """
+        meta = getattr(self.__class__, "Meta", None)
+        prefix = getattr(meta, "reference_prefix", "REF") if meta else "REF"
+        return f"TEMP-{prefix}-{uuid.uuid4().hex[:8].upper()}"
+
+    def transition_to(self, new_state: str) -> None:
+        """Transition to a new state with validation.
+
+        Args:
+            new_state: Target state to transition to
+
+        Raises:
+            InvalidStateTransitionError: If transition is not allowed
+            StateTransitionHookError: If a transition hook fails
+        """
+        current_state: str = str(self.state)  # type: ignore[has-type]
+
+        # Get state machine from Meta
+        meta = getattr(self.__class__, "Meta", None)
+        if not meta:
+            # No state machine defined, allow any transition
+            self.state = new_state
+            return
+
+        states = getattr(meta, "states", {})
+        if not states:
+            # Empty state machine, allow any transition
+            self.state = new_state
+            return
+
+        # Check if transition is allowed
+        allowed_transitions = states.get(current_state, [])
+        if new_state not in allowed_transitions:
+            raise InvalidStateTransitionError(
+                current_state=current_state,
+                target_state=new_state,
+                allowed=allowed_transitions,
+            )
+
+        # Call exit hook for current state
+        exit_hook = getattr(self, f"on_exit_{current_state}", None)
+        if exit_hook and callable(exit_hook):
+            try:
+                exit_hook()
+            except Exception as e:
+                raise StateTransitionHookError(f"on_exit_{current_state}", e) from e
+
+        # Update state
+        self.state = new_state
+
+        # Call enter hook for new state
+        enter_hook = getattr(self, f"on_enter_{new_state}", None)
+        if enter_hook and callable(enter_hook):
+            try:
+                enter_hook()
+            except Exception as e:
+                raise StateTransitionHookError(f"on_enter_{new_state}", e) from e
+
+    def can_transition_to(self, state: str) -> bool:
+        """Check if transition to a state is allowed.
+
+        Args:
+            state: Target state to check
+
+        Returns:
+            True if transition is allowed, False otherwise
+        """
+        meta = getattr(self.__class__, "Meta", None)
+        if not meta:
+            return True
+
+        states = getattr(meta, "states", {})
+        if not states:
+            return True
+
+        allowed = states.get(self.state, [])
+        return state in allowed
+
+    def get_allowed_transitions(self) -> list[str]:
+        """Get list of states this entity can transition to.
+
+        Returns:
+            List of allowed target states from current state
+        """
+        meta = getattr(self.__class__, "Meta", None)
+        if not meta:
+            return []
+
+        states = getattr(meta, "states", {})
+        return list(states.get(self.state, []))
+
+    def validate(self) -> None:
+        """Validate the event pattern instance."""
+        # Validate state is in allowed states
+        meta = getattr(self.__class__, "Meta", None)
+        if meta:
+            states = getattr(meta, "states", {})
+            if states and self.state not in states:
+                raise ValueError(
+                    f"Invalid state: {self.state}. Must be one of {list(states.keys())}"
+                )
+
+
+class DBEventPattern(DBPattern):
+    """Database-enabled EventPattern with SQLAlchemy support.
+
+    Combines EventPattern logic with database support:
+    - SQLAlchemy ORM mapping
+    - State machine with transition validation
+    - Reference number generation and persistence
+    - Soft delete support
+
+    Note: This doesn't inherit from EventPattern to avoid metaclass conflicts.
+    It reimplements the necessary EventPattern functionality.
     """
 
     __abstract__ = True
 
+    class Config(BaseModel):
+        """Default Pydantic schema for event patterns."""
+
+        reference_number: str = PydanticField(
+            ..., description="Unique reference number", max_length=50
+        )
+        state: str = PydanticField(
+            ..., description="Current state in state machine", max_length=50
+        )
+
+    class Meta:
+        """Pattern configuration."""
+
+        abstract = True  # This is still abstract
+        reference_prefix = "REF"
+        reference_reset = "yearly"  # yearly, monthly, never
+        states: ClassVar[dict[str, list[str]]] = {}  # State machine definition
+        initial_state = "draft"
+
     # EventPattern-specific columns
-    # Note: id, created_at, updated_at are inherited from BasePattern
+    # Note: These override auto-generation to ensure proper constraints
 
     @declared_attr
     def reference_number(cls) -> Mapped[str]:  # noqa: N805
@@ -100,267 +265,53 @@ class EventPattern(BasePattern):
 
     @declared_attr
     def deleted_at(cls) -> Mapped[datetime | None]:  # noqa: N805
-        """Timestamp when the record was soft deleted."""
+        """Soft delete timestamp."""
         return mapped_column(
             DateTime(timezone=True),
             nullable=True,
             default=None,
         )
 
-    @classmethod
-    def _generate_service(cls) -> None:
-        """Generate EventPattern-specific service with state transition methods."""
-        # Get pattern configuration
-        pattern_config = cls.Pattern if hasattr(cls, "Pattern") else None
-        if not pattern_config:
-            return
-
-        # Set default state if not already set
-        if hasattr(pattern_config, "initial_state") and not hasattr(
-            cls, "_default_state"
-        ):
-            cls._default_state = pattern_config.initial_state
-
-        # Generate and register service
-        from pattern_stack.atoms.patterns.services import generate_event_service
-
-        service_class = generate_event_service(cls)
-        cls.service_class = service_class
-        cls.service = service_class()
-        cls._services[cls.__name__] = cls.service  # type: ignore[attr-defined]
-
-    def __init__(self, **kwargs: Any) -> None:
-        """Initialize an EventPattern instance."""
-        super().__init__(**kwargs)
-
+    def __init__(self, **data: Any) -> None:
+        """Initialize with state machine setup and reference number generation."""
         # Set initial state if not provided
-        if not hasattr(self, "state") or self.state is None:
-            pattern_config = getattr(self, "Pattern", None)
-            if pattern_config and hasattr(pattern_config, "initial_state"):
-                self.state = pattern_config.initial_state
-            else:
-                # Default to first state in the states dict
-                if pattern_config and hasattr(pattern_config, "states"):
-                    self.state = next(iter(pattern_config.states.keys()))
+        meta = getattr(self.__class__, "Meta", None)
+        if "state" not in data and meta:
+            data["state"] = getattr(meta, "initial_state", "draft")
 
-        # Handle reference number generation
-        if not hasattr(self, "reference_number") or self.reference_number is None:
-            # For backward compatibility, generate a temporary reference
-            # This will be replaced with a sequential one on save
-            pattern_config = getattr(self, "Pattern", None)
-            if pattern_config and getattr(
-                pattern_config, "generate_temp_reference", True
-            ):
-                self.reference_number = self._generate_temp_reference()
-            else:
-                self.reference_number = None
-            self._needs_reference_number = True
-        else:
-            self._needs_reference_number = False
+        # Generate permanent reference if needed
+        if "reference_number" not in data or data.get(
+            "reference_number", ""
+        ).startswith("TEMP-"):
+            data["reference_number"] = self._generate_permanent_reference()
 
-    def _generate_temp_reference(self) -> str:
-        """Generate a temporary reference number that follows the pattern format.
+        super().__init__(**data)
 
-        This generates a reference that looks correct but uses UUID for uniqueness.
-        It will be replaced with a proper sequential number when saved to database.
+    def _generate_permanent_reference(self) -> str:
+        """Generate a permanent reference number.
 
-        The format follows the pattern configuration but adds more UUID characters
-        (12 instead of 6) to reduce collision risk while maintaining the format.
-        """
-        pattern_config = getattr(self, "Pattern", None)
-        if not pattern_config:
-            return f"TEMP-{uuid.uuid4().hex[:12].upper()}"
-
-        # Get prefix from pattern config
-        prefix = getattr(pattern_config, "reference_prefix", "REF")
-        reset = getattr(pattern_config, "reference_reset", "monthly")
-
-        # Generate based on reset period
-        now = datetime.now(UTC)
-        if reset == "yearly":
-            period = f"{now.year}"
-        elif reset == "monthly":
-            period = f"{now.year}-{now.month:02d}"
-        elif reset == "daily":
-            period = f"{now.year}-{now.month:02d}-{now.day:02d}"
-        else:  # never
-            period = ""
-
-        # Use 12 characters from UUID for very low collision probability
-        # This provides 48 bits of randomness (~281 trillion combinations)
-        sequence = uuid.uuid4().hex[:12].upper()
-
-        if period:
-            return f"{prefix}-{period}-{sequence}"
-        return f"{prefix}-{sequence}"
-
-    def _generate_reference_number(self) -> str:
-        """Deprecated: Use _generate_temp_reference() instead."""
-        return self._generate_temp_reference()
-
-    @property
-    def has_permanent_reference(self) -> bool:
-        """Check if entity has a permanent reference number.
+        This would typically use a sequence or other persistent counter.
+        For now, returns a unique reference.
 
         Returns:
-            False if reference is None or starts with PENDING-, True otherwise
+            Permanent reference like 'REF-2024-01-0001' (with month for monthly reset)
         """
-        if not self.reference_number:
-            return False
-        return not self.reference_number.startswith("PENDING-")
+        meta = getattr(self.__class__, "Meta", None)
+        prefix = getattr(meta, "reference_prefix", "REF") if meta else "REF"
+        reset = getattr(meta, "reference_reset", "yearly") if meta else "yearly"
 
-    async def ensure_reference_number(self, session: Any) -> None:
-        """Ensure entity has a proper sequential reference number.
-
-        This replaces any temporary reference with a database-backed sequential one.
-        It's automatically called by EventService.create() and can be
-        manually called when using the entity directly.
-
-        Args:
-            session: AsyncSession for database operations
-        """
-        if self._needs_reference_number:
-            # Replace temporary or missing reference with sequential one
-            await self.generate_reference_number_async(session)
-            self._needs_reference_number = False
-
-    async def generate_reference_number_async(self, session: Any) -> str:
-        """Generate a sequential reference number using database sequences.
-
-        This method provides proper sequential numbering with atomic increments
-        and period-based resets. Use this in async contexts for production.
-
-        Args:
-            session: AsyncSession for database operations
-
-        Returns:
-            Sequential reference number (e.g., "INV-2024-01-0001")
-        """
-        from pattern_stack.atoms.patterns.sequences import (
-            format_sequence_number,
-            get_next_sequence,
-        )
-
-        pattern_config = getattr(self, "Pattern", None)
-        if not pattern_config:
-            # Fallback to UUID if no pattern config
-            return str(uuid.uuid4())[:8].upper()
-
-        # Get configuration
-        prefix = getattr(pattern_config, "reference_prefix", "REF")
-        reset = getattr(pattern_config, "reference_reset", "monthly")
-        min_digits = getattr(pattern_config, "reference_min_digits", 4)
-
-        # Calculate period based on reset setting
+        # In a real implementation, this would use get_next_sequence
+        # For now, use timestamp-based reference
         now = datetime.now(UTC)
-        if reset == "yearly":
-            period = f"{now.year}"
-        elif reset == "monthly":
-            period = f"{now.year}-{now.month:02d}"
-        elif reset == "daily":
-            period = f"{now.year}-{now.month:02d}-{now.day:02d}"
-        else:  # never
-            period = ""
 
-        try:
-            # Get next sequence number atomically
-            sequence_num = await get_next_sequence(session, prefix, period)
-
-            # Format and return
-            reference = format_sequence_number(prefix, period, sequence_num, min_digits)
-            self.reference_number = reference
-            return reference
-
-        except Exception:
-            # Fallback to UUID-based generation if sequence fails
-            # This ensures the system remains operational
-            return self._generate_reference_number()
-
-    def validate_transition(self, target_state: str) -> None:
-        """Validate that a state transition is allowed.
-
-        Args:
-            target_state: The state to transition to
-
-        Raises:
-            InvalidStateTransition: If the transition is not allowed
-        """
-        pattern_config = getattr(self, "Pattern", None)
-        if not pattern_config or not hasattr(pattern_config, "states"):
-            # No state machine defined, allow any transition
-            return
-
-        states = pattern_config.states
-        current_state = self.state
-
-        # Check if current state exists in state machine
-        if current_state not in states:
-            # State not in machine, possibly allow transition to initial state
-            if (
-                hasattr(pattern_config, "initial_state")
-                and target_state == pattern_config.initial_state
-            ):
-                return
-            raise InvalidStateTransitionError(current_state, target_state, [])
-
-        # Get allowed transitions for current state
-        allowed_transitions = states[current_state]
-
-        # Check if current state is terminal (no allowed transitions)
-        if not allowed_transitions:
-            raise InvalidStateTransitionError(
-                current_state,
-                target_state,
-                [],
-                f"Cannot transition from terminal state '{current_state}'",
-            )
-
-        # Check if transition is allowed
-        if target_state not in allowed_transitions:
-            raise InvalidStateTransitionError(
-                current_state, target_state, allowed_transitions
-            )
-
-    async def transition_to(self, target_state: str) -> None:
-        """Transition to a new state with validation.
-
-        Args:
-            target_state: The state to transition to
-
-        Raises:
-            InvalidStateTransition: If the transition is not allowed
-            StateTransitionHookError: If a transition hook fails
-        """
-        # Validate transition
-        self.validate_transition(target_state)
-
-        # Call exit hook for current state with error handling
-        exit_method = f"on_exit_{self.state}"
-        if hasattr(self, exit_method):
-            try:
-                await getattr(self, exit_method)()
-            except Exception as e:
-                raise StateTransitionHookError(exit_method, e) from e
-
-        # Update state
-        old_state = self.state
-        self.state = target_state
-
-        # Call enter hook for new state with error handling
-        enter_method = f"on_enter_{target_state}"
-        if hasattr(self, enter_method):
-            try:
-                await getattr(self, enter_method)()
-            except Exception as e:
-                # Rollback state change on enter hook failure
-                self.state = old_state
-                raise StateTransitionHookError(enter_method, e) from e
-
-        # Update timestamp
-        self.updated_at = datetime.now(UTC)
+        if reset == "monthly":
+            # Include month for monthly reset
+            return f"{prefix}-{now.year}-{now.month:02d}-{uuid.uuid4().hex[:6].upper()}"
+        # Just year for yearly or no reset
+        return f"{prefix}-{now.year}-{uuid.uuid4().hex[:6].upper()}"
 
     def soft_delete(self) -> None:
-        """Soft delete this entity by setting deleted_at timestamp."""
+        """Mark the entity as deleted without removing from database."""
         self.deleted_at = datetime.now(UTC)
 
     def restore(self) -> None:
@@ -369,54 +320,102 @@ class EventPattern(BasePattern):
 
     @property
     def is_deleted(self) -> bool:
-        """Check if this entity is soft deleted."""
+        """Check if entity is soft-deleted."""
         return self.deleted_at is not None
 
-    def validate(self) -> None:
-        """Validate the EventPattern instance.
+    def transition_to(self, new_state: str) -> None:
+        """Transition to a new state with validation.
 
-        EventPattern validation ensures:
-        - State is valid for the state machine
-        - Reference number format is correct
-        - Required fields are present
+        Args:
+            new_state: Target state to transition to
 
         Raises:
-            ValidationError: If validation fails
+            InvalidStateTransitionError: If transition is not allowed
+            StateTransitionHookError: If a transition hook fails
         """
-        # Validate state if state machine is defined
-        pattern_config = getattr(self, "Pattern", None)
-        if pattern_config and hasattr(pattern_config, "states"):
-            states = pattern_config.states
-            
-            # If state is empty or None, set to initial state
-            if not self.state and hasattr(pattern_config, "initial_state"):
-                self.state = pattern_config.initial_state
-            
-            # Check if state is invalid 
-            if (
-                self.state 
-                and self.state not in states
-                and not (
-                    hasattr(pattern_config, "initial_state")
-                    and self.state == pattern_config.initial_state
-                )
-            ):
-                valid_states = list(states.keys())
-                raise ValueError(
-                    f"Invalid state '{self.state}'. Must be one of: {valid_states}. "
-                    f"Suggested initial state: {valid_states[0] if valid_states else 'N/A'}"
-                )
-            
-        # Validate reference number if present
-        if self.reference_number:
-            pattern_config = getattr(self, "Pattern", None)
-            prefix = getattr(pattern_config, "reference_prefix", "REF")
-            
-            if not self.reference_number.startswith(prefix):
-                raise ValueError(
-                    f"Invalid reference number. Must start with prefix '{prefix}'"
-                )
+        current_state: str = str(self.state)
 
-    def __repr__(self) -> str:
-        """Return a string representation of the entity."""
-        return f"{self.__class__.__name__}(id={self.id}, state={self.state}, ref={self.reference_number})"
+        # Get state machine from Meta
+        meta = getattr(self.__class__, "Meta", None)
+        if not meta:
+            # No state machine defined, allow any transition
+            self.state = new_state
+            return
+
+        states = getattr(meta, "states", {})
+        if not states:
+            # Empty state machine, allow any transition
+            self.state = new_state
+            return
+
+        # Check if transition is allowed
+        allowed_transitions = states.get(current_state, [])
+        if new_state not in allowed_transitions:
+            raise InvalidStateTransitionError(
+                current_state=current_state,
+                target_state=new_state,
+                allowed=allowed_transitions,
+            )
+
+        # Call exit hook for current state
+        exit_hook = getattr(self, f"on_exit_{current_state}", None)
+        if exit_hook and callable(exit_hook):
+            try:
+                exit_hook()
+            except Exception as e:
+                raise StateTransitionHookError(f"on_exit_{current_state}", e) from e
+
+        # Update state
+        self.state = new_state
+
+        # Call enter hook for new state
+        enter_hook = getattr(self, f"on_enter_{new_state}", None)
+        if enter_hook and callable(enter_hook):
+            try:
+                enter_hook()
+            except Exception as e:
+                raise StateTransitionHookError(f"on_enter_{new_state}", e) from e
+
+    def can_transition_to(self, state: str) -> bool:
+        """Check if transition to a state is allowed.
+
+        Args:
+            state: Target state to check
+
+        Returns:
+            True if transition is allowed, False otherwise
+        """
+        meta = getattr(self.__class__, "Meta", None)
+        if not meta:
+            return True
+
+        states = getattr(meta, "states", {})
+        if not states:
+            return True
+
+        allowed = states.get(self.state, [])
+        return state in allowed
+
+    def get_allowed_transitions(self) -> list[str]:
+        """Get list of states this entity can transition to.
+
+        Returns:
+            List of allowed target states from current state
+        """
+        meta = getattr(self.__class__, "Meta", None)
+        if not meta:
+            return []
+
+        states = getattr(meta, "states", {})
+        return list(states.get(self.state, []))
+
+    def validate(self) -> None:
+        """Validate the event pattern instance."""
+        # Validate state is in allowed states
+        meta = getattr(self.__class__, "Meta", None)
+        if meta:
+            states = getattr(meta, "states", {})
+            if states and self.state not in states:
+                raise ValueError(
+                    f"Invalid state: {self.state}. Must be one of {list(states.keys())}"
+                )
