@@ -4,6 +4,7 @@ This test suite validates that BasePattern provides the correct
 foundation for all pattern types.
 """
 
+import uuid
 from datetime import datetime
 
 import pytest
@@ -11,27 +12,12 @@ from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pattern_stack.atoms.patterns import BasePattern, Field
+from pattern_stack.testing.patterns import pattern_factory
 
 
-class ConcretePattern(BasePattern):
-    """Concrete implementation of BasePattern for testing."""
-
-    __tablename__ = "test_patterns"
-
-    class Pattern:
-        entity = "test"
-        features = ["validation"]  # noqa: RUF012
-
-    # Custom field using Field
-    name = Field(str, required=True)
-
-    # Custom field using mapped_column directly
-    description: Mapped[str | None] = mapped_column(String(255), nullable=True)
-
-    def validate(self) -> None:
-        """Implement required validate method."""
-        if self.name and len(self.name) > 100:
-            raise ValueError("Name too long")
+def unique_table_name(prefix: str) -> str:
+    """Generate a unique table name for testing."""
+    return f"{prefix}_{uuid.uuid4().hex[:8]}"
 
 
 @pytest.mark.unit
@@ -42,10 +28,21 @@ class TestBasePattern:
         """BasePattern cannot be instantiated directly."""
         # BasePattern should have __abstract__ = True
         assert hasattr(BasePattern, "__abstract__")
-        # We can't test instantiation directly as SQLAlchemy handles this
+        assert BasePattern.__abstract__ is True
 
     def test_concrete_pattern_has_core_fields(self):
         """Concrete patterns inherit core fields from BasePattern."""
+        
+        ConcretePattern = pattern_factory(
+            "ConcreteCoreFieldsPattern",
+            __tablename__="test_patterns_core",
+            Pattern=type("Pattern", (), {
+                "entity": "test",
+                "features": ["validation"],
+            }),
+            name=Field(str, required=True),
+        )
+
         # Check that ConcretePattern has all core fields
         assert hasattr(ConcretePattern, "id")
         assert hasattr(ConcretePattern, "created_at")
@@ -53,29 +50,81 @@ class TestBasePattern:
 
     def test_concrete_pattern_has_custom_fields(self):
         """Concrete patterns can define custom fields."""
+        
+        ConcretePattern = pattern_factory(
+            "ConcreteCustomFieldsPattern",
+            __tablename__="test_patterns_custom",
+            Pattern=type("Pattern", (), {
+                "entity": "test",
+            }),
+            name=Field(str, required=True),
+            description=mapped_column(String(255), nullable=True),
+        )
+
         assert hasattr(ConcretePattern, "name")
         assert hasattr(ConcretePattern, "description")
 
     def test_pattern_registration(self):
         """Patterns are registered in the BasePattern registry."""
-        # ConcretePattern should be in the registry
-        assert "ConcretePattern" in BasePattern._registry
-        assert BasePattern._registry["ConcretePattern"] is ConcretePattern
+        # Clear registry first to avoid conflicts
+        BasePattern._registry.clear()
+        
+        RegisteredPattern = pattern_factory(
+            "RegisteredPattern",
+            __tablename__="test_patterns_reg",
+            Pattern=type("Pattern", (), {
+                "entity": "test",
+            }),
+            name=Field(str, required=True),
+        )
+
+        # RegisteredPattern should be in the registry
+        assert "RegisteredPattern" in BasePattern._registry
+        assert BasePattern._registry["RegisteredPattern"] is RegisteredPattern
 
     def test_field_processing(self):
         """Field instances are transformed to SQLAlchemy columns."""
+        
+        FieldPattern = pattern_factory(
+            "FieldPattern",
+            __tablename__="test_patterns_field",
+            Pattern=type("Pattern", (), {
+                "entity": "test",
+            }),
+            name=Field(str, required=True),
+        )
+
         # The name field should have been transformed from Field to a column
-        # We can't directly check the type, but we can verify it exists
-        assert hasattr(ConcretePattern, "name")
+        assert hasattr(FieldPattern, "name")
 
     def test_pattern_type_property(self):
         """Pattern type property returns correct type name."""
-        instance = ConcretePattern(name="test")
-        assert instance.pattern_type == "concrete"
+        
+        TypePattern = pattern_factory(
+            "TypePattern",
+            __tablename__="test_patterns_type",
+            Pattern=type("Pattern", (), {
+                "entity": "test",
+            }),
+            name=Field(str, required=True),
+        )
+
+        instance = TypePattern(name="test")
+        assert instance.pattern_type == "type"
 
     def test_timestamps_initialization(self):
         """Timestamps are initialized on instance creation."""
-        instance = ConcretePattern(name="test")
+        
+        TimestampPattern = pattern_factory(
+            "TimestampPattern",
+            __tablename__="test_patterns_time",
+            Pattern=type("Pattern", (), {
+                "entity": "test",
+            }),
+            name=Field(str, required=True),
+        )
+
+        instance = TimestampPattern(name="test")
 
         # Should have timestamps even though not saved to DB
         assert isinstance(instance.created_at, datetime)
@@ -84,8 +133,23 @@ class TestBasePattern:
 
     def test_validate_must_be_implemented(self):
         """Patterns must implement validate() method."""
-        # ConcretePattern implements validate
-        instance = ConcretePattern(name="test")
+        
+        class ValidatePattern(BasePattern):
+            """Pattern to test validation."""
+            __tablename__ = unique_table_name("test_patterns_validate")
+
+            class Pattern:
+                entity = "test"
+
+            name = Field(str, required=True)
+
+            def validate(self) -> None:
+                """Implement validation logic."""
+                if self.name and len(self.name) > 100:
+                    raise ValueError("Name too long")
+
+        # ValidatePattern implements validate
+        instance = ValidatePattern(name="test")
         instance.validate()  # Should not raise
 
         # Test validation logic
@@ -95,17 +159,44 @@ class TestBasePattern:
 
     def test_repr_format(self):
         """Test string representation of pattern instances."""
-        instance = ConcretePattern(name="test")
+        
+        class ReprPattern(BasePattern):
+            """Pattern to test repr."""
+            __tablename__ = unique_table_name("test_patterns_repr")
+
+            class Pattern:
+                entity = "test"
+
+            name = Field(str, required=True)
+
+            def validate(self) -> None:
+                pass
+
+        instance = ReprPattern(name="test")
         repr_str = repr(instance)
 
         # Should include class name and id
-        assert "ConcretePattern" in repr_str
+        assert "ReprPattern" in repr_str
         assert "id=" in repr_str
 
     def test_pattern_config_processing(self):
         """Pattern inner class is processed correctly."""
-        assert hasattr(ConcretePattern, "Pattern")
-        pattern_config = ConcretePattern.Pattern
+        
+        class ConfigPattern(BasePattern):
+            """Pattern to test Pattern config."""
+            __tablename__ = unique_table_name("test_patterns_config")
+
+            class Pattern:
+                entity = "test"
+                features = ["validation"]  # noqa: RUF012
+
+            name = Field(str, required=True)
+
+            def validate(self) -> None:
+                pass
+
+        assert hasattr(ConfigPattern, "Pattern")
+        pattern_config = ConfigPattern.Pattern
 
         # Check Pattern config attributes
         assert hasattr(pattern_config, "entity")
@@ -120,27 +211,42 @@ class TestBasePatternInheritance:
 
     def test_multiple_patterns_separate_registries(self):
         """Multiple pattern types maintain separate registrations."""
+        # Clear registry first
+        BasePattern._registry.clear()
 
-        class AnotherPattern(BasePattern):
-            __tablename__ = "another_patterns"
+        class FirstPattern(BasePattern):
+            __tablename__ = unique_table_name("first_patterns")
 
             class Pattern:
-                entity = "another"
+                entity = "first"
 
             name = Field(str, required=True)
 
             def validate(self) -> None:
                 pass
 
-        # Both should be registered (patterns with Pattern inner class are registered)
-        assert "ConcretePattern" in BasePattern._registry
-        assert "AnotherPattern" in BasePattern._registry
+        class SecondPattern(BasePattern):
+            __tablename__ = unique_table_name("second_patterns")
+
+            class Pattern:
+                entity = "second"
+
+            name = Field(str, required=True)
+
+            def validate(self) -> None:
+                pass
+
+        # Both should be registered
+        assert "FirstPattern" in BasePattern._registry
+        assert "SecondPattern" in BasePattern._registry
 
         # They should be different classes
-        assert BasePattern._registry["ConcretePattern"] is not BasePattern._registry["AnotherPattern"]
+        assert BasePattern._registry["FirstPattern"] is not BasePattern._registry["SecondPattern"]
 
     def test_abstract_intermediate_pattern(self):
         """Abstract intermediate patterns don't get registered."""
+        # Clear registry first
+        BasePattern._registry.clear()
 
         class IntermediatePattern(BasePattern):
             __abstract__ = True
@@ -149,7 +255,7 @@ class TestBasePatternInheritance:
             status: Mapped[str] = mapped_column(String(50), default="active")
 
         class FinalPattern(IntermediatePattern):
-            __tablename__ = "final_patterns"
+            __tablename__ = unique_table_name("final_patterns")
 
             class Pattern:
                 entity = "final"
