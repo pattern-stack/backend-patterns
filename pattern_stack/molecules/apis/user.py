@@ -347,7 +347,8 @@ class UserAPI(EntityAPIBase):
         Returns:
             Shaped response with user list and pagination info
         """
-        # Validate pagination
+        # Validate pagination with max page size of 100
+        pagination.max_size = 100  # Enforce max page size
         validated_pagination = self.validate_pagination(pagination)
 
         # Get users from entity layer with efficient pagination

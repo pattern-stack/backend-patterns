@@ -2,6 +2,12 @@
 
 This module provides rate limiting functionality to prevent abuse
 and ensure fair usage of API resources.
+
+TODO: Phase 1 - Redis Backend Implementation
+- Create rate_limit/backends/redis.py with RedisRateLimiter
+- Use settings.REDIS_URL to auto-select backend
+- Maintain same interface for seamless migration
+- See atoms/shared/INFRASTRUCTURE-SUBSYSTEMS.md for details
 """
 
 from collections import defaultdict

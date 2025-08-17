@@ -3,6 +3,12 @@
 This module provides a basic TTL (Time-To-Live) cache implementation
 suitable for single-instance applications. For production deployments
 with multiple instances, consider using Redis or another distributed cache.
+
+TODO: Phase 1 - Redis Backend Implementation
+- Create cache/backends/redis.py with RedisCacheBackend
+- Use settings.REDIS_URL to auto-select backend
+- Maintain same interface for seamless migration
+- See atoms/shared/INFRASTRUCTURE-SUBSYSTEMS.md for details
 """
 
 from collections import OrderedDict
@@ -114,7 +120,8 @@ class TTLCache(Generic[T]):
             Number of items removed
         """
         now = datetime.now(UTC)
-        expired_keys = [key for key, (_, expiry) in self._cache.items() if now > expiry]
+        # Create list from items to avoid dictionary modification during iteration
+        expired_keys = [key for key, (_, expiry) in list(self._cache.items()) if now > expiry]
 
         for key in expired_keys:
             del self._cache[key]
