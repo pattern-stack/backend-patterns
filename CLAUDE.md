@@ -71,6 +71,11 @@ Pattern Stack follows Atomic Architecture v2.1 with four distinct layers:
 - `validators/`: Reusable field validators
 - `api/`: API utilities (pagination, responses, exceptions)
 
+**Infrastructure Subsystems** (atoms with swappable backends):
+- `cache/`: Caching with memory/Redis backends
+- `rate_limit/`: Rate limiting (planned)
+- See `atoms/shared/INFRASTRUCTURE-SUBSYSTEMS.md` for details
+
 **Import Rules**: Atoms can only import from other atoms (preferably `shared/`)
 
 ### 2. Features Layer (`pattern_stack/features/`)

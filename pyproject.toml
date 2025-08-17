@@ -33,6 +33,7 @@ dependencies = [
     "bleach>=6.2.0",
     "email-validator>=2.2.0",
     "pytz>=2025.2",
+    "make>=0.1.6.post2",
 ]
 
 [tool.setuptools.packages.find]
@@ -259,6 +260,7 @@ ignore_missing_imports = true
 [dependency-groups]
 dev = [
     "asyncpg>=0.30.0",
+    "freezegun>=1.5.5",
     "pytest>=8.4.1",
     "pytest-asyncio>=1.1.0",
     "pytest-cov>=6.2.1",

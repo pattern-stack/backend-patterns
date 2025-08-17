@@ -61,6 +61,14 @@ class TestValidatorExtendedCoverage:
 
     def test_validate_imports_permission_error(self) -> None:
         """Test _validate_imports handles PermissionError."""
+        import os
+
+        import pytest
+
+        # Skip this test if running as root, since root can read files regardless of permissions
+        if os.geteuid() == 0:
+            pytest.skip("Test cannot run as root (root bypasses file permissions)")
+
         validator = ArchitectureValidator()
 
         with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as f:
