@@ -121,7 +121,9 @@ class TTLCache(Generic[T]):
         """
         now = datetime.now(UTC)
         # Create list from items to avoid dictionary modification during iteration
-        expired_keys = [key for key, (_, expiry) in list(self._cache.items()) if now > expiry]
+        expired_keys = [
+            key for key, (_, expiry) in list(self._cache.items()) if now > expiry
+        ]
 
         for key in expired_keys:
             del self._cache[key]
