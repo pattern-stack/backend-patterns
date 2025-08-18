@@ -7,7 +7,7 @@ automatic state machine validation, reference number generation, and audit trail
 
 import uuid
 from datetime import UTC, datetime
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 from sqlalchemy import DateTime, String
 from sqlalchemy.ext.declarative import declared_attr
@@ -238,7 +238,7 @@ class EventPattern(BasePattern):
             return []
 
         states = pattern_config.states
-        return states.get(str(self.state), [])
+        return cast("list[str]", states.get(str(self.state), []))
 
     def soft_delete(self) -> None:
         """Mark the entity as deleted without removing from database."""
