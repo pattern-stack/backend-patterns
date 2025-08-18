@@ -8,7 +8,6 @@ class TestBase(DeclarativeBase):
     """Separate base class for test models to avoid mapper conflicts."""
 
 
-
 @pytest.fixture
 def test_registry():
     """Provide a fresh SQLAlchemy registry for each test.
