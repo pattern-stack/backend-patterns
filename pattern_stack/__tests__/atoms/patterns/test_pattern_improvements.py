@@ -25,6 +25,7 @@ class TestPatternConfigValidation:
     def test_invalid_entity_type_raises_error(self):
         """Pattern.entity must be a string."""
         with pytest.raises(ValueError, match="Pattern.entity must be a string"):
+
             class InvalidEntityPattern(BasePattern):
                 __tablename__ = f"test_invalid_entity_{uuid.uuid4().hex[:8]}"
                 __abstract__ = False
@@ -38,6 +39,7 @@ class TestPatternConfigValidation:
     def test_empty_entity_raises_error(self):
         """Pattern.entity cannot be empty."""
         with pytest.raises(ValueError, match="Pattern.entity cannot be empty"):
+
             class EmptyEntityPattern(BasePattern):
                 __tablename__ = f"test_empty_entity_{uuid.uuid4().hex[:8]}"
                 __abstract__ = False
@@ -50,7 +52,10 @@ class TestPatternConfigValidation:
 
     def test_invalid_features_type_raises_error(self):
         """Pattern.features must be a list or tuple."""
-        with pytest.raises(ValueError, match="Pattern.features must be a list or tuple"):
+        with pytest.raises(
+            ValueError, match="Pattern.features must be a list or tuple"
+        ):
+
             class InvalidFeaturesPattern(BasePattern):
                 __tablename__ = f"test_invalid_features_{uuid.uuid4().hex[:8]}"
                 __abstract__ = False
@@ -64,7 +69,10 @@ class TestPatternConfigValidation:
 
     def test_non_string_feature_raises_error(self):
         """Pattern.features must contain only strings."""
-        with pytest.raises(ValueError, match="Pattern.features must contain only strings"):
+        with pytest.raises(
+            ValueError, match="Pattern.features must contain only strings"
+        ):
+
             class NonStringFeaturePattern(BasePattern):
                 __tablename__ = f"test_nonstring_feature_{uuid.uuid4().hex[:8]}"
                 __abstract__ = False
@@ -78,6 +86,7 @@ class TestPatternConfigValidation:
 
     def test_valid_pattern_config_passes(self):
         """Valid Pattern configuration should pass validation."""
+
         class ValidPattern(BasePattern):
             __tablename__ = f"test_valid_pattern_{uuid.uuid4().hex[:8]}"
             __abstract__ = False
@@ -182,8 +191,10 @@ class TestPatternTypeProperty:
 
     def test_preserves_legitimate_pattern_names(self):
         """Should not remove legitimate parts of pattern names."""
+
         class LegitPatternWithNumbers(BasePattern):
             """Pattern with a name that looks like but isn't a UUID suffix."""
+
             __tablename__ = f"legit_pattern_{uuid.uuid4().hex[:8]}"
             __abstract__ = False
 
@@ -229,6 +240,7 @@ class TestEventPatternValidation:
 
     def test_validate_with_valid_state(self):
         """Valid states should pass validation."""
+
         class ValidStatePattern(EventPattern):
             __tablename__ = f"valid_state_{uuid.uuid4().hex[:8]}"
             __abstract__ = False
@@ -250,6 +262,7 @@ class TestEventPatternValidation:
 
     def test_validate_with_invalid_state(self):
         """Invalid states should raise ValueError."""
+
         class InvalidStatePattern(EventPattern):
             __tablename__ = f"invalid_state_{uuid.uuid4().hex[:8]}"
             __abstract__ = False
@@ -273,6 +286,7 @@ class TestEventPatternValidation:
 
     def test_validate_initial_state_not_in_states(self):
         """Initial state not in states dict should raise informative error."""
+
         class MissingInitialStatePattern(EventPattern):
             __tablename__ = f"missing_initial_{uuid.uuid4().hex[:8]}"
             __abstract__ = False
@@ -295,6 +309,7 @@ class TestEventPatternValidation:
 
     def test_validate_without_states_config(self):
         """Patterns without states config should allow any state."""
+
         class NoStatesPattern(EventPattern):
             __tablename__ = f"no_states_{uuid.uuid4().hex[:8]}"
             __abstract__ = False
@@ -310,6 +325,7 @@ class TestEventPatternValidation:
 
     def test_validate_with_empty_states_dict(self):
         """Empty states dict should allow any state."""
+
         class EmptyStatesPattern(EventPattern):
             __tablename__ = f"empty_states_{uuid.uuid4().hex[:8]}"
             __abstract__ = False
