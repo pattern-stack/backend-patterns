@@ -148,8 +148,22 @@ pre-commit-install:
 pre-commit-run:
 	$(PYTHON) -m pre_commit run --all-files
 
-quality-check: lint type-check atomic-lint
-	@echo "All quality checks passed!"
+quality-check:
+	@echo "🔍 Running Quality Checks..."
+	@echo ""
+	@echo "📝 Step 1/3: Running linting checks..."
+	@$(MAKE) lint
+	@echo "✅ Linting passed!"
+	@echo ""
+	@echo "🔍 Step 2/3: Running type checks..."
+	@$(MAKE) type-check
+	@echo "✅ Type checking passed!"
+	@echo ""
+	@echo "🏗️  Step 3/3: Running atomic linting..."
+	@$(MAKE) atomic-lint
+	@echo "✅ Atomic linting passed!"
+	@echo ""
+	@echo "🎉 All quality checks passed!"
 
 ci: lint type-check validate test
 	@echo "All CI checks passed!"

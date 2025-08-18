@@ -30,6 +30,7 @@ from pattern_stack.testing.factories import (
     TimestampedFactory,
 )
 from pattern_stack.testing.fixtures import db, shared_db
+from pattern_stack.testing.patterns import TestPatternMixin, pattern_factory
 from pattern_stack.testing.utils import configure_pytest_markers
 
 __all__ = [
@@ -38,10 +39,12 @@ __all__ = [
     "BaseAPITest",
     "BaseFactory",
     "BaseServiceTest",
+    "TestPatternMixin",
     "TimestampedFactory",
     "assert_follows_atomic_architecture",
     "configure_pytest_markers",
     "db",
+    "pattern_factory",
     "shared_db",
 ]
 
