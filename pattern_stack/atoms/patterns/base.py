@@ -4,6 +4,8 @@ BasePattern provides the common foundation that all patterns inherit from,
 including core fields, pattern registration, and service generation hooks.
 """
 
+import re
+import threading
 from datetime import UTC, datetime
 from typing import Any, ClassVar
 
@@ -14,6 +16,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 from pattern_stack.atoms.data.database import Base
 from pattern_stack.atoms.data.mixins import UUIDMixin
 from pattern_stack.atoms.patterns.fields import Field
+from pattern_stack.atoms.shared.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 class BasePattern(UUIDMixin, Base):
@@ -39,9 +44,10 @@ class BasePattern(UUIDMixin, Base):
 
     __abstract__ = True
 
-    # Registry of all pattern subclasses
+    # Registry of all pattern subclasses with thread safety
     _registry: ClassVar[dict[str, type["BasePattern"]]] = {}
     _services: ClassVar[dict[str, Any]] = {}
+    _registry_lock: ClassVar[threading.Lock] = threading.Lock()
 
     # Core columns provided by BasePattern
     # Note: id is inherited from UUIDMixin for consistency
@@ -76,7 +82,7 @@ class BasePattern(UUIDMixin, Base):
             return
 
         # Transform Field instances to Columns
-        for attr_name in list(cls.__dict__.keys()):
+        for attr_name in list(vars(cls).keys()):
             attr_value = getattr(cls, attr_name)
             if isinstance(attr_value, Field):
                 # Transform Field to Column and set it
@@ -92,20 +98,28 @@ class BasePattern(UUIDMixin, Base):
         def init_timestamps(target: Any, args: Any, kwargs: dict[str, Any]) -> None:
             """Initialize timestamps if not provided."""
             current_time = datetime.now(UTC)
-            if not hasattr(target, "created_at") or target.created_at is None:
+            if target.created_at is None:
                 target.created_at = current_time
-            if not hasattr(target, "updated_at") or target.updated_at is None:
+            if target.updated_at is None:
                 target.updated_at = current_time
 
     @classmethod
     def _register_pattern(cls) -> None:
         """Register this pattern and generate associated components."""
-        # Skip if already registered
-        if cls.__name__ in cls._registry:
-            return
+        with cls._registry_lock:
+            # Skip if already registered
+            if cls.__name__ in cls._registry:
+                logger.warning(
+                    f"Pattern '{cls.__name__}' is already registered. "
+                    "Skipping duplicate registration."
+                )
+                return
 
-        # Register in the pattern registry
-        cls._registry[cls.__name__] = cls
+            # Register in the pattern registry
+            cls._registry[cls.__name__] = cls
+
+        # Validate pattern configuration
+        cls._validate_pattern_config()
 
         # Get pattern configuration
         pattern_config = cls.Pattern.__dict__ if hasattr(cls, "Pattern") else {}
@@ -119,18 +133,48 @@ class BasePattern(UUIDMixin, Base):
         # TODO: Generate schemas
         # TODO: Generate API endpoints
 
+    @classmethod
+    def _validate_pattern_config(cls) -> None:
+        """Validate the Pattern inner class configuration.
+
+        Raises:
+            ValueError: If Pattern config is invalid
+        """
+        if not hasattr(cls, "Pattern"):
+            return
+
+        pattern_config = cls.Pattern
+
+        # Validate entity attribute if present
+        if hasattr(pattern_config, "entity"):
+            if not isinstance(pattern_config.entity, str):
+                raise ValueError(
+                    f"Pattern.entity must be a string, got {type(pattern_config.entity).__name__}"
+                )
+            if not pattern_config.entity:
+                raise ValueError("Pattern.entity cannot be empty")
+
+        # Validate features if present
+        if hasattr(pattern_config, "features"):
+            if not isinstance(pattern_config.features, (list, tuple)):
+                raise ValueError(
+                    f"Pattern.features must be a list or tuple, got {type(pattern_config.features).__name__}"
+                )
+            for feature in pattern_config.features:
+                if not isinstance(feature, str):
+                    raise ValueError(
+                        f"Pattern.features must contain only strings, found {type(feature).__name__}"
+                    )
+
     @property
     def pattern_type(self) -> str:
         """Return the pattern type name (e.g., 'event', 'catalog')."""
         name = self.__class__.__name__.replace("Pattern", "")
         # Remove any unique suffix added by pattern_factory (8 hex chars after underscore)
-        if "_" in name and len(name.split("_")[-1]) == 8:
-            # Check if last part is a hex string (UUID suffix)
-            try:
-                int(name.split("_")[-1], 16)
-                name = "_".join(name.split("_")[:-1])
-            except ValueError:
-                pass
+        # Use regex to ensure we only match test-generated UUID suffixes
+        pattern = r"_[a-f0-9]{8}$"
+        if re.search(pattern, name):
+            name = re.sub(pattern, "", name)
         return name.lower()
 
     def __repr__(self) -> str:
@@ -142,5 +186,10 @@ class BasePattern(UUIDMixin, Base):
 
         Override this method in subclasses to add custom validation logic.
         This is called automatically before save operations.
+
+        Raises:
+            NotImplementedError: If not overridden in subclass
         """
-        pass  # noqa: PIE790
+        raise NotImplementedError(
+            f"{self.__class__.__name__} must implement validate() method"
+        )

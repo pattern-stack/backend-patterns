@@ -254,14 +254,32 @@ class EventPattern(BasePattern):
         return self.deleted_at is not None
 
     def validate(self) -> None:
-        """Validate the event pattern instance."""
-        super().validate()
+        """Validate the event pattern instance.
+
+        Validates that the current state is valid according to the
+        pattern's state machine configuration. If no states are defined,
+        any state is considered valid.
+
+        Raises:
+            ValueError: If the current state is not in the allowed states
+        """
+        # Don't call super().validate() as it raises NotImplementedError
 
         # Validate state is in allowed states
         pattern_config = getattr(self.__class__, "Pattern", None)
         if pattern_config and hasattr(pattern_config, "states"):
             states = pattern_config.states
-            if states and str(self.state) not in states:
-                raise ValueError(
-                    f"Invalid state: {self.state}. Must be one of {list(states.keys())}"
-                )
+            if states:
+                current_state = str(self.state)
+                if current_state not in states:
+                    # Check if it's the initial state that might not be in the states dict
+                    initial_state = getattr(pattern_config, "initial_state", None)
+                    if initial_state and current_state == initial_state:
+                        # Initial state should be in the states dict
+                        raise ValueError(
+                            f"Initial state '{initial_state}' is not defined in the states dictionary. "
+                            f"Available states: {list(states.keys())}"
+                        )
+                    raise ValueError(
+                        f"Invalid state: {self.state}. Must be one of {list(states.keys())}"
+                    )
