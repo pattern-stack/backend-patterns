@@ -8,11 +8,10 @@ performance.
 import time
 import uuid
 from decimal import Decimal
-from typing import Any
+from typing import ClassVar
 
 import pytest
 
-from pattern_stack.atoms.events.backends.memory import MemoryEventStore
 from pattern_stack.atoms.events.factory import EventStoreConfig, reset_event_store
 from pattern_stack.atoms.patterns.base import BasePattern
 from pattern_stack.atoms.patterns.context import ContextManager
@@ -162,8 +161,8 @@ class TestChangeTrackingPerformance:
             return entities
 
         # Benchmark different scales
-        result_100 = benchmark(lambda: bulk_create_and_update(100))
-        result_1000 = benchmark(lambda: bulk_create_and_update(1000))
+        benchmark(lambda: bulk_create_and_update(100))
+        benchmark(lambda: bulk_create_and_update(1000))
 
         # Performance should scale linearly (10x entities = ~10x time)
         time_100 = benchmark.stats["mean"]
@@ -175,7 +174,7 @@ class TestChangeTrackingPerformance:
 
     def test_serialization_performance(self, benchmark):
         """Test performance of value serialization."""
-        
+
         test_values = [
             None,
             "string value",
@@ -195,7 +194,7 @@ class TestChangeTrackingPerformance:
             return results
 
         results = benchmark(serialize_all)
-        
+
         # Should handle 900 serializations quickly
         assert len(results) == 900
         assert benchmark.stats["mean"] < 0.1  # Less than 100ms
@@ -229,7 +228,7 @@ class TestChangeTrackingPerformance:
         tracemalloc.stop()
 
         # Calculate memory usage
-        top_stats = snapshot_end.compare_to(snapshot_start, 'lineno')
+        top_stats = snapshot_end.compare_to(snapshot_start, "lineno")
         total_memory = sum(stat.size_diff for stat in top_stats)
 
         # Memory usage should be reasonable (< 100MB for 1000 entities)
@@ -282,7 +281,6 @@ class TestChangeTrackingPerformance:
 
     def test_concurrent_access_performance(self, pattern_with_tracking):
         """Test performance under concurrent access."""
-        import asyncio
         import threading
 
         entities = []
@@ -327,7 +325,7 @@ class TestChangeTrackingPerformance:
 
         def create_and_register_pattern():
             """Create a new pattern class with registration."""
-            
+
             class DynamicPattern(BasePattern):
                 __tablename__ = f"dynamic_{uuid.uuid4().hex[:8]}"
                 __abstract__ = False
@@ -335,7 +333,7 @@ class TestChangeTrackingPerformance:
                 class Pattern:
                     entity = "dynamic"
                     track_changes = True
-                    features = ["audit", "validation"]
+                    features: ClassVar = ["audit", "validation"]
 
                 field1 = Field(str)
                 field2 = Field(int)
@@ -347,7 +345,7 @@ class TestChangeTrackingPerformance:
             return DynamicPattern
 
         # Benchmark pattern creation
-        result = benchmark(create_and_register_pattern)
+        benchmark(create_and_register_pattern)
 
         # Pattern registration should be fast
         assert benchmark.stats["mean"] < 0.01  # Less than 10ms
@@ -360,7 +358,7 @@ class TestChangeTrackingPerformance:
             __abstract__ = False
 
             class Pattern:
-                track_changes_fields = ["important"]  # Only track one field
+                track_changes_fields: ClassVar = ["important"]  # Only track one field
 
             important = Field(str)
             untracked1 = Field(str)
@@ -382,5 +380,5 @@ class TestChangeTrackingPerformance:
                 entity.untracked3 = f"Untracked3 {time.time()}"
 
         # Should be fast since only one field is tracked
-        result = benchmark(update_all_fields)
+        benchmark(update_all_fields)
         assert benchmark.stats["mean"] < 0.001  # Less than 1ms

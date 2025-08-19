@@ -7,13 +7,13 @@ database sessions and SQLAlchemy event triggers.
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any
+from typing import ClassVar
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from pattern_stack.atoms.events.factory import EventStoreConfig, get_event_store
+from pattern_stack.atoms.events.factory import EventStoreConfig
 from pattern_stack.atoms.events.models import SystemEvent
 from pattern_stack.atoms.patterns.base import BasePattern
 from pattern_stack.atoms.patterns.context import ContextManager
@@ -44,7 +44,7 @@ class TestChangeTrackingIntegration:
             class Pattern:
                 entity = "product"
                 track_changes = True
-                track_changes_exclude = ["internal_code"]
+                track_changes_exclude: ClassVar = ["internal_code"]
                 change_retention = "90d"
 
             name = Field(str, required=True)
