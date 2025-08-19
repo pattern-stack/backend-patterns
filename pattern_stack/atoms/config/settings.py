@@ -207,6 +207,29 @@ class Settings(BaseSettings):
         default=None, description="Celery result backend URL"
     )
 
+    # Event Store Configuration
+    EVENT_BACKEND: Literal["database", "memory", "redis"] = Field(
+        default="database",
+        description="Backend for event storage (database/memory/redis)",
+    )
+    EVENT_RETENTION_DAYS: int = Field(
+        default=90, description="Number of days to retain events before cleanup"
+    )
+    EVENT_CLEANUP_BATCH_SIZE: int = Field(
+        default=1000, description="Batch size for event cleanup operations"
+    )
+    EVENT_PUBLISH_TO_BUS: bool = Field(
+        default=True,
+        description="Whether to publish events to the EventBus for real-time subscribers",
+    )
+    EVENT_MEMORY_MAX_EVENTS: int = Field(
+        default=10000, description="Maximum events to store in memory backend"
+    )
+    EVENT_DATABASE_URL: str | None = Field(
+        default=None,
+        description="Optional separate database URL for events (uses main DB if not set)",
+    )
+
     # Testing Configuration
     TESTING_SKIP_AUTH: bool = Field(
         default=False, description="Skip authentication in tests"
