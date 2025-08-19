@@ -177,7 +177,7 @@ class EventStoreConfig:
 
         _event_store = DatabaseEventStore(
             session_factory=session_factory,  # type: ignore[arg-type]
-            publish_to_bus=publish_to_bus
+            publish_to_bus=publish_to_bus,
         )
 
         logger.debug("Event store configured for production with database backend")
