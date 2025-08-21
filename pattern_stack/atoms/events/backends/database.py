@@ -28,28 +28,26 @@ logger = get_logger(__name__)
 
 class DatabaseEventStore(EventStore):
     """SQLAlchemy-based event storage backend.
-    
+
     This is the primary backend for production use, storing events
     in the application's main database with full ACID compliance.
-    
+
     Features:
     - Transaction support
     - Efficient batch operations
     - Index-optimized queries
     - Integration with EventBus for real-time notifications
-    
+
     Attributes:
         session_factory: Async session factory for database connections
         publish_to_bus: Whether to publish events to the EventBus
     """
 
     def __init__(
-        self,
-        session_factory: Callable[[], AsyncSession],
-        publish_to_bus: bool = True
+        self, session_factory: Callable[[], AsyncSession], publish_to_bus: bool = True
     ):
         """Initialize the database event store.
-        
+
         Args:
             session_factory: Factory function that returns AsyncSession
             publish_to_bus: Whether to publish events to EventBus
@@ -60,10 +58,10 @@ class DatabaseEventStore(EventStore):
 
     async def emit(self, event: EventData) -> SystemEvent:
         """Store an event in the database.
-        
+
         Args:
             event: Event data to store
-            
+
         Returns:
             The stored SystemEvent with generated ID
         """
@@ -89,7 +87,9 @@ class DatabaseEventStore(EventStore):
 
                         @property
                         def event_type(self) -> str:
-                            return f"events.{self.event_data.get('event_type', 'unknown')}"
+                            return (
+                                f"events.{self.event_data.get('event_type', 'unknown')}"
+                            )
 
                     bus_event = EventEmitted(event_data=db_event.to_dict())
                     await self._event_bus.publish(bus_event)
@@ -106,10 +106,10 @@ class DatabaseEventStore(EventStore):
 
     async def emit_batch(self, events: list[EventData]) -> list[SystemEvent]:
         """Store multiple events in a batch.
-        
+
         Args:
             events: List of events to store
-            
+
         Returns:
             List of stored SystemEvents
         """
@@ -157,10 +157,10 @@ class DatabaseEventStore(EventStore):
 
     async def query(self, filters: EventFilters) -> list[SystemEvent]:
         """Query events with filtering.
-        
+
         Args:
             filters: Filters to apply
-            
+
         Returns:
             List of matching events
         """
@@ -218,14 +218,13 @@ class DatabaseEventStore(EventStore):
                 query = query.where(and_(*conditions))
 
             # Apply ordering
+            order_column: Any = SystemEvent.timestamp  # Default
             if filters.order_by == "timestamp":
                 order_column = SystemEvent.timestamp
             elif filters.order_by == "event_type":
                 order_column = SystemEvent.event_type
             elif filters.order_by == "entity_type":
                 order_column = SystemEvent.entity_type
-            else:
-                order_column = SystemEvent.timestamp
 
             if filters.order_desc:
                 query = query.order_by(order_column.desc())
@@ -240,10 +239,10 @@ class DatabaseEventStore(EventStore):
 
     async def get_by_id(self, event_id: UUID) -> SystemEvent | None:
         """Get a specific event by ID.
-        
+
         Args:
             event_id: ID of the event
-            
+
         Returns:
             The event if found
         """
@@ -255,10 +254,10 @@ class DatabaseEventStore(EventStore):
 
     async def get_by_ids(self, event_ids: list[UUID]) -> list[SystemEvent]:
         """Get multiple events by their IDs.
-        
+
         Args:
             event_ids: List of event IDs
-            
+
         Returns:
             List of found events
         """
@@ -273,10 +272,10 @@ class DatabaseEventStore(EventStore):
 
     async def count(self, filters: EventFilters | None = None) -> int:
         """Count events matching filters.
-        
+
         Args:
             filters: Optional filters
-            
+
         Returns:
             Number of matching events
         """
@@ -320,10 +319,10 @@ class DatabaseEventStore(EventStore):
 
     async def get_stats(self, filters: EventFilters | None = None) -> EventStats:
         """Get statistics about stored events.
-        
+
         Args:
             filters: Optional filters
-            
+
         Returns:
             Event statistics
         """
@@ -341,16 +340,22 @@ class DatabaseEventStore(EventStore):
                     base_conditions.append(SystemEvent.event_category == category_value)
 
                 if filters.entity_type:
-                    base_conditions.append(SystemEvent.entity_type == filters.entity_type)
+                    base_conditions.append(
+                        SystemEvent.entity_type == filters.entity_type
+                    )
 
                 if filters.entity_id:
                     base_conditions.append(SystemEvent.entity_id == filters.entity_id)
 
                 if filters.timestamp_from:
-                    base_conditions.append(SystemEvent.timestamp >= filters.timestamp_from)
+                    base_conditions.append(
+                        SystemEvent.timestamp >= filters.timestamp_from
+                    )
 
                 if filters.timestamp_to:
-                    base_conditions.append(SystemEvent.timestamp <= filters.timestamp_to)
+                    base_conditions.append(
+                        SystemEvent.timestamp <= filters.timestamp_to
+                    )
 
             # Get total count
             count_query = select(func.count(SystemEvent.id))
@@ -361,25 +366,18 @@ class DatabaseEventStore(EventStore):
             total_count = total_result.scalar_one()
 
             # Get counts by category
-            category_query = (
-                select(
-                    SystemEvent.event_category,
-                    func.count(SystemEvent.id)
-                )
-                .group_by(SystemEvent.event_category)
-            )
+            category_query = select(
+                SystemEvent.event_category, func.count(SystemEvent.id)
+            ).group_by(SystemEvent.event_category)
             if base_conditions:
                 category_query = category_query.where(and_(*base_conditions))
 
             category_result = await session.execute(category_query)
-            counts_by_category = dict(category_result.all())
+            counts_by_category: dict[str, int] = dict(category_result.all())  # type: ignore[arg-type]
 
             # Get counts by type (top 10)
             type_query = (
-                select(
-                    SystemEvent.event_type,
-                    func.count(SystemEvent.id)
-                )
+                select(SystemEvent.event_type, func.count(SystemEvent.id))
                 .group_by(SystemEvent.event_type)
                 .order_by(func.count(SystemEvent.id).desc())
                 .limit(10)
@@ -388,12 +386,11 @@ class DatabaseEventStore(EventStore):
                 type_query = type_query.where(and_(*base_conditions))
 
             type_result = await session.execute(type_query)
-            counts_by_type = dict(type_result.all())
+            counts_by_type: dict[str, int] = dict(type_result.all())  # type: ignore[arg-type]
 
             # Get time range
             time_query = select(
-                func.min(SystemEvent.timestamp),
-                func.max(SystemEvent.timestamp)
+                func.min(SystemEvent.timestamp), func.max(SystemEvent.timestamp)
             )
             if base_conditions:
                 time_query = time_query.where(and_(*base_conditions))
@@ -407,15 +404,15 @@ class DatabaseEventStore(EventStore):
                 counts_by_type=counts_by_type,
                 oldest_event=oldest,
                 newest_event=newest,
-                storage_size_bytes=None  # Would require DB-specific query
+                storage_size_bytes=None,  # Would require DB-specific query
             )
 
     async def cleanup(self, before: datetime | None = None) -> int:
         """Remove expired events.
-        
+
         Args:
             before: Remove events with expires_at before this time
-            
+
         Returns:
             Number of events removed
         """
@@ -428,7 +425,7 @@ class DatabaseEventStore(EventStore):
                 delete(SystemEvent).where(
                     and_(
                         SystemEvent.expires_at.is_not(None),
-                        SystemEvent.expires_at < before
+                        SystemEvent.expires_at < before,
                     )
                 )
             )
@@ -442,17 +439,13 @@ class DatabaseEventStore(EventStore):
 
             return deleted_count
 
-    async def delete_by_entity(
-        self,
-        entity_type: str,
-        entity_id: UUID
-    ) -> int:
+    async def delete_by_entity(self, entity_type: str, entity_id: UUID) -> int:
         """Delete all events for a specific entity.
-        
+
         Args:
             entity_type: Type of entity
             entity_id: ID of the entity
-            
+
         Returns:
             Number of events deleted
         """
@@ -461,7 +454,7 @@ class DatabaseEventStore(EventStore):
                 delete(SystemEvent).where(
                     and_(
                         SystemEvent.entity_type == entity_type,
-                        SystemEvent.entity_id == entity_id
+                        SystemEvent.entity_id == entity_id,
                     )
                 )
             )
@@ -472,15 +465,14 @@ class DatabaseEventStore(EventStore):
 
             if deleted_count > 0:
                 logger.info(
-                    f"Deleted {deleted_count} events for "
-                    f"{entity_type}:{entity_id}"
+                    f"Deleted {deleted_count} events for {entity_type}:{entity_id}"
                 )
 
             return deleted_count
 
     async def clear(self) -> None:
         """Clear all events from the database.
-        
+
         WARNING: This removes ALL events!
         """
         async with self.session_factory() as session:
@@ -491,7 +483,7 @@ class DatabaseEventStore(EventStore):
 
     async def health_check(self) -> dict[str, Any]:
         """Check database connection health.
-        
+
         Returns:
             Health status dictionary
         """

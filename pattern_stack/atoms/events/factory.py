@@ -17,14 +17,14 @@ _event_store: EventStore | None = None
 
 def get_event_store() -> EventStore:
     """Get the configured event store instance (singleton).
-    
+
     This function returns the appropriate event store backend based on
     the EVENT_BACKEND setting. It uses a singleton pattern to ensure
     only one instance exists per backend configuration.
-    
+
     Returns:
         The configured EventStore instance
-        
+
     Raises:
         ValueError: If the configured backend is unknown
         RuntimeError: If backend initialization fails
@@ -42,19 +42,26 @@ def get_event_store() -> EventStore:
         logger.info(f"Initializing event store with backend: {backend}")
 
         if backend == "database":
+            # Create async session factory that wraps get_db
+            from contextlib import asynccontextmanager
+
             from pattern_stack.atoms.data.session import get_db
             from pattern_stack.atoms.events.backends.database import DatabaseEventStore
 
-            # Create async session factory
-            async def session_factory():
-                """Create an async database session."""
-                # This is a generator, we need to get the actual session
-                async for session in get_db():
-                    return session
+            def session_factory() -> Any:
+                """Create an async database session context manager."""
+
+                @asynccontextmanager
+                async def _wrapper() -> Any:
+                    async for session in get_db():
+                        yield session
+                        break
+
+                return _wrapper()
 
             _event_store = DatabaseEventStore(
                 session_factory=session_factory,
-                publish_to_bus=getattr(settings, "EVENT_PUBLISH_TO_BUS", True)
+                publish_to_bus=getattr(settings, "EVENT_PUBLISH_TO_BUS", True),
             )
 
         elif backend == "memory":
@@ -84,7 +91,7 @@ def get_event_store() -> EventStore:
 
 def reset_event_store() -> None:
     """Reset the event store instance.
-    
+
     This function clears the singleton instance, forcing a new one
     to be created on the next call to get_event_store(). This is
     primarily useful for testing.
@@ -98,10 +105,10 @@ def reset_event_store() -> None:
 
 async def cleanup_expired_events() -> int:
     """Cleanup expired events using the configured backend.
-    
+
     This is a convenience function that can be called periodically
     (e.g., from a cron job or background task) to clean up expired events.
-    
+
     Returns:
         Number of events cleaned up
     """
@@ -111,7 +118,7 @@ async def cleanup_expired_events() -> int:
 
 async def get_event_store_health() -> dict[str, Any]:
     """Get health status of the event store.
-    
+
     Returns:
         Dictionary with health information
     """
@@ -122,7 +129,7 @@ async def get_event_store_health() -> dict[str, Any]:
 # Factory configuration for different environments
 class EventStoreConfig:
     """Configuration for event store factory.
-    
+
     This class can be used to configure the event store factory
     for different environments without modifying settings.
     """
@@ -143,11 +150,10 @@ class EventStoreConfig:
 
     @staticmethod
     def configure_for_production(
-        database_url: str | None = None,
-        publish_to_bus: bool = True
+        database_url: str | None = None, publish_to_bus: bool = True
     ) -> None:
         """Configure event store for production with database backend.
-        
+
         Args:
             database_url: Optional database URL override
             publish_to_bus: Whether to publish events to EventBus
@@ -165,18 +171,17 @@ class EventStoreConfig:
             session_manager = get_session_manager(database_url)
         else:
             from pattern_stack.atoms.config.settings import get_settings
+
             settings = get_settings()
             session_manager = get_session_manager(settings.DATABASE_URL)
 
         # Create session factory from manager
-        async def session_factory():
-            """Create an async database session."""
-            async with session_manager.get_session() as session:
-                return session
+        def session_factory() -> Any:
+            """Create an async database session context manager."""
+            return session_manager.get_session()
 
         _event_store = DatabaseEventStore(
-            session_factory=session_factory,
-            publish_to_bus=publish_to_bus
+            session_factory=session_factory, publish_to_bus=publish_to_bus
         )
 
         logger.debug("Event store configured for production with database backend")

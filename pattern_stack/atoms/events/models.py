@@ -9,19 +9,19 @@ This module defines the SystemEvent model for unified event storage, handling:
 from typing import Any
 
 from sqlalchemy import JSON, Column, DateTime, Index, String, text
-from sqlalchemy.dialects.postgresql import UUID as PostgresUUID
+from sqlalchemy.dialects.postgresql import UUID as PostgresUUID  # noqa: N811
 
 from pattern_stack.atoms.data.database import Base
 
 
 class SystemEvent(Base):
     """Unified event storage for all Pattern Stack events.
-    
+
     Stores three categories of events:
     - Change events: Field-level changes with old/new values
     - State events: State machine transitions between states
     - Business events: Domain-specific business events
-    
+
     Attributes:
         id: Unique event identifier
         event_category: Type of event ('change', 'state', 'business')
@@ -46,109 +46,85 @@ class SystemEvent(Base):
         PostgresUUID(as_uuid=True),
         primary_key=True,
         server_default=text("gen_random_uuid()"),
-        nullable=False
+        nullable=False,
     )
     event_category = Column(
         String(20),
         nullable=False,
-        comment="Event category: 'change', 'state', or 'business'"
+        comment="Event category: 'change', 'state', or 'business'",
     )
     event_type = Column(
         String(100),
         nullable=False,
-        comment="Specific event type like 'user.updated' or 'rental.confirmed'"
+        comment="Specific event type like 'user.updated' or 'rental.confirmed'",
     )
 
     # Entity reference
     entity_type = Column(
-        String(50),
-        nullable=False,
-        comment="Type of entity like 'User' or 'Rental'"
+        String(50), nullable=False, comment="Type of entity like 'User' or 'Rental'"
     )
     entity_id = Column(
         PostgresUUID(as_uuid=True),
         nullable=False,
-        comment="ID of the specific entity instance"
+        comment="ID of the specific entity instance",
     )
 
     # Change tracking fields (category='change')
     field_name = Column(
-        String(50),
-        nullable=True,
-        comment="For change events: the field that changed"
+        String(50), nullable=True, comment="For change events: the field that changed"
     )
     old_value = Column(
-        JSON,
-        nullable=True,
-        comment="For change events: the previous value"
+        JSON, nullable=True, comment="For change events: the previous value"
     )
-    new_value = Column(
-        JSON,
-        nullable=True,
-        comment="For change events: the new value"
-    )
+    new_value = Column(JSON, nullable=True, comment="For change events: the new value")
 
     # State transition fields (category='state')
     state_from = Column(
-        String(50),
-        nullable=True,
-        comment="For state events: the previous state"
+        String(50), nullable=True, comment="For state events: the previous state"
     )
     state_to = Column(
-        String(50),
-        nullable=True,
-        comment="For state events: the new state"
+        String(50), nullable=True, comment="For state events: the new state"
     )
 
     # Common metadata
     user_id = Column(
         PostgresUUID(as_uuid=True),
         nullable=True,
-        comment="ID of the user who triggered this event"
+        comment="ID of the user who triggered this event",
     )
     event_metadata = Column(
         JSON,
         nullable=True,
         default=dict,
         server_default=text("'{}'::jsonb"),
-        comment="Additional context data"
+        comment="Additional context data",
     )
     timestamp = Column(
         DateTime(timezone=True),
         nullable=False,
         server_default=text("CURRENT_TIMESTAMP"),
-        comment="When the event occurred"
+        comment="When the event occurred",
     )
     expires_at = Column(
         DateTime(timezone=True),
         nullable=True,
-        comment="When this event should be cleaned up"
+        comment="When this event should be cleaned up",
     )
 
     # Indexes for performance
     __table_args__ = (
         # Lookup events by entity
         Index("ix_system_events_entity_lookup", "entity_type", "entity_id"),
-
         # Filter by event type
         Index("ix_system_events_event_type", "event_category", "event_type"),
-
         # Time-based queries
         Index("ix_system_events_timestamp", "timestamp"),
-
         # Cleanup queries
         Index("ix_system_events_expires", "expires_at"),
-
         # User activity tracking
         Index("ix_system_events_user_activity", "user_id", "timestamp"),
-
         # Composite index for common query patterns
-        Index(
-            "ix_system_events_entity_time",
-            "entity_type",
-            "entity_id",
-            "timestamp"
-        ),
+        Index("ix_system_events_entity_time", "entity_type", "entity_id", "timestamp"),
     )
 
     def __repr__(self) -> str:
@@ -163,7 +139,7 @@ class SystemEvent(Base):
 
     def to_dict(self) -> dict[str, Any]:
         """Convert event to dictionary representation.
-        
+
         Returns:
             Dictionary with all event fields
         """

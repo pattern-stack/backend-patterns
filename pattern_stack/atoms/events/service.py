@@ -24,17 +24,17 @@ logger = get_logger(__name__)
 
 class EventService:
     """High-level service for event operations.
-    
+
     This service provides convenient methods for common event patterns,
     including change tracking, state transitions, and business events.
-    
+
     Attributes:
         store: The underlying EventStore backend
     """
 
     def __init__(self, store: EventStore | None = None):
         """Initialize the event service.
-        
+
         Args:
             store: Optional EventStore instance. If not provided,
                   uses the default from factory.
@@ -52,10 +52,10 @@ class EventService:
         new_value: Any,
         user_id: UUID | None = None,
         metadata: dict[str, Any] | None = None,
-        expires_in_days: int | None = None
+        expires_in_days: int | None = None,
     ) -> SystemEvent:
         """Track a field-level change.
-        
+
         Args:
             entity_type: Type of entity (e.g., 'User')
             entity_id: ID of the entity
@@ -65,13 +65,14 @@ class EventService:
             user_id: Optional user who made the change
             metadata: Optional additional context
             expires_in_days: Optional days until event expires
-            
+
         Returns:
             The created event
         """
         expires_at = None
         if expires_in_days:
             from datetime import UTC
+
             expires_at = datetime.now(UTC) + timedelta(days=expires_in_days)
 
         event_data = EventData(
@@ -84,7 +85,7 @@ class EventService:
             new_value=new_value,
             user_id=user_id,
             metadata=metadata or {},
-            expires_at=expires_at
+            expires_at=expires_at,
         )
 
         return await self.store.emit(event_data)
@@ -96,10 +97,10 @@ class EventService:
         changes: dict[str, tuple[Any, Any]],
         user_id: UUID | None = None,
         metadata: dict[str, Any] | None = None,
-        expires_in_days: int | None = None
+        expires_in_days: int | None = None,
     ) -> list[SystemEvent]:
         """Track multiple field changes at once.
-        
+
         Args:
             entity_type: Type of entity
             entity_id: ID of the entity
@@ -107,13 +108,14 @@ class EventService:
             user_id: Optional user who made the changes
             metadata: Optional additional context
             expires_in_days: Optional days until events expire
-            
+
         Returns:
             List of created events
         """
         expires_at = None
         if expires_in_days:
             from datetime import UTC
+
             expires_at = datetime.now(UTC) + timedelta(days=expires_in_days)
 
         events = []
@@ -128,7 +130,7 @@ class EventService:
                 new_value=new_value,
                 user_id=user_id,
                 metadata=metadata or {},
-                expires_at=expires_at
+                expires_at=expires_at,
             )
             events.append(event_data)
 
@@ -144,10 +146,10 @@ class EventService:
         state_to: str,
         user_id: UUID | None = None,
         metadata: dict[str, Any] | None = None,
-        expires_in_days: int | None = None
+        expires_in_days: int | None = None,
     ) -> SystemEvent:
         """Track a state machine transition.
-        
+
         Args:
             entity_type: Type of entity
             entity_id: ID of the entity
@@ -156,13 +158,14 @@ class EventService:
             user_id: Optional user who triggered the transition
             metadata: Optional additional context
             expires_in_days: Optional days until event expires
-            
+
         Returns:
             The created event
         """
         expires_at = None
         if expires_in_days:
             from datetime import UTC
+
             expires_at = datetime.now(UTC) + timedelta(days=expires_in_days)
 
         event_data = EventData(
@@ -174,7 +177,7 @@ class EventService:
             state_to=state_to,
             user_id=user_id,
             metadata=metadata or {},
-            expires_at=expires_at
+            expires_at=expires_at,
         )
 
         return await self.store.emit(event_data)
@@ -188,10 +191,10 @@ class EventService:
         entity_id: UUID,
         user_id: UUID | None = None,
         metadata: dict[str, Any] | None = None,
-        expires_in_days: int | None = None
+        expires_in_days: int | None = None,
     ) -> SystemEvent:
         """Track a business domain event.
-        
+
         Args:
             event_type: Type of business event (e.g., 'order.placed')
             entity_type: Type of entity
@@ -199,13 +202,14 @@ class EventService:
             user_id: Optional user who triggered the event
             metadata: Optional event data
             expires_in_days: Optional days until event expires
-            
+
         Returns:
             The created event
         """
         expires_at = None
         if expires_in_days:
             from datetime import UTC
+
             expires_at = datetime.now(UTC) + timedelta(days=expires_in_days)
 
         event_data = EventData(
@@ -215,7 +219,7 @@ class EventService:
             entity_id=entity_id,
             user_id=user_id,
             metadata=metadata or {},
-            expires_at=expires_at
+            expires_at=expires_at,
         )
 
         return await self.store.emit(event_data)
@@ -229,10 +233,10 @@ class EventService:
         limit: int = 100,
         include_changes: bool = True,
         include_states: bool = True,
-        include_business: bool = True
+        include_business: bool = True,
     ) -> list[SystemEvent]:
         """Get complete history for an entity.
-        
+
         Args:
             entity_type: Type of entity
             entity_id: ID of the entity
@@ -240,7 +244,7 @@ class EventService:
             include_changes: Include change events
             include_states: Include state events
             include_business: Include business events
-            
+
         Returns:
             List of events in reverse chronological order
         """
@@ -264,13 +268,13 @@ class EventService:
                 entity_type=entity_type,
                 entity_id=entity_id,
                 limit=limit,
-                order_desc=True
+                order_desc=True,
             )
             events = await self.store.query(filters)
             all_events.extend(events)
 
         # Sort combined results by timestamp
-        all_events.sort(key=lambda e: e.timestamp, reverse=True)
+        all_events.sort(key=lambda e: e.timestamp, reverse=True)  # type: ignore[arg-type, return-value]
 
         # Return up to limit events
         return all_events[:limit]
@@ -280,16 +284,16 @@ class EventService:
         entity_type: str,
         entity_id: UUID,
         field_name: str | None = None,
-        limit: int = 100
+        limit: int = 100,
     ) -> list[SystemEvent]:
         """Get change history for an entity.
-        
+
         Args:
             entity_type: Type of entity
             entity_id: ID of the entity
             field_name: Optional specific field to filter
             limit: Maximum number of events
-            
+
         Returns:
             List of change events
         """
@@ -299,24 +303,21 @@ class EventService:
             entity_id=entity_id,
             field_name=field_name,
             limit=limit,
-            order_desc=True
+            order_desc=True,
         )
 
         return await self.store.query(filters)
 
     async def get_entity_state_history(
-        self,
-        entity_type: str,
-        entity_id: UUID,
-        limit: int = 100
+        self, entity_type: str, entity_id: UUID, limit: int = 100
     ) -> list[SystemEvent]:
         """Get state transition history for an entity.
-        
+
         Args:
             entity_type: Type of entity
             entity_id: ID of the entity
             limit: Maximum number of events
-            
+
         Returns:
             List of state transition events
         """
@@ -325,7 +326,7 @@ class EventService:
             entity_type=entity_type,
             entity_id=entity_id,
             limit=limit,
-            order_desc=True
+            order_desc=True,
         )
 
         return await self.store.query(filters)
@@ -335,16 +336,16 @@ class EventService:
         user_id: UUID,
         timestamp_from: datetime | None = None,
         timestamp_to: datetime | None = None,
-        limit: int = 100
+        limit: int = 100,
     ) -> list[SystemEvent]:
         """Get activity history for a user.
-        
+
         Args:
             user_id: ID of the user
             timestamp_from: Optional start time
             timestamp_to: Optional end time
             limit: Maximum number of events
-            
+
         Returns:
             List of events triggered by the user
         """
@@ -353,7 +354,7 @@ class EventService:
             timestamp_from=timestamp_from,
             timestamp_to=timestamp_to,
             limit=limit,
-            order_desc=True
+            order_desc=True,
         )
 
         return await self.store.query(filters)
@@ -363,20 +364,21 @@ class EventService:
         event_type: str | None = None,
         entity_type: str | None = None,
         hours: int = 24,
-        limit: int = 100
+        limit: int = 100,
     ) -> list[SystemEvent]:
         """Get recent events within a time window.
-        
+
         Args:
             event_type: Optional specific event type
             entity_type: Optional entity type filter
             hours: Number of hours to look back
             limit: Maximum number of events
-            
+
         Returns:
             List of recent events
         """
         from datetime import UTC
+
         timestamp_from = datetime.now(UTC) - timedelta(hours=hours)
 
         filters = EventFilters(
@@ -384,7 +386,7 @@ class EventService:
             entity_type=entity_type,
             timestamp_from=timestamp_from,
             limit=limit,
-            order_desc=True
+            order_desc=True,
         )
 
         return await self.store.query(filters)
@@ -395,15 +397,15 @@ class EventService:
         self,
         entity_type: str | None = None,
         timestamp_from: datetime | None = None,
-        timestamp_to: datetime | None = None
+        timestamp_to: datetime | None = None,
     ) -> EventStats:
         """Get event statistics.
-        
+
         Args:
             entity_type: Optional entity type filter
             timestamp_from: Optional start time
             timestamp_to: Optional end time
-            
+
         Returns:
             Event statistics
         """
@@ -412,7 +414,7 @@ class EventService:
             filters = EventFilters(
                 entity_type=entity_type,
                 timestamp_from=timestamp_from,
-                timestamp_to=timestamp_to
+                timestamp_to=timestamp_to,
             )
 
         return await self.store.get_stats(filters)
@@ -422,16 +424,16 @@ class EventService:
         event_category: EventCategory | str | None = None,
         entity_type: str | None = None,
         timestamp_from: datetime | None = None,
-        timestamp_to: datetime | None = None
+        timestamp_to: datetime | None = None,
     ) -> int:
         """Count events matching criteria.
-        
+
         Args:
             event_category: Optional category filter
             entity_type: Optional entity type filter
             timestamp_from: Optional start time
             timestamp_to: Optional end time
-            
+
         Returns:
             Number of matching events
         """
@@ -439,7 +441,7 @@ class EventService:
             event_category=event_category,
             entity_type=entity_type,
             timestamp_from=timestamp_from,
-            timestamp_to=timestamp_to
+            timestamp_to=timestamp_to,
         )
 
         return await self.store.count(filters)
@@ -448,7 +450,7 @@ class EventService:
 
     async def cleanup_expired(self) -> int:
         """Cleanup expired events.
-        
+
         Returns:
             Number of events cleaned up
         """
@@ -459,32 +461,26 @@ class EventService:
 
         return count
 
-    async def delete_entity_events(
-        self,
-        entity_type: str,
-        entity_id: UUID
-    ) -> int:
+    async def delete_entity_events(self, entity_type: str, entity_id: UUID) -> int:
         """Delete all events for an entity (GDPR compliance).
-        
+
         Args:
             entity_type: Type of entity
             entity_id: ID of the entity
-            
+
         Returns:
             Number of events deleted
         """
         count = await self.store.delete_by_entity(entity_type, entity_id)
 
         if count > 0:
-            logger.info(
-                f"Deleted {count} events for {entity_type}:{entity_id}"
-            )
+            logger.info(f"Deleted {count} events for {entity_type}:{entity_id}")
 
         return count
 
     async def health_check(self) -> dict[str, Any]:
         """Check event service health.
-        
+
         Returns:
             Health status information
         """
@@ -497,7 +493,7 @@ _event_service: EventService | None = None
 
 def get_event_service() -> EventService:
     """Get the global event service instance.
-    
+
     Returns:
         The EventService instance
     """

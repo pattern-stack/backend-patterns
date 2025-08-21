@@ -25,16 +25,16 @@ logger = get_logger(__name__)
 
 class MemoryEventStore(EventStore):
     """In-memory event storage backend for testing.
-    
+
     This backend stores events in memory with thread-safe operations,
     making it ideal for unit tests and development environments.
-    
+
     Features:
     - Thread-safe operations
     - Fast performance for tests
     - No external dependencies
     - Automatic TTL/expiration handling
-    
+
     Attributes:
         events: Dictionary storing events by ID
         _lock: Thread lock for safe concurrent access
@@ -43,7 +43,7 @@ class MemoryEventStore(EventStore):
 
     def __init__(self, max_events: int = 10000):
         """Initialize the memory event store.
-        
+
         Args:
             max_events: Maximum number of events to keep in memory
         """
@@ -54,10 +54,10 @@ class MemoryEventStore(EventStore):
 
     def _create_system_event(self, event_data: EventData) -> SystemEvent:
         """Convert EventData to SystemEvent model.
-        
+
         Args:
             event_data: Input event data
-            
+
         Returns:
             SystemEvent instance
         """
@@ -69,8 +69,18 @@ class MemoryEventStore(EventStore):
 
         # Create a simple object to mimic SystemEvent
         class MockSystemEvent:
-            def __init__(self, **kwargs):
+            def __init__(self, **kwargs: Any) -> None:
                 self.id = event_id
+                # Initialize required attributes
+                self.event_category: str = ""
+                self.event_type: str = ""
+                self.entity_type: str = ""
+                self.entity_id: UUID | None = None
+                self.timestamp: datetime = datetime.now(UTC)
+                self.expires_at: datetime | None = None
+                self.user_id: UUID | None = None
+                self.event_metadata: dict[str, Any] = {}
+
                 for key, value in kwargs.items():
                     # Map metadata to event_metadata for internal storage
                     if key == "metadata":
@@ -83,7 +93,7 @@ class MemoryEventStore(EventStore):
                     self.timestamp = datetime.now(UTC)
 
             @property
-            def metadata(self):
+            def metadata(self) -> dict[str, Any]:
                 """Property to access event_metadata as metadata for compatibility."""
                 return getattr(self, "event_metadata", {})
 
@@ -99,10 +109,14 @@ class MemoryEventStore(EventStore):
                     "new_value": getattr(self, "new_value", None),
                     "state_from": getattr(self, "state_from", None),
                     "state_to": getattr(self, "state_to", None),
-                    "user_id": str(self.user_id) if hasattr(self, "user_id") and self.user_id else None,
+                    "user_id": str(self.user_id)
+                    if hasattr(self, "user_id") and self.user_id
+                    else None,
                     "metadata": getattr(self, "event_metadata", {}),
                     "timestamp": self.timestamp.isoformat() if self.timestamp else None,
-                    "expires_at": self.expires_at.isoformat() if hasattr(self, "expires_at") and self.expires_at else None,
+                    "expires_at": self.expires_at.isoformat()
+                    if hasattr(self, "expires_at") and self.expires_at
+                    else None,
                 }
 
             def __repr__(self) -> str:
@@ -114,14 +128,14 @@ class MemoryEventStore(EventStore):
                     f")>"
                 )
 
-        return MockSystemEvent(**event_dict)
+        return MockSystemEvent(**event_dict)  # type: ignore[return-value]
 
     async def emit(self, event: EventData) -> SystemEvent:
         """Store an event in memory.
-        
+
         Args:
             event: Event data to store
-            
+
         Returns:
             The stored SystemEvent
         """
@@ -134,7 +148,7 @@ class MemoryEventStore(EventStore):
             system_event = self._create_system_event(event)
 
             # Store the event
-            self.events[system_event.id] = system_event
+            self.events[system_event.id] = system_event  # type: ignore[index]
             self._event_counter += 1
 
             logger.debug(
@@ -146,10 +160,10 @@ class MemoryEventStore(EventStore):
 
     async def emit_batch(self, events: list[EventData]) -> list[SystemEvent]:
         """Store multiple events in memory.
-        
+
         Args:
             events: List of events to store
-            
+
         Returns:
             List of stored SystemEvents
         """
@@ -162,7 +176,7 @@ class MemoryEventStore(EventStore):
                     await self._cleanup_oldest()
 
                 system_event = self._create_system_event(event)
-                self.events[system_event.id] = system_event
+                self.events[system_event.id] = system_event  # type: ignore[index]
                 stored_events.append(system_event)
                 self._event_counter += 1
 
@@ -172,10 +186,10 @@ class MemoryEventStore(EventStore):
 
     async def query(self, filters: EventFilters) -> list[SystemEvent]:
         """Query events with filtering.
-        
+
         Args:
             filters: Filters to apply
-            
+
         Returns:
             List of matching events
         """
@@ -205,16 +219,28 @@ class MemoryEventStore(EventStore):
                 if filters.entity_id and event.entity_id != filters.entity_id:
                     continue
 
-                if filters.user_id and getattr(event, "user_id", None) != filters.user_id:
+                if (
+                    filters.user_id
+                    and getattr(event, "user_id", None) != filters.user_id
+                ):
                     continue
 
-                if filters.field_name and getattr(event, "field_name", None) != filters.field_name:
+                if (
+                    filters.field_name
+                    and getattr(event, "field_name", None) != filters.field_name
+                ):
                     continue
 
-                if filters.state_from and getattr(event, "state_from", None) != filters.state_from:
+                if (
+                    filters.state_from
+                    and getattr(event, "state_from", None) != filters.state_from
+                ):
                     continue
 
-                if filters.state_to and getattr(event, "state_to", None) != filters.state_to:
+                if (
+                    filters.state_to
+                    and getattr(event, "state_to", None) != filters.state_to
+                ):
                     continue
 
                 if filters.timestamp_from and event.timestamp < filters.timestamp_from:
@@ -232,11 +258,11 @@ class MemoryEventStore(EventStore):
 
             # Sort results
             if filters.order_by == "timestamp":
-                results.sort(key=lambda e: e.timestamp, reverse=filters.order_desc)
+                results.sort(key=lambda e: e.timestamp, reverse=filters.order_desc)  # type: ignore[arg-type, return-value]
             elif filters.order_by == "event_type":
-                results.sort(key=lambda e: e.event_type, reverse=filters.order_desc)
+                results.sort(key=lambda e: e.event_type, reverse=filters.order_desc)  # type: ignore[arg-type, return-value]
             elif filters.order_by == "entity_type":
-                results.sort(key=lambda e: e.entity_type, reverse=filters.order_desc)
+                results.sort(key=lambda e: e.entity_type, reverse=filters.order_desc)  # type: ignore[arg-type, return-value]
 
             # Apply pagination
             start = filters.offset
@@ -246,10 +272,10 @@ class MemoryEventStore(EventStore):
 
     async def get_by_id(self, event_id: UUID) -> SystemEvent | None:
         """Get a specific event by ID.
-        
+
         Args:
             event_id: ID of the event
-            
+
         Returns:
             The event if found
         """
@@ -258,10 +284,10 @@ class MemoryEventStore(EventStore):
 
     async def get_by_ids(self, event_ids: list[UUID]) -> list[SystemEvent]:
         """Get multiple events by their IDs.
-        
+
         Args:
             event_ids: List of event IDs
-            
+
         Returns:
             List of found events
         """
@@ -274,10 +300,10 @@ class MemoryEventStore(EventStore):
 
     async def count(self, filters: EventFilters | None = None) -> int:
         """Count events matching filters.
-        
+
         Args:
             filters: Optional filters
-            
+
         Returns:
             Number of matching events
         """
@@ -290,10 +316,10 @@ class MemoryEventStore(EventStore):
 
     async def get_stats(self, filters: EventFilters | None = None) -> EventStats:
         """Get statistics about stored events.
-        
+
         Args:
             filters: Optional filters
-            
+
         Returns:
             Event statistics
         """
@@ -308,28 +334,24 @@ class MemoryEventStore(EventStore):
                 return EventStats()
 
             # Calculate statistics
-            counts_by_category = defaultdict(int)
-            counts_by_type = defaultdict(int)
-            oldest = None
-            newest = None
+            counts_by_category: defaultdict[str, int] = defaultdict(int)
+            counts_by_type: defaultdict[str, int] = defaultdict(int)
+            oldest: datetime | None = None
+            newest: datetime | None = None
 
             for event in events:
-                counts_by_category[event.event_category] += 1
-                counts_by_type[event.event_type] += 1
+                counts_by_category[event.event_category] += 1  # type: ignore[index]
+                counts_by_type[event.event_type] += 1  # type: ignore[index]
 
                 if oldest is None or event.timestamp < oldest:
-                    oldest = event.timestamp
+                    oldest = event.timestamp  # type: ignore[assignment]
 
                 if newest is None or event.timestamp > newest:
-                    newest = event.timestamp
+                    newest = event.timestamp  # type: ignore[assignment]
 
             # Get top 10 event types
             top_types = dict(
-                sorted(
-                    counts_by_type.items(),
-                    key=lambda x: x[1],
-                    reverse=True
-                )[:10]
+                sorted(counts_by_type.items(), key=lambda x: x[1], reverse=True)[:10]
             )
 
             # Estimate storage size (rough approximation)
@@ -341,15 +363,15 @@ class MemoryEventStore(EventStore):
                 counts_by_type=top_types,
                 oldest_event=oldest,
                 newest_event=newest,
-                storage_size_bytes=storage_size
+                storage_size_bytes=storage_size,
             )
 
     async def cleanup(self, before: datetime | None = None) -> int:
         """Remove expired events.
-        
+
         Args:
             before: Remove events with expires_at before this time
-            
+
         Returns:
             Number of events removed
         """
@@ -372,17 +394,13 @@ class MemoryEventStore(EventStore):
 
             return len(to_remove)
 
-    async def delete_by_entity(
-        self,
-        entity_type: str,
-        entity_id: UUID
-    ) -> int:
+    async def delete_by_entity(self, entity_type: str, entity_id: UUID) -> int:
         """Delete all events for a specific entity.
-        
+
         Args:
             entity_type: Type of entity
             entity_id: ID of the entity
-            
+
         Returns:
             Number of events deleted
         """
@@ -390,8 +408,7 @@ class MemoryEventStore(EventStore):
             to_remove = []
 
             for event_id, event in self.events.items():
-                if (event.entity_type == entity_type and
-                    event.entity_id == entity_id):
+                if event.entity_type == entity_type and event.entity_id == entity_id:
                     to_remove.append(event_id)
 
             for event_id in to_remove:
@@ -414,7 +431,7 @@ class MemoryEventStore(EventStore):
 
     async def health_check(self) -> dict[str, Any]:
         """Check memory store health.
-        
+
         Returns:
             Health status dictionary
         """
@@ -430,14 +447,11 @@ class MemoryEventStore(EventStore):
 
     async def _cleanup_oldest(self) -> None:
         """Remove oldest events when at capacity.
-        
+
         Removes 10% of oldest events to make room.
         """
         # Sort events by timestamp
-        sorted_events = sorted(
-            self.events.items(),
-            key=lambda x: x[1].timestamp
-        )
+        sorted_events = sorted(self.events.items(), key=lambda x: x[1].timestamp)  # type: ignore[arg-type, return-value]
 
         # Remove oldest 10%
         to_remove = max(1, len(sorted_events) // 10)

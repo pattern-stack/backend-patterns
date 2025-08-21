@@ -13,7 +13,7 @@ from uuid import UUID
 
 class EventCategory(str, Enum):
     """Categories of events that can be stored.
-    
+
     Attributes:
         CHANGE: Field-level changes tracking old/new values
         STATE: State machine transitions between states
@@ -28,10 +28,10 @@ class EventCategory(str, Enum):
 @dataclass
 class EventData:
     """Data structure for creating new events.
-    
+
     This is the input format for storing events, which will be
     converted to a SystemEvent model for persistence.
-    
+
     Attributes:
         event_category: Type of event (change/state/business)
         event_type: Specific event identifier (e.g., 'user.updated')
@@ -75,31 +75,33 @@ class EventData:
         if isinstance(self.event_category, str):
             try:
                 self.event_category = EventCategory(self.event_category)
-            except ValueError:
+            except ValueError as e:
                 raise ValueError(
                     f"Invalid event_category: {self.event_category}. "
                     f"Must be one of: {[e.value for e in EventCategory]}"
-                )
+                ) from e
 
         # Validate category-specific fields
         if self.event_category == EventCategory.CHANGE:
             if not self.field_name:
                 raise ValueError("Change events must specify field_name")
 
-        elif self.event_category == EventCategory.STATE:
-            if not (self.state_from or self.state_to):
-                raise ValueError(
-                    "State events must specify at least one of: state_from, state_to"
-                )
+        elif self.event_category == EventCategory.STATE and not (
+            self.state_from or self.state_to
+        ):
+            raise ValueError(
+                "State events must specify at least one of: state_from, state_to"
+            )
 
         # Set timestamp if not provided
         if self.timestamp is None:
             from datetime import UTC
+
             self.timestamp = datetime.now(UTC)
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for database storage.
-        
+
         Returns:
             Dictionary with all fields, converting UUIDs to strings
         """
@@ -127,9 +129,9 @@ class EventData:
 @dataclass
 class EventFilters:
     """Filters for querying events.
-    
+
     All filters are optional and will be combined with AND logic.
-    
+
     Attributes:
         event_category: Filter by event category
         event_type: Filter by specific event type
@@ -193,17 +195,17 @@ class EventFilters:
         if self.event_category and isinstance(self.event_category, str):
             try:
                 self.event_category = EventCategory(self.event_category)
-            except ValueError:
+            except ValueError as e:
                 raise ValueError(
                     f"Invalid event_category: {self.event_category}. "
                     f"Must be one of: {[e.value for e in EventCategory]}"
-                )
+                ) from e
 
 
 @dataclass
 class EventStats:
     """Statistics about events.
-    
+
     Attributes:
         total_count: Total number of events
         counts_by_category: Event counts grouped by category

@@ -11,9 +11,9 @@ swappable backends (database, memory, Redis) selected via configuration.
 Example Usage:
     # Using the high-level service
     from pattern_stack.atoms.events import EventService, get_event_service
-    
+
     service = get_event_service()
-    
+
     # Track a field change
     await service.track_change(
         entity_type="User",
@@ -23,7 +23,7 @@ Example Usage:
         new_value="new@example.com",
         user_id=current_user_id
     )
-    
+
     # Track a state transition
     await service.track_state_transition(
         entity_type="Order",
@@ -31,15 +31,15 @@ Example Usage:
         state_from="pending",
         state_to="confirmed"
     )
-    
+
     # Query entity history
     history = await service.get_entity_history("User", user_id)
 
 Example Using EventStore Directly:
     from pattern_stack.atoms.events import get_event_store, EventData, EventCategory
-    
+
     store = get_event_store()
-    
+
     # Emit an event
     event = await store.emit(
         EventData(
@@ -50,10 +50,10 @@ Example Using EventStore Directly:
             metadata={"source": "api"}
         )
     )
-    
+
     # Query events
     from pattern_stack.atoms.events import EventFilters
-    
+
     events = await store.query(
         EventFilters(
             entity_type="User",
@@ -64,7 +64,7 @@ Example Using EventStore Directly:
 
 Configuration:
     Set these environment variables to configure the events subsystem:
-    
+
     - EVENT_BACKEND: Backend to use ('database', 'memory', 'redis')
     - EVENT_RETENTION_DAYS: Days to retain events before cleanup
     - EVENT_PUBLISH_TO_BUS: Whether to publish to EventBus
@@ -72,9 +72,9 @@ Configuration:
 
 Testing:
     For unit tests, use the memory backend:
-    
+
     from pattern_stack.atoms.events import EventStoreConfig
-    
+
     # In test setup
     EventStoreConfig.configure_for_testing()
 """
@@ -109,29 +109,20 @@ from pattern_stack.atoms.events.types import (
 )
 
 __all__ = [
-    # Core abstractions
-    "EventStore",
-    "SystemEvent",
-    "EventService",
-
-    # Factory functions
-    "get_event_store",
-    "reset_event_store",
-    "get_event_service",
-    "reset_event_service",
-    "cleanup_expired_events",
-    "get_event_store_health",
-
-    # Configuration
-    "EventStoreConfig",
-
-    # Type definitions
+    "DatabaseEventStore",
     "EventCategory",
     "EventData",
     "EventFilters",
+    "EventService",
     "EventStats",
-
-    # Backend implementations
-    "DatabaseEventStore",
+    "EventStore",
+    "EventStoreConfig",
     "MemoryEventStore",
+    "SystemEvent",
+    "cleanup_expired_events",
+    "get_event_service",
+    "get_event_store",
+    "get_event_store_health",
+    "reset_event_service",
+    "reset_event_store",
 ]
