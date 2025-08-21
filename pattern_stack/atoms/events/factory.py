@@ -45,13 +45,8 @@ def get_event_store() -> EventStore:
             from pattern_stack.atoms.data.session import get_db
             from pattern_stack.atoms.events.backends.database import DatabaseEventStore
 
-            # Create async session factory
-            async def session_factory() -> Any:
-                """Create an async database session."""
-                # This is a generator, we need to get the actual session
-                async for session in get_db():
-                    return session
-                return None  # Explicit return for type checker
+            # Create async session factory that returns a generator
+            session_factory = lambda: get_db()  # type: ignore[return-value]
 
             _event_store = DatabaseEventStore(
                 session_factory=session_factory,  # type: ignore[arg-type]
@@ -61,9 +56,13 @@ def get_event_store() -> EventStore:
         elif backend == "memory":
             from pattern_stack.atoms.events.backends.memory import MemoryEventStore
 
-            _event_store = MemoryEventStore(
-                max_events=getattr(settings, "EVENT_MEMORY_MAX_EVENTS", 10000)
-            )
+            max_events = getattr(settings, "EVENT_MEMORY_MAX_EVENTS", 10000)
+            if not isinstance(max_events, int) or max_events <= 0:
+                raise ValueError(
+                    f"EVENT_MEMORY_MAX_EVENTS must be a positive integer, got: {max_events}"
+                )
+
+            _event_store = MemoryEventStore(max_events=max_events)
 
         elif backend == "redis":
             # Future implementation
@@ -169,11 +168,8 @@ class EventStoreConfig:
             settings = get_settings()
             session_manager = get_session_manager(settings.DATABASE_URL)
 
-        # Create session factory from manager
-        async def session_factory() -> Any:
-            """Create an async database session."""
-            async with session_manager.get_session() as session:
-                return session
+        # Create session factory from manager that returns the generator
+        session_factory = lambda: session_manager.get_session()  # type: ignore[return-value]
 
         _event_store = DatabaseEventStore(
             session_factory=session_factory,  # type: ignore[arg-type]

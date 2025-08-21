@@ -4,7 +4,7 @@ This module provides a thread-safe, in-memory implementation of the
 EventStore interface, suitable for unit tests and development.
 """
 
-import threading
+import asyncio
 from collections import defaultdict
 from datetime import UTC, datetime
 from typing import Any
@@ -48,7 +48,7 @@ class MemoryEventStore(EventStore):
             max_events: Maximum number of events to keep in memory
         """
         self.events: dict[UUID, SystemEvent] = {}
-        self._lock = threading.Lock()
+        self._lock = asyncio.Lock()
         self.max_events = max_events
         self._event_counter = 0
 
@@ -133,7 +133,7 @@ class MemoryEventStore(EventStore):
         Returns:
             The stored SystemEvent
         """
-        with self._lock:
+        async with self._lock:
             # Check if we need to cleanup old events
             if len(self.events) >= self.max_events:
                 await self._cleanup_oldest()
@@ -161,7 +161,7 @@ class MemoryEventStore(EventStore):
         Returns:
             List of stored SystemEvents
         """
-        with self._lock:
+        async with self._lock:
             stored_events = []
 
             for event in events:
@@ -187,7 +187,7 @@ class MemoryEventStore(EventStore):
         Returns:
             List of matching events
         """
-        with self._lock:
+        async with self._lock:
             results = []
 
             for event in self.events.values():
@@ -273,7 +273,7 @@ class MemoryEventStore(EventStore):
         Returns:
             The event if found
         """
-        with self._lock:
+        async with self._lock:
             return self.events.get(event_id)
 
     async def get_by_ids(self, event_ids: list[UUID]) -> list[SystemEvent]:
@@ -285,7 +285,7 @@ class MemoryEventStore(EventStore):
         Returns:
             List of found events
         """
-        with self._lock:
+        async with self._lock:
             results = []
             for event_id in event_ids:
                 if event_id in self.events:
@@ -317,7 +317,7 @@ class MemoryEventStore(EventStore):
         Returns:
             Event statistics
         """
-        with self._lock:
+        async with self._lock:
             # Get events to analyze
             if filters:
                 events = await self.query(filters)
@@ -373,7 +373,7 @@ class MemoryEventStore(EventStore):
         if before is None:
             before = datetime.now(UTC)
 
-        with self._lock:
+        async with self._lock:
             to_remove = []
 
             for event_id, event in self.events.items():
@@ -399,7 +399,7 @@ class MemoryEventStore(EventStore):
         Returns:
             Number of events deleted
         """
-        with self._lock:
+        async with self._lock:
             to_remove = []
 
             for event_id, event in self.events.items():
@@ -419,7 +419,7 @@ class MemoryEventStore(EventStore):
 
     async def clear(self) -> None:
         """Clear all events from memory."""
-        with self._lock:
+        async with self._lock:
             self.events.clear()
             self._event_counter = 0
             logger.warning("Cleared ALL events from memory")
@@ -430,7 +430,7 @@ class MemoryEventStore(EventStore):
         Returns:
             Health status dictionary
         """
-        with self._lock:
+        async with self._lock:
             return {
                 "status": "healthy",
                 "backend": "memory",

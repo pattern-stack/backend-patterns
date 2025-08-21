@@ -56,6 +56,33 @@ class DatabaseEventStore(EventStore):
         self.publish_to_bus = publish_to_bus
         self._event_bus = get_event_bus() if publish_to_bus else None
 
+    async def _publish_to_bus(self, db_event: SystemEvent) -> None:
+        """Publish event to EventBus if configured.
+
+        Args:
+            db_event: The database event to publish
+        """
+        if not self._event_bus or not self.publish_to_bus:
+            return
+
+        try:
+            from dataclasses import dataclass, field
+            from pattern_stack.atoms.shared.events import Event
+
+            @dataclass(frozen=True)
+            class EventEmitted(Event):
+                event_data: dict[str, Any] = field(default_factory=dict)
+
+                @property
+                def event_type(self) -> str:
+                    return f"events.{self.event_data.get('event_type', 'unknown')}"
+
+            bus_event = EventEmitted(event_data=db_event.to_dict())
+            await self._event_bus.publish(bus_event)
+        except Exception as e:
+            # Log but don't fail the emission
+            logger.warning(f"Failed to publish event to bus: {e}")
+
     async def emit(self, event: EventData) -> SystemEvent:
         """Store an event in the database.
 
@@ -74,28 +101,7 @@ class DatabaseEventStore(EventStore):
             await session.refresh(db_event)
 
             # Publish to EventBus for real-time subscribers
-            if self._event_bus and self.publish_to_bus:
-                try:
-                    # Create a simple event for the bus
-                    from dataclasses import dataclass, field
-
-                    from pattern_stack.atoms.shared.events import Event
-
-                    @dataclass(frozen=True)
-                    class EventEmitted(Event):
-                        event_data: dict[str, Any] = field(default_factory=dict)
-
-                        @property
-                        def event_type(self) -> str:
-                            return (
-                                f"events.{self.event_data.get('event_type', 'unknown')}"
-                            )
-
-                    bus_event = EventEmitted(event_data=db_event.to_dict())
-                    await self._event_bus.publish(bus_event)
-                except Exception as e:
-                    # Log but don't fail the emission
-                    logger.warning(f"Failed to publish event to bus: {e}")
+            await self._publish_to_bus(db_event)
 
             logger.debug(
                 f"Emitted event: {db_event.event_type} for "
@@ -131,25 +137,8 @@ class DatabaseEventStore(EventStore):
                 await session.refresh(db_event)
 
             # Publish all to EventBus
-            if self._event_bus and self.publish_to_bus:
-                for db_event in db_events:
-                    try:
-                        from dataclasses import dataclass, field
-
-                        from pattern_stack.atoms.shared.events import Event
-
-                        @dataclass(frozen=True)
-                        class EventEmitted(Event):
-                            event_data: dict[str, Any] = field(default_factory=dict)
-
-                            @property
-                            def event_type(self) -> str:
-                                return f"events.{self.event_data.get('event_type', 'unknown')}"
-
-                        bus_event = EventEmitted(event_data=db_event.to_dict())
-                        await self._event_bus.publish(bus_event)
-                    except Exception as e:
-                        logger.warning(f"Failed to publish batch event to bus: {e}")
+            for db_event in db_events:
+                await self._publish_to_bus(db_event)
 
             logger.debug(f"Emitted batch of {len(db_events)} events")
 
