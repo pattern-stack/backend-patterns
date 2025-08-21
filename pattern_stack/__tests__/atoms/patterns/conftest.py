@@ -3,6 +3,9 @@
 import pytest
 from sqlalchemy.orm import DeclarativeBase, registry
 
+# Import database fixtures for integration tests
+from pattern_stack.__tests__.atoms.data.conftest import *  # noqa: F403
+
 
 class TestBase(DeclarativeBase):
     """Separate base class for test models to avoid mapper conflicts."""
