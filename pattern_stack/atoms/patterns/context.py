@@ -13,7 +13,9 @@ from uuid import UUID
 _current_user_id: ContextVar[UUID | None] = ContextVar("current_user_id", default=None)
 
 # Context variable for storing request metadata
-_request_context: ContextVar[dict[str, Any] | None] = ContextVar("request_context", default=None)
+_request_context: ContextVar[dict[str, Any] | None] = ContextVar(
+    "request_context", default=None
+)
 
 
 def set_current_user_id(user_id: UUID | None) -> None:
@@ -78,9 +80,7 @@ class ContextManager:
     """
 
     def __init__(
-        self,
-        user_id: UUID | None = None,
-        request_context: dict[str, Any] | None = None
+        self, user_id: UUID | None = None, request_context: dict[str, Any] | None = None
     ):
         """Initialize context manager.
 
@@ -109,7 +109,7 @@ class ContextManager:
         self,
         exc_type: type[BaseException] | None,
         exc_val: BaseException | None,
-        exc_tb: TracebackType | None
+        exc_tb: TracebackType | None,
     ) -> None:
         """Exit context, restoring previous values."""
         set_current_user_id(self._previous_user_id)

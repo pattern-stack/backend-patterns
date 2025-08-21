@@ -177,17 +177,15 @@ class BasePattern(UUIDMixin, Base):
                     )
 
         # Validate change tracking configuration if present
-        if hasattr(pattern_config, "track_changes_fields"):
-            if not isinstance(pattern_config.track_changes_fields, (list, tuple)):
-                raise ValueError(
-                    "Pattern.track_changes_fields must be a list or tuple"
-                )
+        if hasattr(pattern_config, "track_changes_fields") and not isinstance(
+            pattern_config.track_changes_fields, (list, tuple)
+        ):
+            raise ValueError("Pattern.track_changes_fields must be a list or tuple")
 
-        if hasattr(pattern_config, "track_changes_exclude"):
-            if not isinstance(pattern_config.track_changes_exclude, (list, tuple)):
-                raise ValueError(
-                    "Pattern.track_changes_exclude must be a list or tuple"
-                )
+        if hasattr(pattern_config, "track_changes_exclude") and not isinstance(
+            pattern_config.track_changes_exclude, (list, tuple)
+        ):
+            raise ValueError("Pattern.track_changes_exclude must be a list or tuple")
 
     @property
     def pattern_type(self) -> str:
@@ -224,7 +222,7 @@ class BasePattern(UUIDMixin, Base):
     @classmethod
     def _should_track_changes(cls) -> bool:
         """Check if change tracking is enabled for this pattern.
-        
+
         Returns:
             True if change tracking is enabled (default), False otherwise
         """
@@ -237,7 +235,7 @@ class BasePattern(UUIDMixin, Base):
     @classmethod
     def _get_tracked_fields(cls) -> set[str]:
         """Get the set of fields that should be tracked for changes.
-        
+
         Returns:
             Set of field names to track
         """
@@ -248,7 +246,9 @@ class BasePattern(UUIDMixin, Base):
 
         pattern_config = cls.Pattern
         track_fields = getattr(pattern_config, "track_changes_fields", ["*"])
-        exclude_fields = getattr(pattern_config, "track_changes_exclude", ["updated_at"])
+        exclude_fields = getattr(
+            pattern_config, "track_changes_exclude", ["updated_at"]
+        )
 
         if "*" in track_fields:
             # Track all columns
@@ -261,9 +261,7 @@ class BasePattern(UUIDMixin, Base):
         columns = columns - set(exclude_fields)
 
         # Always exclude system fields
-        columns = columns - {"id", "created_at"}
-
-        return columns
+        return columns - {"id", "created_at"}
 
     @classmethod
     def _setup_change_tracking(cls) -> None:
@@ -294,7 +292,7 @@ class BasePattern(UUIDMixin, Base):
                     # Serialize values for storage
                     changes[attr.key] = {
                         "old": cls._serialize_value(old_value),
-                        "new": cls._serialize_value(new_value)
+                        "new": cls._serialize_value(new_value),
                     }
 
             # Store changes for after_update event
@@ -325,18 +323,11 @@ class BasePattern(UUIDMixin, Base):
                     new_value=change["new"],
                     user_id=user_id,
                     timestamp=datetime.now(UTC),
-                    expires_at=cls._calculate_event_expiry()
+                    expires_at=cls._calculate_event_expiry(),
                 )
 
-                # Store event (async operation wrapped for sync context)
-                import asyncio
-                try:
-                    loop = asyncio.get_event_loop()
-                except RuntimeError:
-                    loop = asyncio.new_event_loop()
-                    asyncio.set_event_loop(loop)
-
-                loop.run_until_complete(event_store.emit(event_data))
+                # Store event (handle async operation in sync context)
+                cls._emit_event_sync(event_store, event_data)
 
             # Clean up
             del target._pending_changes
@@ -359,25 +350,19 @@ class BasePattern(UUIDMixin, Base):
                         initial_values[column.key] = cls._serialize_value(value)
 
             event_data = EventData(
-                event_category=EventCategory.CHANGE,
+                event_category=EventCategory.BUSINESS,
                 event_type=f"{cls.__name__.lower()}.created",
                 entity_type=cls.__name__,
                 entity_id=target.id,
                 metadata={"fields": initial_values},
                 user_id=get_current_user_id(),
                 timestamp=datetime.now(UTC),
-                expires_at=cls._calculate_event_expiry()
+                expires_at=cls._calculate_event_expiry(),
             )
 
+            # Store the event (handle async operation in sync context)
             event_store = get_event_store()
-            import asyncio
-            try:
-                loop = asyncio.get_event_loop()
-            except RuntimeError:
-                loop = asyncio.new_event_loop()
-                asyncio.set_event_loop(loop)
-
-            loop.run_until_complete(event_store.emit(event_data))
+            cls._emit_event_sync(event_store, event_data)
 
         # Listen for deletes to track deletion
         @event.listens_for(cls, "after_delete")
@@ -389,33 +374,27 @@ class BasePattern(UUIDMixin, Base):
             from pattern_stack.atoms.patterns.context import get_current_user_id
 
             event_data = EventData(
-                event_category=EventCategory.CHANGE,
+                event_category=EventCategory.BUSINESS,
                 event_type=f"{cls.__name__.lower()}.deleted",
                 entity_type=cls.__name__,
                 entity_id=target.id,
                 metadata={"soft_delete": hasattr(target, "deleted_at")},
                 user_id=get_current_user_id(),
                 timestamp=datetime.now(UTC),
-                expires_at=cls._calculate_event_expiry()
+                expires_at=cls._calculate_event_expiry(),
             )
 
+            # Store the event (handle async operation in sync context)
             event_store = get_event_store()
-            import asyncio
-            try:
-                loop = asyncio.get_event_loop()
-            except RuntimeError:
-                loop = asyncio.new_event_loop()
-                asyncio.set_event_loop(loop)
-
-            loop.run_until_complete(event_store.emit(event_data))
+            cls._emit_event_sync(event_store, event_data)
 
     @staticmethod
     def _serialize_value(value: Any) -> Any:
         """Convert values to JSON-serializable format.
-        
+
         Args:
             value: Value to serialize
-            
+
         Returns:
             JSON-serializable representation of the value
         """
@@ -430,8 +409,7 @@ class BasePattern(UUIDMixin, Base):
         if hasattr(value, "dict"):  # Pydantic models
             return value.dict()
         if hasattr(value, "__dict__"):  # Other objects
-            return {k: v for k, v in value.__dict__.items()
-                   if not k.startswith("_")}
+            return {k: v for k, v in value.__dict__.items() if not k.startswith("_")}
         # Try JSON encoding, fall back to string
         try:
             json.dumps(value)
@@ -442,7 +420,7 @@ class BasePattern(UUIDMixin, Base):
     @classmethod
     def _calculate_event_expiry(cls) -> datetime | None:
         """Calculate when events should expire based on retention policy.
-        
+
         Returns:
             Expiry datetime or None for no expiry
         """
@@ -457,6 +435,7 @@ class BasePattern(UUIDMixin, Base):
 
         # Parse retention string (e.g., "365d", "90d", "2y")
         import re
+
         match = re.match(r"(\d+)([dmy])", retention.lower())
         if not match:
             logger.warning(f"Invalid retention format: {retention}, using no expiry")
@@ -466,6 +445,7 @@ class BasePattern(UUIDMixin, Base):
         unit = match.group(2)
 
         from datetime import timedelta
+
         now = datetime.now(UTC)
 
         if unit == "d":
@@ -477,6 +457,60 @@ class BasePattern(UUIDMixin, Base):
 
         return None
 
+    @classmethod
+    def _emit_event_sync(cls, event_store: Any, event_data: EventData) -> None:
+        """Emit an event from a synchronous context (SQLAlchemy event listener).
+
+        This method handles the complexity of calling async code from sync context,
+        which is necessary because SQLAlchemy event listeners are synchronous.
+
+        Args:
+            event_store: The event store instance
+            event_data: The event data to emit
+        """
+        import asyncio
+
+        try:
+            # Try to get the running event loop
+            loop = asyncio.get_running_loop()
+
+            # We're in an async context but called from sync code
+            # Create a task and let it run asynchronously
+            task = asyncio.create_task(event_store.emit(event_data))
+
+            # Store task reference to prevent garbage collection
+            # This is important for fire-and-forget operations
+            if not hasattr(cls, "_event_tasks"):
+                cls._event_tasks = []
+            cls._event_tasks.append(task)  # type: ignore[attr-defined]
+
+            # Clean up completed tasks periodically
+            if len(cls._event_tasks) > 100:  # type: ignore[attr-defined]
+                cls._event_tasks = [t for t in cls._event_tasks if not t.done()]  # type: ignore[attr-defined]
+
+        except RuntimeError:
+            # No running loop in this thread
+            # For test environments, we'll create a temporary event loop
+            # Note: This is less ideal but necessary for sync SQLAlchemy events
+
+            # Check if we're in a thread with an event loop policy
+            try:
+                # Create a new event loop for this operation
+                loop = asyncio.new_event_loop()
+                try:
+                    # Run the async operation to completion
+                    loop.run_until_complete(event_store.emit(event_data))
+                finally:
+                    # Clean up the loop
+                    loop.close()
+            except Exception as e:
+                # Log the error but don't fail the database operation
+                logger.warning(f"Failed to emit event: {e}")
+                # Store for later processing if needed
+                if not hasattr(cls, "_pending_events"):
+                    cls._pending_events = []
+                cls._pending_events.append(event_data)  # type: ignore[attr-defined]
+
     # ============================================================================
     # Query Methods for Change Tracking
     # ============================================================================
@@ -486,16 +520,16 @@ class BasePattern(UUIDMixin, Base):
         fields: list[str] | None = None,
         since: datetime | None = None,
         until: datetime | None = None,
-        limit: int = 100
+        limit: int = 100,
     ) -> list[Any]:
         """Get change history for this entity.
-        
+
         Args:
             fields: Specific fields to filter by
             since: Only get changes after this time
             until: Only get changes before this time
             limit: Maximum number of results
-            
+
         Returns:
             List of change events
         """
@@ -507,7 +541,7 @@ class BasePattern(UUIDMixin, Base):
             entity_id=self.id,
             timestamp_from=since,
             timestamp_to=until,
-            limit=limit
+            limit=limit,
         )
 
         events = await event_store.query(filters)
@@ -519,16 +553,14 @@ class BasePattern(UUIDMixin, Base):
         return events
 
     async def get_field_history(
-        self,
-        field_name: str,
-        limit: int = 50
+        self, field_name: str, limit: int = 50
     ) -> list[dict[str, Any]]:
         """Get historical values for a specific field.
-        
+
         Args:
             field_name: Name of the field
             limit: Maximum number of results
-            
+
         Returns:
             List of field changes with timestamps
         """
@@ -539,22 +571,22 @@ class BasePattern(UUIDMixin, Base):
                 "timestamp": event.timestamp,
                 "old_value": event.old_value,
                 "new_value": event.new_value,
-                "changed_by": event.user_id
+                "changed_by": event.user_id,
             }
             for event in changes
         ]
 
     async def get_last_modified_fields(self) -> dict[str, datetime]:
         """Get last modification time for each field.
-        
+
         Returns:
             Dictionary mapping field names to last modified timestamps
         """
         changes = await self.get_changes(limit=1000)  # Get recent changes
 
         last_modified = {}
-        for event in changes:
-            if event.field_name and event.field_name not in last_modified:
-                last_modified[event.field_name] = event.timestamp
+        for change_event in changes:
+            if change_event.field_name and change_event.field_name not in last_modified:
+                last_modified[change_event.field_name] = change_event.timestamp
 
         return last_modified
