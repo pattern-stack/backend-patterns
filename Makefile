@@ -61,7 +61,10 @@ test:
 
 test-ci:
 	@echo "Running tests exactly as in CI..."
-	$(PYTHON) pytest --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html --cov-fail-under=80
+	@echo "Phase 1: Running parallel tests (excluding benchmarks)..."
+	$(PYTHON) pytest -n auto --dist loadscope -m "not benchmark" --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html --cov-fail-under=80
+	@echo "Phase 2: Running benchmark tests on single thread..."
+	$(PYTHON) pytest -m "benchmark" --cov=pattern_stack --cov-append --cov-report=xml --cov-report=term --cov-report=html
 	@echo "Generating coverage summary..."
 	$(PYTHON) coverage report
 
