@@ -292,16 +292,18 @@ class TestQueryMethods:
         # Manually emit some test events
         from pattern_stack.atoms.events.types import EventData
 
-        await memory_event_store.emit(EventData(
-            event_category=EventCategory.CHANGE,
-            event_type="querypattern.value_changed",
-            entity_type="QueryPattern",
-            entity_id=entity.id,
-            field_name="value",
-            old_value="old",
-            new_value="new",
-            user_id=test_user_id
-        ))
+        await memory_event_store.emit(
+            EventData(
+                event_category=EventCategory.CHANGE,
+                event_type="querypattern.value_changed",
+                entity_type="QueryPattern",
+                entity_id=entity.id,
+                field_name="value",
+                old_value="old",
+                new_value="new",
+                user_id=test_user_id,
+            )
+        )
 
         # Query changes
         changes = await entity.get_changes()
@@ -330,17 +332,19 @@ class TestQueryMethods:
         from pattern_stack.atoms.events.types import EventData
 
         for i, (old, new) in enumerate([(10.0, 15.0), (15.0, 20.0), (20.0, 18.0)]):
-            await memory_event_store.emit(EventData(
-                event_category=EventCategory.CHANGE,
-                event_type="historypattern.price_changed",
-                entity_type="HistoryPattern",
-                entity_id=entity.id,
-                field_name="price",
-                old_value=old,
-                new_value=new,
-                user_id=test_user_id,
-                timestamp=datetime.now(UTC) + timedelta(minutes=i)
-            ))
+            await memory_event_store.emit(
+                EventData(
+                    event_category=EventCategory.CHANGE,
+                    event_type="historypattern.price_changed",
+                    entity_type="HistoryPattern",
+                    entity_id=entity.id,
+                    field_name="price",
+                    old_value=old,
+                    new_value=new,
+                    user_id=test_user_id,
+                    timestamp=datetime.now(UTC) + timedelta(minutes=i),
+                )
+            )
 
         # Query field history
         history = await entity.get_field_history("price")
@@ -374,27 +378,31 @@ class TestQueryMethods:
         time1 = datetime.now(UTC)
         time2 = time1 + timedelta(minutes=5)
 
-        await memory_event_store.emit(EventData(
-            event_category=EventCategory.CHANGE,
-            event_type="modifiedpattern.field1_changed",
-            entity_type="ModifiedPattern",
-            entity_id=entity.id,
-            field_name="field1",
-            old_value="a",
-            new_value="b",
-            timestamp=time1
-        ))
+        await memory_event_store.emit(
+            EventData(
+                event_category=EventCategory.CHANGE,
+                event_type="modifiedpattern.field1_changed",
+                entity_type="ModifiedPattern",
+                entity_id=entity.id,
+                field_name="field1",
+                old_value="a",
+                new_value="b",
+                timestamp=time1,
+            )
+        )
 
-        await memory_event_store.emit(EventData(
-            event_category=EventCategory.CHANGE,
-            event_type="modifiedpattern.field2_changed",
-            entity_type="ModifiedPattern",
-            entity_id=entity.id,
-            field_name="field2",
-            old_value="x",
-            new_value="y",
-            timestamp=time2
-        ))
+        await memory_event_store.emit(
+            EventData(
+                event_category=EventCategory.CHANGE,
+                event_type="modifiedpattern.field2_changed",
+                entity_type="ModifiedPattern",
+                entity_id=entity.id,
+                field_name="field2",
+                old_value="x",
+                new_value="y",
+                timestamp=time2,
+            )
+        )
 
         # Query last modified times
         last_modified = await entity.get_last_modified_fields()
