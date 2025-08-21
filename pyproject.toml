@@ -266,6 +266,7 @@ dev = [
     "pytest>=8.4.1",
     "pytest-asyncio>=1.1.0",
     "pytest-cov>=6.2.1",
+    "pytest-xdist>=3.8.0",
     "ruff>=0.12.5",
     "testcontainers[postgres]>=4.10.0",
     "types-bleach>=6.2.0.20250514",
