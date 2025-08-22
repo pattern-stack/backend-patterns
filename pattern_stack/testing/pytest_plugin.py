@@ -28,6 +28,11 @@ def pytest_configure(config: Any) -> None:
     )
     config.addinivalue_line("markers", "security: Security-related tests")
     config.addinivalue_line("markers", "migration: Database migration tests")
+
+    # Enable test mode for BasePattern to avoid thread pool issues in parallel tests
+    from pattern_stack.atoms.patterns.base import BasePattern
+
+    BasePattern._test_mode = True
     config.addinivalue_line("markers", "architecture: Architecture validation tests")
 
 

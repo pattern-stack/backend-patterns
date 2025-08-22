@@ -11,7 +11,7 @@ from decimal import Decimal
 from typing import ClassVar
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pattern_stack.atoms.events.factory import EventStoreConfig
@@ -32,12 +32,21 @@ class TestChangeTrackingIntegration:
         """Configure event store for testing."""
         from pattern_stack.atoms.events.factory import reset_event_store
 
+        # Disable test mode for integration tests - we want real event emission
+        BasePattern._test_mode = False
+
         # Reset and configure for testing with memory backend
         # (Database backend creates separate transactions that don't work well with test fixtures)
         reset_event_store()
         EventStoreConfig.configure_for_testing()
 
         yield
+
+        # Shutdown the executor properly
+        BasePattern._shutdown_executor()
+
+        # Re-enable test mode after integration tests
+        BasePattern._test_mode = True
 
         # For integration tests, we don't reset the event store immediately
         # since async tasks may still be running. Let pytest handle cleanup.
@@ -68,45 +77,24 @@ class TestChangeTrackingIntegration:
                 if self.price < 0:
                     raise ValueError("Price cannot be negative")
 
-        # Create tables - both the test product table and system_events
-        await db.execute(
-            text(f"""
-            CREATE TABLE IF NOT EXISTS {TestProduct.__tablename__} (
-                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                name VARCHAR(255) NOT NULL,
-                price DECIMAL(10, 2) NOT NULL,
-                quantity INTEGER DEFAULT 0,
-                internal_code VARCHAR(255),
-                created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-            )
-            """)
-        )
+        # Create tables using SQLAlchemy DDL generation (safe from SQL injection)
+        async with db.bind.begin() as conn:
+            # Create the test pattern table using SQLAlchemy metadata
+            await conn.run_sync(TestProduct.metadata.create_all)
+            # SystemEvent table will be created automatically via Base.metadata
+            from pattern_stack.atoms.events.models import SystemEvent
 
-        # Create system_events table if not exists
-        await db.execute(
-            text("""
-            CREATE TABLE IF NOT EXISTS system_events (
-                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                event_category VARCHAR(50) NOT NULL,
-                event_type VARCHAR(255) NOT NULL,
-                entity_type VARCHAR(255) NOT NULL,
-                entity_id UUID NOT NULL,
-                field_name VARCHAR(255),
-                old_value JSONB,
-                new_value JSONB,
-                state_from VARCHAR(255),
-                state_to VARCHAR(255),
-                user_id UUID,
-                event_metadata JSONB,
-                timestamp TIMESTAMP WITH TIME ZONE NOT NULL,
-                expires_at TIMESTAMP WITH TIME ZONE
-            )
-            """)
-        )
-        await db.commit()
+            await conn.run_sync(SystemEvent.metadata.create_all)
 
-        return TestProduct
+        yield TestProduct
+
+        # Cleanup: Drop the test table after test completion
+        try:
+            async with db.bind.begin() as conn:
+                await conn.run_sync(TestProduct.metadata.drop_all)
+        except Exception:
+            # Ignore errors during cleanup - table might not exist or session might be closed
+            pass
 
     async def test_creation_tracking_with_db(self, db: AsyncSession, test_pattern):
         """Test that entity creation is tracked in database."""
@@ -350,14 +338,16 @@ class TestChangeTrackingIntegration:
 
             # Check if there are pending tasks on the pattern class
             if hasattr(test_pattern, "_event_tasks"):
-                tasks = [t for t in test_pattern._event_tasks if not t.done()]
-                if tasks:
+                # Extract actual tasks from weak references
+                active_tasks = []
+                for ref in test_pattern._event_tasks:
+                    task = ref() if callable(ref) else ref
+                    if task is not None and hasattr(task, "done") and not task.done():
+                        active_tasks.append(task)
+
+                if active_tasks:
                     # Wait for pending tasks
-                    await asyncio.gather(*tasks, return_exceptions=True)
-                    # Clear completed tasks
-                    test_pattern._event_tasks = [
-                        t for t in test_pattern._event_tasks if not t.done()
-                    ]
+                    await asyncio.gather(*active_tasks, return_exceptions=True)
 
         # Additional wait to ensure all events are stored
         await asyncio.sleep(0.3)

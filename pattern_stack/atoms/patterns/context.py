@@ -9,6 +9,10 @@ from types import TracebackType
 from typing import Any
 from uuid import UUID
 
+from pattern_stack.atoms.shared.logging import get_logger
+
+logger = get_logger(__name__)
+
 # Context variable for storing current user ID
 _current_user_id: ContextVar[UUID | None] = ContextVar("current_user_id", default=None)
 
@@ -26,8 +30,35 @@ def set_current_user_id(user_id: UUID | None) -> None:
 
     Args:
         user_id: UUID of the current user, or None for anonymous
+
+    Raises:
+        ValueError: If user_id is not a valid UUID format
     """
+    # Validate UUID format if provided
+    if user_id is not None and not isinstance(user_id, UUID):
+        try:  # type: ignore[unreachable]
+            # Try to create UUID from string to validate format
+            user_id = UUID(str(user_id))
+        except (ValueError, TypeError) as e:
+            logger.error(f"Invalid user ID format provided: {user_id}")
+            raise ValueError(
+                f"user_id must be a valid UUID or None, got {type(user_id).__name__}: {user_id}"
+            ) from e
+
+    # Get previous user for audit logging
+    previous_user = _current_user_id.get()
+
+    # Set the new user ID
     _current_user_id.set(user_id)
+
+    # Audit log the context change
+    if user_id != previous_user:
+        if user_id is None:
+            logger.info(f"User context cleared (was: {previous_user})")
+        elif previous_user is None:
+            logger.info(f"User context set: {user_id}")
+        else:
+            logger.info(f"User context changed: {previous_user} -> {user_id}")
 
 
 def get_current_user_id() -> UUID | None:
@@ -41,7 +72,7 @@ def get_current_user_id() -> UUID | None:
 
 def clear_current_user_id() -> None:
     """Clear the current user ID from context."""
-    _current_user_id.set(None)
+    set_current_user_id(None)
 
 
 def set_request_context(context: dict[str, Any] | None) -> None:

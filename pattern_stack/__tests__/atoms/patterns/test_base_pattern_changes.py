@@ -201,8 +201,10 @@ class TestRetentionPolicyParsing:
         expiry = MonthsPattern._calculate_event_expiry()
         assert expiry is not None
 
-        # Should be approximately 180 days from now (6 * 30)
-        expected = datetime.now(UTC) + timedelta(days=180)
+        # Should be exactly 6 months from now using relativedelta
+        from dateutil.relativedelta import relativedelta
+
+        expected = datetime.now(UTC) + relativedelta(months=6)
         diff = abs((expiry - expected).total_seconds())
         assert diff < 60
 
@@ -222,8 +224,10 @@ class TestRetentionPolicyParsing:
         expiry = YearsPattern._calculate_event_expiry()
         assert expiry is not None
 
-        # Should be approximately 730 days from now (2 * 365)
-        expected = datetime.now(UTC) + timedelta(days=730)
+        # Should be exactly 2 years from now using relativedelta
+        from dateutil.relativedelta import relativedelta
+
+        expected = datetime.now(UTC) + relativedelta(years=2)
         diff = abs((expiry - expected).total_seconds())
         assert diff < 60
 
@@ -449,3 +453,377 @@ class TestContextManagement:
             assert get_request_context() == context_data
 
         assert get_request_context() is None
+
+
+@pytest.mark.unit
+class TestRetentionPolicyValidation:
+    """Test retention policy format validation."""
+
+    def test_valid_retention_formats(self, memory_event_store):
+        """Valid retention formats should not raise errors."""
+        valid_formats = ["365d", "90D", "12m", "2y", "forever"]
+
+        for retention in valid_formats:
+
+            class ValidRetentionPattern(BasePattern):
+                __tablename__ = f"test_valid_{uuid.uuid4().hex[:8]}"
+                __abstract__ = False
+
+                class Pattern:
+                    change_retention = retention
+
+                value = Field(str)
+
+                def validate(self) -> None:
+                    pass
+
+            # Should not raise an exception
+            assert ValidRetentionPattern._should_track_changes() is True
+
+    def test_invalid_retention_formats(self, memory_event_store):
+        """Invalid retention formats should raise ValueError."""
+
+        # Test each invalid format individually
+        with pytest.raises(ValueError, match="Invalid retention format"):
+
+            class InvalidRetentionPattern1(BasePattern):
+                __tablename__ = f"test_invalid_1_{uuid.uuid4().hex[:8]}"
+                __abstract__ = False
+
+                class Pattern:
+                    change_retention = "365"  # Missing unit
+
+                value = Field(str)
+
+                def validate(self) -> None:
+                    pass
+
+        with pytest.raises(ValueError, match="Invalid retention format"):
+
+            class InvalidRetentionPattern2(BasePattern):
+                __tablename__ = f"test_invalid_2_{uuid.uuid4().hex[:8]}"
+                __abstract__ = False
+
+                class Pattern:
+                    change_retention = "90x"  # Invalid unit
+
+                value = Field(str)
+
+                def validate(self) -> None:
+                    pass
+
+        with pytest.raises(ValueError, match="Invalid retention format"):
+
+            class InvalidRetentionPattern3(BasePattern):
+                __tablename__ = f"test_invalid_3_{uuid.uuid4().hex[:8]}"
+                __abstract__ = False
+
+                class Pattern:
+                    change_retention = "invalid"  # Completely invalid
+
+                value = Field(str)
+
+                def validate(self) -> None:
+                    pass
+
+        with pytest.raises(ValueError, match="Invalid retention format"):
+
+            class InvalidRetentionPattern4(BasePattern):
+                __tablename__ = f"test_invalid_4_{uuid.uuid4().hex[:8]}"
+                __abstract__ = False
+
+                class Pattern:
+                    change_retention = "2.5y"  # Decimal not supported
+
+                value = Field(str)
+
+                def validate(self) -> None:
+                    pass
+
+
+@pytest.mark.unit
+class TestErrorRecoveryMechanisms:
+    """Test event retry and dead letter queue functionality."""
+
+    def test_add_to_pending_events(self, memory_event_store):
+        """Events should be added to pending retry queue with metadata."""
+        from pattern_stack.atoms.events.types import EventData
+
+        # Clear any existing events
+        BasePattern.clear_pending_events()
+
+        event_data = EventData(
+            event_category=EventCategory.CHANGE,
+            event_type="test.field_changed",
+            entity_type="TestPattern",
+            entity_id=uuid.uuid4(),
+            field_name="test_field",
+            old_value="old",
+            new_value="new",
+        )
+
+        BasePattern._add_to_pending_events(event_data)
+
+        assert BasePattern.get_pending_events_count() == 1
+
+        pending_events = BasePattern._pending_events
+        assert len(pending_events) == 1
+        assert pending_events[0]["event_data"] == event_data
+        assert pending_events[0]["retry_count"] == 0
+        assert "next_retry_at" in pending_events[0]
+        assert "first_failed_at" in pending_events[0]
+
+    @pytest.mark.asyncio
+    async def test_retry_pending_events_success(self, memory_event_store):
+        """Successfully retrying events should move them out of pending queue."""
+        from pattern_stack.atoms.events.types import EventData
+
+        # Clear any existing events
+        BasePattern.clear_pending_events()
+        BasePattern.clear_dead_letter_queue()
+
+        event_data = EventData(
+            event_category=EventCategory.CHANGE,
+            event_type="test.retry_success",
+            entity_type="TestPattern",
+            entity_id=uuid.uuid4(),
+            field_name="test_field",
+            old_value="old",
+            new_value="new",
+        )
+
+        # Add event to pending queue
+        BasePattern._add_to_pending_events(event_data)
+        assert BasePattern.get_pending_events_count() == 1
+
+        # Set retry time to past so it's ready for retry
+        BasePattern._pending_events[0]["next_retry_at"] = 0
+
+        # Retry events
+        results = await BasePattern.retry_pending_events()
+
+        assert results["attempted"] == 1
+        assert results["succeeded"] == 1
+        assert results["failed"] == 0
+        assert results["dead_letter"] == 0
+        assert BasePattern.get_pending_events_count() == 0
+
+    @pytest.mark.asyncio
+    async def test_retry_pending_events_permanent_failure(self, memory_event_store):
+        """Events exceeding max retries should move to dead letter queue."""
+        from unittest.mock import patch
+
+        from pattern_stack.atoms.events.types import EventData
+
+        # Clear any existing events
+        BasePattern.clear_pending_events()
+        BasePattern.clear_dead_letter_queue()
+
+        event_data = EventData(
+            event_category=EventCategory.CHANGE,
+            event_type="test.permanent_failure",
+            entity_type="TestPattern",
+            entity_id=uuid.uuid4(),
+            field_name="test_field",
+            old_value="old",
+            new_value="new",
+        )
+
+        # Add event to pending queue with max retry count
+        pending_event = {
+            "event_data": event_data,
+            "retry_count": BasePattern._max_retry_attempts - 1,  # One attempt left
+            "next_retry_at": 0,  # Ready for retry
+            "first_failed_at": 0,
+        }
+        BasePattern._pending_events.append(pending_event)
+
+        # Mock event store to always fail
+        with patch.object(
+            memory_event_store, "emit", side_effect=Exception("Simulated failure")
+        ):
+            results = await BasePattern.retry_pending_events()
+
+        assert results["attempted"] == 1
+        assert results["succeeded"] == 0
+        assert results["failed"] == 0
+        assert results["dead_letter"] == 1
+        assert BasePattern.get_pending_events_count() == 0
+        assert BasePattern.get_dead_letter_events_count() == 1
+
+        # Check dead letter event metadata
+        dead_events = BasePattern.get_dead_letter_events()
+        assert len(dead_events) == 1
+        assert dead_events[0]["event_data"] == event_data
+        assert dead_events[0]["retry_count"] == BasePattern._max_retry_attempts
+        assert "last_error" in dead_events[0]
+        assert "moved_to_dead_letter_at" in dead_events[0]
+
+    @pytest.mark.asyncio
+    async def test_retry_pending_events_exponential_backoff(self, memory_event_store):
+        """Failed retries should use exponential backoff."""
+        import time
+        from unittest.mock import patch
+
+        from pattern_stack.atoms.events.types import EventData
+
+        # Clear any existing events
+        BasePattern.clear_pending_events()
+
+        event_data = EventData(
+            event_category=EventCategory.CHANGE,
+            event_type="test.exponential_backoff",
+            entity_type="TestPattern",
+            entity_id=uuid.uuid4(),
+            field_name="test_field",
+            old_value="old",
+            new_value="new",
+        )
+
+        # Add event to pending queue
+        pending_event = {
+            "event_data": event_data,
+            "retry_count": 1,  # Second attempt
+            "next_retry_at": 0,  # Ready for retry
+            "first_failed_at": 0,
+        }
+        BasePattern._pending_events.append(pending_event)
+
+        current_time = time.time()
+
+        # Mock event store to fail
+        with (
+            patch.object(
+                memory_event_store, "emit", side_effect=Exception("Simulated failure")
+            ),
+            patch("time.time", return_value=current_time),
+        ):
+            results = await BasePattern.retry_pending_events()
+
+        assert results["attempted"] == 1
+        assert results["failed"] == 1
+        assert BasePattern.get_pending_events_count() == 1
+
+        # Check exponential backoff calculation
+        updated_event = BasePattern._pending_events[0]
+        assert updated_event["retry_count"] == 2
+        expected_delay = BasePattern._retry_delay * (2**2)  # 2^retry_count
+        expected_next_retry = current_time + expected_delay
+        assert updated_event["next_retry_at"] == expected_next_retry
+
+    def test_clear_queues(self, memory_event_store):
+        """Queue clearing methods should work correctly."""
+        from pattern_stack.atoms.events.types import EventData
+
+        # Add some test events
+        event_data = EventData(
+            event_category=EventCategory.CHANGE,
+            event_type="test.clear_test",
+            entity_type="TestPattern",
+            entity_id=uuid.uuid4(),
+            field_name="test_field",
+            old_value="old",
+            new_value="new",
+        )
+
+        # Add to pending queue
+        BasePattern._add_to_pending_events(event_data)
+
+        # Add to dead letter queue
+        BasePattern._dead_letter_events.append(
+            {
+                "event_data": event_data,
+                "retry_count": 3,
+                "first_failed_at": 0,
+                "moved_to_dead_letter_at": 0,
+                "last_error": "Test error",
+            }
+        )
+
+        assert BasePattern.get_pending_events_count() > 0
+        assert BasePattern.get_dead_letter_events_count() > 0
+
+        # Clear and verify
+        pending_cleared = BasePattern.clear_pending_events()
+        dead_cleared = BasePattern.clear_dead_letter_queue()
+
+        assert pending_cleared > 0
+        assert dead_cleared > 0
+        assert BasePattern.get_pending_events_count() == 0
+        assert BasePattern.get_dead_letter_events_count() == 0
+
+
+@pytest.mark.unit
+class TestContextValidation:
+    """Test context validation and audit logging."""
+
+    def test_valid_uuid_string(self):
+        """Valid UUID strings should be accepted and converted."""
+        from pattern_stack.atoms.patterns.context import (
+            get_current_user_id,
+            set_current_user_id,
+        )
+
+        test_uuid_str = str(uuid.uuid4())
+        set_current_user_id(test_uuid_str)
+
+        current_id = get_current_user_id()
+        assert isinstance(current_id, UUID)
+        assert str(current_id) == test_uuid_str
+
+    def test_valid_uuid_object(self):
+        """Valid UUID objects should be accepted."""
+        from pattern_stack.atoms.patterns.context import (
+            get_current_user_id,
+            set_current_user_id,
+        )
+
+        test_uuid = uuid.uuid4()
+        set_current_user_id(test_uuid)
+
+        assert get_current_user_id() == test_uuid
+
+    def test_none_user_id(self):
+        """None should be accepted for anonymous users."""
+        from pattern_stack.atoms.patterns.context import (
+            get_current_user_id,
+            set_current_user_id,
+        )
+
+        set_current_user_id(None)
+        assert get_current_user_id() is None
+
+    def test_invalid_uuid_format(self):
+        """Invalid UUID formats should raise ValueError."""
+        from pattern_stack.atoms.patterns.context import set_current_user_id
+
+        invalid_uuids = ["not-a-uuid", "12345", 12345, [], {}]
+
+        for invalid_uuid in invalid_uuids:
+            with pytest.raises(ValueError, match="user_id must be a valid UUID"):
+                set_current_user_id(invalid_uuid)
+
+    def test_audit_logging(self, caplog):
+        """Context changes should be audit logged."""
+        import logging
+
+        from pattern_stack.atoms.patterns.context import (
+            clear_current_user_id,
+            set_current_user_id,
+        )
+
+        with caplog.at_level(logging.INFO):
+            user1 = uuid.uuid4()
+            user2 = uuid.uuid4()
+
+            # Set initial user
+            set_current_user_id(user1)
+            assert f"User context set: {user1}" in caplog.text
+
+            # Change user
+            set_current_user_id(user2)
+            assert f"User context changed: {user1} -> {user2}" in caplog.text
+
+            # Clear user
+            clear_current_user_id()
+            assert f"User context cleared (was: {user2})" in caplog.text
