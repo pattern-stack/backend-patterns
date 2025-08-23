@@ -49,6 +49,15 @@ def cleanup_base_pattern():
     """Ensure BasePattern state is cleaned up after each test."""
     yield
 
+    # Clean up context variables
+    from pattern_stack.atoms.patterns.context import (
+        clear_current_user_id,
+        clear_request_context,
+    )
+
+    clear_current_user_id()
+    clear_request_context()
+
     # Clean up after test
     BasePattern.set_test_mode(False)  # Disable test mode
     BasePattern._reset_circuit_breaker()
