@@ -44,6 +44,32 @@ def test_user_id() -> UUID:
     return uuid.uuid4()
 
 
+@pytest.fixture(autouse=True)
+def cleanup_base_pattern():
+    """Ensure BasePattern state is cleaned up after each test."""
+    yield
+
+    # Clean up after test
+    BasePattern.set_test_mode(False)  # Disable test mode
+    BasePattern._reset_circuit_breaker()
+    BasePattern.clear_pending_events()
+    BasePattern.clear_dead_letter_queue()
+
+    # Clear event tasks and futures
+    BasePattern._event_tasks.clear()
+    with BasePattern._executor_lock:
+        if hasattr(BasePattern, "_active_futures"):
+            BasePattern._active_futures.clear()
+
+    # Ensure executor is properly shut down
+    if BasePattern._executor is not None:
+        BasePattern._shutdown_executor(timeout=1.0)
+        # Reset executor to None after shutdown
+        with BasePattern._executor_lock:
+            BasePattern._executor = None
+            BasePattern._executor_shutting_down = False
+
+
 class TestChangeTrackingConfiguration:
     """Test Pattern configuration for change tracking."""
 
@@ -159,6 +185,85 @@ class TestValueSerialization:
         assert isinstance(serialized, dict)
         assert serialized["public"] == "visible"
         assert "_private" not in serialized
+
+
+class TestSerializationSizeLimits:
+    """Test serialization size limit enforcement."""
+
+    def test_serialize_value_within_limit(self):
+        """Values within size limit should serialize normally."""
+        # Simple types should pass through
+        assert BasePattern._serialize_value(None) is None
+        assert BasePattern._serialize_value("test") == "test"
+        assert BasePattern._serialize_value(123) == 123
+        assert BasePattern._serialize_value(True) is True
+
+        # UUID should be converted to string
+        test_uuid = uuid.uuid4()
+        assert BasePattern._serialize_value(test_uuid) == str(test_uuid)
+
+        # Small dict should pass through
+        small_dict = {"key": "value", "number": 42}
+        assert BasePattern._serialize_value(small_dict) == small_dict
+
+    def test_serialize_value_exceeds_limit(self, monkeypatch):
+        """Values exceeding size limit should return truncation marker."""
+        # Mock settings to use small limit for testing
+        from pattern_stack.atoms.config.settings import Settings
+
+        mock_settings = Settings()
+        mock_settings.PATTERN_MAX_SERIALIZED_SIZE = 50  # Very small for testing
+
+        from pattern_stack.atoms.patterns import base
+
+        monkeypatch.setattr(base, "get_settings", lambda: mock_settings)
+
+        # Create large value that exceeds limit
+        large_string = "x" * 1000
+        result = BasePattern._serialize_value(large_string)
+
+        # Should return truncation marker
+        assert result["__truncated__"] is True
+        assert result["type"] == "str"
+        assert result["size"] == 1002  # JSON quotes add 2 chars
+        assert result["max_size"] == 50
+        assert "preview" in result
+        assert len(result["preview"]) <= 103  # 100 chars + "..."
+
+    def test_serialize_complex_object_exceeds_limit(self, monkeypatch):
+        """Complex objects exceeding size limit should be truncated."""
+        from pattern_stack.atoms.config.settings import Settings
+
+        mock_settings = Settings()
+        mock_settings.PATTERN_MAX_SERIALIZED_SIZE = 100
+
+        from pattern_stack.atoms.patterns import base
+
+        monkeypatch.setattr(base, "get_settings", lambda: mock_settings)
+
+        # Create large nested dict
+        large_dict = {f"key_{i}": f"value_{i}" * 10 for i in range(100)}
+        result = BasePattern._serialize_value(large_dict)
+
+        # Should return truncation marker
+        assert result["__truncated__"] is True
+        assert result["type"] == "dict"
+        assert result["size"] > 100
+        assert result["max_size"] == 100
+        assert "preview" in result
+
+    def test_serialize_pydantic_model(self):
+        """Pydantic models should serialize correctly."""
+        from pydantic import BaseModel
+
+        class TestModel(BaseModel):
+            name: str
+            value: int
+
+        model = TestModel(name="test", value=42)
+        result = BasePattern._serialize_value(model)
+
+        assert result == {"name": "test", "value": 42}
 
 
 class TestRetentionPolicyParsing:
@@ -754,6 +859,247 @@ class TestErrorRecoveryMechanisms:
 
 
 @pytest.mark.unit
+class TestCircuitBreaker:
+    """Test circuit breaker functionality for event emission."""
+
+    def test_circuit_breaker_initial_state(self):
+        """Circuit breaker should start in closed state."""
+        status = BasePattern.get_circuit_breaker_status()
+        assert status["is_open"] is False
+        assert status["failures"] == 0
+        assert status["enabled"] is True
+
+    def test_circuit_breaker_opens_after_threshold(self, monkeypatch):
+        """Circuit breaker should open after reaching failure threshold."""
+        from pattern_stack.atoms.config.settings import Settings
+
+        # Mock settings with low threshold for testing
+        mock_settings = Settings()
+        mock_settings.PATTERN_CIRCUIT_BREAKER_ENABLED = True
+        mock_settings.PATTERN_CIRCUIT_BREAKER_THRESHOLD = 3
+        mock_settings.PATTERN_CIRCUIT_BREAKER_RESET_TIME = 60
+
+        from pattern_stack.atoms.patterns import base
+
+        monkeypatch.setattr(base, "get_settings", lambda: mock_settings)
+
+        # Reset circuit breaker state
+        BasePattern._reset_circuit_breaker()
+
+        # Record failures up to threshold
+        BasePattern._record_circuit_failure()
+        assert not BasePattern._is_circuit_open()
+
+        BasePattern._record_circuit_failure()
+        assert not BasePattern._is_circuit_open()
+
+        BasePattern._record_circuit_failure()
+        # Should now be open
+        assert BasePattern._is_circuit_open()
+
+        status = BasePattern.get_circuit_breaker_status()
+        assert status["is_open"] is True
+        assert status["failures"] == 3
+
+    def test_circuit_breaker_resets_after_timeout(self, monkeypatch):
+        """Circuit breaker should reset after configured timeout."""
+        import time
+
+        from pattern_stack.atoms.config.settings import Settings
+
+        # Mock settings with short reset time (1 second for testing)
+        mock_settings = Settings()
+        mock_settings.PATTERN_CIRCUIT_BREAKER_ENABLED = True
+        mock_settings.PATTERN_CIRCUIT_BREAKER_THRESHOLD = 2
+        mock_settings.PATTERN_CIRCUIT_BREAKER_RESET_TIME = 1  # 1 second for testing
+
+        from pattern_stack.atoms.patterns import base
+
+        monkeypatch.setattr(base, "get_settings", lambda: mock_settings)
+
+        # Reset and open circuit breaker
+        BasePattern._reset_circuit_breaker()
+        BasePattern._record_circuit_failure()
+        BasePattern._record_circuit_failure()
+
+        assert BasePattern._is_circuit_open()
+
+        # Manually advance the open time to simulate timeout
+        # This avoids actual sleep which might cause issues in CI
+        with BasePattern._circuit_breaker_lock:
+            BasePattern._circuit_breaker_open_time = (
+                time.time() - 2
+            )  # Set to 2 seconds ago
+
+        # Should now be closed
+        assert not BasePattern._is_circuit_open()
+
+        # State should be reset
+        status = BasePattern.get_circuit_breaker_status()
+        assert status["failures"] == 0
+
+    def test_circuit_breaker_success_reduces_failures(self, monkeypatch):
+        """Successful operations should reduce failure count."""
+        from pattern_stack.atoms.config.settings import Settings
+
+        mock_settings = Settings()
+        mock_settings.PATTERN_CIRCUIT_BREAKER_ENABLED = True
+        mock_settings.PATTERN_CIRCUIT_BREAKER_THRESHOLD = 5
+
+        from pattern_stack.atoms.patterns import base
+
+        monkeypatch.setattr(base, "get_settings", lambda: mock_settings)
+
+        # Reset and add some failures
+        BasePattern._reset_circuit_breaker()
+        BasePattern._record_circuit_failure()
+        BasePattern._record_circuit_failure()
+
+        status = BasePattern.get_circuit_breaker_status()
+        assert status["failures"] == 2
+
+        # Success should reduce count
+        BasePattern._record_circuit_success()
+        status = BasePattern.get_circuit_breaker_status()
+        assert status["failures"] == 1
+
+        # Another success
+        BasePattern._record_circuit_success()
+        status = BasePattern.get_circuit_breaker_status()
+        assert status["failures"] == 0
+
+        # Shouldn't go below 0
+        BasePattern._record_circuit_success()
+        status = BasePattern.get_circuit_breaker_status()
+        assert status["failures"] == 0
+
+    def test_circuit_breaker_disabled(self, monkeypatch):
+        """Circuit breaker should not affect operations when disabled."""
+        from pattern_stack.atoms.config.settings import Settings
+
+        mock_settings = Settings()
+        mock_settings.PATTERN_CIRCUIT_BREAKER_ENABLED = False
+        mock_settings.PATTERN_CIRCUIT_BREAKER_THRESHOLD = 1  # Very low threshold
+
+        from pattern_stack.atoms.patterns import base
+
+        monkeypatch.setattr(base, "get_settings", lambda: mock_settings)
+
+        # Reset state
+        BasePattern._reset_circuit_breaker()
+
+        # Record many failures
+        for _ in range(10):
+            BasePattern._record_circuit_failure()
+
+        # Should still be closed since disabled
+        assert not BasePattern._is_circuit_open()
+
+        status = BasePattern.get_circuit_breaker_status()
+        assert status["enabled"] is False
+        assert status["is_open"] is False
+
+    async def test_retry_with_circuit_breaker_open(
+        self, memory_event_store, monkeypatch
+    ):
+        """Retry should skip when circuit breaker is open."""
+        from pattern_stack.atoms.config.settings import Settings
+        from pattern_stack.atoms.events.types import EventData
+
+        # Mock settings with circuit breaker that's already open
+        mock_settings = Settings()
+        mock_settings.PATTERN_CIRCUIT_BREAKER_ENABLED = True
+        mock_settings.PATTERN_CIRCUIT_BREAKER_THRESHOLD = 1
+        mock_settings.PATTERN_CIRCUIT_BREAKER_RESET_TIME = 3600  # Long reset time
+
+        from pattern_stack.atoms.patterns import base
+
+        monkeypatch.setattr(base, "get_settings", lambda: mock_settings)
+
+        # Open the circuit breaker
+        BasePattern._reset_circuit_breaker()
+        BasePattern._record_circuit_failure()
+
+        # Add pending events
+        event_data = EventData(
+            event_category=EventCategory.CHANGE,
+            event_type="test.circuit_breaker",
+            entity_type="TestPattern",
+            entity_id=uuid.uuid4(),
+            field_name="test_field",
+            old_value="old",
+            new_value="new",
+        )
+
+        BasePattern._add_to_pending_events(event_data)
+
+        # Try retry - should skip due to circuit breaker
+        results = await BasePattern.retry_pending_events()
+
+        assert results["attempted"] == 0
+        assert results["circuit_skipped"] == 1
+        assert BasePattern.get_pending_events_count() == 1  # Event still pending
+
+    async def test_retry_stops_when_circuit_opens(
+        self, memory_event_store, monkeypatch
+    ):
+        """Retry should stop processing when circuit opens during retry."""
+        from unittest.mock import patch
+
+        from pattern_stack.atoms.config.settings import Settings
+        from pattern_stack.atoms.events.types import EventData
+
+        # Mock settings
+        mock_settings = Settings()
+        mock_settings.PATTERN_CIRCUIT_BREAKER_ENABLED = True
+        mock_settings.PATTERN_CIRCUIT_BREAKER_THRESHOLD = 2
+
+        from pattern_stack.atoms.patterns import base
+
+        monkeypatch.setattr(base, "get_settings", lambda: mock_settings)
+
+        # Reset circuit breaker
+        BasePattern._reset_circuit_breaker()
+
+        # Add multiple pending events (use proper locking)
+        with BasePattern._pending_events_lock:
+            for i in range(5):
+                event_data = EventData(
+                    event_category=EventCategory.CHANGE,
+                    event_type=f"test.circuit_{i}",
+                    entity_type="TestPattern",
+                    entity_id=uuid.uuid4(),
+                    field_name=f"field_{i}",
+                    old_value="old",
+                    new_value="new",
+                )
+                BasePattern._pending_events.append(
+                    {
+                        "event_data": event_data,
+                        "retry_count": 0,
+                        "next_retry_at": 0,  # Ready for immediate retry
+                        "first_failed_at": 0,
+                    }
+                )
+
+        # Mock emit to fail and trigger circuit breaker
+        call_count = 0
+
+        async def failing_emit(event_data):
+            nonlocal call_count
+            call_count += 1
+            raise Exception("Test failure")
+
+        with patch.object(memory_event_store, "emit", side_effect=failing_emit):
+            results = await BasePattern.retry_pending_events()
+
+        # Should have attempted 2 (threshold), then stopped
+        assert results["attempted"] == 2
+        assert results["circuit_skipped"] == 3  # Remaining 3 events skipped
+        assert BasePattern._is_circuit_open()
+
+
+@pytest.mark.unit
 class TestContextValidation:
     """Test context validation and audit logging."""
 
@@ -812,9 +1158,15 @@ class TestContextValidation:
             set_current_user_id,
         )
 
-        with caplog.at_level(logging.INFO):
+        with caplog.at_level(
+            logging.DEBUG
+        ):  # Changed to DEBUG since that's the default now
             user1 = uuid.uuid4()
             user2 = uuid.uuid4()
+
+            # Clear any previous user first
+            clear_current_user_id()
+            caplog.clear()  # Clear any previous logs
 
             # Set initial user
             set_current_user_id(user1)
