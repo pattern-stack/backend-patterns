@@ -125,3 +125,188 @@ class TestAPIConfiguration:
         openapi_schema = response.json()
         assert "openapi" in openapi_schema
         assert "info" in openapi_schema
+
+
+class TestCORSMiddleware:
+    """Test CORS middleware configuration."""
+
+    @pytest.fixture
+    def client(self) -> TestClient:
+        """Create test client with CORS settings."""
+        test_settings = Settings(
+            CORS_ALLOW_ORIGINS="http://localhost:3000,http://localhost:3001",
+            CORS_ALLOW_CREDENTIALS=True,
+            CORS_ALLOW_METHODS=["GET", "POST", "PUT", "DELETE"],
+            CORS_ALLOW_HEADERS=["Content-Type", "Authorization"],
+        )
+        app = create_app(settings=test_settings)
+        return TestClient(app)
+
+    def test_cors_headers_on_simple_request(self, client: TestClient):
+        """Test CORS headers are present on simple requests."""
+        response = client.get("/health", headers={"Origin": "http://localhost:3000"})
+        assert response.status_code == 200
+        assert "access-control-allow-origin" in response.headers
+        assert (
+            response.headers["access-control-allow-origin"] == "http://localhost:3000"
+        )
+        assert response.headers["access-control-allow-credentials"] == "true"
+
+    def test_cors_preflight_request(self, client: TestClient):
+        """Test CORS preflight OPTIONS request."""
+        response = client.options(
+            "/health",
+            headers={
+                "Origin": "http://localhost:3000",
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "Content-Type",
+            },
+        )
+        assert response.status_code == 200
+        assert "access-control-allow-origin" in response.headers
+        assert "access-control-allow-methods" in response.headers
+        assert "access-control-allow-headers" in response.headers
+
+    def test_cors_blocks_unauthorized_origin(self, client: TestClient):
+        """Test CORS blocks requests from unauthorized origins."""
+        response = client.get("/health", headers={"Origin": "http://unauthorized.com"})
+        assert response.status_code == 200
+        # Origin should not be in response headers for unauthorized origin
+        assert (
+            response.headers.get("access-control-allow-origin")
+            != "http://unauthorized.com"
+        )
+
+
+class TestLoggingMiddleware:
+    """Test request/response logging middleware."""
+
+    @pytest.fixture
+    def client(self) -> TestClient:
+        """Create test client."""
+        app = create_app()
+        return TestClient(app)
+
+    def test_request_id_header(self, client: TestClient):
+        """Test that request ID is added to response headers."""
+        response = client.get("/health")
+        assert response.status_code == 200
+        assert "x-request-id" in response.headers
+
+        # Request ID should be a valid UUID
+        request_id = response.headers["x-request-id"]
+        assert len(request_id) == 36  # Standard UUID length with dashes
+
+    def test_request_id_is_unique(self, client: TestClient):
+        """Test that each request gets a unique request ID."""
+        response1 = client.get("/health")
+        response2 = client.get("/health")
+
+        assert response1.headers["x-request-id"] != response2.headers["x-request-id"]
+
+
+class TestExceptionHandling:
+    """Test exception handling."""
+
+    @pytest.fixture
+    def client(self) -> TestClient:
+        """Create test client with debug mode for testing."""
+        test_settings = Settings(DEBUG=True)
+        app = create_app(settings=test_settings)
+
+        # Add test endpoints that raise exceptions
+        from pydantic import BaseModel, Field
+
+        from pattern_stack.atoms.api.exceptions import (
+            APIException,
+            BadRequestException,
+            NotFoundException,
+        )
+
+        @app.get("/test-api-exception")
+        async def raise_api_exception():
+            raise APIException(
+                message="Test API error",
+                status_code=500,
+                error_code="TEST_ERROR",
+                details={"test": "detail"},
+            )
+
+        @app.get("/test-not-found")
+        async def raise_not_found():
+            raise NotFoundException(message="Resource not found")
+
+        @app.get("/test-bad-request")
+        async def raise_bad_request():
+            raise BadRequestException(
+                message="Bad request", details={"field": "invalid"}
+            )
+
+        class TestModel(BaseModel):
+            name: str = Field(..., min_length=3)
+            age: int = Field(..., gt=0)
+
+        @app.post("/test-validation")
+        async def test_validation(data: TestModel):
+            return {"success": True}
+
+        @app.get("/test-generic-error")
+        async def raise_generic_error():
+            raise RuntimeError("Something went wrong")
+
+        return TestClient(app)
+
+    def test_api_exception_handling(self, client: TestClient):
+        """Test APIException is handled correctly."""
+        response = client.get("/test-api-exception")
+        assert response.status_code == 500
+
+        data = response.json()
+        assert "error" in data
+        assert data["error"]["message"] == "Test API error"
+        assert data["error"]["code"] == "TEST_ERROR"
+        assert data["error"]["status_code"] == 500
+        assert data["error"]["details"] == {"test": "detail"}
+
+    def test_not_found_exception_handling(self, client: TestClient):
+        """Test NotFoundException is handled correctly."""
+        response = client.get("/test-not-found")
+        assert response.status_code == 404
+
+        data = response.json()
+        assert data["error"]["message"] == "Resource not found"
+        assert data["error"]["code"] == "NOT_FOUND"
+
+    def test_bad_request_exception_handling(self, client: TestClient):
+        """Test BadRequestException is handled correctly."""
+        response = client.get("/test-bad-request")
+        assert response.status_code == 400
+
+        data = response.json()
+        assert data["error"]["message"] == "Bad request"
+        assert data["error"]["code"] == "BAD_REQUEST"
+        assert data["error"]["details"] == {"field": "invalid"}
+
+    def test_validation_error_handling(self, client: TestClient):
+        """Test Pydantic ValidationError is handled correctly."""
+        response = client.post("/test-validation", json={"name": "ab", "age": -1})
+        assert response.status_code == 422
+
+        data = response.json()
+        assert "error" in data
+        assert data["error"]["code"] == "VALIDATION_ERROR"
+        assert "errors" in data["error"]
+        assert len(data["error"]["errors"]) == 2
+
+    def test_generic_exception_handling(self, client: TestClient):
+        """Test generic exceptions are handled correctly."""
+        response = client.get("/test-generic-error")
+        assert response.status_code == 500
+
+        data = response.json()
+        assert "error" in data
+        assert data["error"]["message"] == "An unexpected error occurred"
+        assert data["error"]["code"] == "INTERNAL_SERVER_ERROR"
+        # In debug mode, should have details
+        assert "details" in data["error"]
+        assert data["error"]["details"]["exception_type"] == "RuntimeError"
