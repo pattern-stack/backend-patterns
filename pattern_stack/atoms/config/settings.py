@@ -147,6 +147,30 @@ class Settings(BaseSettings):
     MAX_INPUT_LENGTH_DEFAULT: int = Field(
         default=10000, description="Default maximum input length"
     )
+
+    # Pattern Change Tracking Configuration
+    PATTERN_MAX_SERIALIZED_SIZE: int = Field(
+        default=10000,
+        description="Maximum size for serialized values in change tracking (characters)",
+    )
+    PATTERN_CONTEXT_LOG_LEVEL: str = Field(
+        default="DEBUG",
+        description="Log level for user context changes (DEBUG, INFO, WARNING)",
+    )
+
+    # Circuit Breaker Configuration for Event Emission
+    PATTERN_CIRCUIT_BREAKER_THRESHOLD: int = Field(
+        default=10,
+        description="Number of failures before circuit breaker opens",
+    )
+    PATTERN_CIRCUIT_BREAKER_RESET_TIME: int = Field(
+        default=60,
+        description="Time in seconds before circuit breaker resets after opening",
+    )
+    PATTERN_CIRCUIT_BREAKER_ENABLED: bool = Field(
+        default=True,
+        description="Enable circuit breaker for event emission",
+    )
     MAX_HTML_INPUT_LENGTH: int = Field(
         default=50000, description="Maximum HTML input length"
     )
