@@ -22,6 +22,7 @@ from sqlalchemy import DateTime, event, inspect, text
 from sqlalchemy.ext.declarative import declared_attr
 from sqlalchemy.orm import Mapped, mapped_column
 
+from pattern_stack.atoms.config.settings import get_settings
 from pattern_stack.atoms.data.database import Base
 from pattern_stack.atoms.data.mixins import UUIDMixin
 from pattern_stack.atoms.events.factory import get_event_store
@@ -86,6 +87,11 @@ class BasePattern(UUIDMixin, Base):
     _dead_letter_lock: ClassVar[threading.Lock] = threading.Lock()
     _max_retry_attempts: ClassVar[int] = 3
     _retry_delay: ClassVar[float] = 1.0
+
+    # Circuit breaker state
+    _circuit_breaker_failures: ClassVar[int] = 0
+    _circuit_breaker_open_time: ClassVar[float] = 0
+    _circuit_breaker_lock: ClassVar[threading.Lock] = threading.Lock()
 
     # Core columns provided by BasePattern
     # Note: id is inherited from UUIDMixin for consistency
@@ -544,32 +550,67 @@ class BasePattern(UUIDMixin, Base):
 
     @staticmethod
     def _serialize_value(value: Any) -> Any:
-        """Convert values to JSON-serializable format.
+        """Convert values to JSON-serializable format with size limits.
 
         Args:
             value: Value to serialize
 
         Returns:
-            JSON-serializable representation of the value
+            JSON-serializable representation of the value, or truncation marker
+            if the serialized value exceeds the size limit
         """
+        # Handle simple types first
+        result: Any
         if value is None or isinstance(value, (str, int, float, bool)):
-            return value
-        if isinstance(value, UUID):
-            return str(value)
-        if isinstance(value, (datetime, date)):
-            return value.isoformat()
-        if isinstance(value, Decimal):
-            return float(value)
-        if hasattr(value, "dict"):  # Pydantic models
-            return value.dict()
-        if hasattr(value, "__dict__"):  # Other objects
-            return {k: v for k, v in value.__dict__.items() if not k.startswith("_")}
-        # Try JSON encoding, fall back to string
+            result = value
+        elif isinstance(value, UUID):
+            result = str(value)
+        elif isinstance(value, (datetime, date)):
+            result = value.isoformat()
+        elif isinstance(value, Decimal):
+            result = float(value)
+        elif hasattr(value, "dict"):  # Pydantic models
+            result = value.dict()
+        elif hasattr(value, "__dict__"):  # Other objects
+            result = {k: v for k, v in value.__dict__.items() if not k.startswith("_")}
+        else:
+            # Try JSON encoding, fall back to string
+            try:
+                json.dumps(value)
+                result = value
+            except (TypeError, ValueError):
+                result = str(value)
+
+        # Check size limit
+        settings = get_settings()
+        max_size = settings.PATTERN_MAX_SERIALIZED_SIZE
+
         try:
-            json.dumps(value)
-            return value
+            serialized = json.dumps(result)
+            if len(serialized) > max_size:
+                # Return truncation marker with metadata
+                return {
+                    "__truncated__": True,
+                    "type": type(value).__name__,
+                    "size": len(serialized),
+                    "max_size": max_size,
+                    "preview": serialized[:100] + "..."
+                    if len(serialized) > 100
+                    else serialized,
+                }
+            return result
         except (TypeError, ValueError):
-            return str(value)
+            # If we can't serialize to check size, truncate as string
+            str_value = str(result)
+            if len(str_value) > max_size:
+                return {
+                    "__truncated__": True,
+                    "type": type(value).__name__,
+                    "size": len(str_value),
+                    "max_size": max_size,
+                    "preview": str_value[:100] + "...",
+                }
+            return str_value[:max_size]
 
     @classmethod
     def _calculate_event_expiry(cls) -> datetime | None:
@@ -630,6 +671,14 @@ class BasePattern(UUIDMixin, Base):
                 cls._add_to_pending_events(event_data)
                 return
 
+        # Check circuit breaker
+        if cls._is_circuit_open():
+            logger.warning(
+                f"Circuit breaker is open, queueing event: {event_data.event_type}"
+            )
+            cls._add_to_pending_events(event_data)
+            return
+
         try:
             # Try to get the running event loop
             asyncio.get_running_loop()
@@ -671,8 +720,10 @@ class BasePattern(UUIDMixin, Base):
                             thread_loop.run_until_complete(
                                 asyncio.wait_for(task, timeout=5.0)
                             )
+                            cls._record_circuit_success()  # Record successful emission
                         except TimeoutError:
                             logger.warning("Event emission timed out after 5 seconds")
+                            cls._record_circuit_failure()  # Record timeout as failure
                             cls._add_to_pending_events(event_data)
                         finally:
                             # Clean up the loop
@@ -681,6 +732,7 @@ class BasePattern(UUIDMixin, Base):
                     except Exception as e:
                         # Log the error but don't fail the database operation
                         logger.warning(f"Failed to emit event in thread: {e}")
+                        cls._record_circuit_failure()  # Record emission failure
                         # Store for later processing if needed
                         cls._add_to_pending_events(event_data)
 
@@ -920,6 +972,100 @@ class BasePattern(UUIDMixin, Base):
         return last_modified
 
     # ============================================================================
+    # Circuit Breaker for Event Emission
+    # ============================================================================
+
+    @classmethod
+    def _is_circuit_open(cls) -> bool:
+        """Check if circuit breaker is open.
+
+        Returns:
+            True if circuit is open (preventing event emission), False otherwise
+        """
+        settings = get_settings()
+        if not settings.PATTERN_CIRCUIT_BREAKER_ENABLED:
+            return False
+
+        with cls._circuit_breaker_lock:
+            threshold = settings.PATTERN_CIRCUIT_BREAKER_THRESHOLD
+            reset_time = settings.PATTERN_CIRCUIT_BREAKER_RESET_TIME
+
+            if cls._circuit_breaker_failures >= threshold:
+                # Check if enough time has passed to reset
+                if time.time() - cls._circuit_breaker_open_time > reset_time:
+                    logger.info(
+                        f"Circuit breaker resetting after {reset_time}s "
+                        f"(was: {cls._circuit_breaker_failures} failures)"
+                    )
+                    # Reset inline to avoid deadlock (we already have the lock)
+                    cls._circuit_breaker_failures = 0
+                    cls._circuit_breaker_open_time = 0
+                    return False
+                return True
+            return False
+
+    @classmethod
+    def _reset_circuit_breaker(cls) -> None:
+        """Reset the circuit breaker to closed state."""
+        with cls._circuit_breaker_lock:
+            cls._circuit_breaker_failures = 0
+            cls._circuit_breaker_open_time = 0
+
+    @classmethod
+    def _record_circuit_failure(cls) -> None:
+        """Record a failure for the circuit breaker."""
+        settings = get_settings()
+        if not settings.PATTERN_CIRCUIT_BREAKER_ENABLED:
+            return
+
+        with cls._circuit_breaker_lock:
+            cls._circuit_breaker_failures += 1
+            threshold = settings.PATTERN_CIRCUIT_BREAKER_THRESHOLD
+
+            if cls._circuit_breaker_failures == threshold:
+                cls._circuit_breaker_open_time = time.time()
+                logger.warning(
+                    f"Circuit breaker opened after {threshold} failures. "
+                    f"Will reset in {settings.PATTERN_CIRCUIT_BREAKER_RESET_TIME}s"
+                )
+
+    @classmethod
+    def _record_circuit_success(cls) -> None:
+        """Record a successful operation for the circuit breaker."""
+        settings = get_settings()
+        if not settings.PATTERN_CIRCUIT_BREAKER_ENABLED:
+            return
+
+        with cls._circuit_breaker_lock:
+            # Successful operation reduces failure count (but not below 0)
+            if cls._circuit_breaker_failures > 0:
+                cls._circuit_breaker_failures = max(
+                    0, cls._circuit_breaker_failures - 1
+                )
+
+    @classmethod
+    def get_circuit_breaker_status(cls) -> dict[str, Any]:
+        """Get current circuit breaker status.
+
+        Returns:
+            Dictionary with circuit breaker state information
+        """
+        settings = get_settings()
+        # Call _is_circuit_open first (it handles its own locking)
+        is_open = cls._is_circuit_open()
+
+        # Then get the other status info
+        with cls._circuit_breaker_lock:
+            return {
+                "enabled": settings.PATTERN_CIRCUIT_BREAKER_ENABLED,
+                "is_open": is_open,
+                "failures": cls._circuit_breaker_failures,
+                "threshold": settings.PATTERN_CIRCUIT_BREAKER_THRESHOLD,
+                "open_time": cls._circuit_breaker_open_time,
+                "reset_time": settings.PATTERN_CIRCUIT_BREAKER_RESET_TIME,
+            }
+
+    # ============================================================================
     # Event Retry and Error Recovery
     # ============================================================================
 
@@ -954,13 +1100,30 @@ class BasePattern(UUIDMixin, Base):
 
     @classmethod
     async def retry_pending_events(cls) -> dict[str, int]:
-        """Retry all pending events with exponential backoff.
+        """Retry all pending events with exponential backoff and circuit breaker.
 
         Returns:
             Dictionary with counts of successful retries, permanent failures, etc.
         """
         if not cls._pending_events:
-            return {"attempted": 0, "succeeded": 0, "failed": 0, "dead_letter": 0}
+            return {
+                "attempted": 0,
+                "succeeded": 0,
+                "failed": 0,
+                "dead_letter": 0,
+                "circuit_skipped": 0,
+            }
+
+        # Check circuit breaker first
+        if cls._is_circuit_open():
+            logger.warning("Circuit breaker is open, skipping event retry")
+            return {
+                "attempted": 0,
+                "succeeded": 0,
+                "failed": 0,
+                "dead_letter": 0,
+                "circuit_skipped": len(cls._pending_events),
+            }
 
         event_store = get_event_store()
         current_time = time.time()
@@ -969,6 +1132,7 @@ class BasePattern(UUIDMixin, Base):
         succeeded = 0
         failed = 0
         dead_letter = 0
+        circuit_skipped = 0
 
         # Process events that are ready for retry
         events_to_retry = []
@@ -985,6 +1149,16 @@ class BasePattern(UUIDMixin, Base):
 
         # Retry each event
         for pending_event in events_to_retry:
+            # Check circuit breaker before each attempt
+            if cls._is_circuit_open():
+                logger.warning("Circuit breaker opened during retry, stopping")
+                # Put remaining events back
+                cls._pending_events.extend(
+                    events_to_retry[events_to_retry.index(pending_event) :]
+                )
+                circuit_skipped = len(events_to_retry) - attempted
+                break
+
             attempted += 1
             event_data = pending_event["event_data"]
             retry_count = pending_event["retry_count"]
@@ -992,11 +1166,13 @@ class BasePattern(UUIDMixin, Base):
             try:
                 await event_store.emit(event_data)
                 succeeded += 1
+                cls._record_circuit_success()  # Record success for circuit breaker
                 logger.info(
                     f"Successfully retried event: {event_data.event_type} after {retry_count + 1} attempts"
                 )
             except Exception as e:
                 retry_count += 1
+                cls._record_circuit_failure()  # Record failure for circuit breaker
                 logger.warning(
                     f"Retry attempt {retry_count} failed for event {event_data.event_type}: {e}"
                 )
@@ -1040,6 +1216,7 @@ class BasePattern(UUIDMixin, Base):
             "succeeded": succeeded,
             "failed": failed,
             "dead_letter": dead_letter,
+            "circuit_skipped": circuit_skipped,
         }
 
     @classmethod
