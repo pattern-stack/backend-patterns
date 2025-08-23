@@ -7,6 +7,8 @@ and that logging behavior respects the configured log level.
 import logging
 import uuid
 
+import pytest
+
 from pattern_stack.atoms.patterns.context import (
     ContextManager,
     clear_current_user_id,
@@ -16,6 +18,15 @@ from pattern_stack.atoms.patterns.context import (
     set_current_user_id,
     set_request_context,
 )
+
+
+@pytest.fixture(autouse=True)
+def cleanup_context():
+    """Ensure context is cleaned up after each test."""
+    yield
+    # Clean up context variables after each test
+    clear_current_user_id()
+    clear_request_context()
 
 
 class TestContextLogging:

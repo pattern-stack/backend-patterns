@@ -47,14 +47,18 @@ def test_user_id() -> UUID:
 @pytest.fixture(autouse=True)
 def cleanup_base_pattern():
     """Ensure BasePattern state is cleaned up after each test."""
-    yield
-
-    # Clean up context variables
+    # Clean up context variables before test (in case previous test left them)
     from pattern_stack.atoms.patterns.context import (
         clear_current_user_id,
         clear_request_context,
     )
 
+    clear_current_user_id()
+    clear_request_context()
+
+    yield
+
+    # Clean up context variables after test
     clear_current_user_id()
     clear_request_context()
 
