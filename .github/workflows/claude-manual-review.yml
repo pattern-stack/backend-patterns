@@ -24,31 +24,103 @@ jobs:
       pull-requests: write
       id-token: write
     steps:
-      - name: Get PR Number
+      - name: Check commenter permissions (for /review command)
+        if: github.event_name == 'issue_comment'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const actor = context.actor;
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+
+            // Check if user has write permissions
+            try {
+              const { data: permissionLevel } = await github.rest.repos.getCollaboratorPermissionLevel({
+                owner,
+                repo,
+                username: actor
+              });
+
+              if (!['admin', 'write', 'maintain'].includes(permissionLevel.permission)) {
+                core.setFailed(`User ${actor} does not have write permissions to trigger reviews`);
+                return;
+              }
+
+              console.log(`✅ User ${actor} has ${permissionLevel.permission} permissions`);
+            } catch (error) {
+              core.setFailed(`Failed to check permissions: ${error.message}`);
+            }
+
+      - name: Get and validate PR Number
         id: pr
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "pr_number=${{ github.event.inputs.pr_number }}" >> $GITHUB_OUTPUT
-          else
-            # Extract PR number from issue comment event
-            echo "pr_number=${{ github.event.issue.number }}" >> $GITHUB_OUTPUT
-          fi
+        uses: actions/github-script@v7
+        with:
+          script: |
+            let pr_number;
+
+            if (context.eventName === 'workflow_dispatch') {
+              pr_number = context.payload.inputs.pr_number;
+            } else {
+              pr_number = context.issue.number;
+            }
+
+            // Validate PR exists and is open
+            try {
+              const { data: pr } = await github.rest.pulls.get({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: parseInt(pr_number)
+              });
+
+              if (pr.state !== 'open') {
+                core.setFailed(`PR #${pr_number} is not open (current state: ${pr.state})`);
+                return;
+              }
+
+              console.log(`✅ Found open PR #${pr_number}: ${pr.title}`);
+              core.setOutput('pr_number', pr_number);
+              core.setOutput('pr_head_ref', pr.head.ref);
+              core.setOutput('pr_head_sha', pr.head.sha);
+
+            } catch (error) {
+              core.setFailed(`PR #${pr_number} not found or inaccessible: ${error.message}`);
+            }
+
+      - name: Post starting comment
+        if: success()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr_number = ${{ steps.pr.outputs.pr_number }};
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: pr_number,
+              body: '🤖 Starting Claude review... This may take a few minutes.'
+            });
 
       - name: Checkout PR
+        if: success()
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          # Checkout the PR branch when triggered manually
-          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/pull/{0}/merge', steps.pr.outputs.pr_number) || '' }}
+          # Use the PR's head ref consistently for both trigger types
+          ref: ${{ format('refs/pull/{0}/head', steps.pr.outputs.pr_number) }}
 
       - name: Claude PR Review
+        if: success()
         uses: anthropics/claude-code-action@beta
+        env:
+          # Provide PR context for Claude
+          PR_NUMBER: ${{ steps.pr.outputs.pr_number }}
+          PR_HEAD_REF: ${{ steps.pr.outputs.pr_head_ref }}
+          PR_HEAD_SHA: ${{ steps.pr.outputs.pr_head_sha }}
         with:
           model: "claude-opus-4-1-20250805"
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           timeout_minutes: "60"
           direct_prompt: |
-            Please review this pull request and provide comprehensive feedback.
+            Please review pull request #${{ steps.pr.outputs.pr_number }} and provide comprehensive feedback.
 
             Focus on:
             - Code quality and best practices
@@ -57,7 +129,21 @@ jobs:
             - Security implications
             - Test coverage
             - Documentation updates if needed
+            - Adherence to Pattern Stack's Atomic Architecture v2.1
 
             Provide constructive feedback with specific suggestions for improvement.
             Use inline comments to highlight specific areas of concern.
           allowed_tools: "mcp__github__create_pending_pull_request_review,mcp__github__add_comment_to_pending_review,mcp__github__submit_pending_pull_request_review,mcp__github__get_pull_request_diff,Bash(uv run pytest*),Bash(uv run ruff*),Bash(uv run mypy*),Bash(make test*),Bash(make lint*),Bash(make format*),Bash(make typecheck*),Bash(make type-check*),Bash(make validate*),Read,Grep,Glob,LS"
+
+      - name: Post error comment on failure
+        if: failure() && steps.pr.outputs.pr_number
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr_number = ${{ steps.pr.outputs.pr_number }};
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: pr_number,
+              body: '❌ Claude review failed. Check the [workflow logs](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) for details.'
+            });
