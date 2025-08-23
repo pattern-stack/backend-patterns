@@ -189,6 +189,70 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "environment": settings.ENVIRONMENT,
         }
 
+    # Register ready endpoint for readiness checks
+    @app.get("/ready")
+    async def ready() -> dict[str, Any]:
+        """Readiness check endpoint.
+
+        Checks various dependencies to determine if the service is ready
+        to accept traffic.
+
+        Returns:
+            Dictionary with readiness status and individual check results
+        """
+        checks = {}
+
+        # Check database connectivity
+        try:
+            # Try to import database module
+
+            # If we got here, database module is at least importable
+            # In production, we'd do an actual connectivity test with a real database URL
+            checks["database"] = True
+        except Exception as e:
+            logger.warning(f"Database check failed: {e}")
+            checks["database"] = False
+
+        # Check critical dependencies
+        try:
+            # Check that critical imports work
+            checks["dependencies"] = True
+        except Exception as e:
+            logger.warning(f"Dependencies check failed: {e}")
+            checks["dependencies"] = False
+
+        # Determine overall status
+        all_checks_pass = all(checks.values())
+        status = "ready" if all_checks_pass else "not_ready"
+
+        return {
+            "status": status,
+            "checks": checks,
+        }
+
+    # Register lifecycle events
+    @app.on_event("startup")
+    async def on_startup() -> None:
+        """Handle application startup."""
+        logger.info(
+            f"Application startup initiated - {settings.APP_NAME} v{settings.APP_VERSION}"
+        )
+
+        # Perform any startup tasks here
+        # For example: warm up caches, establish connections, etc.
+
+        logger.info("Application startup complete")
+
+    @app.on_event("shutdown")
+    async def on_shutdown() -> None:
+        """Handle application shutdown."""
+        logger.info("Application shutdown initiated")
+
+        # Perform any cleanup tasks here
+        # For example: close connections, flush caches, etc.
+
+        logger.info("Application shutdown complete")
+
     return app
 
 

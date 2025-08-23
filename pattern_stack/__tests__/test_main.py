@@ -205,6 +205,126 @@ class TestLoggingMiddleware:
         assert response1.headers["x-request-id"] != response2.headers["x-request-id"]
 
 
+class TestReadyEndpoint:
+    """Test ready endpoint for readiness checks."""
+
+    @pytest.fixture
+    def client(self) -> TestClient:
+        """Create test client."""
+        app = create_app()
+        return TestClient(app)
+
+    def test_ready_endpoint_exists(self, client: TestClient):
+        """Test that /ready endpoint exists and returns 200."""
+        response = client.get("/ready")
+        assert response.status_code == 200
+
+    def test_ready_response_structure(self, client: TestClient):
+        """Test that /ready returns expected structure."""
+        response = client.get("/ready")
+        data = response.json()
+
+        assert "status" in data
+        assert "checks" in data
+        assert isinstance(data["checks"], dict)
+
+    def test_ready_includes_database_check(self, client: TestClient):
+        """Test that /ready includes database connectivity check."""
+        response = client.get("/ready")
+        data = response.json()
+
+        assert "database" in data["checks"]
+        assert isinstance(data["checks"]["database"], bool)
+
+    def test_ready_includes_dependencies_check(self, client: TestClient):
+        """Test that /ready includes dependencies check."""
+        response = client.get("/ready")
+        data = response.json()
+
+        assert "dependencies" in data["checks"]
+        assert isinstance(data["checks"]["dependencies"], bool)
+
+    def test_ready_overall_status(self, client: TestClient):
+        """Test that overall status reflects check results."""
+        response = client.get("/ready")
+        data = response.json()
+
+        # If all checks pass, status should be "ready"
+        all_checks_pass = all(data["checks"].values())
+        expected_status = "ready" if all_checks_pass else "not_ready"
+        assert data["status"] == expected_status
+
+
+class TestLifecycleEvents:
+    """Test application lifecycle events."""
+
+    def test_startup_event_registered(self):
+        """Test that startup event is registered."""
+        app = create_app()
+
+        # Check that startup event handlers exist
+        assert hasattr(app, "router")
+        assert hasattr(app.router, "on_startup")
+        # Should have at least one startup handler
+        assert len(app.router.on_startup) > 0
+
+    def test_shutdown_event_registered(self):
+        """Test that shutdown event is registered."""
+        app = create_app()
+
+        # Check that shutdown event handlers exist
+        assert hasattr(app, "router")
+        assert hasattr(app.router, "on_shutdown")
+        # Should have at least one shutdown handler
+        assert len(app.router.on_shutdown) > 0
+
+    def test_startup_logs_message(self, caplog):
+        """Test that startup event logs appropriate message."""
+        import logging
+
+        app = create_app()
+
+        # Manually trigger startup events
+        with caplog.at_level(logging.INFO):
+            # Create an async test environment
+            import asyncio
+
+            async def run_startup():
+                for handler in app.router.on_startup:
+                    await handler()
+
+            asyncio.run(run_startup())
+
+        # Check that startup message was logged
+        assert any(
+            "Application startup complete" in record.message
+            for record in caplog.records
+        )
+
+    def test_shutdown_logs_message(self, caplog):
+        """Test that shutdown event logs appropriate message."""
+        import logging
+
+        app = create_app()
+
+        # Manually trigger shutdown events
+        with caplog.at_level(logging.INFO):
+            # Create an async test environment
+            import asyncio
+
+            async def run_shutdown():
+                for handler in app.router.on_shutdown:
+                    await handler()
+
+            asyncio.run(run_shutdown())
+
+        # Check that shutdown message was logged
+        assert any(
+            "Application shutdown initiated" in record.message
+            for record in caplog.records
+        )
+
+
 class TestExceptionHandling:
     """Test exception handling."""
 
