@@ -36,6 +36,8 @@ MAX_TASK_LIST_SIZE = 50  # Reduced from 100 to prevent memory leaks
 DEFAULT_CHANGE_LIMIT = 100
 DEFAULT_FIELD_HISTORY_LIMIT = 50
 DEFAULT_RECENT_CHANGES_LIMIT = 1000
+MAX_PENDING_EVENTS = 1000  # Maximum pending events before dropping oldest
+MAX_DEAD_LETTER_EVENTS = 500  # Maximum dead letter events before cleanup
 
 
 class BasePattern(UUIDMixin, Base):
@@ -71,11 +73,17 @@ class BasePattern(UUIDMixin, Base):
     _executor: ClassVar[ThreadPoolExecutor | None] = None
     _executor_lock: ClassVar[threading.Lock] = threading.Lock()
     _executor_shutting_down: ClassVar[bool] = False
+    _test_mode_lock: ClassVar[threading.Lock] = threading.Lock()
     _test_mode: ClassVar[bool] = False  # Flag to disable executor in tests
+    _active_futures: ClassVar[set[Any]] = (
+        set()
+    )  # Track active futures for proper shutdown
 
-    # Event retry and error recovery management
+    # Event retry and error recovery management with thread safety
     _pending_events: ClassVar[list[dict[str, Any]]] = []
     _dead_letter_events: ClassVar[list[dict[str, Any]]] = []
+    _pending_events_lock: ClassVar[threading.Lock] = threading.Lock()
+    _dead_letter_lock: ClassVar[threading.Lock] = threading.Lock()
     _max_retry_attempts: ClassVar[int] = 3
     _retry_delay: ClassVar[float] = 1.0
 
@@ -145,8 +153,13 @@ class BasePattern(UUIDMixin, Base):
             ThreadPoolExecutor instance for running async operations in sync context,
             or None if shutting down or in test mode
         """
-        # In test mode or when shutting down, don't use executor
-        if cls._test_mode or cls._executor_shutting_down:
+        # Check test mode with thread safety
+        with cls._test_mode_lock:
+            if cls._test_mode:
+                return None
+
+        # Check if shutting down
+        if cls._executor_shutting_down:
             return None
 
         if cls._executor is None:
@@ -155,47 +168,92 @@ class BasePattern(UUIDMixin, Base):
                     cls._executor = ThreadPoolExecutor(
                         max_workers=2, thread_name_prefix="pattern-events"
                     )
+                    logger.debug("Created ThreadPoolExecutor for event emission")
         return cls._executor
 
     @classmethod
     def _cleanup_tasks(cls) -> None:
         """Clean up completed task references to prevent memory leaks."""
-        # Clean up dead weak references
-        cls._event_tasks = {ref for ref in cls._event_tasks if ref() is not None}
+        with cls._executor_lock:
+            # Clean up dead weak references
+            cls._event_tasks = {ref for ref in cls._event_tasks if ref() is not None}
 
-        # If we have too many tasks, clean up completed ones
-        if len(cls._event_tasks) > 50:  # Reduced from 100 to 50
-            alive_tasks = set()
-            for ref in cls._event_tasks:
-                task = ref()
-                if task is not None and not task.done():
-                    alive_tasks.add(ref)
-            cls._event_tasks = alive_tasks
+            # If we have too many tasks, clean up completed ones
+            if len(cls._event_tasks) > MAX_TASK_LIST_SIZE:
+                alive_tasks = set()
+                for ref in cls._event_tasks:
+                    task = ref()
+                    if task is not None:
+                        try:
+                            if hasattr(task, "done") and not task.done():
+                                alive_tasks.add(ref)
+                        except Exception as e:
+                            logger.debug(f"Error checking task status: {e}")
+                cls._event_tasks = alive_tasks
+
+            # Clean up completed futures
+            if cls._active_futures:
+                cls._active_futures = {f for f in cls._active_futures if not f.done()}
 
     @classmethod
-    def _shutdown_executor(cls) -> None:
-        """Shutdown the thread pool executor and clean up resources."""
+    def _shutdown_executor(cls, timeout: float = 5.0) -> None:
+        """Shutdown the thread pool executor and clean up resources.
+
+        Args:
+            timeout: Maximum time to wait for threads to complete (seconds)
+        """
+        logger.debug("Starting executor shutdown")
         cls._executor_shutting_down = True
 
-        # Clear all task references first
-        cls._event_tasks.clear()
-        cls._pending_events.clear()
+        # Clear task references with thread safety
+        with cls._executor_lock:
+            cls._event_tasks.clear()
+
+        # Clear pending events with thread safety
+        with cls._pending_events_lock:
+            cls._pending_events.clear()
 
         with cls._executor_lock:
             if cls._executor is not None:
                 try:
-                    # Force shutdown without waiting
-                    # Access internal thread set and clear it to avoid hanging
-                    if hasattr(cls._executor, "_threads"):
-                        cls._executor._threads.clear()
-                    cls._executor.shutdown(wait=False)
-                except Exception:
-                    pass  # Ignore errors during shutdown
+                    # First, cancel any pending futures
+                    futures_to_cancel = list(cls._active_futures)
+                    for future in futures_to_cancel:
+                        if not future.done():
+                            future.cancel()
+
+                    # Wait briefly for active tasks to complete
+                    if futures_to_cancel:
+                        import concurrent.futures
+
+                        done, not_done = concurrent.futures.wait(
+                            futures_to_cancel,
+                            timeout=min(timeout, 1.0),  # Don't wait too long
+                            return_when=concurrent.futures.ALL_COMPLETED,
+                        )
+
+                        # Force cancel any remaining futures
+                        for future in not_done:
+                            future.cancel()
+
+                    # Shutdown the executor with timeout (Python 3.9+)
+                    cls._executor.shutdown(wait=True, timeout=timeout)
+                    logger.debug("ThreadPoolExecutor shut down successfully")
+
+                except Exception as e:
+                    logger.warning(f"Error during executor shutdown: {e}")
+                    # Force shutdown if graceful shutdown fails
+                    try:
+                        cls._executor.shutdown(wait=False)
+                    except Exception as e2:
+                        logger.error(f"Force shutdown also failed: {e2}")
                 finally:
                     cls._executor = None
+                    cls._active_futures.clear()
 
         # Reset the flag to allow creating a new executor if needed
         cls._executor_shutting_down = False
+        logger.debug("Executor shutdown complete")
 
     @classmethod
     def _register_pattern(cls) -> None:
@@ -564,12 +622,12 @@ class BasePattern(UUIDMixin, Base):
             event_data: The event data to emit
         """
 
-        # In test mode, skip event emission to avoid thread/loop issues in parallel tests
-        # The tests can manually emit events or use the integration tests which run single-threaded
-        if cls._test_mode:
-            # Just store the event data for tests to verify
-            cls._add_to_pending_events(event_data)
-            return
+        # Check test mode with thread safety
+        with cls._test_mode_lock:
+            if cls._test_mode:
+                # Just store the event data for tests to verify
+                cls._add_to_pending_events(event_data)
+                return
 
         try:
             # Try to get the running event loop
@@ -599,16 +657,26 @@ class BasePattern(UUIDMixin, Base):
 
                 def run_async_emit() -> None:
                     """Run the async emit operation in a separate thread with its own event loop."""
+                    import contextlib
+
                     try:
                         # Create a new event loop for this thread
                         thread_loop = asyncio.new_event_loop()
                         asyncio.set_event_loop(thread_loop)
                         try:
-                            # Run the async operation to completion
-                            thread_loop.run_until_complete(event_store.emit(event_data))
+                            # Run the async operation with a timeout to prevent hanging
+                            coro = event_store.emit(event_data)
+                            task = thread_loop.create_task(coro)
+                            thread_loop.run_until_complete(
+                                asyncio.wait_for(task, timeout=5.0)
+                            )
+                        except TimeoutError:
+                            logger.warning("Event emission timed out after 5 seconds")
+                            cls._add_to_pending_events(event_data)
                         finally:
                             # Clean up the loop
-                            thread_loop.close()
+                            with contextlib.suppress(Exception):
+                                thread_loop.close()
                     except Exception as e:
                         # Log the error but don't fail the database operation
                         logger.warning(f"Failed to emit event in thread: {e}")
@@ -618,9 +686,17 @@ class BasePattern(UUIDMixin, Base):
                 # Submit the task to the thread pool
                 future = executor.submit(run_async_emit)
 
-                # Store weak reference to future
-                future_ref = weakref.ref(future)
-                cls._event_tasks.add(future_ref)
+                # Store both weak reference and direct reference for shutdown
+                with cls._executor_lock:
+                    future_ref = weakref.ref(future)
+                    cls._event_tasks.add(future_ref)
+                    cls._active_futures.add(future)
+
+                    # Clean up completed futures periodically
+                    if len(cls._active_futures) > MAX_TASK_LIST_SIZE:
+                        cls._active_futures = {
+                            f for f in cls._active_futures if not f.done()
+                        }
 
             except Exception as e:
                 # Final fallback - log and store for later
@@ -848,20 +924,32 @@ class BasePattern(UUIDMixin, Base):
 
     @classmethod
     def _add_to_pending_events(cls, event_data: EventData) -> None:
-        """Add an event to the pending retry queue.
+        """Add an event to the pending retry queue with size limits.
 
         Args:
             event_data: The event data that failed to emit
         """
-        # Add retry metadata
-        pending_event = {
-            "event_data": event_data,
-            "retry_count": 0,
-            "next_retry_at": time.time() + cls._retry_delay,
-            "first_failed_at": time.time(),
-        }
-        cls._pending_events.append(pending_event)
-        logger.info(f"Added event to pending retry queue: {event_data.event_type}")
+        with cls._pending_events_lock:
+            # Check size limit and remove oldest if needed
+            if len(cls._pending_events) >= MAX_PENDING_EVENTS:
+                # Remove oldest 10% to make room
+                remove_count = max(1, len(cls._pending_events) // 10)
+                removed = cls._pending_events[:remove_count]
+                cls._pending_events = cls._pending_events[remove_count:]
+                logger.warning(
+                    f"Pending events queue full, dropped {remove_count} oldest events. "
+                    f"First dropped: {removed[0]['event_data'].event_type if removed else 'unknown'}"
+                )
+
+            # Add retry metadata
+            pending_event = {
+                "event_data": event_data,
+                "retry_count": 0,
+                "next_retry_at": time.time() + cls._retry_delay,
+                "first_failed_at": time.time(),
+            }
+            cls._pending_events.append(pending_event)
+            logger.info(f"Added event to pending retry queue: {event_data.event_type}")
 
     @classmethod
     async def retry_pending_events(cls) -> dict[str, int]:
@@ -913,19 +1001,31 @@ class BasePattern(UUIDMixin, Base):
                 )
 
                 if retry_count >= cls._max_retry_attempts:
-                    # Move to dead letter queue
-                    dead_letter_event = {
-                        "event_data": event_data,
-                        "retry_count": retry_count,
-                        "first_failed_at": pending_event["first_failed_at"],
-                        "moved_to_dead_letter_at": current_time,
-                        "last_error": str(e),
-                    }
-                    cls._dead_letter_events.append(dead_letter_event)
-                    dead_letter += 1
-                    logger.error(
-                        f"Moved event to dead letter queue after {retry_count} attempts: {event_data.event_type}"
-                    )
+                    # Move to dead letter queue with size limit
+                    with cls._dead_letter_lock:
+                        # Check size limit
+                        if len(cls._dead_letter_events) >= MAX_DEAD_LETTER_EVENTS:
+                            # Remove oldest 10% to make room
+                            remove_count = max(1, len(cls._dead_letter_events) // 10)
+                            cls._dead_letter_events = cls._dead_letter_events[
+                                remove_count:
+                            ]
+                            logger.warning(
+                                f"Dead letter queue full, dropped {remove_count} oldest events"
+                            )
+
+                        dead_letter_event = {
+                            "event_data": event_data,
+                            "retry_count": retry_count,
+                            "first_failed_at": pending_event["first_failed_at"],
+                            "moved_to_dead_letter_at": current_time,
+                            "last_error": str(e),
+                        }
+                        cls._dead_letter_events.append(dead_letter_event)
+                        dead_letter += 1
+                        logger.error(
+                            f"Moved event to dead letter queue after {retry_count} attempts: {event_data.event_type}"
+                        )
                 else:
                     # Schedule for next retry with exponential backoff
                     delay = cls._retry_delay * (2**retry_count)  # Exponential backoff
@@ -948,7 +1048,8 @@ class BasePattern(UUIDMixin, Base):
         Returns:
             Number of events in the pending retry queue
         """
-        return len(cls._pending_events)
+        with cls._pending_events_lock:
+            return len(cls._pending_events)
 
     @classmethod
     def get_dead_letter_events_count(cls) -> int:
@@ -957,7 +1058,8 @@ class BasePattern(UUIDMixin, Base):
         Returns:
             Number of events in the dead letter queue
         """
-        return len(cls._dead_letter_events)
+        with cls._dead_letter_lock:
+            return len(cls._dead_letter_events)
 
     @classmethod
     def get_dead_letter_events(cls) -> list[dict[str, Any]]:
@@ -966,7 +1068,8 @@ class BasePattern(UUIDMixin, Base):
         Returns:
             List of dead letter events with metadata
         """
-        return cls._dead_letter_events.copy()
+        with cls._dead_letter_lock:
+            return cls._dead_letter_events.copy()
 
     @classmethod
     def clear_dead_letter_queue(cls) -> int:
@@ -975,10 +1078,11 @@ class BasePattern(UUIDMixin, Base):
         Returns:
             Number of events that were cleared
         """
-        count = len(cls._dead_letter_events)
-        cls._dead_letter_events.clear()
-        logger.info(f"Cleared {count} events from dead letter queue")
-        return count
+        with cls._dead_letter_lock:
+            count = len(cls._dead_letter_events)
+            cls._dead_letter_events.clear()
+            logger.info(f"Cleared {count} events from dead letter queue")
+            return count
 
     @classmethod
     def clear_pending_events(cls) -> int:
@@ -987,7 +1091,124 @@ class BasePattern(UUIDMixin, Base):
         Returns:
             Number of events that were cleared
         """
-        count = len(cls._pending_events)
-        cls._pending_events.clear()
-        logger.info(f"Cleared {count} pending events")
-        return count
+        with cls._pending_events_lock:
+            count = len(cls._pending_events)
+            cls._pending_events.clear()
+            logger.info(f"Cleared {count} pending events")
+            return count
+
+    @classmethod
+    def get_event_store_health(cls) -> dict[str, Any]:
+        """Get health metrics for event store monitoring.
+
+        Returns:
+            Dictionary with health metrics including:
+            - pending_events_count: Number of events waiting to be retried
+            - dead_letter_count: Number of permanently failed events
+            - executor_status: Status of the thread pool executor
+            - active_tasks_count: Number of active async tasks
+            - warnings: List of any warning conditions
+        """
+        warnings = []
+
+        with cls._pending_events_lock:
+            pending_count = len(cls._pending_events)
+            if pending_count > MAX_PENDING_EVENTS * 0.8:
+                warnings.append(
+                    f"Pending events queue is {pending_count / MAX_PENDING_EVENTS * 100:.0f}% full"
+                )
+
+        with cls._dead_letter_lock:
+            dead_letter_count = len(cls._dead_letter_events)
+            if dead_letter_count > MAX_DEAD_LETTER_EVENTS * 0.8:
+                warnings.append(
+                    f"Dead letter queue is {dead_letter_count / MAX_DEAD_LETTER_EVENTS * 100:.0f}% full"
+                )
+
+        with cls._executor_lock:
+            active_tasks = len([ref for ref in cls._event_tasks if ref() is not None])
+            active_futures = len([f for f in cls._active_futures if not f.done()])
+            executor_status = (
+                "running"
+                if cls._executor and not cls._executor_shutting_down
+                else "stopped"
+            )
+
+        return {
+            "pending_events_count": pending_count,
+            "dead_letter_count": dead_letter_count,
+            "executor_status": executor_status,
+            "active_tasks_count": active_tasks,
+            "active_futures_count": active_futures,
+            "max_pending_events": MAX_PENDING_EVENTS,
+            "max_dead_letter_events": MAX_DEAD_LETTER_EVENTS,
+            "warnings": warnings,
+            "healthy": len(warnings) == 0 and executor_status == "running",
+        }
+
+    @classmethod
+    def set_test_mode(cls, enabled: bool) -> None:
+        """Enable or disable test mode with thread safety.
+
+        Args:
+            enabled: True to enable test mode, False to disable
+        """
+        with cls._test_mode_lock:
+            cls._test_mode = enabled
+            logger.debug(f"Test mode {'enabled' if enabled else 'disabled'}")
+
+    @classmethod
+    async def flush_pending_events_for_test(cls) -> None:
+        """Flush pending events to event store synchronously for testing.
+
+        This is only for tests where test mode is enabled but we want
+        events to be available in the event store for verification.
+        """
+        if not cls._test_mode:
+            return
+
+        from pattern_stack.atoms.events.factory import get_event_store
+
+        event_store = get_event_store()
+
+        # Process all pending events synchronously
+        with cls._pending_events_lock:
+            pending = list(cls._pending_events)
+            cls._pending_events.clear()
+
+        for event_dict in pending:
+            event_data = event_dict.get("event_data")
+            if event_data:
+                try:
+                    await event_store.emit(event_data)
+                except Exception as e:
+                    logger.warning(f"Failed to flush event to store: {e}")
+
+    @classmethod
+    def force_cleanup_all(cls) -> None:
+        """Force immediate cleanup of all async operations and resources.
+
+        This is primarily for test cleanup to ensure no operations leak between tests.
+        """
+        logger.debug("Starting force cleanup of all async operations")
+
+        # Clear all pending work first
+        with cls._pending_events_lock:
+            cls._pending_events.clear()
+
+        with cls._dead_letter_lock:
+            cls._dead_letter_events.clear()
+
+        # Properly shutdown executor if it exists
+        if cls._executor is not None:
+            cls._shutdown_executor(timeout=1.0)  # Short timeout for tests
+
+        # Additional cleanup for any remaining state
+        with cls._executor_lock:
+            cls._event_tasks.clear()
+            cls._active_futures.clear()
+            cls._executor = None
+
+        # Reset shutdown flag
+        cls._executor_shutting_down = False
+        logger.debug("Forced cleanup completed")

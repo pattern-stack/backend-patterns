@@ -32,7 +32,7 @@ def pytest_configure(config: Any) -> None:
     # Enable test mode for BasePattern to avoid thread pool issues in parallel tests
     from pattern_stack.atoms.patterns.base import BasePattern
 
-    BasePattern._test_mode = True
+    BasePattern.set_test_mode(True)
     config.addinivalue_line("markers", "architecture: Architecture validation tests")
 
 
