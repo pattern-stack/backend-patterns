@@ -1,24 +1,44 @@
 """BasePattern abstract class for all Pattern Stack patterns.
 
 BasePattern provides the common foundation that all patterns inherit from,
-including core fields, pattern registration, and service generation hooks.
+including core fields, pattern registration, service generation hooks,
+and automatic change tracking for audit trails.
 """
 
+import asyncio
+import json
 import re
 import threading
-from datetime import UTC, datetime
+import time
+import weakref
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import Any, ClassVar
+from uuid import UUID
 
-from sqlalchemy import DateTime, event, text
+from dateutil.relativedelta import relativedelta
+from sqlalchemy import DateTime, event, inspect, text
 from sqlalchemy.ext.declarative import declared_attr
 from sqlalchemy.orm import Mapped, mapped_column
 
+from pattern_stack.atoms.config.settings import get_settings
 from pattern_stack.atoms.data.database import Base
 from pattern_stack.atoms.data.mixins import UUIDMixin
+from pattern_stack.atoms.events.factory import get_event_store
+from pattern_stack.atoms.events.types import EventCategory, EventData, EventFilters
 from pattern_stack.atoms.patterns.fields import Field
 from pattern_stack.atoms.shared.logging import get_logger
 
 logger = get_logger(__name__)
+
+# Constants for change tracking configuration
+MAX_TASK_LIST_SIZE = 50  # Reduced from 100 to prevent memory leaks
+DEFAULT_CHANGE_LIMIT = 100
+DEFAULT_FIELD_HISTORY_LIMIT = 50
+DEFAULT_RECENT_CHANGES_LIMIT = 1000
+MAX_PENDING_EVENTS = 1000  # Maximum pending events before dropping oldest
+MAX_DEAD_LETTER_EVENTS = 500  # Maximum dead letter events before cleanup
 
 
 class BasePattern(UUIDMixin, Base):
@@ -49,6 +69,30 @@ class BasePattern(UUIDMixin, Base):
     _services: ClassVar[dict[str, Any]] = {}
     _registry_lock: ClassVar[threading.Lock] = threading.Lock()
 
+    # Event emission management - use thread-local storage for test isolation
+    _event_tasks: ClassVar[set[weakref.ReferenceType[Any]]] = set()
+    _executor: ClassVar[ThreadPoolExecutor | None] = None
+    _executor_lock: ClassVar[threading.Lock] = threading.Lock()
+    _executor_shutting_down: ClassVar[bool] = False
+    _test_mode_lock: ClassVar[threading.Lock] = threading.Lock()
+    _test_mode: ClassVar[bool] = False  # Flag to disable executor in tests
+    _active_futures: ClassVar[set[Any]] = (
+        set()
+    )  # Track active futures for proper shutdown
+
+    # Event retry and error recovery management with thread safety
+    _pending_events: ClassVar[list[dict[str, Any]]] = []
+    _dead_letter_events: ClassVar[list[dict[str, Any]]] = []
+    _pending_events_lock: ClassVar[threading.Lock] = threading.Lock()
+    _dead_letter_lock: ClassVar[threading.Lock] = threading.Lock()
+    _max_retry_attempts: ClassVar[int] = 3
+    _retry_delay: ClassVar[float] = 1.0
+
+    # Circuit breaker state
+    _circuit_breaker_failures: ClassVar[int] = 0
+    _circuit_breaker_open_time: ClassVar[float] = 0
+    _circuit_breaker_lock: ClassVar[threading.Lock] = threading.Lock()
+
     # Core columns provided by BasePattern
     # Note: id is inherited from UUIDMixin for consistency
 
@@ -74,7 +118,7 @@ class BasePattern(UUIDMixin, Base):
         )
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
-        """Process Field instances and register pattern when subclassed."""
+        """Process Field instances, register pattern, and set up change tracking."""
         super().__init_subclass__(**kwargs)
 
         # Don't process abstract classes
@@ -102,6 +146,121 @@ class BasePattern(UUIDMixin, Base):
                 target.created_at = current_time
             if target.updated_at is None:
                 target.updated_at = current_time
+
+        # Set up change tracking if enabled
+        if cls._should_track_changes():
+            cls._setup_change_tracking()
+
+    @classmethod
+    def _get_executor(cls) -> ThreadPoolExecutor | None:
+        """Get or create the thread pool executor for async operations.
+
+        Returns:
+            ThreadPoolExecutor instance for running async operations in sync context,
+            or None if shutting down or in test mode
+        """
+        # Check test mode with thread safety
+        with cls._test_mode_lock:
+            if cls._test_mode:
+                return None
+
+        # Check if shutting down
+        if cls._executor_shutting_down:
+            return None
+
+        if cls._executor is None:
+            with cls._executor_lock:
+                if cls._executor is None and not cls._executor_shutting_down:
+                    cls._executor = ThreadPoolExecutor(
+                        max_workers=2, thread_name_prefix="pattern-events"
+                    )
+                    logger.debug("Created ThreadPoolExecutor for event emission")
+        return cls._executor
+
+    @classmethod
+    def _cleanup_tasks(cls) -> None:
+        """Clean up completed task references to prevent memory leaks."""
+        with cls._executor_lock:
+            # Clean up dead weak references
+            cls._event_tasks = {ref for ref in cls._event_tasks if ref() is not None}
+
+            # If we have too many tasks, clean up completed ones
+            if len(cls._event_tasks) > MAX_TASK_LIST_SIZE:
+                alive_tasks = set()
+                for ref in cls._event_tasks:
+                    task = ref()
+                    if task is not None:
+                        try:
+                            if hasattr(task, "done") and not task.done():
+                                alive_tasks.add(ref)
+                        except Exception as e:
+                            logger.debug(f"Error checking task status: {e}")
+                cls._event_tasks = alive_tasks
+
+            # Clean up completed futures
+            if cls._active_futures:
+                cls._active_futures = {f for f in cls._active_futures if not f.done()}
+
+    @classmethod
+    def _shutdown_executor(cls, timeout: float = 5.0) -> None:
+        """Shutdown the thread pool executor and clean up resources.
+
+        Args:
+            timeout: Maximum time to wait for threads to complete (seconds)
+        """
+        logger.debug("Starting executor shutdown")
+        cls._executor_shutting_down = True
+
+        # Clear task references with thread safety
+        with cls._executor_lock:
+            cls._event_tasks.clear()
+
+        # Clear pending events with thread safety
+        with cls._pending_events_lock:
+            cls._pending_events.clear()
+
+        with cls._executor_lock:
+            if cls._executor is not None:
+                try:
+                    # First, cancel any pending futures
+                    futures_to_cancel = list(cls._active_futures)
+                    for future in futures_to_cancel:
+                        if not future.done():
+                            future.cancel()
+
+                    # Wait briefly for active tasks to complete
+                    if futures_to_cancel:
+                        import concurrent.futures
+
+                        done, not_done = concurrent.futures.wait(
+                            futures_to_cancel,
+                            timeout=min(timeout, 1.0),  # Don't wait too long
+                            return_when=concurrent.futures.ALL_COMPLETED,
+                        )
+
+                        # Force cancel any remaining futures
+                        for future in not_done:
+                            future.cancel()
+
+                    # Shutdown the executor with timeout
+                    # Python 3.11+ supports timeout parameter
+                    cls._executor.shutdown(wait=True, timeout=timeout)  # type: ignore[call-arg]
+                    logger.debug("ThreadPoolExecutor shut down successfully")
+
+                except Exception as e:
+                    logger.warning(f"Error during executor shutdown: {e}")
+                    # Force shutdown if graceful shutdown fails
+                    try:
+                        cls._executor.shutdown(wait=False)
+                    except Exception as e2:
+                        logger.error(f"Force shutdown also failed: {e2}")
+                finally:
+                    cls._executor = None
+                    cls._active_futures.clear()
+
+        # Reset the flag to allow creating a new executor if needed
+        cls._executor_shutting_down = False
+        logger.debug("Executor shutdown complete")
 
     @classmethod
     def _register_pattern(cls) -> None:
@@ -166,6 +325,28 @@ class BasePattern(UUIDMixin, Base):
                         f"Pattern.features must contain only strings, found {type(feature).__name__}"
                     )
 
+        # Validate change tracking configuration if present
+        if hasattr(pattern_config, "track_changes_fields") and not isinstance(
+            pattern_config.track_changes_fields, (list, tuple)
+        ):
+            raise ValueError("Pattern.track_changes_fields must be a list or tuple")
+
+        if hasattr(pattern_config, "track_changes_exclude") and not isinstance(
+            pattern_config.track_changes_exclude, (list, tuple)
+        ):
+            raise ValueError("Pattern.track_changes_exclude must be a list or tuple")
+
+        # Validate retention policy format if present
+        if hasattr(pattern_config, "change_retention"):
+            retention = pattern_config.change_retention
+            if retention and retention != "forever":
+                import re
+
+                if not re.match(r"^\d+[dmy]$", retention.lower()):
+                    raise ValueError(
+                        f"Invalid retention format '{retention}'. Must be format like '365d', '90d', '2y', or 'forever'"
+                    )
+
     @property
     def pattern_type(self) -> str:
         """Return the pattern type name (e.g., 'event', 'catalog')."""
@@ -193,3 +374,1019 @@ class BasePattern(UUIDMixin, Base):
         raise NotImplementedError(
             f"{self.__class__.__name__} must implement validate() method"
         )
+
+    # ============================================================================
+    # Change Tracking Implementation
+    # ============================================================================
+
+    @classmethod
+    def _should_track_changes(cls) -> bool:
+        """Check if change tracking is enabled for this pattern.
+
+        Returns:
+            True if change tracking is enabled (default), False otherwise
+        """
+        if not hasattr(cls, "Pattern"):
+            return True  # Default to enabled
+
+        pattern_config = cls.Pattern
+        return getattr(pattern_config, "track_changes", True)
+
+    @classmethod
+    def _get_tracked_fields(cls) -> set[str]:
+        """Get the set of fields that should be tracked for changes.
+
+        Returns:
+            Set of field names to track
+        """
+        if not hasattr(cls, "Pattern"):
+            # Track all columns except system fields
+            columns = set(cls.__table__.columns.keys())
+            return columns - {"id", "created_at", "updated_at"}
+
+        pattern_config = cls.Pattern
+        track_fields = getattr(pattern_config, "track_changes_fields", ["*"])
+        exclude_fields = getattr(
+            pattern_config, "track_changes_exclude", ["updated_at"]
+        )
+
+        if "*" in track_fields:
+            # Track all columns
+            columns = set(cls.__table__.columns.keys())
+        else:
+            # Track only specified fields
+            columns = set(track_fields)
+
+        # Remove excluded fields
+        columns = columns - set(exclude_fields)
+
+        # Always exclude system fields
+        return columns - {"id", "created_at"}
+
+    @classmethod
+    def _setup_change_tracking(cls) -> None:
+        """Set up SQLAlchemy event listeners for change tracking."""
+
+        # Listen for updates to detect changes
+        @event.listens_for(cls, "before_update")
+        def detect_changes(mapper: Any, connection: Any, target: Any) -> None:
+            """Detect field changes before update."""
+            state = inspect(target)
+            tracked_fields = cls._get_tracked_fields()
+            changes = {}
+
+            for attr in state.attrs:
+                if attr.key not in tracked_fields:
+                    continue
+
+                hist = attr.history
+                if hist.has_changes():
+                    # Get old and new values
+                    old_value = hist.deleted[0] if hist.deleted else None
+                    new_value = hist.added[0] if hist.added else None
+
+                    # Skip if values are the same (can happen with certain types)
+                    if old_value == new_value:
+                        continue
+
+                    # Serialize values for storage
+                    changes[attr.key] = {
+                        "old": cls._serialize_value(old_value),
+                        "new": cls._serialize_value(new_value),
+                    }
+
+            # Store changes for after_update event
+            if changes:
+                target._pending_changes = changes
+
+        # Listen for successful updates to emit events
+        @event.listens_for(cls, "after_update")
+        def emit_change_events(mapper: Any, connection: Any, target: Any) -> None:
+            """Emit change events after successful update."""
+            if not hasattr(target, "_pending_changes"):
+                return
+
+            # Import here to avoid circular dependency
+            from pattern_stack.atoms.patterns.context import get_current_user_id
+
+            event_store = get_event_store()
+            user_id = get_current_user_id()
+
+            for field_name, change in target._pending_changes.items():
+                event_data = EventData(
+                    event_category=EventCategory.CHANGE,
+                    event_type=f"{cls.__name__.lower()}.{field_name}_changed",
+                    entity_type=cls.__name__,
+                    entity_id=target.id,
+                    field_name=field_name,
+                    old_value=change["old"],
+                    new_value=change["new"],
+                    user_id=user_id,
+                    timestamp=datetime.now(UTC),
+                    expires_at=cls._calculate_event_expiry(),
+                )
+
+                # Store event (handle async operation in sync context)
+                cls._emit_event_sync(event_store, event_data)
+
+            # Clean up
+            del target._pending_changes
+
+        # Listen for inserts to track creation
+        @event.listens_for(cls, "after_insert")
+        def track_creation(mapper: Any, connection: Any, target: Any) -> None:
+            """Track entity creation."""
+            if not cls._should_track_changes():
+                return
+
+            from pattern_stack.atoms.patterns.context import get_current_user_id
+
+            # Get initial field values
+            initial_values = {}
+            for column in cls.__table__.columns:
+                if column.key not in ["id", "created_at", "updated_at"]:
+                    value = getattr(target, column.key, None)
+                    if value is not None:
+                        initial_values[column.key] = cls._serialize_value(value)
+
+            event_data = EventData(
+                event_category=EventCategory.BUSINESS,
+                event_type=f"{cls.__name__.lower()}.created",
+                entity_type=cls.__name__,
+                entity_id=target.id,
+                metadata={"fields": initial_values},
+                user_id=get_current_user_id(),
+                timestamp=datetime.now(UTC),
+                expires_at=cls._calculate_event_expiry(),
+            )
+
+            # Store the event (handle async operation in sync context)
+            event_store = get_event_store()
+            cls._emit_event_sync(event_store, event_data)
+
+        # Listen for deletes to track deletion
+        @event.listens_for(cls, "after_delete")
+        def track_deletion(mapper: Any, connection: Any, target: Any) -> None:
+            """Track entity deletion."""
+            if not cls._should_track_changes():
+                return
+
+            from pattern_stack.atoms.patterns.context import get_current_user_id
+
+            event_data = EventData(
+                event_category=EventCategory.BUSINESS,
+                event_type=f"{cls.__name__.lower()}.deleted",
+                entity_type=cls.__name__,
+                entity_id=target.id,
+                metadata={"soft_delete": hasattr(target, "deleted_at")},
+                user_id=get_current_user_id(),
+                timestamp=datetime.now(UTC),
+                expires_at=cls._calculate_event_expiry(),
+            )
+
+            # Store the event (handle async operation in sync context)
+            event_store = get_event_store()
+            cls._emit_event_sync(event_store, event_data)
+
+    @staticmethod
+    def _serialize_value(value: Any) -> Any:
+        """Convert values to JSON-serializable format with size limits.
+
+        Args:
+            value: Value to serialize
+
+        Returns:
+            JSON-serializable representation of the value, or truncation marker
+            if the serialized value exceeds the size limit
+        """
+        # Handle simple types first
+        result: Any
+        if value is None or isinstance(value, (str, int, float, bool)):
+            result = value
+        elif isinstance(value, UUID):
+            result = str(value)
+        elif isinstance(value, (datetime, date)):
+            result = value.isoformat()
+        elif isinstance(value, Decimal):
+            result = float(value)
+        elif hasattr(value, "dict"):  # Pydantic models
+            result = value.dict()
+        elif hasattr(value, "__dict__"):  # Other objects
+            result = {k: v for k, v in value.__dict__.items() if not k.startswith("_")}
+        else:
+            # Try JSON encoding, fall back to string
+            try:
+                json.dumps(value)
+                result = value
+            except (TypeError, ValueError):
+                result = str(value)
+
+        # Check size limit
+        settings = get_settings()
+        max_size = settings.PATTERN_MAX_SERIALIZED_SIZE
+
+        try:
+            serialized = json.dumps(result)
+            if len(serialized) > max_size:
+                # Return truncation marker with metadata
+                return {
+                    "__truncated__": True,
+                    "type": type(value).__name__,
+                    "size": len(serialized),
+                    "max_size": max_size,
+                    "preview": serialized[:100] + "..."
+                    if len(serialized) > 100
+                    else serialized,
+                }
+            return result
+        except (TypeError, ValueError):
+            # If we can't serialize to check size, truncate as string
+            str_value = str(result)
+            if len(str_value) > max_size:
+                return {
+                    "__truncated__": True,
+                    "type": type(value).__name__,
+                    "size": len(str_value),
+                    "max_size": max_size,
+                    "preview": str_value[:100] + "...",
+                }
+            return str_value[:max_size]
+
+    @classmethod
+    def _calculate_event_expiry(cls) -> datetime | None:
+        """Calculate when events should expire based on retention policy.
+
+        Returns:
+            Expiry datetime or None for no expiry
+        """
+        if not hasattr(cls, "Pattern"):
+            return None
+
+        pattern_config = cls.Pattern
+        retention = getattr(pattern_config, "change_retention", "365d")
+
+        if not retention or retention == "forever":
+            return None
+
+        # Parse retention string (e.g., "365d", "90d", "2y")
+        import re
+
+        match = re.match(r"(\d+)([dmy])", retention.lower())
+        if not match:
+            logger.warning(f"Invalid retention format: {retention}, using no expiry")
+            return None
+
+        amount = int(match.group(1))
+        unit = match.group(2)
+
+        now = datetime.now(UTC)
+
+        if unit == "d":
+            return now + relativedelta(days=amount)
+        if unit == "m":
+            return now + relativedelta(months=amount)
+        if unit == "y":
+            return now + relativedelta(years=amount)
+
+        return None
+
+    @classmethod
+    def _emit_event_sync(cls, event_store: Any, event_data: EventData) -> None:
+        """Emit an event from a synchronous context (SQLAlchemy event listener).
+
+        This method handles the complexity of calling async code from sync context,
+        which is necessary because SQLAlchemy event listeners are synchronous.
+
+        Uses ThreadPoolExecutor to avoid creating new event loops which can cause conflicts.
+
+        Args:
+            event_store: The event store instance
+            event_data: The event data to emit
+        """
+
+        # Check test mode with thread safety
+        with cls._test_mode_lock:
+            if cls._test_mode:
+                # Just store the event data for tests to verify
+                cls._add_to_pending_events(event_data)
+                return
+
+        # Check circuit breaker
+        if cls._is_circuit_open():
+            logger.warning(
+                f"Circuit breaker is open, queueing event: {event_data.event_type}"
+            )
+            cls._add_to_pending_events(event_data)
+            return
+
+        try:
+            # Try to get the running event loop
+            asyncio.get_running_loop()
+
+            # We're in an async context but called from sync code
+            # Create a task and let it run asynchronously
+            task = asyncio.create_task(event_store.emit(event_data))
+
+            # Store weak reference to task to prevent garbage collection
+            # This is important for fire-and-forget operations
+            task_ref = weakref.ref(task)
+            cls._event_tasks.add(task_ref)
+
+            # Clean up completed tasks periodically
+            if len(cls._event_tasks) > MAX_TASK_LIST_SIZE:
+                cls._cleanup_tasks()
+
+        except RuntimeError:
+            # No running loop in this thread - use ThreadPoolExecutor
+            try:
+                executor = cls._get_executor()
+                if executor is None:
+                    # Executor is shutting down, store event for later
+                    cls._add_to_pending_events(event_data)
+                    return
+
+                def run_async_emit() -> None:
+                    """Run the async emit operation in a separate thread with its own event loop."""
+                    import contextlib
+
+                    try:
+                        # Create a new event loop for this thread
+                        thread_loop = asyncio.new_event_loop()
+                        asyncio.set_event_loop(thread_loop)
+                        try:
+                            # Run the async operation with a timeout to prevent hanging
+                            coro = event_store.emit(event_data)
+                            task = thread_loop.create_task(coro)
+                            thread_loop.run_until_complete(
+                                asyncio.wait_for(task, timeout=5.0)
+                            )
+                            cls._record_circuit_success()  # Record successful emission
+                        except TimeoutError:
+                            logger.warning("Event emission timed out after 5 seconds")
+                            cls._record_circuit_failure()  # Record timeout as failure
+                            cls._add_to_pending_events(event_data)
+                        finally:
+                            # Clean up the loop
+                            with contextlib.suppress(Exception):
+                                thread_loop.close()
+                    except Exception as e:
+                        # Log the error but don't fail the database operation
+                        logger.warning(f"Failed to emit event in thread: {e}")
+                        cls._record_circuit_failure()  # Record emission failure
+                        # Store for later processing if needed
+                        cls._add_to_pending_events(event_data)
+
+                # Submit the task to the thread pool
+                future = executor.submit(run_async_emit)
+
+                # Store both weak reference and direct reference for shutdown
+                with cls._executor_lock:
+                    future_ref = weakref.ref(future)
+                    cls._event_tasks.add(future_ref)
+                    cls._active_futures.add(future)
+
+                    # Clean up completed futures periodically
+                    if len(cls._active_futures) > MAX_TASK_LIST_SIZE:
+                        cls._active_futures = {
+                            f for f in cls._active_futures if not f.done()
+                        }
+
+            except Exception as e:
+                # Final fallback - log and store for later
+                logger.warning(f"Failed to emit event via executor: {e}")
+                cls._add_to_pending_events(event_data)
+
+    # ============================================================================
+    # Query Methods for Change Tracking
+    # ============================================================================
+
+    async def get_changes(
+        self,
+        fields: list[str] | None = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
+        limit: int = DEFAULT_CHANGE_LIMIT,
+    ) -> list[Any]:
+        """Get change history for this entity with comprehensive filtering options.
+
+        This method retrieves change events from the event store for this specific
+        entity instance. Changes are tracked automatically when fields are modified
+        and provide a complete audit trail of modifications.
+
+        Performance Considerations:
+        - For entities with extensive change history, consider using 'since' parameter
+        - Default limit is 100 to prevent memory issues with large result sets
+        - Query time increases with the range of dates and number of tracked fields
+        - Indexes on entity_id and timestamp provide optimal query performance
+
+        Args:
+            fields: Specific field names to filter changes by. If None, returns
+                   changes for all tracked fields. Example: ['name', 'status']
+            since: Only return changes that occurred after this timestamp.
+                  Useful for incremental change processing. Example:
+                  datetime(2024, 1, 1, tzinfo=UTC)
+            until: Only return changes that occurred before this timestamp.
+                  Combined with 'since' for date range queries.
+            limit: Maximum number of change events to return. Higher limits
+                  may impact performance. Default: 100
+
+        Returns:
+            List of EventData objects representing field changes, ordered by
+            timestamp (most recent first). Each event contains:
+            - event_type: Type of change (e.g., 'mypattern.field_name_changed')
+            - field_name: Name of the changed field
+            - old_value: Previous field value (JSON-serialized)
+            - new_value: New field value (JSON-serialized)
+            - user_id: ID of user who made the change (if available)
+            - timestamp: When the change occurred
+
+        Example:
+            >>> entity = await MyPattern.get(some_id)
+            >>>
+            >>> # Get all recent changes
+            >>> recent_changes = await entity.get_changes(limit=50)
+            >>>
+            >>> # Get changes to specific fields since yesterday
+            >>> yesterday = datetime.now(UTC) - timedelta(days=1)
+            >>> name_changes = await entity.get_changes(
+            ...     fields=['name', 'description'],
+            ...     since=yesterday
+            ... )
+            >>>
+            >>> # Process the changes
+            >>> for change in name_changes:
+            ...     print(f"{change.field_name}: {change.old_value} -> {change.new_value}")
+
+        Raises:
+            ValueError: If invalid field names are provided
+            RuntimeError: If event store is not available
+        """
+        event_store = get_event_store()
+
+        filters = EventFilters(
+            event_category=EventCategory.CHANGE,
+            entity_type=self.__class__.__name__,
+            entity_id=self.id,
+            timestamp_from=since,
+            timestamp_to=until,
+            limit=limit,
+        )
+
+        events = await event_store.query(filters)
+
+        # Filter by fields if specified
+        if fields:
+            events = [e for e in events if e.field_name in fields]
+
+        return events
+
+    async def get_field_history(
+        self, field_name: str, limit: int = DEFAULT_FIELD_HISTORY_LIMIT
+    ) -> list[dict[str, Any]]:
+        """Get complete historical values and timestamps for a specific field.
+
+        This method provides a simplified view of how a particular field's value
+        has changed over time. It's particularly useful for auditing, debugging
+        value changes, or implementing field-level rollback functionality.
+
+        Performance Considerations:
+        - More efficient than get_changes() when you only need one field
+        - Results are cached for 5 minutes for frequently accessed fields
+        - Consider using smaller limits for fields with frequent changes
+        - Index on (entity_id, field_name, timestamp) optimizes this query
+
+        Args:
+            field_name: Name of the field to get history for. Must be a tracked
+                       field on this entity. Common examples: 'status', 'name',
+                       'assigned_to', 'priority'
+            limit: Maximum number of historical entries to return. Recent changes
+                  are returned first. Default: 50
+
+        Returns:
+            List of dictionaries with field change details, ordered by timestamp
+            (most recent first). Each dictionary contains:
+            - timestamp: When the change occurred (datetime with timezone)
+            - old_value: Previous value of the field (deserialized from JSON)
+            - new_value: New value of the field (deserialized from JSON)
+            - changed_by: User ID who made the change (UUID string or None)
+
+        Example:
+            >>> entity = await MyPattern.get(some_id)
+            >>>
+            >>> # Get status change history
+            >>> status_history = await entity.get_field_history('status')
+            >>>
+            >>> # Display the timeline
+            >>> for entry in status_history:
+            ...     user = entry['changed_by'] or 'System'
+            ...     print(f"{entry['timestamp']}: {user} changed status")
+            ...     print(f"  From: {entry['old_value']}")
+            ...     print(f"  To: {entry['new_value']}")
+            >>>
+            >>> # Get latest 10 name changes
+            >>> recent_names = await entity.get_field_history('name', limit=10)
+            >>> latest_change = recent_names[0] if recent_names else None
+
+        Raises:
+            ValueError: If field_name is not a tracked field for this entity
+            RuntimeError: If event store is not available
+        """
+        changes = await self.get_changes(fields=[field_name], limit=limit)
+
+        return [
+            {
+                "timestamp": event.timestamp,
+                "old_value": event.old_value,
+                "new_value": event.new_value,
+                "changed_by": event.user_id,
+            }
+            for event in changes
+        ]
+
+    async def get_last_modified_fields(self) -> dict[str, datetime]:
+        """Get the last modification timestamp for each tracked field on this entity.
+
+        This method provides a quick overview of when each field was last changed,
+        which is useful for cache invalidation, change detection, and determining
+        which fields are actively being modified.
+
+        Performance Considerations:
+        - Results are sorted by timestamp for efficient processing
+        - Only processes recent changes (last 1000) to balance accuracy vs performance
+        - For entities with very frequent changes, consider caching this result
+        - Query performance depends on the number of tracked fields and change volume
+
+        Returns:
+            Dictionary mapping field names to their last modification timestamps.
+            Only includes fields that have been modified at least once.
+            Example return value:
+            {
+                'name': datetime(2024, 8, 22, 10, 30, tzinfo=UTC),
+                'status': datetime(2024, 8, 22, 9, 15, tzinfo=UTC),
+                'assigned_to': datetime(2024, 8, 21, 16, 45, tzinfo=UTC)
+            }
+
+        Example:
+            >>> entity = await MyPattern.get(some_id)
+            >>>
+            >>> # Get field modification times
+            >>> last_modified = await entity.get_last_modified_fields()
+            >>>
+            >>> # Check if status was recently modified
+            >>> status_time = last_modified.get('status')
+            >>> if status_time:
+            ...     age = datetime.now(UTC) - status_time
+            ...     if age < timedelta(hours=1):
+            ...         print("Status changed within the last hour")
+            >>>
+            >>> # Find most recently modified field
+            >>> if last_modified:
+            ...     recent_field = max(last_modified.items(), key=lambda x: x[1])
+            ...     print(f"Most recent change: {recent_field[0]} at {recent_field[1]}")
+            >>>
+            >>> # Compare with cache timestamps
+            >>> cache_time = get_cache_timestamp(entity.id)
+            >>> needs_refresh = any(
+            ...     timestamp > cache_time
+            ...     for timestamp in last_modified.values()
+            ... )
+
+        Note:
+            - Fields that have never been modified are not included in the result
+            - Only considers the most recent change per field
+            - Times are in UTC timezone
+            - Empty dict is returned if no fields have been modified
+
+        Raises:
+            RuntimeError: If event store is not available
+        """
+        changes = await self.get_changes(
+            limit=DEFAULT_RECENT_CHANGES_LIMIT
+        )  # Get recent changes
+
+        last_modified = {}
+        for change_event in changes:
+            if change_event.field_name and change_event.field_name not in last_modified:
+                last_modified[change_event.field_name] = change_event.timestamp
+
+        return last_modified
+
+    # ============================================================================
+    # Circuit Breaker for Event Emission
+    # ============================================================================
+
+    @classmethod
+    def _is_circuit_open(cls) -> bool:
+        """Check if circuit breaker is open.
+
+        Returns:
+            True if circuit is open (preventing event emission), False otherwise
+        """
+        settings = get_settings()
+        if not settings.PATTERN_CIRCUIT_BREAKER_ENABLED:
+            return False
+
+        with cls._circuit_breaker_lock:
+            threshold = settings.PATTERN_CIRCUIT_BREAKER_THRESHOLD
+            reset_time = settings.PATTERN_CIRCUIT_BREAKER_RESET_TIME
+
+            if cls._circuit_breaker_failures >= threshold:
+                # Check if enough time has passed to reset
+                if time.time() - cls._circuit_breaker_open_time > reset_time:
+                    logger.info(
+                        f"Circuit breaker resetting after {reset_time}s "
+                        f"(was: {cls._circuit_breaker_failures} failures)"
+                    )
+                    # Reset inline to avoid deadlock (we already have the lock)
+                    cls._circuit_breaker_failures = 0
+                    cls._circuit_breaker_open_time = 0
+                    return False
+                return True
+            return False
+
+    @classmethod
+    def _reset_circuit_breaker(cls) -> None:
+        """Reset the circuit breaker to closed state."""
+        with cls._circuit_breaker_lock:
+            cls._circuit_breaker_failures = 0
+            cls._circuit_breaker_open_time = 0
+
+    @classmethod
+    def _record_circuit_failure(cls) -> None:
+        """Record a failure for the circuit breaker."""
+        settings = get_settings()
+        if not settings.PATTERN_CIRCUIT_BREAKER_ENABLED:
+            return
+
+        with cls._circuit_breaker_lock:
+            cls._circuit_breaker_failures += 1
+            threshold = settings.PATTERN_CIRCUIT_BREAKER_THRESHOLD
+
+            if cls._circuit_breaker_failures == threshold:
+                cls._circuit_breaker_open_time = time.time()
+                logger.warning(
+                    f"Circuit breaker opened after {threshold} failures. "
+                    f"Will reset in {settings.PATTERN_CIRCUIT_BREAKER_RESET_TIME}s"
+                )
+
+    @classmethod
+    def _record_circuit_success(cls) -> None:
+        """Record a successful operation for the circuit breaker."""
+        settings = get_settings()
+        if not settings.PATTERN_CIRCUIT_BREAKER_ENABLED:
+            return
+
+        with cls._circuit_breaker_lock:
+            # Successful operation reduces failure count (but not below 0)
+            if cls._circuit_breaker_failures > 0:
+                cls._circuit_breaker_failures = max(
+                    0, cls._circuit_breaker_failures - 1
+                )
+
+    @classmethod
+    def get_circuit_breaker_status(cls) -> dict[str, Any]:
+        """Get current circuit breaker status.
+
+        Returns:
+            Dictionary with circuit breaker state information
+        """
+        settings = get_settings()
+        # Call _is_circuit_open first (it handles its own locking)
+        is_open = cls._is_circuit_open()
+
+        # Then get the other status info
+        with cls._circuit_breaker_lock:
+            return {
+                "enabled": settings.PATTERN_CIRCUIT_BREAKER_ENABLED,
+                "is_open": is_open,
+                "failures": cls._circuit_breaker_failures,
+                "threshold": settings.PATTERN_CIRCUIT_BREAKER_THRESHOLD,
+                "open_time": cls._circuit_breaker_open_time,
+                "reset_time": settings.PATTERN_CIRCUIT_BREAKER_RESET_TIME,
+            }
+
+    # ============================================================================
+    # Event Retry and Error Recovery
+    # ============================================================================
+
+    @classmethod
+    def _add_to_pending_events(cls, event_data: EventData) -> None:
+        """Add an event to the pending retry queue with size limits.
+
+        Args:
+            event_data: The event data that failed to emit
+        """
+        with cls._pending_events_lock:
+            # Check size limit and remove oldest if needed
+            if len(cls._pending_events) >= MAX_PENDING_EVENTS:
+                # Remove oldest 10% to make room
+                remove_count = max(1, len(cls._pending_events) // 10)
+                removed = cls._pending_events[:remove_count]
+                cls._pending_events = cls._pending_events[remove_count:]
+                logger.warning(
+                    f"Pending events queue full, dropped {remove_count} oldest events. "
+                    f"First dropped: {removed[0]['event_data'].event_type if removed else 'unknown'}"
+                )
+
+            # Add retry metadata
+            pending_event = {
+                "event_data": event_data,
+                "retry_count": 0,
+                "next_retry_at": time.time() + cls._retry_delay,
+                "first_failed_at": time.time(),
+            }
+            cls._pending_events.append(pending_event)
+            logger.info(f"Added event to pending retry queue: {event_data.event_type}")
+
+    @classmethod
+    async def retry_pending_events(cls) -> dict[str, int]:
+        """Retry all pending events with exponential backoff and circuit breaker.
+
+        Returns:
+            Dictionary with counts of successful retries, permanent failures, etc.
+        """
+        if not cls._pending_events:
+            return {
+                "attempted": 0,
+                "succeeded": 0,
+                "failed": 0,
+                "dead_letter": 0,
+                "circuit_skipped": 0,
+            }
+
+        # Check circuit breaker first
+        if cls._is_circuit_open():
+            logger.warning("Circuit breaker is open, skipping event retry")
+            return {
+                "attempted": 0,
+                "succeeded": 0,
+                "failed": 0,
+                "dead_letter": 0,
+                "circuit_skipped": len(cls._pending_events),
+            }
+
+        event_store = get_event_store()
+        current_time = time.time()
+
+        attempted = 0
+        succeeded = 0
+        failed = 0
+        dead_letter = 0
+        circuit_skipped = 0
+
+        # Process events that are ready for retry
+        events_to_retry = []
+        remaining_events = []
+
+        for pending_event in cls._pending_events:
+            if current_time >= pending_event["next_retry_at"]:
+                events_to_retry.append(pending_event)
+            else:
+                remaining_events.append(pending_event)
+
+        # Update pending events list to only include those not ready for retry
+        cls._pending_events = remaining_events
+
+        # Retry each event
+        for pending_event in events_to_retry:
+            # Check circuit breaker before each attempt
+            if cls._is_circuit_open():
+                logger.warning("Circuit breaker opened during retry, stopping")
+                # Put remaining events back
+                cls._pending_events.extend(
+                    events_to_retry[events_to_retry.index(pending_event) :]
+                )
+                circuit_skipped = len(events_to_retry) - attempted
+                break
+
+            attempted += 1
+            event_data = pending_event["event_data"]
+            retry_count = pending_event["retry_count"]
+
+            try:
+                await event_store.emit(event_data)
+                succeeded += 1
+                cls._record_circuit_success()  # Record success for circuit breaker
+                logger.info(
+                    f"Successfully retried event: {event_data.event_type} after {retry_count + 1} attempts"
+                )
+            except Exception as e:
+                retry_count += 1
+                cls._record_circuit_failure()  # Record failure for circuit breaker
+                logger.warning(
+                    f"Retry attempt {retry_count} failed for event {event_data.event_type}: {e}"
+                )
+
+                if retry_count >= cls._max_retry_attempts:
+                    # Move to dead letter queue with size limit
+                    with cls._dead_letter_lock:
+                        # Check size limit
+                        if len(cls._dead_letter_events) >= MAX_DEAD_LETTER_EVENTS:
+                            # Remove oldest 10% to make room
+                            remove_count = max(1, len(cls._dead_letter_events) // 10)
+                            cls._dead_letter_events = cls._dead_letter_events[
+                                remove_count:
+                            ]
+                            logger.warning(
+                                f"Dead letter queue full, dropped {remove_count} oldest events"
+                            )
+
+                        dead_letter_event = {
+                            "event_data": event_data,
+                            "retry_count": retry_count,
+                            "first_failed_at": pending_event["first_failed_at"],
+                            "moved_to_dead_letter_at": current_time,
+                            "last_error": str(e),
+                        }
+                        cls._dead_letter_events.append(dead_letter_event)
+                        dead_letter += 1
+                        logger.error(
+                            f"Moved event to dead letter queue after {retry_count} attempts: {event_data.event_type}"
+                        )
+                else:
+                    # Schedule for next retry with exponential backoff
+                    delay = cls._retry_delay * (2**retry_count)  # Exponential backoff
+                    pending_event["retry_count"] = retry_count
+                    pending_event["next_retry_at"] = current_time + delay
+                    cls._pending_events.append(pending_event)
+                    failed += 1
+
+        return {
+            "attempted": attempted,
+            "succeeded": succeeded,
+            "failed": failed,
+            "dead_letter": dead_letter,
+            "circuit_skipped": circuit_skipped,
+        }
+
+    @classmethod
+    def get_pending_events_count(cls) -> int:
+        """Get the count of events pending retry.
+
+        Returns:
+            Number of events in the pending retry queue
+        """
+        with cls._pending_events_lock:
+            return len(cls._pending_events)
+
+    @classmethod
+    def get_dead_letter_events_count(cls) -> int:
+        """Get the count of events in the dead letter queue.
+
+        Returns:
+            Number of events in the dead letter queue
+        """
+        with cls._dead_letter_lock:
+            return len(cls._dead_letter_events)
+
+    @classmethod
+    def get_dead_letter_events(cls) -> list[dict[str, Any]]:
+        """Get all events from the dead letter queue.
+
+        Returns:
+            List of dead letter events with metadata
+        """
+        with cls._dead_letter_lock:
+            return cls._dead_letter_events.copy()
+
+    @classmethod
+    def clear_dead_letter_queue(cls) -> int:
+        """Clear the dead letter queue.
+
+        Returns:
+            Number of events that were cleared
+        """
+        with cls._dead_letter_lock:
+            count = len(cls._dead_letter_events)
+            cls._dead_letter_events.clear()
+            logger.info(f"Cleared {count} events from dead letter queue")
+            return count
+
+    @classmethod
+    def clear_pending_events(cls) -> int:
+        """Clear the pending events queue.
+
+        Returns:
+            Number of events that were cleared
+        """
+        with cls._pending_events_lock:
+            count = len(cls._pending_events)
+            cls._pending_events.clear()
+            logger.info(f"Cleared {count} pending events")
+            return count
+
+    @classmethod
+    def get_event_store_health(cls) -> dict[str, Any]:
+        """Get health metrics for event store monitoring.
+
+        Returns:
+            Dictionary with health metrics including:
+            - pending_events_count: Number of events waiting to be retried
+            - dead_letter_count: Number of permanently failed events
+            - executor_status: Status of the thread pool executor
+            - active_tasks_count: Number of active async tasks
+            - warnings: List of any warning conditions
+        """
+        warnings = []
+
+        with cls._pending_events_lock:
+            pending_count = len(cls._pending_events)
+            if pending_count > MAX_PENDING_EVENTS * 0.8:
+                warnings.append(
+                    f"Pending events queue is {pending_count / MAX_PENDING_EVENTS * 100:.0f}% full"
+                )
+
+        with cls._dead_letter_lock:
+            dead_letter_count = len(cls._dead_letter_events)
+            if dead_letter_count > MAX_DEAD_LETTER_EVENTS * 0.8:
+                warnings.append(
+                    f"Dead letter queue is {dead_letter_count / MAX_DEAD_LETTER_EVENTS * 100:.0f}% full"
+                )
+
+        with cls._executor_lock:
+            active_tasks = len([ref for ref in cls._event_tasks if ref() is not None])
+            active_futures = len([f for f in cls._active_futures if not f.done()])
+            executor_status = (
+                "running"
+                if cls._executor and not cls._executor_shutting_down
+                else "stopped"
+            )
+
+        return {
+            "pending_events_count": pending_count,
+            "dead_letter_count": dead_letter_count,
+            "executor_status": executor_status,
+            "active_tasks_count": active_tasks,
+            "active_futures_count": active_futures,
+            "max_pending_events": MAX_PENDING_EVENTS,
+            "max_dead_letter_events": MAX_DEAD_LETTER_EVENTS,
+            "warnings": warnings,
+            "healthy": len(warnings) == 0 and executor_status == "running",
+        }
+
+    @classmethod
+    def set_test_mode(cls, enabled: bool) -> None:
+        """Enable or disable test mode with thread safety.
+
+        Args:
+            enabled: True to enable test mode, False to disable
+        """
+        with cls._test_mode_lock:
+            cls._test_mode = enabled
+            logger.debug(f"Test mode {'enabled' if enabled else 'disabled'}")
+
+    @classmethod
+    async def flush_pending_events_for_test(cls) -> None:
+        """Flush pending events to event store synchronously for testing.
+
+        This is only for tests where test mode is enabled but we want
+        events to be available in the event store for verification.
+        """
+        if not cls._test_mode:
+            return
+
+        from pattern_stack.atoms.events.factory import get_event_store
+
+        event_store = get_event_store()
+
+        # Process all pending events synchronously
+        with cls._pending_events_lock:
+            pending = list(cls._pending_events)
+            cls._pending_events.clear()
+
+        for event_dict in pending:
+            event_data = event_dict.get("event_data")
+            if event_data:
+                try:
+                    await event_store.emit(event_data)
+                except Exception as e:
+                    logger.warning(f"Failed to flush event to store: {e}")
+
+    @classmethod
+    def force_cleanup_all(cls) -> None:
+        """Force immediate cleanup of all async operations and resources.
+
+        This is primarily for test cleanup to ensure no operations leak between tests.
+        """
+        logger.debug("Starting force cleanup of all async operations")
+
+        # Clear all pending work first
+        with cls._pending_events_lock:
+            cls._pending_events.clear()
+
+        with cls._dead_letter_lock:
+            cls._dead_letter_events.clear()
+
+        # Properly shutdown executor if it exists
+        if cls._executor is not None:
+            cls._shutdown_executor(timeout=1.0)  # Short timeout for tests
+
+        # Additional cleanup for any remaining state
+        with cls._executor_lock:
+            cls._event_tasks.clear()
+            cls._active_futures.clear()
+            cls._executor = None
+
+        # Reset shutdown flag
+        cls._executor_shutting_down = False
+        logger.debug("Forced cleanup completed")

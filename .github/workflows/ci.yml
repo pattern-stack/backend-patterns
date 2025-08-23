@@ -65,7 +65,7 @@ jobs:
       - name: Run tests with coverage
         if: steps.check-python.outputs.has-python == 'true'
         run: |
-          uv run pytest --cov=pattern_stack --cov-report=xml --cov-report=html --cov-report=term
+          make test-ci
 
       - name: Upload coverage data
         if: matrix.python-version == '3.11' && steps.check-python.outputs.has-python == 'true'

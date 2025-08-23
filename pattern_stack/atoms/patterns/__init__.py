@@ -2,9 +2,15 @@
 
 This module provides base pattern classes that enable rapid development
 through configuration-driven code generation and progressive enhancement.
+Now includes automatic change tracking for all patterns.
 """
 
 from pattern_stack.atoms.patterns.base import BasePattern
+from pattern_stack.atoms.patterns.context import (
+    ContextManager,
+    get_current_user_id,
+    set_current_user_id,
+)
 from pattern_stack.atoms.patterns.event import (
     EventPattern,
     InvalidStateTransitionError,
@@ -15,10 +21,13 @@ from pattern_stack.atoms.patterns.sequences import Sequence, get_next_sequence
 
 __all__ = [
     "BasePattern",
+    "ContextManager",
     "EventPattern",
     "Field",
     "InvalidStateTransitionError",
     "Sequence",
     "StateTransitionHookError",
+    "get_current_user_id",
     "get_next_sequence",
+    "set_current_user_id",
 ]
