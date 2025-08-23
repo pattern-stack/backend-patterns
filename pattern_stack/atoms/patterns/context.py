@@ -9,6 +9,7 @@ from types import TracebackType
 from typing import Any
 from uuid import UUID
 
+from pattern_stack.atoms.config.settings import get_settings
 from pattern_stack.atoms.shared.logging import get_logger
 
 logger = get_logger(__name__)
@@ -51,14 +52,29 @@ def set_current_user_id(user_id: UUID | None) -> None:
     # Set the new user ID
     _current_user_id.set(user_id)
 
-    # Audit log the context change
+    # Audit log the context change (using configurable log level)
     if user_id != previous_user:
-        if user_id is None:
-            logger.info(f"User context cleared (was: {previous_user})")
-        elif previous_user is None:
-            logger.info(f"User context set: {user_id}")
+        settings = get_settings()
+        log_level_str = settings.PATTERN_CONTEXT_LOG_LEVEL.upper()
+
+        # Choose the appropriate logging method based on configured level
+        if log_level_str == "DEBUG":
+            log_func = logger.debug
+        elif log_level_str == "INFO":
+            log_func = logger.info
+        elif log_level_str == "WARNING":
+            log_func = logger.warning
+        elif log_level_str == "ERROR":
+            log_func = logger.error
         else:
-            logger.info(f"User context changed: {previous_user} -> {user_id}")
+            log_func = logger.debug  # Default to debug for invalid levels
+
+        if user_id is None:
+            log_func(f"User context cleared (was: {previous_user})")
+        elif previous_user is None:
+            log_func(f"User context set: {user_id}")
+        else:
+            log_func(f"User context changed: {previous_user} -> {user_id}")
 
 
 def get_current_user_id() -> UUID | None:
