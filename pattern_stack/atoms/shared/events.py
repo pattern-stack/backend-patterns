@@ -87,24 +87,50 @@ class EventBus:
     def subscribe(
         self,
         event_type: str,
-        handler: Callable[[Event], None | Any],
+        handler: Callable[[Event], None | Any] | None = None,
         priority: int = 0,
-    ) -> None:
+    ) -> Callable[[Event], None | Any] | None:
         """Subscribe a handler to a specific event type.
+
+        Can be used as a decorator or called directly:
+
+        As a decorator:
+            @bus.subscribe("user.created")
+            async def handle_user_created(event):
+                ...
+
+        Direct call:
+            bus.subscribe("user.created", handle_user_created)
 
         Args:
             event_type: The event type to subscribe to
             handler: The handler function (can be sync or async)
             priority: Handler priority (higher = executed first)
+
+        Returns:
+            The handler function (for decorator usage) or None
         """
-        if event_type not in self._handlers:
-            self._handlers[event_type] = []
 
-        event_handler = EventHandler(handler, priority, [event_type])
-        self._handlers[event_type].append(event_handler)
+        def _subscribe(
+            func: Callable[[Event], None | Any],
+        ) -> Callable[[Event], None | Any]:
+            if event_type not in self._handlers:
+                self._handlers[event_type] = []
 
-        # Sort by priority (descending)
-        self._handlers[event_type].sort(key=lambda h: h.priority, reverse=True)
+            event_handler = EventHandler(func, priority, [event_type])
+            self._handlers[event_type].append(event_handler)
+
+            # Sort by priority (descending)
+            self._handlers[event_type].sort(key=lambda h: h.priority, reverse=True)
+            return func
+
+        # If handler is provided, subscribe it directly
+        if handler is not None:
+            _subscribe(handler)
+            return None
+
+        # Otherwise, return decorator
+        return _subscribe
 
     def subscribe_all(
         self, handler: Callable[[Event], None | Any], priority: int = 0

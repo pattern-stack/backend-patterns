@@ -41,16 +41,26 @@ class MemoryEventStore(EventStore):
         max_events: Maximum number of events to store (for memory limits)
     """
 
-    def __init__(self, max_events: int = 10000):
+    def __init__(self, max_events: int = 10000, publish_to_bus: bool = True):
         """Initialize the memory event store.
 
         Args:
             max_events: Maximum number of events to keep in memory
+            publish_to_bus: Whether to publish events to EventBus
         """
         self.events: dict[UUID, SystemEvent] = {}
         self._lock = threading.Lock()
         self.max_events = max_events
         self._event_counter = 0
+        self.publish_to_bus = publish_to_bus
+
+        # Get EventBus if publishing is enabled
+        if publish_to_bus:
+            from pattern_stack.atoms.shared.events import get_event_bus
+
+            self._event_bus = get_event_bus()
+        else:
+            self._event_bus = None
 
     def _create_system_event(self, event_data: EventData) -> SystemEvent:
         """Convert EventData to SystemEvent model.
@@ -156,6 +166,46 @@ class MemoryEventStore(EventStore):
                 f"{system_event.entity_type}:{system_event.entity_id}"
             )
 
+            # Publish to EventBus if enabled
+            if self._event_bus and self.publish_to_bus:
+                # Create a simple event for the bus
+                # We need to import asyncio to handle async publish
+                import asyncio
+                from dataclasses import dataclass, field
+
+                from pattern_stack.atoms.shared.events import Event
+
+                @dataclass(frozen=True)
+                class EventEmitted(Event):
+                    _event_type: str = ""
+                    event_data: dict[str, Any] = field(default_factory=dict)
+
+                    @property
+                    def event_type(self) -> str:
+                        return self._event_type
+
+                bus_event = EventEmitted(
+                    _event_type=system_event.event_type,
+                    event_data={
+                        "id": str(system_event.id),
+                        "category": system_event.event_category,
+                        "entity_type": system_event.entity_type,
+                        "entity_id": str(system_event.entity_id)
+                        if system_event.entity_id
+                        else None,
+                        "timestamp": system_event.timestamp.isoformat()
+                        if system_event.timestamp
+                        else None,
+                        "metadata": getattr(system_event, "event_metadata", {}),
+                        "state_from": getattr(system_event, "state_from", None),
+                        "state_to": getattr(system_event, "state_to", None),
+                    },
+                )
+
+                # Fire and forget the publish
+                _ = asyncio.create_task(self._event_bus.publish(bus_event))  # noqa: RUF006
+                logger.debug(f"Published event {system_event.event_type} to EventBus")
+
             return system_event
 
     async def emit_batch(self, events: list[EventData]) -> list[SystemEvent]:
@@ -181,6 +231,46 @@ class MemoryEventStore(EventStore):
                 self._event_counter += 1
 
             logger.debug(f"Emitted batch of {len(stored_events)} events to memory")
+
+            # Publish all events to EventBus if enabled
+            if self._event_bus and self.publish_to_bus:
+                import asyncio
+                from dataclasses import dataclass, field
+
+                from pattern_stack.atoms.shared.events import Event
+
+                @dataclass(frozen=True)
+                class EventEmitted(Event):
+                    _event_type: str = ""
+                    event_data: dict[str, Any] = field(default_factory=dict)
+
+                    @property
+                    def event_type(self) -> str:
+                        return self._event_type
+
+                for system_event in stored_events:
+                    bus_event = EventEmitted(
+                        _event_type=system_event.event_type,
+                        event_data={
+                            "id": str(system_event.id),
+                            "category": system_event.event_category,
+                            "entity_type": system_event.entity_type,
+                            "entity_id": str(system_event.entity_id)
+                            if system_event.entity_id
+                            else None,
+                            "timestamp": system_event.timestamp.isoformat()
+                            if system_event.timestamp
+                            else None,
+                            "metadata": getattr(system_event, "event_metadata", {}),
+                            "state_from": getattr(system_event, "state_from", None),
+                            "state_to": getattr(system_event, "state_to", None),
+                        },
+                    )
+                    _ = asyncio.create_task(self._event_bus.publish(bus_event))  # noqa: RUF006
+
+                logger.debug(
+                    f"Published batch of {len(stored_events)} events to EventBus"
+                )
 
             return stored_events
 
