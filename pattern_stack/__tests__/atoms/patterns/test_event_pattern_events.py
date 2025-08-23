@@ -18,7 +18,7 @@ from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column
 
 # Import database fixtures
-from pattern_stack.__tests__.atoms.data.conftest import db  # noqa: F401
+from pattern_stack.__tests__.atoms.data.conftest import db
 from pattern_stack.atoms.events import (
     EventCategory,
     EventFilters,
@@ -105,7 +105,7 @@ class TestStateTransitionEvents:
     """Test cases for automatic state transition event emission."""
 
     @pytest.mark.asyncio
-    async def test_state_transition_emits_state_event(self, db, mock_event_store: Mock):  # noqa: F811
+    async def test_state_transition_emits_state_event(self, db, mock_event_store: Mock):
         """When transition_to() is called, an event with category STATE should be emitted."""
         rental = RentalPattern(
             listing_id=uuid4(),
@@ -142,7 +142,7 @@ class TestStateTransitionEvents:
         assert event_data.metadata["reference_number"] == rental.reference_number
 
     @pytest.mark.asyncio
-    async def test_state_event_includes_user_context(self, db, mock_event_store: Mock):  # noqa: F811
+    async def test_state_event_includes_user_context(self, db, mock_event_store: Mock):
         """State events should capture the current user from context."""
         test_user_id = uuid4()
 
@@ -165,7 +165,7 @@ class TestStateTransitionEvents:
 
     @pytest.mark.asyncio
     async def test_emit_state_transitions_flag_controls_emission(
-        self, db, mock_event_store: Mock
+        self, mock_event_store: Mock
     ):
         """When Pattern.emit_state_transitions=False, no state events emitted."""
 
@@ -192,9 +192,7 @@ class TestStateTransitionEvents:
         assert len(state_events) == 0
 
     @pytest.mark.asyncio
-    async def test_state_event_includes_reference_number(
-        self, db, mock_event_store: Mock
-    ):
+    async def test_state_event_includes_reference_number(self, mock_event_store: Mock):
         """State events should include entity's reference_number in metadata."""
         rental = RentalPattern(
             listing_id=uuid4(),
@@ -220,7 +218,7 @@ class TestStateTransitionEvents:
         assert rental.reference_number.startswith("RNT-")
 
     @pytest.mark.asyncio
-    async def test_invalid_transition_emits_no_event(self, db, mock_event_store: Mock):  # noqa: F811
+    async def test_invalid_transition_emits_no_event(self, db, mock_event_store: Mock):
         """Failed transitions should not emit events."""
         rental = RentalPattern(
             listing_id=uuid4(),
@@ -244,7 +242,7 @@ class TestBusinessEventEmission:
     """Test cases for manual business event emission."""
 
     @pytest.mark.asyncio
-    async def test_emit_business_event(self, db, mock_event_store: Mock):  # noqa: F811
+    async def test_emit_business_event(self, db, mock_event_store: Mock):
         """emit_event() should store event with BUSINESS category."""
         rental = RentalPattern(
             listing_id=uuid4(),
@@ -272,7 +270,7 @@ class TestBusinessEventEmission:
 
     @pytest.mark.asyncio
     async def test_business_event_validates_against_allowed_events(
-        self, db, mock_event_store: Mock
+        self, mock_event_store: Mock
     ):
         """Only events listed in Pattern.events should be allowed."""
         rental = RentalPattern(
@@ -293,7 +291,7 @@ class TestBusinessEventEmission:
             await rental.emit_event("rental.unknown_event", {})
 
     @pytest.mark.asyncio
-    async def test_empty_events_list_allows_any_event(self, db, mock_event_store: Mock):  # noqa: F811
+    async def test_empty_events_list_allows_any_event(self, db, mock_event_store: Mock):
         """When Pattern.events is empty/undefined, any event allowed."""
         minimal = MinimalPattern(value="test")
         db.add(minimal)
@@ -308,7 +306,7 @@ class TestBusinessEventEmission:
 
     @pytest.mark.asyncio
     async def test_business_event_preserves_complex_metadata(
-        self, db, mock_event_store: Mock
+        self, mock_event_store: Mock
     ):
         """Nested dicts, lists, decimals in metadata preserved correctly."""
         payment = PaymentPattern(
@@ -338,7 +336,7 @@ class TestBusinessEventEmission:
         assert event_data.metadata == complex_metadata
 
     @pytest.mark.asyncio
-    async def test_emit_multiple_business_events(self, db, mock_event_store: Mock):  # noqa: F811
+    async def test_emit_multiple_business_events(self, db, mock_event_store: Mock):
         """Multiple emit_event() calls should create separate events."""
         rental = RentalPattern(
             listing_id=uuid4(),
@@ -371,7 +369,7 @@ class TestEventQueries:
     """Test cases for querying emitted events."""
 
     @pytest.mark.asyncio
-    async def test_get_events_returns_all_event_types(self, db, mock_event_store: Mock):  # noqa: F811
+    async def test_get_events_returns_all_event_types(self, db, mock_event_store: Mock):
         """get_events() returns changes, state, and business events."""
         rental = RentalPattern(
             listing_id=uuid4(),
@@ -400,9 +398,7 @@ class TestEventQueries:
         assert EventCategory.BUSINESS in categories
 
     @pytest.mark.asyncio
-    async def test_get_state_history_filters_state_events(
-        self, db, mock_event_store: Mock
-    ):
+    async def test_get_state_history_filters_state_events(self, mock_event_store: Mock):
         """get_state_history() returns only STATE category events."""
         rental = RentalPattern(
             listing_id=uuid4(),
@@ -436,9 +432,7 @@ class TestEventQueries:
         assert state_history[1].state_to == "checked_in"
 
     @pytest.mark.asyncio
-    async def test_get_business_events_filters_by_type(
-        self, db, mock_event_store: Mock
-    ):
+    async def test_get_business_events_filters_by_type(self, mock_event_store: Mock):
         """get_business_events() returns only matching event types."""
         rental = RentalPattern(
             listing_id=uuid4(),
@@ -463,7 +457,7 @@ class TestEventQueries:
         assert all(e.event_type == "rental.payment_authorized" for e in payment_events)
 
     @pytest.mark.asyncio
-    async def test_get_timeline_combines_all_sources(self, db, mock_event_store: Mock):  # noqa: F811
+    async def test_get_timeline_combines_all_sources(self, db, mock_event_store: Mock):
         """get_timeline() merges change tracking + state + business events."""
         rental = RentalPattern(
             listing_id=uuid4(),
@@ -495,7 +489,7 @@ class TestEventQueries:
             assert timeline[i].timestamp >= timeline[i - 1].timestamp
 
     @pytest.mark.asyncio
-    async def test_get_events_with_date_filter(self, db, mock_event_store: Mock):  # noqa: F811
+    async def test_get_events_with_date_filter(self, db, mock_event_store: Mock):
         """get_events() respects from_date/to_date parameters."""
         rental = RentalPattern(
             listing_id=uuid4(),
@@ -524,7 +518,7 @@ class TestSyncAsyncContext:
     """Test cases for handling sync/async contexts."""
 
     @pytest.mark.asyncio
-    async def test_emit_from_sync_sqlalchemy_context(self, db, mock_event_store: Mock):  # noqa: F811
+    async def test_emit_from_sync_sqlalchemy_context(self, db, mock_event_store: Mock):
         """Events emitted correctly from sync SQLAlchemy listeners."""
         # This is implicitly tested by state transition tests
         # as transition_to() is a sync method that emits events
@@ -544,7 +538,7 @@ class TestSyncAsyncContext:
         assert mock_event_store.emit.called
 
     @pytest.mark.asyncio
-    async def test_emit_from_async_context(self, db, mock_event_store: Mock):  # noqa: F811
+    async def test_emit_from_async_context(self, db, mock_event_store: Mock):
         """Direct async emission works correctly."""
         rental = RentalPattern(
             listing_id=uuid4(),
@@ -563,7 +557,7 @@ class TestSyncAsyncContext:
         assert event_data.metadata["async"] is True
 
     @pytest.mark.asyncio
-    async def test_concurrent_event_emissions(self, db, mock_event_store: Mock):  # noqa: F811
+    async def test_concurrent_event_emissions(self, db, mock_event_store: Mock):
         """Multiple threads emitting events don't interfere."""
         rentals = []
         for i in range(5):
@@ -602,7 +596,7 @@ class TestSyncAsyncContext:
         assert len(state_events) == 5
 
     @pytest.mark.asyncio
-    async def test_circuit_breaker_on_store_failure(self, db):  # noqa: F811
+    async def test_circuit_breaker_on_store_failure(self, db):
         """Failed emissions trigger circuit breaker."""
         with patch(
             "pattern_stack.atoms.events.factory.get_event_store"
@@ -635,7 +629,7 @@ class TestRetentionPolicies:
     """Test cases for event retention configuration."""
 
     @pytest.mark.asyncio
-    async def test_event_retention_configuration(self, db, mock_event_store: Mock):  # noqa: F811
+    async def test_event_retention_configuration(self, db, mock_event_store: Mock):
         """Pattern.event_retention sets expiry correctly."""
         rental = RentalPattern(
             listing_id=uuid4(),
@@ -657,7 +651,7 @@ class TestRetentionPolicies:
         assert abs((expected_expiry - actual_expiry).total_seconds()) < 60
 
     @pytest.mark.asyncio
-    async def test_pattern_specific_retention(self, db, mock_event_store: Mock):  # noqa: F811
+    async def test_pattern_specific_retention(self, db, mock_event_store: Mock):
         """Each pattern can have different retention."""
         rental = RentalPattern(
             listing_id=uuid4(),
@@ -690,7 +684,7 @@ class TestRetentionPolicies:
         assert abs((expected_payment - payment_expiry).total_seconds()) < 60
 
     @pytest.mark.asyncio
-    async def test_forever_retention(self, db, mock_event_store: Mock):  # noqa: F811
+    async def test_forever_retention(self, db, mock_event_store: Mock):
         """event_retention='forever' sets expires_at=None."""
 
         # Temporarily modify MinimalPattern to test forever retention
@@ -720,7 +714,7 @@ class TestIntegration:
     @pytest.mark.asyncio
     @pytest.mark.integration
     async def test_rental_workflow_complete_event_trail(
-        self, db, real_event_store: EventStore
+        self, real_event_store: EventStore
     ):
         """Complete rental flow generates expected event sequence."""
         rental = RentalPattern(
@@ -763,7 +757,7 @@ class TestIntegration:
 
     @pytest.mark.asyncio
     @pytest.mark.integration
-    async def test_eventbus_receives_emitted_events(self, db):  # noqa: F811
+    async def test_eventbus_receives_emitted_events(self, db):
         """Emitted events are published to EventBus subscribers."""
         # Configure event store for testing with EventBus integration
         from pattern_stack.atoms.events.factory import (
@@ -805,7 +799,7 @@ class TestIntegration:
     @pytest.mark.asyncio
     @pytest.mark.integration
     async def test_multiple_patterns_emit_independently(
-        self, db, real_event_store: EventStore
+        self, real_event_store: EventStore
     ):
         """Different EventPattern subclasses emit without interference."""
         rental = RentalPattern(

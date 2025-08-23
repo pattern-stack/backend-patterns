@@ -7,7 +7,10 @@ EventStore interface, suitable for unit tests and development.
 import threading
 from collections import defaultdict
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from pattern_stack.atoms.shared.events import EventBus
 from uuid import UUID, uuid4
 
 from pattern_stack.atoms.events.base import EventStore
@@ -53,14 +56,13 @@ class MemoryEventStore(EventStore):
         self.max_events = max_events
         self._event_counter = 0
         self.publish_to_bus = publish_to_bus
+        self._event_bus: EventBus | None = None
 
         # Get EventBus if publishing is enabled
         if publish_to_bus:
             from pattern_stack.atoms.shared.events import get_event_bus
 
             self._event_bus = get_event_bus()
-        else:
-            self._event_bus = None
 
     def _create_system_event(self, event_data: EventData) -> SystemEvent:
         """Convert EventData to SystemEvent model.
@@ -185,7 +187,7 @@ class MemoryEventStore(EventStore):
                         return self._event_type
 
                 bus_event = EventEmitted(
-                    _event_type=system_event.event_type,
+                    _event_type=str(system_event.event_type),
                     event_data={
                         "id": str(system_event.id),
                         "category": system_event.event_category,
@@ -250,7 +252,7 @@ class MemoryEventStore(EventStore):
 
                 for system_event in stored_events:
                     bus_event = EventEmitted(
-                        _event_type=system_event.event_type,
+                        _event_type=str(system_event.event_type),
                         event_data={
                             "id": str(system_event.id),
                             "category": system_event.event_category,

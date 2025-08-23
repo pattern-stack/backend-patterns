@@ -89,7 +89,9 @@ class EventBus:
         event_type: str,
         handler: Callable[[Event], None | Any] | None = None,
         priority: int = 0,
-    ) -> Callable[[Event], None | Any] | None:
+    ) -> (
+        Callable[[Callable[[Event], None | Any]], Callable[[Event], None | Any]] | None
+    ):
         """Subscribe a handler to a specific event type.
 
         Can be used as a decorator or called directly:
@@ -108,7 +110,7 @@ class EventBus:
             priority: Handler priority (higher = executed first)
 
         Returns:
-            The handler function (for decorator usage) or None
+            Decorator function when used as @subscribe, or None when called directly
         """
 
         def _subscribe(
