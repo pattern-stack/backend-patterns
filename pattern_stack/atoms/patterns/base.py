@@ -236,8 +236,9 @@ class BasePattern(UUIDMixin, Base):
                         for future in not_done:
                             future.cancel()
 
-                    # Shutdown the executor with timeout (Python 3.9+)
-                    cls._executor.shutdown(wait=True, timeout=timeout)
+                    # Shutdown the executor with timeout
+                    # Python 3.11+ supports timeout parameter
+                    cls._executor.shutdown(wait=True, timeout=timeout)  # type: ignore[call-arg]
                     logger.debug("ThreadPoolExecutor shut down successfully")
 
                 except Exception as e:
