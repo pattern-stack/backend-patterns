@@ -6,6 +6,8 @@ for the Pattern Stack backend framework.
 
 import time
 import uuid
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -13,6 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
+from sqlalchemy import text
 
 from pattern_stack.atoms.api.exceptions import (
     APIException,
@@ -24,6 +27,38 @@ from pattern_stack.atoms.config.settings import Settings, get_settings
 from pattern_stack.atoms.shared.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    """Manage application lifecycle with startup and shutdown events.
+
+    This context manager handles application initialization and cleanup,
+    replacing the deprecated @app.on_event decorators.
+    """
+    # Get settings from app state
+    settings = app.state.settings
+
+    # Startup
+    logger.info(
+        f"Application startup initiated - {settings.APP_NAME} v{settings.APP_VERSION}"
+    )
+
+    # Perform any startup tasks here
+    # For example: warm up caches, establish connections, etc.
+
+    logger.info("Application startup complete")
+
+    # Yield control to the application
+    yield
+
+    # Shutdown
+    logger.info("Application shutdown initiated")
+
+    # Perform any cleanup tasks here
+    # For example: close connections, flush caches, etc.
+
+    logger.info("Application shutdown complete")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -45,7 +80,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         debug=settings.DEBUG,
         docs_url="/docs",
         redoc_url="/redoc",
+        lifespan=lifespan,
     )
+
+    # Store settings in app state for access in lifespan and endpoints
+    app.state.settings = settings
 
     # Configure CORS middleware
     app.add_middleware(
@@ -190,8 +229,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     # Register ready endpoint for readiness checks
-    @app.get("/ready")
-    async def ready() -> dict[str, Any]:
+    @app.get("/ready", response_model=None)
+    async def ready() -> dict[str, Any] | JSONResponse:
         """Readiness check endpoint.
 
         Checks various dependencies to determine if the service is ready
@@ -199,59 +238,100 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         Returns:
             Dictionary with readiness status and individual check results
+
+        Response codes:
+            200: All checks pass, service is ready
+            503: One or more checks failed, service is not ready
         """
-        checks = {}
+        checks: dict[str, bool | None] = {}
 
         # Check database connectivity
         try:
-            # Try to import database module
+            # Import database session module
+            from pattern_stack.atoms.data.session import get_db
 
-            # If we got here, database module is at least importable
-            # In production, we'd do an actual connectivity test with a real database URL
-            checks["database"] = True
+            # Attempt to get a database session and execute a simple query
+            async for session in get_db():
+                # Execute a simple query to test connectivity
+                result = await session.execute(text("SELECT 1"))
+                # If we get here, database is accessible
+                _ = result.scalar()
+                checks["database"] = True
+                break
+        except ImportError as e:
+            logger.warning(f"Database module import failed: {e}")
+            checks["database"] = False
+        except ValueError as e:
+            # This happens when DATABASE_URL is not set
+            logger.warning(f"Database configuration error: {e}")
+            checks["database"] = False
         except Exception as e:
-            logger.warning(f"Database check failed: {e}")
+            logger.warning(f"Database connectivity check failed: {e}")
             checks["database"] = False
 
         # Check critical dependencies
         try:
-            # Check that critical imports work
+            # Verify core Pattern Stack modules can be imported using importlib
+            import importlib.util
+
+            modules_to_check = [
+                "pattern_stack.atoms",
+                "pattern_stack.atoms.api",
+                "pattern_stack.atoms.config",
+                "pattern_stack.atoms.data",
+                "pattern_stack.atoms.security",
+                "pattern_stack.atoms.validators",
+                "pattern_stack.features",
+                "pattern_stack.molecules",
+                "pattern_stack.organisms",
+            ]
+
+            for module_name in modules_to_check:
+                spec = importlib.util.find_spec(module_name)
+                if spec is None:
+                    raise ImportError(f"Module {module_name} not found")
+
+            # If all modules are found, dependencies are available
             checks["dependencies"] = True
-        except Exception as e:
+        except ImportError as e:
             logger.warning(f"Dependencies check failed: {e}")
             checks["dependencies"] = False
+        except Exception as e:
+            logger.warning(f"Unexpected error during dependencies check: {e}")
+            checks["dependencies"] = False
+
+        # Check cache if available (optional)
+        try:
+            from pattern_stack.atoms.cache import get_cache
+
+            cache = get_cache()
+            # Try a simple cache operation
+            await cache.set("health_check", "ok", expire=1)
+            value = await cache.get("health_check")
+            checks["cache"] = value == "ok"
+        except ImportError:
+            # Cache module not available, this is optional
+            checks["cache"] = None
+        except Exception as e:
+            logger.warning(f"Cache check failed: {e}")
+            checks["cache"] = False
 
         # Determine overall status
-        all_checks_pass = all(checks.values())
+        # Only consider non-None checks (None means optional and not configured)
+        required_checks = {k: v for k, v in checks.items() if v is not None}
+        all_checks_pass = all(required_checks.values()) if required_checks else False
         status = "ready" if all_checks_pass else "not_ready"
 
-        return {
+        response_data = {
             "status": status,
             "checks": checks,
         }
 
-    # Register lifecycle events
-    @app.on_event("startup")
-    async def on_startup() -> None:
-        """Handle application startup."""
-        logger.info(
-            f"Application startup initiated - {settings.APP_NAME} v{settings.APP_VERSION}"
-        )
+        # Return 503 if not ready
+        if status == "not_ready":
+            return JSONResponse(status_code=503, content=response_data)
 
-        # Perform any startup tasks here
-        # For example: warm up caches, establish connections, etc.
-
-        logger.info("Application startup complete")
-
-    @app.on_event("shutdown")
-    async def on_shutdown() -> None:
-        """Handle application shutdown."""
-        logger.info("Application shutdown initiated")
-
-        # Perform any cleanup tasks here
-        # For example: close connections, flush caches, etc.
-
-        logger.info("Application shutdown complete")
+        return response_data
 
     return app
 
