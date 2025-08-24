@@ -17,8 +17,6 @@ import pytest
 from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column
 
-# Import database fixtures
-from pattern_stack.__tests__.atoms.data.conftest import db
 from pattern_stack.atoms.events import (
     EventCategory,
     EventFilters,
@@ -165,7 +163,7 @@ class TestStateTransitionEvents:
 
     @pytest.mark.asyncio
     async def test_emit_state_transitions_flag_controls_emission(
-        self, mock_event_store: Mock
+        self, db, mock_event_store: Mock
     ):
         """When Pattern.emit_state_transitions=False, no state events emitted."""
 
@@ -192,7 +190,9 @@ class TestStateTransitionEvents:
         assert len(state_events) == 0
 
     @pytest.mark.asyncio
-    async def test_state_event_includes_reference_number(self, mock_event_store: Mock):
+    async def test_state_event_includes_reference_number(
+        self, db, mock_event_store: Mock
+    ):
         """State events should include entity's reference_number in metadata."""
         rental = RentalPattern(
             listing_id=uuid4(),
@@ -270,7 +270,7 @@ class TestBusinessEventEmission:
 
     @pytest.mark.asyncio
     async def test_business_event_validates_against_allowed_events(
-        self, mock_event_store: Mock
+        self, db, mock_event_store: Mock
     ):
         """Only events listed in Pattern.events should be allowed."""
         rental = RentalPattern(
@@ -306,7 +306,7 @@ class TestBusinessEventEmission:
 
     @pytest.mark.asyncio
     async def test_business_event_preserves_complex_metadata(
-        self, mock_event_store: Mock
+        self, db, mock_event_store: Mock
     ):
         """Nested dicts, lists, decimals in metadata preserved correctly."""
         payment = PaymentPattern(
@@ -398,7 +398,9 @@ class TestEventQueries:
         assert EventCategory.BUSINESS in categories
 
     @pytest.mark.asyncio
-    async def test_get_state_history_filters_state_events(self, mock_event_store: Mock):
+    async def test_get_state_history_filters_state_events(
+        self, db, mock_event_store: Mock
+    ):
         """get_state_history() returns only STATE category events."""
         rental = RentalPattern(
             listing_id=uuid4(),
@@ -432,7 +434,9 @@ class TestEventQueries:
         assert state_history[1].state_to == "checked_in"
 
     @pytest.mark.asyncio
-    async def test_get_business_events_filters_by_type(self, mock_event_store: Mock):
+    async def test_get_business_events_filters_by_type(
+        self, db, mock_event_store: Mock
+    ):
         """get_business_events() returns only matching event types."""
         rental = RentalPattern(
             listing_id=uuid4(),
@@ -714,7 +718,7 @@ class TestIntegration:
     @pytest.mark.asyncio
     @pytest.mark.integration
     async def test_rental_workflow_complete_event_trail(
-        self, real_event_store: EventStore
+        self, db, real_event_store: EventStore
     ):
         """Complete rental flow generates expected event sequence."""
         rental = RentalPattern(
@@ -799,7 +803,7 @@ class TestIntegration:
     @pytest.mark.asyncio
     @pytest.mark.integration
     async def test_multiple_patterns_emit_independently(
-        self, real_event_store: EventStore
+        self, db, real_event_store: EventStore
     ):
         """Different EventPattern subclasses emit without interference."""
         rental = RentalPattern(
