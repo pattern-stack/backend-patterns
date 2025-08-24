@@ -123,3 +123,36 @@ async def test_memory_store_shutdown_cancels_pending_tasks(
     # Cancel pending tasks and ensure cleanup
     await store.shutdown()
     assert len(store._pending_tasks) == 0
+
+
+@pytest.mark.asyncio
+async def test_memory_store_limits_publish_concurrency(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify that publish concurrency is limited when configured."""
+    store = MemoryEventStore(publish_to_bus=True, max_publish_concurrency=2)
+    assert store._event_bus is not None
+
+    current = 0
+    peak = 0
+    lock = asyncio.Lock()
+
+    async def limited_publish(event):
+        nonlocal current, peak
+        async with lock:
+            current += 1
+            peak = max(peak, current)
+        await asyncio.sleep(0.05)
+        async with lock:
+            current -= 1
+
+    monkeypatch.setattr(store._event_bus, "publish", limited_publish)
+
+    for _ in range(5):
+        await store.emit(_make_event())
+
+    # Allow time for tasks to run
+    await asyncio.sleep(0.2)
+
+    # Concurrency should not exceed 2
+    assert peak <= 2

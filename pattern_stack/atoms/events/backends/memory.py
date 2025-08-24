@@ -59,7 +59,12 @@ class MemoryEventStore(EventStore):
         max_events: Maximum number of events to store (for memory limits)
     """
 
-    def __init__(self, max_events: int = 10000, publish_to_bus: bool = True):
+    def __init__(
+        self,
+        max_events: int = 10000,
+        publish_to_bus: bool = True,
+        max_publish_concurrency: int | None = None,
+    ):
         """Initialize the memory event store.
 
         Args:
@@ -76,6 +81,12 @@ class MemoryEventStore(EventStore):
         self.publish_to_bus = publish_to_bus
         self._event_bus: EventBus | None = None
         self._pending_tasks: set[asyncio.Task[Any]] = set()
+        self._max_publish_concurrency = (
+            max_publish_concurrency
+            if max_publish_concurrency and max_publish_concurrency > 0
+            else None
+        )
+        self._publish_semaphore: asyncio.Semaphore | None = None
 
         # Get EventBus if publishing is enabled
         if publish_to_bus:
@@ -200,7 +211,18 @@ class MemoryEventStore(EventStore):
         if not self._event_bus:
             return
 
-        task = asyncio.create_task(self._event_bus.publish(bus_event))
+        async def _runner() -> Any:
+            if self._max_publish_concurrency:
+                if self._publish_semaphore is None:
+                    # lazy create to bind to current loop
+                    self._publish_semaphore = asyncio.Semaphore(
+                        self._max_publish_concurrency
+                    )
+                async with self._publish_semaphore:
+                    return await self._event_bus.publish(bus_event)
+            return await self._event_bus.publish(bus_event)
+
+        task = asyncio.create_task(_runner())
         self._pending_tasks.add(task)
 
         def _on_done(t: asyncio.Task[Any]) -> None:

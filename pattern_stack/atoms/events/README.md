@@ -309,9 +309,13 @@ The in-memory backend supports toggling EventBus publishing for tests and local 
 ```python
 from pattern_stack.atoms.events.backends import MemoryEventStore
 
-store = MemoryEventStore(publish_to_bus=False)  # disable publish
+# Disable EventBus publishing
+store = MemoryEventStore(publish_to_bus=False)
 
-# Later, enable if needed
+# Enable with bounded concurrency for backpressure
+store = MemoryEventStore(publish_to_bus=True, max_publish_concurrency=8)
+
+# Later, enable/disable dynamically
 store.set_publish_to_bus(True)
 
 # On shutdown, cancel any in-flight publish tasks
@@ -320,6 +324,7 @@ await store.shutdown()
 
 Notes:
 - Disabling publishing avoids async overhead during high-throughput tests.
+- Set `max_publish_concurrency` to bound concurrent handler execution and reduce contention.
 - Publishing is fire-and-forget but tracked; background errors are logged without affecting storage.
 
 ## Performance Considerations
