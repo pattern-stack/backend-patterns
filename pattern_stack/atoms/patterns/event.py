@@ -489,6 +489,15 @@ class EventPattern(BasePattern):
         """Get complete timeline of all events for this entity.
 
         Returns:
-            List of all events (changes, states, business) sorted by timestamp
+            List of all events (changes, states, business) sorted by timestamp in chronological order (oldest first)
         """
-        return await self.get_events()
+        event_store = get_event_store()
+
+        # Build filters with explicit chronological order (oldest first)
+        filters = EventFilters(
+            entity_id=self.id,
+            order_by="timestamp",
+            order_desc=False,  # Ascending order for chronological timeline
+        )
+
+        return await event_store.query(filters)
