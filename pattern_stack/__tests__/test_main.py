@@ -215,9 +215,15 @@ class TestReadyEndpoint:
         return TestClient(app)
 
     def test_ready_endpoint_exists(self, client: TestClient):
-        """Test that /ready endpoint exists and returns 200."""
+        """Test that /ready endpoint exists and returns appropriate status."""
         response = client.get("/ready")
-        assert response.status_code == 200
+        # Endpoint should return either 200 (ready) or 503 (not ready)
+        assert response.status_code in [200, 503]
+
+        # If 503, status should be "not_ready"
+        if response.status_code == 503:
+            data = response.json()
+            assert data["status"] == "not_ready"
 
     def test_ready_response_structure(self, client: TestClient):
         """Test that /ready returns expected structure."""
@@ -249,80 +255,191 @@ class TestReadyEndpoint:
         response = client.get("/ready")
         data = response.json()
 
-        # If all checks pass, status should be "ready"
-        all_checks_pass = all(data["checks"].values())
+        # Filter out None values (optional checks)
+        required_checks = {k: v for k, v in data["checks"].items() if v is not None}
+        all_checks_pass = all(required_checks.values()) if required_checks else False
         expected_status = "ready" if all_checks_pass else "not_ready"
         assert data["status"] == expected_status
+
+    def test_ready_returns_503_when_not_ready(self, monkeypatch):
+        """Test that ready endpoint returns 503 when checks fail."""
+
+        # Remove DATABASE_URL to make database check fail
+        monkeypatch.delenv("DATABASE_URL", raising=False)
+
+        app = create_app()
+        client = TestClient(app)
+
+        response = client.get("/ready")
+        data = response.json()
+
+        # Should return 503 when not ready
+        if data["status"] == "not_ready":
+            assert response.status_code == 503
+        else:
+            # If somehow ready (e.g., all checks pass), should be 200
+            assert response.status_code == 200
+
+    def test_ready_includes_cache_check(self, client: TestClient):
+        """Test that /ready includes optional cache check."""
+        response = client.get("/ready")
+        data = response.json()
+
+        # Cache check should be present (might be None if not configured)
+        assert "cache" in data["checks"]
+        # Cache can be True, False, or None (not configured)
+        assert data["checks"]["cache"] in [True, False, None]
 
 
 class TestLifecycleEvents:
     """Test application lifecycle events."""
 
-    def test_startup_event_registered(self):
-        """Test that startup event is registered."""
+    def test_lifespan_context_manager_exists(self):
+        """Test that lifespan context manager is configured."""
         app = create_app()
 
-        # Check that startup event handlers exist
+        # Check that app has lifespan configured (not None)
+        # The lifespan property is set during app creation
         assert hasattr(app, "router")
-        assert hasattr(app.router, "on_startup")
-        # Should have at least one startup handler
-        assert len(app.router.on_startup) > 0
+        # The app should have the lifespan parameter set
+        # We can't directly test the lifespan internals easily,
+        # but we can verify the app was created with proper configuration
+        assert app.state.settings is not None
 
-    def test_shutdown_event_registered(self):
-        """Test that shutdown event is registered."""
-        app = create_app()
+    def test_app_state_has_settings(self):
+        """Test that app state contains settings."""
+        test_settings = Settings(
+            APP_NAME="Test App",
+            APP_VERSION="1.0.0",
+            ENVIRONMENT="testing",
+        )
+        app = create_app(settings=test_settings)
 
-        # Check that shutdown event handlers exist
-        assert hasattr(app, "router")
-        assert hasattr(app.router, "on_shutdown")
-        # Should have at least one shutdown handler
-        assert len(app.router.on_shutdown) > 0
+        assert hasattr(app.state, "settings")
+        assert app.state.settings.APP_NAME == "Test App"
+        assert app.state.settings.APP_VERSION == "1.0.0"
 
-    def test_startup_logs_message(self, caplog):
-        """Test that startup event logs appropriate message."""
+    def test_startup_logs_message_with_lifespan(self, caplog):
+        """Test that lifespan startup logs appropriate message."""
+        import asyncio
         import logging
 
-        app = create_app()
-
-        # Manually trigger startup events
-        with caplog.at_level(logging.INFO):
-            # Create an async test environment
-            import asyncio
-
-            async def run_startup():
-                for handler in app.router.on_startup:
-                    await handler()
-
-            asyncio.run(run_startup())
-
-        # Check that startup message was logged
-        assert any(
-            "Application startup complete" in record.message
-            for record in caplog.records
+        # Create a test app with lifespan
+        test_settings = Settings(
+            APP_NAME="Test Pattern Stack",
+            APP_VERSION="1.0.0-test",
         )
 
-    def test_shutdown_logs_message(self, caplog):
-        """Test that shutdown event logs appropriate message."""
-        import logging
+        with caplog.at_level(logging.INFO):
+            app = create_app(settings=test_settings)
+
+            # Manually test the lifespan context manager
+            from pattern_stack.main import lifespan
+
+            async def test_lifespan():
+                async with lifespan(app):
+                    pass  # This simulates the app running
+
+            asyncio.run(test_lifespan())
+
+        # Check that startup and shutdown messages were logged
+        messages = [record.message for record in caplog.records]
+        assert any("Application startup initiated" in msg for msg in messages)
+        assert any("Application startup complete" in msg for msg in messages)
+        assert any("Application shutdown initiated" in msg for msg in messages)
+        assert any("Application shutdown complete" in msg for msg in messages)
+
+
+class TestReadyEndpointTimeout:
+    """Test timeout behavior for ready endpoint."""
+
+    def test_ready_with_database_timeout(self, monkeypatch):
+        """Test ready endpoint when database check times out."""
+        import asyncio
+        from unittest.mock import AsyncMock, MagicMock
+
+        # Set DATABASE_URL
+        monkeypatch.setenv("DATABASE_URL", "postgresql://test:test@localhost/test")
+
+        import pattern_stack.atoms.data.database as database_module
+
+        # Create mock manager and engine
+        mock_manager = MagicMock()
+        mock_engine = AsyncMock()
+        mock_conn = AsyncMock()
+
+        # Mock the scalar method to hang (simulate timeout)
+        async def slow_scalar(*args):
+            await asyncio.sleep(10)  # Sleep longer than timeout
+            return 1
+
+        mock_conn.scalar = slow_scalar
+
+        # Setup the async context manager for connection
+        mock_engine.connect = MagicMock(return_value=mock_conn)
+        mock_conn.__aenter__ = AsyncMock(return_value=mock_conn)
+        mock_conn.__aexit__ = AsyncMock(return_value=None)
+
+        # Mock manager methods
+        mock_manager.get_engine = AsyncMock(return_value=mock_engine)
+
+        # Mock the get_database_manager function
+        monkeypatch.setattr(
+            database_module,
+            "get_database_manager",
+            lambda url, config=None: mock_manager,
+        )
+
+        app = create_app()
+        client = TestClient(app)
+
+        response = client.get("/ready")
+        data = response.json()
+
+        # Database check should fail due to timeout
+        assert data["checks"]["database"] is False
+        assert response.status_code == 503
+
+
+class TestModuleCaching:
+    """Test module availability caching at startup."""
+
+    def test_modules_cached_at_startup(self):
+        """Test that module availability is cached during app startup."""
+        import asyncio
 
         app = create_app()
 
-        # Manually trigger shutdown events
-        with caplog.at_level(logging.INFO):
-            # Create an async test environment
-            import asyncio
+        # Manually run lifespan to trigger module caching
+        from pattern_stack.main import lifespan
 
-            async def run_shutdown():
-                for handler in app.router.on_shutdown:
-                    await handler()
+        async def test_lifespan():
+            async with lifespan(app):
+                # After startup, modules_available should be set
+                assert hasattr(app.state, "modules_available")
+                assert isinstance(app.state.modules_available, bool)
 
-            asyncio.run(run_shutdown())
+        asyncio.run(test_lifespan())
 
-        # Check that shutdown message was logged
-        assert any(
-            "Application shutdown initiated" in record.message
-            for record in caplog.records
-        )
+    def test_ready_uses_cached_modules(self, monkeypatch):
+        """Test that ready endpoint uses cached module check."""
+        app = create_app()
+
+        # Manually set the cached value
+        app.state.modules_available = True
+
+        client = TestClient(app)
+        response = client.get("/ready")
+        data = response.json()
+
+        # Should use the cached value
+        assert data["checks"]["dependencies"] is True
+
+        # Change the cached value and verify it's used
+        app.state.modules_available = False
+        response = client.get("/ready")
+        data = response.json()
+        assert data["checks"]["dependencies"] is False
 
 
 class TestMainEntryPoint:
@@ -460,3 +577,236 @@ class TestExceptionHandling:
         # In debug mode, should have details
         assert "details" in data["error"]
         assert data["error"]["details"]["exception_type"] == "RuntimeError"
+
+
+class TestReadyEndpointAdvanced:
+    """Advanced tests for ready endpoint to improve coverage."""
+
+    @pytest.fixture
+    def mock_successful_db(self, monkeypatch):
+        """Mock a successful database connection."""
+        # Set a fake DATABASE_URL
+        monkeypatch.setenv("DATABASE_URL", "postgresql://test:test@localhost/test")
+
+    def test_ready_with_successful_database(self, mock_successful_db, monkeypatch):
+        """Test ready endpoint with successful database connection."""
+        from unittest.mock import AsyncMock, MagicMock
+
+        import pattern_stack.atoms.data.database as database_module
+
+        # Create mock manager and engine
+        mock_manager = MagicMock()
+        mock_engine = AsyncMock()
+
+        # Create a mock connection context manager
+        mock_conn = AsyncMock()
+        mock_conn.scalar = AsyncMock(return_value=1)
+        mock_conn.__aenter__ = AsyncMock(return_value=mock_conn)
+        mock_conn.__aexit__ = AsyncMock(return_value=None)
+
+        # Setup engine's connect method to return the mock connection
+        mock_engine.connect = MagicMock(return_value=mock_conn)
+
+        # Mock manager methods
+        mock_manager.get_engine = AsyncMock(return_value=mock_engine)
+
+        # Mock the get_database_manager function
+        monkeypatch.setattr(
+            database_module,
+            "get_database_manager",
+            lambda url, config=None: mock_manager,
+        )
+
+        app = create_app()
+        # Ensure modules_available is set (since we're not running through lifespan)
+        app.state.modules_available = True
+        client = TestClient(app)
+
+        response = client.get("/ready")
+        data = response.json()
+
+        # Should show database as healthy
+        assert data["checks"]["database"] is True
+        assert data["checks"]["dependencies"] is True
+
+    def test_ready_with_database_import_error(self, monkeypatch):
+        """Test ready endpoint when database module cannot be imported."""
+        # Make the import fail
+        import sys
+
+        monkeypatch.setattr(
+            "sys.modules",
+            {
+                k: v
+                for k, v in sys.modules.items()
+                if not k.startswith("pattern_stack.atoms.data")
+            },
+        )
+
+        app = create_app()
+        client = TestClient(app)
+
+        response = client.get("/ready")
+        data = response.json()
+
+        # Database check should fail
+        assert data["checks"]["database"] is False
+
+    def test_ready_with_successful_cache(self, monkeypatch):
+        """Test ready endpoint with successful cache operations."""
+        from unittest.mock import AsyncMock, MagicMock
+
+        # Create a mock cache module
+        mock_cache_module = MagicMock()
+        mock_cache = AsyncMock()
+
+        # Mock successful cache operations
+        mock_cache.set = AsyncMock(return_value=True)
+        mock_cache.get = AsyncMock(return_value="ok")
+        mock_cache_module.get_cache = MagicMock(return_value=mock_cache)
+
+        # Add the mock module to sys.modules
+        import sys
+
+        monkeypatch.setitem(sys.modules, "pattern_stack.atoms.cache", mock_cache_module)
+
+        app = create_app()
+        app.state.modules_available = True  # Ensure modules_available is set
+        client = TestClient(app)
+
+        response = client.get("/ready")
+        data = response.json()
+
+        # Cache check should succeed
+        assert data["checks"]["cache"] is True
+
+    def test_ready_with_cache_operation_failure(self, monkeypatch):
+        """Test ready endpoint when cache operations fail."""
+        from unittest.mock import AsyncMock, MagicMock
+
+        # Create a mock cache module
+        mock_cache_module = MagicMock()
+        mock_cache = AsyncMock()
+
+        # Mock cache operations that fail
+        mock_cache.set = AsyncMock(side_effect=Exception("Cache error"))
+        mock_cache_module.get_cache = MagicMock(return_value=mock_cache)
+
+        # Add the mock module to sys.modules
+        import sys
+
+        monkeypatch.setitem(sys.modules, "pattern_stack.atoms.cache", mock_cache_module)
+
+        app = create_app()
+        app.state.modules_available = True  # Ensure modules_available is set
+        client = TestClient(app)
+
+        response = client.get("/ready")
+        data = response.json()
+
+        # Cache check should fail
+        assert data["checks"]["cache"] is False
+
+    def test_ready_dependency_import_failure(self, monkeypatch):
+        """Test ready endpoint when dependency checks fail."""
+        import importlib.util
+
+        # Mock find_spec to return None for some modules
+        original_find_spec = importlib.util.find_spec
+
+        def mock_find_spec(name):
+            if "molecules" in name:
+                return None
+            return original_find_spec(name)
+
+        monkeypatch.setattr(importlib.util, "find_spec", mock_find_spec)
+
+        app = create_app()
+        client = TestClient(app)
+
+        response = client.get("/ready")
+        data = response.json()
+
+        # Dependencies check should fail
+        assert data["checks"]["dependencies"] is False
+        assert response.status_code == 503
+
+    def test_ready_all_checks_pass(self, monkeypatch):
+        """Test ready endpoint when all checks pass."""
+        from unittest.mock import AsyncMock, MagicMock
+
+        # Set DATABASE_URL
+        monkeypatch.setenv("DATABASE_URL", "postgresql://test:test@localhost/test")
+
+        import pattern_stack.atoms.data.database as database_module
+
+        # Create mock manager and engine
+        mock_manager = MagicMock()
+        mock_engine = AsyncMock()
+
+        # Create a mock connection context manager
+        mock_conn = AsyncMock()
+        mock_conn.scalar = AsyncMock(return_value=1)
+        mock_conn.__aenter__ = AsyncMock(return_value=mock_conn)
+        mock_conn.__aexit__ = AsyncMock(return_value=None)
+
+        # Setup engine's connect method to return the mock connection
+        mock_engine.connect = MagicMock(return_value=mock_conn)
+
+        # Mock manager methods
+        mock_manager.get_engine = AsyncMock(return_value=mock_engine)
+
+        # Mock the get_database_manager function
+        monkeypatch.setattr(
+            database_module,
+            "get_database_manager",
+            lambda url, config=None: mock_manager,
+        )
+
+        app = create_app()
+        # Ensure modules_available is set (since we're not running through lifespan)
+        app.state.modules_available = True
+        client = TestClient(app)
+
+        response = client.get("/ready")
+        data = response.json()
+
+        # All required checks should pass
+        assert data["status"] == "ready"
+        assert response.status_code == 200
+
+
+class TestExceptionHandlingEdgeCases:
+    """Test edge cases in exception handling for better coverage."""
+
+    @pytest.fixture
+    def client_debug_mode(self) -> TestClient:
+        """Create test client with debug mode enabled."""
+        test_settings = Settings(DEBUG=True)
+        app = create_app(settings=test_settings)
+
+        # Add test endpoint that raises RuntimeError
+        @app.get("/test-runtime-error")
+        async def raise_runtime_error():
+            raise RuntimeError("Test runtime error")
+
+        return TestClient(app)
+
+    def test_runtime_error_handler(self, client_debug_mode: TestClient, caplog):
+        """Test RuntimeError handler logs properly."""
+        import logging
+
+        with caplog.at_level(logging.ERROR):
+            response = client_debug_mode.get("/test-runtime-error")
+
+        assert response.status_code == 500
+        data = response.json()
+
+        # Check error response structure
+        assert "error" in data
+        assert data["error"]["code"] == "INTERNAL_SERVER_ERROR"
+
+        # Verify logging occurred
+        assert any(
+            "RuntimeError handler called" in record.message for record in caplog.records
+        )

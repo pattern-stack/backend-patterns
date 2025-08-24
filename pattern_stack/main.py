@@ -4,8 +4,12 @@ This module provides the FastAPI application factory and configuration
 for the Pattern Stack backend framework.
 """
 
+import asyncio
+import importlib.util
 import time
 import uuid
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -13,6 +17,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
+from sqlalchemy import text
 
 from pattern_stack.atoms.api.exceptions import (
     APIException,
@@ -24,6 +29,59 @@ from pattern_stack.atoms.config.settings import Settings, get_settings
 from pattern_stack.atoms.shared.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    """Manage application lifecycle with startup and shutdown events.
+
+    This context manager handles application initialization and cleanup,
+    replacing the deprecated @app.on_event decorators.
+    """
+    # Get settings from app state
+    settings = app.state.settings
+
+    # Startup
+    logger.info(
+        f"Application startup initiated - {settings.APP_NAME} v{settings.APP_VERSION}"
+    )
+
+    # Cache module availability check at startup for performance
+    modules_to_check = [
+        "pattern_stack.atoms",
+        "pattern_stack.atoms.api",
+        "pattern_stack.atoms.config",
+        "pattern_stack.atoms.data",
+        "pattern_stack.atoms.security",
+        "pattern_stack.atoms.validators",
+        "pattern_stack.features",
+        "pattern_stack.molecules",
+        "pattern_stack.organisms",
+    ]
+
+    try:
+        for module_name in modules_to_check:
+            spec = importlib.util.find_spec(module_name)
+            if spec is None:
+                raise ImportError(f"Module {module_name} not found")
+        app.state.modules_available = True
+        logger.info("All Pattern Stack modules verified")
+    except ImportError as e:
+        logger.warning(f"Module verification failed during startup: {e}")
+        app.state.modules_available = False
+
+    logger.info("Application startup complete")
+
+    # Yield control to the application
+    yield
+
+    # Shutdown
+    logger.info("Application shutdown initiated")
+
+    # Perform any cleanup tasks here
+    # For example: close connections, flush caches, etc.
+
+    logger.info("Application shutdown complete")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -45,7 +103,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         debug=settings.DEBUG,
         docs_url="/docs",
         redoc_url="/redoc",
+        lifespan=lifespan,
     )
+
+    # Store settings in app state for access in lifespan and endpoints
+    app.state.settings = settings
 
     # Configure CORS middleware
     app.add_middleware(
@@ -190,68 +252,103 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     # Register ready endpoint for readiness checks
-    @app.get("/ready")
-    async def ready() -> dict[str, Any]:
+    @app.get("/ready", response_model=None)
+    async def ready() -> dict[str, Any] | JSONResponse:
         """Readiness check endpoint.
 
-        Checks various dependencies to determine if the service is ready
+        Checks database connectivity, Pattern Stack module availability,
+        and optional cache connectivity to determine if the service is ready
         to accept traffic.
 
         Returns:
-            Dictionary with readiness status and individual check results
+            Dictionary with readiness status and individual check results:
+            - database: Database connectivity status
+            - dependencies: Pattern Stack modules availability
+            - cache: Cache connectivity status (optional, None if not configured)
+
+        Response codes:
+            200: All required checks pass, service is ready
+            503: One or more required checks failed, service is not ready
         """
-        checks = {}
+        checks: dict[str, bool | None] = {}
 
-        # Check database connectivity
+        # Check database connectivity with timeout protection
         try:
-            # Try to import database module
+            # Import database manager for lightweight connectivity check
+            from pattern_stack.atoms.config.settings import get_settings
+            from pattern_stack.atoms.data.database import get_database_manager
 
-            # If we got here, database module is at least importable
-            # In production, we'd do an actual connectivity test with a real database URL
-            checks["database"] = True
+            # Get database URL from settings
+            db_settings = get_settings()
+            database_url = db_settings.DATABASE_URL
+
+            # Get database manager and engine for lightweight check
+            manager = get_database_manager(database_url)
+            engine = await manager.get_engine()
+
+            # Execute a simple query with timeout to test connectivity
+            async with engine.connect() as conn:
+                result = await asyncio.wait_for(
+                    conn.scalar(text("SELECT 1")),
+                    timeout=5.0,  # 5 second timeout
+                )
+                checks["database"] = result == 1
+        except TimeoutError:
+            logger.warning("Database health check timed out after 5 seconds")
+            checks["database"] = False
+        except ImportError as e:
+            logger.warning(f"Database module import failed: {e}")
+            checks["database"] = False
+        except ValueError as e:
+            # This happens when DATABASE_URL is not set
+            if "DATABASE_URL" in str(e):
+                logger.warning("Database not configured: DATABASE_URL not set")
+            else:
+                logger.warning(f"Database configuration error: {e}")
+            checks["database"] = False
         except Exception as e:
-            logger.warning(f"Database check failed: {e}")
+            logger.warning(f"Database connectivity check failed: {e}")
             checks["database"] = False
 
-        # Check critical dependencies
+        # Check critical dependencies (cached at startup for performance)
+        checks["dependencies"] = getattr(app.state, "modules_available", False)
+
+        # Check cache if available (optional)
         try:
-            # Check that critical imports work
-            checks["dependencies"] = True
+            from pattern_stack.atoms.cache import get_cache
+
+            cache = get_cache()
+            # Use unique key with timestamp to prevent conflicts
+            check_key = f"health_check_{int(time.time() * 1000000)}"
+            await cache.set(check_key, "ok", expire=1)
+            value = await cache.get(check_key)
+            checks["cache"] = value == "ok"
+        except ImportError:
+            # Cache module not available, this is optional
+            checks["cache"] = None
         except Exception as e:
-            logger.warning(f"Dependencies check failed: {e}")
-            checks["dependencies"] = False
+            logger.warning(f"Cache check failed: {e}")
+            checks["cache"] = False
 
         # Determine overall status
-        all_checks_pass = all(checks.values())
+        # Only consider non-None checks (None means optional and not configured)
+        required_checks = {k: v for k, v in checks.items() if v is not None}
+        all_checks_pass = all(required_checks.values()) if required_checks else False
         status = "ready" if all_checks_pass else "not_ready"
 
-        return {
+        response_data = {
             "status": status,
             "checks": checks,
         }
 
-    # Register lifecycle events
-    @app.on_event("startup")
-    async def on_startup() -> None:
-        """Handle application startup."""
-        logger.info(
-            f"Application startup initiated - {settings.APP_NAME} v{settings.APP_VERSION}"
-        )
+        # Return 503 if not ready
+        if status == "not_ready":
+            return JSONResponse(status_code=503, content=response_data)
 
-        # Perform any startup tasks here
-        # For example: warm up caches, establish connections, etc.
+        # Future: Add metrics/monitoring hooks for health check results here
+        # Example: metrics.record_health_check(checks)
 
-        logger.info("Application startup complete")
-
-    @app.on_event("shutdown")
-    async def on_shutdown() -> None:
-        """Handle application shutdown."""
-        logger.info("Application shutdown initiated")
-
-        # Perform any cleanup tasks here
-        # For example: close connections, flush caches, etc.
-
-        logger.info("Application shutdown complete")
+        return response_data
 
     return app
 
