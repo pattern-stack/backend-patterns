@@ -53,10 +53,10 @@ def test_eventbus_publish_no_handlers(benchmark: Any) -> None:
     bus = get_event_bus()
     evt = _BenchEvent(payload={"x": 1})
 
-    async def run() -> None:
-        await bus.publish(evt)
+    def run() -> None:
+        return asyncio.run(bus.publish(evt))
 
-    benchmark(asyncio.run, run())
+    benchmark(run)
 
 
 @pytest.mark.benchmark(group="eventbus_publish")
@@ -71,10 +71,10 @@ def test_eventbus_publish_many_handlers(benchmark: Any) -> None:
     for i in range(20):
         bus.subscribe("bench.event", handler, priority=i)
 
-    async def run() -> None:
-        await bus.publish(evt)
+    def run() -> None:
+        return asyncio.run(bus.publish(evt))
 
-    benchmark(asyncio.run, run())
+    benchmark(run)
 
 
 @pytest.mark.benchmark(group="memory_store_emit")
@@ -82,10 +82,10 @@ def test_memory_store_emit_no_bus(benchmark: Any) -> None:
     store = MemoryEventStore(publish_to_bus=False)
     event = _make_event()
 
-    async def run() -> None:
-        await store.emit(event)
+    def run() -> None:
+        return asyncio.run(store.emit(event))
 
-    benchmark(asyncio.run, run())
+    benchmark(run)
 
 
 @pytest.mark.benchmark(group="memory_store_emit")
@@ -98,7 +98,7 @@ def test_memory_store_emit_with_bus_no_handlers(benchmark: Any) -> None:
         # Let background publish complete
         await asyncio.sleep(0)
 
-    benchmark(asyncio.run, run())
+    benchmark(lambda: asyncio.run(run()))
 
 
 @pytest.mark.benchmark(group="memory_store_batch")
@@ -110,7 +110,7 @@ def test_memory_store_emit_batch_with_bus(benchmark: Any) -> None:
         await store.emit_batch(events)
         await asyncio.sleep(0)
 
-    benchmark(asyncio.run, run())
+    benchmark(lambda: asyncio.run(run()))
 
 
 @pytest.mark.benchmark(group="memory_store_concurrency")
@@ -129,4 +129,4 @@ def test_memory_store_backpressure_slow_handlers(benchmark: Any) -> None:
         await asyncio.gather(*tasks)
         await store.shutdown()
 
-    benchmark(asyncio.run, run())
+    benchmark(lambda: asyncio.run(run()))
