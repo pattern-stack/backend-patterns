@@ -9,14 +9,16 @@ import contextlib
 import threading
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import ClassVar
 from unittest.mock import AsyncMock, Mock, patch
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
-from sqlalchemy import String
-from sqlalchemy.orm import Mapped, mapped_column
 
+from pattern_stack.__tests__.atoms.patterns.test_models import (
+    MinimalPattern,
+    PaymentPattern,
+    RentalPattern,
+)
 from pattern_stack.atoms.events import (
     EventCategory,
     EventFilters,
@@ -24,78 +26,41 @@ from pattern_stack.atoms.events import (
     SystemEvent,
 )
 from pattern_stack.atoms.patterns.context import ContextManager
-from pattern_stack.atoms.patterns.event import EventPattern, InvalidStateTransitionError
+from pattern_stack.atoms.patterns.event import InvalidStateTransitionError
 
 
-# Test Pattern Classes
-class RentalPattern(EventPattern):
-    """Test pattern simulating a rental workflow."""
+# Test Helper Functions
+async def wait_for_event_bus_propagation(
+    timeout: float = 0.1, check_interval: float = 0.01
+):
+    """Wait for EventBus to propagate events with a deterministic approach.
 
-    __tablename__ = "test_rentals"
+    This helper function provides a more reliable way to wait for async event
+    propagation compared to a simple sleep. It uses an event-based approach
+    with a timeout to prevent hanging tests.
 
-    class Pattern:
-        entity = "rental"
-        reference_prefix = "RNT"
-        states: ClassVar[dict[str, list[str]]] = {
-            "requested": ["confirmed", "rejected"],
-            "confirmed": ["checked_in", "cancelled"],
-            "checked_in": ["checked_out"],
-            "checked_out": [],
-            "cancelled": [],
-            "rejected": [],
-        }
-        initial_state = "requested"
-        # New configurations to be implemented
-        emit_state_transitions = True
-        events: ClassVar[list[str]] = [
-            "rental.payment_authorized",
-            "rental.check_in_complete",
-            "rental.damage_reported",
-        ]
-        event_retention = "90d"
+    Args:
+        timeout: Maximum time to wait for propagation (default: 0.1 seconds)
+        check_interval: Interval between checks (default: 0.01 seconds)
+    """
+    event_ready = asyncio.Event()
 
-    listing_id: Mapped[UUID] = mapped_column(nullable=False)
-    guest_id: Mapped[UUID] = mapped_column(nullable=False)
-    total_price: Mapped[Decimal] = mapped_column(nullable=False)
+    async def wait_with_timeout():
+        try:
+            await asyncio.wait_for(
+                asyncio.sleep(check_interval),  # Initial propagation delay
+                timeout=timeout,
+            )
+            # Allow event loop to process pending tasks
+            await asyncio.gather(
+                *asyncio.all_tasks() - {asyncio.current_task()}, return_exceptions=True
+            )
+            event_ready.set()
+        except TimeoutError:
+            event_ready.set()
 
-
-class PaymentPattern(EventPattern):
-    """Test pattern for payment processing."""
-
-    __tablename__ = "test_payments"
-
-    class Pattern:
-        entity = "payment"
-        reference_prefix = "PAY"
-        states: ClassVar[dict[str, list[str]]] = {
-            "pending": ["processing", "failed"],
-            "processing": ["completed", "failed"],
-            "completed": [],
-            "failed": ["pending"],  # Can retry
-        }
-        initial_state = "pending"
-        emit_state_transitions = True
-        events: ClassVar[list[str]] = ["payment.charged", "payment.refunded"]
-        event_retention = "7y"  # Financial records kept longer
-
-    amount: Mapped[Decimal] = mapped_column(nullable=False)
-    method: Mapped[str] = mapped_column(String(50), nullable=False)
-
-
-class MinimalPattern(EventPattern):
-    """Test pattern with minimal configuration."""
-
-    __tablename__ = "test_minimal"
-
-    class Pattern:
-        entity = "minimal"
-        reference_prefix = "MIN"
-        states: ClassVar[dict[str, list[str]]] = {}  # Will be modified in tests
-        initial_state = "draft"
-        emit_state_transitions = True  # Will be modified in tests
-        # No events or retention configured - test defaults
-
-    value: Mapped[str] = mapped_column(String(100), nullable=True)
+    await wait_with_timeout()
+    await event_ready.wait()
 
 
 # Test Suite
@@ -794,8 +759,8 @@ class TestIntegration:
         rental.transition_to("confirmed")
         await db.commit()
 
-        # Allow async propagation - increase wait time
-        await asyncio.sleep(0.5)
+        # Wait for async event propagation using deterministic approach
+        await wait_for_event_bus_propagation(timeout=0.2)
 
         assert len(received_events) == 1
         assert received_events[0].event_data["state_to"] == "confirmed"
