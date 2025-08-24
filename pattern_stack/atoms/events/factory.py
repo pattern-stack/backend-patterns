@@ -135,8 +135,12 @@ class EventStoreConfig:
     """
 
     @staticmethod
-    def configure_for_testing() -> None:
-        """Configure event store for testing with memory backend."""
+    def configure_for_testing(publish_to_bus: bool = True) -> None:
+        """Configure event store for testing with memory backend.
+
+        Args:
+            publish_to_bus: Whether to publish events to EventBus (default: True)
+        """
         global _event_store
 
         # Reset any existing store
@@ -145,7 +149,7 @@ class EventStoreConfig:
         # Force memory backend
         from pattern_stack.atoms.events.backends.memory import MemoryEventStore
 
-        _event_store = MemoryEventStore(max_events=1000)
+        _event_store = MemoryEventStore(max_events=1000, publish_to_bus=publish_to_bus)
         logger.debug("Event store configured for testing with memory backend")
 
     @staticmethod

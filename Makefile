@@ -1,7 +1,7 @@
 # Use uv run for all Python commands
 PYTHON := uv run
 
-.PHONY: help test test-unit test-integration test-benchmark test-watch test-fast test-parallel test-failed-first coverage-report coverage-html lint format typecheck atomic-lint type-check type-check-strict validate pre-commit-install pre-commit-run install-dev clean quality-check ci ci-docker ci-docker-build ci-docker-run ci-docker-shell ci-docker-clean docker-build docker-up docker-down docker-test docker-shell db-up db-down db-reset migrate migration db-shell
+.PHONY: help test test-unit test-integration test-benchmark test-watch test-fast test-parallel test-failed-first coverage-report coverage-html lint format typecheck atomic-lint type-check type-check-strict validate pre-commit-install pre-commit-run install-dev clean quality-check ci ci-docker ci-docker-build ci-docker-run ci-docker-shell ci-docker-clean docker-build docker-up docker-down docker-test docker-shell db-up db-down db-reset migrate migration db-shell loc loc-tests loc-prod
 
 help:
 	@echo "Available commands:"
@@ -51,6 +51,11 @@ help:
 	@echo "  make migrate       - Run database migrations"
 	@echo "  make migration msg=\"description\" - Create new migration"
 	@echo "  make db-shell      - Open PostgreSQL shell"
+	@echo ""
+	@echo "Code size commands:"
+	@echo "  make loc           - Count Python LOC for tests and production"
+	@echo "  make loc-tests     - Count Python LOC for test code only"
+	@echo "  make loc-prod      - Count Python LOC for production code only"
 
 install-dev:
 	uv sync --extra dev --extra test
@@ -123,6 +128,28 @@ coverage-html:
 	else \
 		echo "Open htmlcov/index.html in your browser to view the report"; \
 	fi
+
+# Code size commands
+loc:
+	@tests=$$(find pattern_stack -type f -name "*.py" \( -path "pattern_stack/**/__tests__/*" -o -path "pattern_stack/**/tests/*" -o -path "pattern_stack/**/testing/*" -o -name "test_*.py" -o -name "*_test.py" \) -print0 | xargs -0 wc -l | tail -n1 | awk '{print $$1}'); \
+	prod=$$(find pattern_stack -type d \( -name "__tests__" -o -name "tests" -o -name "testing" \) -prune -o -type f -name "*.py" ! -name "test_*.py" ! -name "*_test.py" -print0 | xargs -0 wc -l | tail -n1 | awk '{print $$1}'); \
+	total=$$((tests + prod)); \
+	echo ""; \
+	echo "📊 \033[1;36mCode Statistics\033[0m"; \
+	echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"; \
+	printf "🧪 \033[1;33mTest code:\033[0m      %'d lines\n" $$tests; \
+	printf "🏭 \033[1;32mProduction code:\033[0m %'d lines\n" $$prod; \
+	echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"; \
+	printf "📈 \033[1;35mTotal:\033[0m          %'d lines\n" $$total; \
+	echo ""
+
+loc-tests:
+	@total=$$(find pattern_stack -type f -name "*.py" \( -path "pattern_stack/**/__tests__/*" -o -path "pattern_stack/**/tests/*" -o -path "pattern_stack/**/testing/*" -o -name "test_*.py" -o -name "*_test.py" \) -print0 | xargs -0 wc -l | tail -n1 | awk '{print $$1}'); \
+	printf "🧪 \033[1;33mTest code:\033[0m %'d lines\n" $$total
+
+loc-prod:
+	@total=$$(find pattern_stack -type d \( -name "__tests__" -o -name "tests" -o -name "testing" \) -prune -o -type f -name "*.py" ! -name "test_*.py" ! -name "*_test.py" -print0 | xargs -0 wc -l | tail -n1 | awk '{print $$1}'); \
+	printf "🏭 \033[1;32mProduction code:\033[0m %'d lines\n" $$total
 
 lint:
 	$(PYTHON) ruff check .

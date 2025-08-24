@@ -10,7 +10,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, TypeVar
+from typing import Any, TypeVar, overload
 from uuid import uuid4
 
 logger = logging.getLogger(__name__)
@@ -84,27 +84,77 @@ class EventBus:
         self._global_handlers: list[EventHandler] = []
         self._middleware: list[Callable[[Event], Event | None]] = []
 
+    @overload
     def subscribe(
         self,
         event_type: str,
-        handler: Callable[[Event], None | Any],
+        handler: None = None,
+        priority: int = 0,
+    ) -> Callable[[Callable[[Event], Any]], Callable[[Event], Any]]:
+        """Decorator usage: @bus.subscribe("event.type")"""
+
+    @overload
+    def subscribe(
+        self,
+        event_type: str,
+        handler: Callable[[Event], Any],
         priority: int = 0,
     ) -> None:
+        """Direct call usage: bus.subscribe("event.type", handler)"""
+
+    def subscribe(
+        self,
+        event_type: str,
+        handler: Callable[[Event], Any] | None = None,
+        priority: int = 0,
+    ) -> Callable[[Callable[[Event], Any]], Callable[[Event], Any]] | None:
         """Subscribe a handler to a specific event type.
+
+        Can be used as a decorator or called directly:
+
+        Examples:
+            As a decorator:
+                @bus.subscribe("user.created")
+                async def handle_user_created(event: Event) -> None:
+                    print(f"User created: {event}")
+
+                @bus.subscribe("user.updated", priority=10)
+                def handle_user_updated(event: Event) -> str:
+                    return f"Updated: {event.event_id}"
+
+            Direct call:
+                bus.subscribe("user.created", handle_user_created)
+                bus.subscribe("user.deleted", lambda e: print(e), priority=5)
 
         Args:
             event_type: The event type to subscribe to
             handler: The handler function (can be sync or async)
             priority: Handler priority (higher = executed first)
+
+        Returns:
+            Decorator function when used as @subscribe, or None when called directly
         """
-        if event_type not in self._handlers:
-            self._handlers[event_type] = []
 
-        event_handler = EventHandler(handler, priority, [event_type])
-        self._handlers[event_type].append(event_handler)
+        def _subscribe(
+            func: Callable[[Event], None | Any],
+        ) -> Callable[[Event], None | Any]:
+            if event_type not in self._handlers:
+                self._handlers[event_type] = []
 
-        # Sort by priority (descending)
-        self._handlers[event_type].sort(key=lambda h: h.priority, reverse=True)
+            event_handler = EventHandler(func, priority, [event_type])
+            self._handlers[event_type].append(event_handler)
+
+            # Sort by priority (descending)
+            self._handlers[event_type].sort(key=lambda h: h.priority, reverse=True)
+            return func
+
+        # If handler is provided, subscribe it directly
+        if handler is not None:
+            _subscribe(handler)
+            return None
+
+        # Otherwise, return decorator
+        return _subscribe
 
     def subscribe_all(
         self, handler: Callable[[Event], None | Any], priority: int = 0

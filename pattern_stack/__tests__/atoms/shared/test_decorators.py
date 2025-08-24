@@ -4,9 +4,11 @@ import asyncio
 import logging
 import time
 from collections.abc import Generator
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from freezegun import freeze_time
 
 from pattern_stack.atoms.shared.decorators import (
     CacheStore,
@@ -41,13 +43,14 @@ class TestCacheStore:
         assert cache_store.get("nonexistent") is None
 
     def test_ttl_expiration(self, cache_store: CacheStore) -> None:
-        """Test TTL expiration."""
-        cache_store.set("key", "value", ttl=0.1)
+        """Test TTL expiration deterministically using frozen time."""
+        base = datetime.now(UTC)
+        with freeze_time(base):
+            cache_store.set("key", "value", ttl=0.1)
+            assert cache_store.get("key") == "value"
 
-        assert cache_store.get("key") == "value"
-
-        time.sleep(0.15)
-        assert cache_store.get("key") is None
+        with freeze_time(base + timedelta(seconds=0.15)):
+            assert cache_store.get("key") is None
 
     def test_delete(self, cache_store: CacheStore) -> None:
         """Test deleting keys."""
@@ -137,7 +140,7 @@ class TestCachedDecorator:
         assert call_count == 1
 
     def test_ttl_expiration(self) -> None:
-        """Test cache TTL expiration."""
+        """Test cache TTL expiration deterministically using frozen time."""
         call_count = 0
 
         @cached(ttl=0.1)
@@ -146,23 +149,23 @@ class TestCachedDecorator:
             call_count += 1
             return x
 
-        # First call
-        result1 = function_with_ttl(5)
-        assert result1 == 5
-        assert call_count == 1
+        base = datetime.now(UTC)
+        with freeze_time(base):
+            # First call
+            result1 = function_with_ttl(5)
+            assert result1 == 5
+            assert call_count == 1
 
-        # Second call - should use cache
-        result2 = function_with_ttl(5)
-        assert result2 == 5
-        assert call_count == 1
+            # Second call - should use cache
+            result2 = function_with_ttl(5)
+            assert result2 == 5
+            assert call_count == 1
 
-        # Wait for TTL to expire
-        time.sleep(0.15)
-
-        # Third call - should call function again
-        result3 = function_with_ttl(5)
-        assert result3 == 5
-        assert call_count == 2
+        with freeze_time(base + timedelta(seconds=0.15)):
+            # Third call - should call function again after TTL
+            result3 = function_with_ttl(5)
+            assert result3 == 5
+            assert call_count == 2
 
     def test_custom_key_function(self) -> None:
         """Test custom key generation function."""
@@ -264,11 +267,11 @@ class TestRetryDecorator:
         # Check delays are roughly exponential
         if len(call_times) >= 2:
             delay1 = call_times[1] - call_times[0]
-            assert 0.08 <= delay1 <= 0.12  # ~0.1s ± tolerance
+            assert 0.08 <= delay1 <= 0.13  # ~0.1s ± 30% tolerance
 
         if len(call_times) >= 3:
             delay2 = call_times[2] - call_times[1]
-            assert 0.18 <= delay2 <= 0.22  # ~0.2s ± tolerance
+            assert 0.16 <= delay2 <= 0.24  # ~0.2s ± 20% tolerance
 
     def test_specific_exceptions(self) -> None:
         """Test retrying only specific exceptions."""

@@ -69,28 +69,28 @@ from typing import Any, Optional
 
 class CacheBase(ABC):
     """Abstract base class for cache implementations."""
-    
+
     @abstractmethod
     async def get(self, key: str, namespace: str = "default") -> Optional[Any]:
         """Retrieve value from cache."""
         pass
-    
+
     @abstractmethod
     async def set(
-        self, 
-        key: str, 
-        value: Any, 
+        self,
+        key: str,
+        value: Any,
         ttl: Optional[int] = None,
         namespace: str = "default"
     ) -> None:
         """Store value in cache."""
         pass
-    
+
     @abstractmethod
     async def delete(self, key: str, namespace: str = "default") -> bool:
         """Remove value from cache."""
         pass
-    
+
     @abstractmethod
     async def clear(self, namespace: Optional[str] = None) -> None:
         """Clear cache namespace or entire cache."""
@@ -111,18 +111,18 @@ _cache_instance: Optional[CacheBase] = None
 def get_cache() -> CacheBase:
     """Get configured cache instance (singleton)."""
     global _cache_instance
-    
+
     if _cache_instance is None:
         # Configuration-driven selection
         backend = settings.CACHE_BACKEND  # "memory", "redis", etc.
-        
+
         if backend == "redis" and settings.REDIS_URL:
             from .backends.redis import RedisCache
             _cache_instance = RedisCache(settings.REDIS_URL)
         else:
             # Default to memory
             _cache_instance = MemoryCache()
-    
+
     return _cache_instance
 
 def reset_cache() -> None:
@@ -182,7 +182,7 @@ __all__ = [
 # __tests__/atoms/cache/test_base.py
 class TestCacheContract:
     """Test that all backends meet the contract."""
-    
+
     @pytest.fixture
     def cache_backend(self, request):
         """Parametrized fixture for testing all backends."""
@@ -190,7 +190,7 @@ class TestCacheContract:
         if backend_type == "memory":
             return MemoryCache()
         # Add other backends as implemented
-    
+
     @pytest.mark.parametrize("cache_backend", ["memory"], indirect=True)
     async def test_get_set(self, cache_backend):
         """Test basic get/set operations."""

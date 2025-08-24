@@ -4,10 +4,15 @@ This module provides a thread-safe, in-memory implementation of the
 EventStore interface, suitable for unit tests and development.
 """
 
+import asyncio
 import threading
 from collections import defaultdict
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from pattern_stack.atoms.shared.events import EventBus
 from uuid import UUID, uuid4
 
 from pattern_stack.atoms.events.base import EventStore
@@ -18,9 +23,22 @@ from pattern_stack.atoms.events.types import (
     EventFilters,
     EventStats,
 )
+from pattern_stack.atoms.shared.events import Event
 from pattern_stack.atoms.shared.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+@dataclass(frozen=True)
+class _BusEvent(Event):
+    """Internal event for EventBus propagation from MemoryEventStore."""
+
+    _event_type: str = ""
+    event_data: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def event_type(self) -> str:  # pragma: no cover - simple property
+        return self._event_type
 
 
 class MemoryEventStore(EventStore):
@@ -41,16 +59,51 @@ class MemoryEventStore(EventStore):
         max_events: Maximum number of events to store (for memory limits)
     """
 
-    def __init__(self, max_events: int = 10000):
+    def __init__(
+        self,
+        max_events: int = 10000,
+        publish_to_bus: bool = True,
+        max_publish_concurrency: int | None = None,
+    ):
         """Initialize the memory event store.
 
         Args:
             max_events: Maximum number of events to keep in memory
+            publish_to_bus: Whether to publish events to EventBus
+
+        Raises:
+            RuntimeError: If publish_to_bus is True but EventBus is not available
         """
         self.events: dict[UUID, SystemEvent] = {}
         self._lock = threading.Lock()
         self.max_events = max_events
         self._event_counter = 0
+        self.publish_to_bus = publish_to_bus
+        self._event_bus: EventBus | None = None
+        self._pending_tasks: set[asyncio.Task[Any]] = set()
+        self._max_publish_concurrency = (
+            max_publish_concurrency
+            if max_publish_concurrency and max_publish_concurrency > 0
+            else None
+        )
+        self._publish_semaphore: asyncio.Semaphore | None = None
+
+        # Get EventBus if publishing is enabled
+        if publish_to_bus:
+            try:
+                from pattern_stack.atoms.shared.events import get_event_bus
+
+                self._event_bus = get_event_bus()
+                if self._event_bus is None:
+                    raise RuntimeError(
+                        "EventBus is not available but publish_to_bus is True. "
+                        "Either set publish_to_bus=False or ensure EventBus is properly configured."
+                    )
+            except ImportError as e:
+                raise RuntimeError(
+                    f"Failed to import EventBus: {e}. "
+                    "Either set publish_to_bus=False or ensure EventBus module is available."
+                ) from e
 
     def _create_system_event(self, event_data: EventData) -> SystemEvent:
         """Convert EventData to SystemEvent model.
@@ -130,6 +183,80 @@ class MemoryEventStore(EventStore):
 
         return MockSystemEvent(**event_dict)  # type: ignore[return-value]
 
+    def _build_bus_event(self, system_event: SystemEvent) -> _BusEvent:
+        """Build internal bus event from stored SystemEvent."""
+        return _BusEvent(
+            _event_type=str(system_event.event_type),
+            event_data={
+                "id": str(system_event.id),
+                "category": system_event.event_category,
+                "entity_type": system_event.entity_type,
+                "entity_id": str(system_event.entity_id)
+                if system_event.entity_id
+                else None,
+                "timestamp": system_event.timestamp.isoformat()
+                if system_event.timestamp
+                else None,
+                "metadata": getattr(system_event, "event_metadata", {}),
+                "state_from": getattr(system_event, "state_from", None),
+                "state_to": getattr(system_event, "state_to", None),
+            },
+        )
+
+    def _schedule_publish(self, bus_event: _BusEvent) -> None:
+        """Schedule publish on the event bus and track the task.
+
+        Any exceptions are logged and do not affect storage.
+        """
+        bus = self._event_bus
+        if not bus:
+            return
+
+        async def _runner() -> Any:
+            if self._max_publish_concurrency:
+                if self._publish_semaphore is None:
+                    # lazy create to bind to current loop
+                    self._publish_semaphore = asyncio.Semaphore(
+                        self._max_publish_concurrency
+                    )
+                async with self._publish_semaphore:
+                    return await bus.publish(bus_event)
+            return await bus.publish(bus_event)
+
+        task = asyncio.create_task(_runner())
+        self._pending_tasks.add(task)
+
+        def _on_done(t: asyncio.Task[Any]) -> None:
+            self._pending_tasks.discard(t)
+            try:
+                _ = t.result()
+            except Exception as exc:
+                logger.warning(
+                    f"Background publish task failed for {bus_event.event_type}: {exc}",
+                    exc_info=True,
+                )
+
+        task.add_done_callback(_on_done)
+
+    async def shutdown(self) -> None:
+        """Cancel any pending publish tasks (for graceful shutdown)."""
+        if not self._pending_tasks:
+            return
+        tasks = list(self._pending_tasks)
+        for t in tasks:
+            t.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        self._pending_tasks.clear()
+
+    def set_publish_to_bus(self, enabled: bool) -> None:
+        """Enable/disable publishing to the EventBus at runtime.
+
+        When disabling, the event bus reference is cleared.
+        """
+        self.publish_to_bus = enabled
+        if not enabled:
+            self._event_bus = None
+
     async def emit(self, event: EventData) -> SystemEvent:
         """Store an event in memory.
 
@@ -156,6 +283,21 @@ class MemoryEventStore(EventStore):
                 f"{system_event.entity_type}:{system_event.entity_id}"
             )
 
+            # Publish to EventBus if enabled
+            if self._event_bus and self.publish_to_bus:
+                try:
+                    bus_event = self._build_bus_event(system_event)
+                    self._schedule_publish(bus_event)
+                    logger.debug(
+                        f"Published event {system_event.event_type} to EventBus"
+                    )
+                except Exception as e:
+                    # Log the error but don't fail the event emission
+                    logger.warning(
+                        f"Failed to publish event {system_event.event_type} to EventBus: {e}",
+                        exc_info=True,
+                    )
+
             return system_event
 
     async def emit_batch(self, events: list[EventData]) -> list[SystemEvent]:
@@ -181,6 +323,29 @@ class MemoryEventStore(EventStore):
                 self._event_counter += 1
 
             logger.debug(f"Emitted batch of {len(stored_events)} events to memory")
+
+            # Publish all events to EventBus if enabled
+            if self._event_bus and self.publish_to_bus:
+                try:
+                    for system_event in stored_events:
+                        try:
+                            bus_event = self._build_bus_event(system_event)
+                            self._schedule_publish(bus_event)
+                        except (
+                            Exception
+                        ) as e:  # pragma: no cover - individual item failure logging
+                            logger.warning(
+                                f"Failed to publish event {system_event.event_type} to EventBus: {e}"
+                            )
+
+                    logger.debug(
+                        f"Published batch of {len(stored_events)} events to EventBus"
+                    )
+                except Exception as e:
+                    logger.warning(
+                        f"Failed to publish batch of events to EventBus: {e}",
+                        exc_info=True,
+                    )
 
             return stored_events
 
