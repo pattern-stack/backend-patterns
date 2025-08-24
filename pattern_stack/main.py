@@ -4,6 +4,8 @@ This module provides the FastAPI application factory and configuration
 for the Pattern Stack backend framework.
 """
 
+import asyncio
+import importlib.util
 import time
 import uuid
 from collections.abc import AsyncGenerator
@@ -44,8 +46,29 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         f"Application startup initiated - {settings.APP_NAME} v{settings.APP_VERSION}"
     )
 
-    # Perform any startup tasks here
-    # For example: warm up caches, establish connections, etc.
+    # Cache module availability check at startup for performance
+    modules_to_check = [
+        "pattern_stack.atoms",
+        "pattern_stack.atoms.api",
+        "pattern_stack.atoms.config",
+        "pattern_stack.atoms.data",
+        "pattern_stack.atoms.security",
+        "pattern_stack.atoms.validators",
+        "pattern_stack.features",
+        "pattern_stack.molecules",
+        "pattern_stack.organisms",
+    ]
+
+    try:
+        for module_name in modules_to_check:
+            spec = importlib.util.find_spec(module_name)
+            if spec is None:
+                raise ImportError(f"Module {module_name} not found")
+        app.state.modules_available = True
+        logger.info("All Pattern Stack modules verified")
+    except ImportError as e:
+        logger.warning(f"Module verification failed during startup: {e}")
+        app.state.modules_available = False
 
     logger.info("Application startup complete")
 
@@ -233,81 +256,72 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def ready() -> dict[str, Any] | JSONResponse:
         """Readiness check endpoint.
 
-        Checks various dependencies to determine if the service is ready
+        Checks database connectivity, Pattern Stack module availability,
+        and optional cache connectivity to determine if the service is ready
         to accept traffic.
 
         Returns:
-            Dictionary with readiness status and individual check results
+            Dictionary with readiness status and individual check results:
+            - database: Database connectivity status
+            - dependencies: Pattern Stack modules availability
+            - cache: Cache connectivity status (optional, None if not configured)
 
         Response codes:
-            200: All checks pass, service is ready
-            503: One or more checks failed, service is not ready
+            200: All required checks pass, service is ready
+            503: One or more required checks failed, service is not ready
         """
         checks: dict[str, bool | None] = {}
 
-        # Check database connectivity
+        # Check database connectivity with timeout protection
         try:
-            # Import database session module
-            from pattern_stack.atoms.data.session import get_db
+            # Import database manager for lightweight connectivity check
+            from pattern_stack.atoms.config.settings import get_settings
+            from pattern_stack.atoms.data.database import get_database_manager
 
-            # Attempt to get a database session and execute a simple query
-            async for session in get_db():
-                # Execute a simple query to test connectivity
-                result = await session.execute(text("SELECT 1"))
-                # If we get here, database is accessible
-                _ = result.scalar()
-                checks["database"] = True
-                break
+            # Get database URL from settings
+            db_settings = get_settings()
+            database_url = db_settings.DATABASE_URL
+
+            # Get database manager and engine for lightweight check
+            manager = get_database_manager(database_url)
+            engine = await manager.get_engine()
+
+            # Execute a simple query with timeout to test connectivity
+            async with engine.connect() as conn:
+                result = await asyncio.wait_for(
+                    conn.scalar(text("SELECT 1")),
+                    timeout=5.0,  # 5 second timeout
+                )
+                checks["database"] = result == 1
+        except TimeoutError:
+            logger.warning("Database health check timed out after 5 seconds")
+            checks["database"] = False
         except ImportError as e:
             logger.warning(f"Database module import failed: {e}")
             checks["database"] = False
         except ValueError as e:
             # This happens when DATABASE_URL is not set
-            logger.warning(f"Database configuration error: {e}")
+            if "DATABASE_URL" in str(e):
+                logger.warning("Database not configured: DATABASE_URL not set")
+            else:
+                logger.warning(f"Database configuration error: {e}")
             checks["database"] = False
         except Exception as e:
             logger.warning(f"Database connectivity check failed: {e}")
             checks["database"] = False
 
-        # Check critical dependencies
-        try:
-            # Verify core Pattern Stack modules can be imported using importlib
-            import importlib.util
-
-            modules_to_check = [
-                "pattern_stack.atoms",
-                "pattern_stack.atoms.api",
-                "pattern_stack.atoms.config",
-                "pattern_stack.atoms.data",
-                "pattern_stack.atoms.security",
-                "pattern_stack.atoms.validators",
-                "pattern_stack.features",
-                "pattern_stack.molecules",
-                "pattern_stack.organisms",
-            ]
-
-            for module_name in modules_to_check:
-                spec = importlib.util.find_spec(module_name)
-                if spec is None:
-                    raise ImportError(f"Module {module_name} not found")
-
-            # If all modules are found, dependencies are available
-            checks["dependencies"] = True
-        except ImportError as e:
-            logger.warning(f"Dependencies check failed: {e}")
-            checks["dependencies"] = False
-        except Exception as e:
-            logger.warning(f"Unexpected error during dependencies check: {e}")
-            checks["dependencies"] = False
+        # Check critical dependencies (cached at startup for performance)
+        checks["dependencies"] = getattr(app.state, "modules_available", False)
 
         # Check cache if available (optional)
         try:
             from pattern_stack.atoms.cache import get_cache
 
             cache = get_cache()
-            # Try a simple cache operation
-            await cache.set("health_check", "ok", expire=1)
-            value = await cache.get("health_check")
+            # Use unique key with timestamp to prevent conflicts
+            check_key = f"health_check_{int(time.time() * 1000000)}"
+            await cache.set(check_key, "ok", expire=1)
+            value = await cache.get(check_key)
             checks["cache"] = value == "ok"
         except ImportError:
             # Cache module not available, this is optional
@@ -330,6 +344,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Return 503 if not ready
         if status == "not_ready":
             return JSONResponse(status_code=503, content=response_data)
+
+        # Future: Add metrics/monitoring hooks for health check results here
+        # Example: metrics.record_health_check(checks)
 
         return response_data
 

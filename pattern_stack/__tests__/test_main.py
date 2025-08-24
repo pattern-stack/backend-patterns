@@ -350,6 +350,98 @@ class TestLifecycleEvents:
         assert any("Application shutdown complete" in msg for msg in messages)
 
 
+class TestReadyEndpointTimeout:
+    """Test timeout behavior for ready endpoint."""
+
+    def test_ready_with_database_timeout(self, monkeypatch):
+        """Test ready endpoint when database check times out."""
+        import asyncio
+        from unittest.mock import AsyncMock, MagicMock
+
+        # Set DATABASE_URL
+        monkeypatch.setenv("DATABASE_URL", "postgresql://test:test@localhost/test")
+
+        import pattern_stack.atoms.data.database as database_module
+
+        # Create mock manager and engine
+        mock_manager = MagicMock()
+        mock_engine = AsyncMock()
+        mock_conn = AsyncMock()
+
+        # Mock the scalar method to hang (simulate timeout)
+        async def slow_scalar(*args):
+            await asyncio.sleep(10)  # Sleep longer than timeout
+            return 1
+
+        mock_conn.scalar = slow_scalar
+
+        # Setup the async context manager for connection
+        mock_engine.connect = MagicMock(return_value=mock_conn)
+        mock_conn.__aenter__ = AsyncMock(return_value=mock_conn)
+        mock_conn.__aexit__ = AsyncMock(return_value=None)
+
+        # Mock manager methods
+        mock_manager.get_engine = AsyncMock(return_value=mock_engine)
+
+        # Mock the get_database_manager function
+        monkeypatch.setattr(
+            database_module,
+            "get_database_manager",
+            lambda url, config=None: mock_manager,
+        )
+
+        app = create_app()
+        client = TestClient(app)
+
+        response = client.get("/ready")
+        data = response.json()
+
+        # Database check should fail due to timeout
+        assert data["checks"]["database"] is False
+        assert response.status_code == 503
+
+
+class TestModuleCaching:
+    """Test module availability caching at startup."""
+
+    def test_modules_cached_at_startup(self):
+        """Test that module availability is cached during app startup."""
+        import asyncio
+
+        app = create_app()
+
+        # Manually run lifespan to trigger module caching
+        from pattern_stack.main import lifespan
+
+        async def test_lifespan():
+            async with lifespan(app):
+                # After startup, modules_available should be set
+                assert hasattr(app.state, "modules_available")
+                assert isinstance(app.state.modules_available, bool)
+
+        asyncio.run(test_lifespan())
+
+    def test_ready_uses_cached_modules(self, monkeypatch):
+        """Test that ready endpoint uses cached module check."""
+        app = create_app()
+
+        # Manually set the cached value
+        app.state.modules_available = True
+
+        client = TestClient(app)
+        response = client.get("/ready")
+        data = response.json()
+
+        # Should use the cached value
+        assert data["checks"]["dependencies"] is True
+
+        # Change the cached value and verify it's used
+        app.state.modules_available = False
+        response = client.get("/ready")
+        data = response.json()
+        assert data["checks"]["dependencies"] is False
+
+
 class TestMainEntryPoint:
     """Test main module entry point."""
 
@@ -500,21 +592,34 @@ class TestReadyEndpointAdvanced:
         """Test ready endpoint with successful database connection."""
         from unittest.mock import AsyncMock, MagicMock
 
-        import pattern_stack.atoms.data.session as session_module
+        import pattern_stack.atoms.data.database as database_module
 
-        # Create mock session with successful query
-        mock_session = AsyncMock()
-        mock_result = MagicMock()
-        mock_result.scalar.return_value = 1
-        mock_session.execute.return_value = mock_result
+        # Create mock manager and engine
+        mock_manager = MagicMock()
+        mock_engine = AsyncMock()
 
-        # Mock the get_db function to return our mock session
-        async def mock_get_db():
-            yield mock_session
+        # Create a mock connection context manager
+        mock_conn = AsyncMock()
+        mock_conn.scalar = AsyncMock(return_value=1)
+        mock_conn.__aenter__ = AsyncMock(return_value=mock_conn)
+        mock_conn.__aexit__ = AsyncMock(return_value=None)
 
-        monkeypatch.setattr(session_module, "get_db", mock_get_db)
+        # Setup engine's connect method to return the mock connection
+        mock_engine.connect = MagicMock(return_value=mock_conn)
+
+        # Mock manager methods
+        mock_manager.get_engine = AsyncMock(return_value=mock_engine)
+
+        # Mock the get_database_manager function
+        monkeypatch.setattr(
+            database_module,
+            "get_database_manager",
+            lambda url, config=None: mock_manager,
+        )
 
         app = create_app()
+        # Ensure modules_available is set (since we're not running through lifespan)
+        app.state.modules_available = True
         client = TestClient(app)
 
         response = client.get("/ready")
@@ -566,6 +671,7 @@ class TestReadyEndpointAdvanced:
         monkeypatch.setitem(sys.modules, "pattern_stack.atoms.cache", mock_cache_module)
 
         app = create_app()
+        app.state.modules_available = True  # Ensure modules_available is set
         client = TestClient(app)
 
         response = client.get("/ready")
@@ -592,6 +698,7 @@ class TestReadyEndpointAdvanced:
         monkeypatch.setitem(sys.modules, "pattern_stack.atoms.cache", mock_cache_module)
 
         app = create_app()
+        app.state.modules_available = True  # Ensure modules_available is set
         client = TestClient(app)
 
         response = client.get("/ready")
@@ -631,20 +738,34 @@ class TestReadyEndpointAdvanced:
         # Set DATABASE_URL
         monkeypatch.setenv("DATABASE_URL", "postgresql://test:test@localhost/test")
 
-        # Mock successful database
-        mock_session = AsyncMock()
-        mock_result = MagicMock()
-        mock_result.scalar.return_value = 1
-        mock_session.execute.return_value = mock_result
+        import pattern_stack.atoms.data.database as database_module
 
-        async def mock_get_db():
-            yield mock_session
+        # Create mock manager and engine
+        mock_manager = MagicMock()
+        mock_engine = AsyncMock()
 
-        import pattern_stack.atoms.data.session as session_module
+        # Create a mock connection context manager
+        mock_conn = AsyncMock()
+        mock_conn.scalar = AsyncMock(return_value=1)
+        mock_conn.__aenter__ = AsyncMock(return_value=mock_conn)
+        mock_conn.__aexit__ = AsyncMock(return_value=None)
 
-        monkeypatch.setattr(session_module, "get_db", mock_get_db)
+        # Setup engine's connect method to return the mock connection
+        mock_engine.connect = MagicMock(return_value=mock_conn)
+
+        # Mock manager methods
+        mock_manager.get_engine = AsyncMock(return_value=mock_engine)
+
+        # Mock the get_database_manager function
+        monkeypatch.setattr(
+            database_module,
+            "get_database_manager",
+            lambda url, config=None: mock_manager,
+        )
 
         app = create_app()
+        # Ensure modules_available is set (since we're not running through lifespan)
+        app.state.modules_available = True
         client = TestClient(app)
 
         response = client.get("/ready")
