@@ -16,7 +16,6 @@ from uuid import uuid4
 logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
-EventHandlerFunc = TypeVar("EventHandlerFunc", bound=Callable[["Event"], Any])
 
 
 @dataclass(frozen=True)
@@ -91,7 +90,7 @@ class EventBus:
         event_type: str,
         handler: None = None,
         priority: int = 0,
-    ) -> Callable[[EventHandlerFunc], EventHandlerFunc]:
+    ) -> Callable[[Callable[[Event], Any]], Callable[[Event], Any]]:
         """Decorator usage: @bus.subscribe("event.type")"""
 
     @overload
@@ -108,7 +107,7 @@ class EventBus:
         event_type: str,
         handler: Callable[[Event], Any] | None = None,
         priority: int = 0,
-    ) -> Callable[[EventHandlerFunc], EventHandlerFunc] | None:
+    ) -> Callable[[Callable[[Event], Any]], Callable[[Event], Any]] | None:
         """Subscribe a handler to a specific event type.
 
         Can be used as a decorator or called directly:
