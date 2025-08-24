@@ -208,7 +208,8 @@ class MemoryEventStore(EventStore):
 
         Any exceptions are logged and do not affect storage.
         """
-        if not self._event_bus:
+        bus = self._event_bus
+        if not bus:
             return
 
         async def _runner() -> Any:
@@ -219,8 +220,8 @@ class MemoryEventStore(EventStore):
                         self._max_publish_concurrency
                     )
                 async with self._publish_semaphore:
-                    return await self._event_bus.publish(bus_event)
-            return await self._event_bus.publish(bus_event)
+                    return await bus.publish(bus_event)
+            return await bus.publish(bus_event)
 
         task = asyncio.create_task(_runner())
         self._pending_tasks.add(task)
