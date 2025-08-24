@@ -1,5 +1,6 @@
 """Fixtures for pattern testing."""
 
+import threading
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
@@ -15,8 +16,9 @@ async def mock_event_store(monkeypatch):
     """Mock event store for isolated testing."""
     store = Mock(spec=EventStore)
 
-    # Track emitted events
-    emitted_events = []
+    # Track emitted events (thread-safe like real store)
+    emitted_events: list[SystemEvent] = []
+    lock = threading.Lock()
 
     async def mock_emit(event_data):
         """Track emitted events and return a mock SystemEvent."""
@@ -39,7 +41,8 @@ async def mock_event_store(monkeypatch):
             timestamp=getattr(event_data, "timestamp", None),
             expires_at=getattr(event_data, "expires_at", None),
         )
-        emitted_events.append(event)
+        with lock:
+            emitted_events.append(event)
         return event
 
     async def mock_query(filters):

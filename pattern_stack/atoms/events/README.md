@@ -6,7 +6,7 @@ The events subsystem provides unified event storage and retrieval for Pattern St
 
 The events subsystem follows the **Infrastructure Subsystems Pattern** to provide:
 - **Change Events**: Field-level changes with old/new values
-- **State Events**: State machine transitions between states  
+- **State Events**: State machine transitions between states
 - **Business Events**: Domain-specific business events
 
 ## Architecture
@@ -301,6 +301,26 @@ async def on_email_change(event):
 # Events stored via EventStore are automatically published
 await service.track_change(...)  # This publishes to subscribers
 ```
+
+### Controlling EventBus Publishing
+
+The in-memory backend supports toggling EventBus publishing for tests and local runs:
+
+```python
+from pattern_stack.atoms.events.backends import MemoryEventStore
+
+store = MemoryEventStore(publish_to_bus=False)  # disable publish
+
+# Later, enable if needed
+store.set_publish_to_bus(True)
+
+# On shutdown, cancel any in-flight publish tasks
+await store.shutdown()
+```
+
+Notes:
+- Disabling publishing avoids async overhead during high-throughput tests.
+- Publishing is fire-and-forget but tracked; background errors are logged without affecting storage.
 
 ## Performance Considerations
 
