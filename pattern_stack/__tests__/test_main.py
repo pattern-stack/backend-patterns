@@ -485,3 +485,207 @@ class TestExceptionHandling:
         # In debug mode, should have details
         assert "details" in data["error"]
         assert data["error"]["details"]["exception_type"] == "RuntimeError"
+
+
+class TestReadyEndpointAdvanced:
+    """Advanced tests for ready endpoint to improve coverage."""
+
+    @pytest.fixture
+    def mock_successful_db(self, monkeypatch):
+        """Mock a successful database connection."""
+        # Set a fake DATABASE_URL
+        monkeypatch.setenv("DATABASE_URL", "postgresql://test:test@localhost/test")
+
+    def test_ready_with_successful_database(self, mock_successful_db, monkeypatch):
+        """Test ready endpoint with successful database connection."""
+        from unittest.mock import AsyncMock, MagicMock
+
+        import pattern_stack.atoms.data.session as session_module
+
+        # Create mock session with successful query
+        mock_session = AsyncMock()
+        mock_result = MagicMock()
+        mock_result.scalar.return_value = 1
+        mock_session.execute.return_value = mock_result
+
+        # Mock the get_db function to return our mock session
+        async def mock_get_db():
+            yield mock_session
+
+        monkeypatch.setattr(session_module, "get_db", mock_get_db)
+
+        app = create_app()
+        client = TestClient(app)
+
+        response = client.get("/ready")
+        data = response.json()
+
+        # Should show database as healthy
+        assert data["checks"]["database"] is True
+        assert data["checks"]["dependencies"] is True
+
+    def test_ready_with_database_import_error(self, monkeypatch):
+        """Test ready endpoint when database module cannot be imported."""
+        # Make the import fail
+        import sys
+
+        monkeypatch.setattr(
+            "sys.modules",
+            {
+                k: v
+                for k, v in sys.modules.items()
+                if not k.startswith("pattern_stack.atoms.data")
+            },
+        )
+
+        app = create_app()
+        client = TestClient(app)
+
+        response = client.get("/ready")
+        data = response.json()
+
+        # Database check should fail
+        assert data["checks"]["database"] is False
+
+    def test_ready_with_successful_cache(self, monkeypatch):
+        """Test ready endpoint with successful cache operations."""
+        from unittest.mock import AsyncMock, MagicMock
+
+        # Create a mock cache module
+        mock_cache_module = MagicMock()
+        mock_cache = AsyncMock()
+
+        # Mock successful cache operations
+        mock_cache.set = AsyncMock(return_value=True)
+        mock_cache.get = AsyncMock(return_value="ok")
+        mock_cache_module.get_cache = MagicMock(return_value=mock_cache)
+
+        # Add the mock module to sys.modules
+        import sys
+
+        monkeypatch.setitem(sys.modules, "pattern_stack.atoms.cache", mock_cache_module)
+
+        app = create_app()
+        client = TestClient(app)
+
+        response = client.get("/ready")
+        data = response.json()
+
+        # Cache check should succeed
+        assert data["checks"]["cache"] is True
+
+    def test_ready_with_cache_operation_failure(self, monkeypatch):
+        """Test ready endpoint when cache operations fail."""
+        from unittest.mock import AsyncMock, MagicMock
+
+        # Create a mock cache module
+        mock_cache_module = MagicMock()
+        mock_cache = AsyncMock()
+
+        # Mock cache operations that fail
+        mock_cache.set = AsyncMock(side_effect=Exception("Cache error"))
+        mock_cache_module.get_cache = MagicMock(return_value=mock_cache)
+
+        # Add the mock module to sys.modules
+        import sys
+
+        monkeypatch.setitem(sys.modules, "pattern_stack.atoms.cache", mock_cache_module)
+
+        app = create_app()
+        client = TestClient(app)
+
+        response = client.get("/ready")
+        data = response.json()
+
+        # Cache check should fail
+        assert data["checks"]["cache"] is False
+
+    def test_ready_dependency_import_failure(self, monkeypatch):
+        """Test ready endpoint when dependency checks fail."""
+        import importlib.util
+
+        # Mock find_spec to return None for some modules
+        original_find_spec = importlib.util.find_spec
+
+        def mock_find_spec(name):
+            if "molecules" in name:
+                return None
+            return original_find_spec(name)
+
+        monkeypatch.setattr(importlib.util, "find_spec", mock_find_spec)
+
+        app = create_app()
+        client = TestClient(app)
+
+        response = client.get("/ready")
+        data = response.json()
+
+        # Dependencies check should fail
+        assert data["checks"]["dependencies"] is False
+        assert response.status_code == 503
+
+    def test_ready_all_checks_pass(self, monkeypatch):
+        """Test ready endpoint when all checks pass."""
+        from unittest.mock import AsyncMock, MagicMock
+
+        # Set DATABASE_URL
+        monkeypatch.setenv("DATABASE_URL", "postgresql://test:test@localhost/test")
+
+        # Mock successful database
+        mock_session = AsyncMock()
+        mock_result = MagicMock()
+        mock_result.scalar.return_value = 1
+        mock_session.execute.return_value = mock_result
+
+        async def mock_get_db():
+            yield mock_session
+
+        import pattern_stack.atoms.data.session as session_module
+
+        monkeypatch.setattr(session_module, "get_db", mock_get_db)
+
+        app = create_app()
+        client = TestClient(app)
+
+        response = client.get("/ready")
+        data = response.json()
+
+        # All required checks should pass
+        assert data["status"] == "ready"
+        assert response.status_code == 200
+
+
+class TestExceptionHandlingEdgeCases:
+    """Test edge cases in exception handling for better coverage."""
+
+    @pytest.fixture
+    def client_debug_mode(self) -> TestClient:
+        """Create test client with debug mode enabled."""
+        test_settings = Settings(DEBUG=True)
+        app = create_app(settings=test_settings)
+
+        # Add test endpoint that raises RuntimeError
+        @app.get("/test-runtime-error")
+        async def raise_runtime_error():
+            raise RuntimeError("Test runtime error")
+
+        return TestClient(app)
+
+    def test_runtime_error_handler(self, client_debug_mode: TestClient, caplog):
+        """Test RuntimeError handler logs properly."""
+        import logging
+
+        with caplog.at_level(logging.ERROR):
+            response = client_debug_mode.get("/test-runtime-error")
+
+        assert response.status_code == 500
+        data = response.json()
+
+        # Check error response structure
+        assert "error" in data
+        assert data["error"]["code"] == "INTERNAL_SERVER_ERROR"
+
+        # Verify logging occurred
+        assert any(
+            "RuntimeError handler called" in record.message for record in caplog.records
+        )
