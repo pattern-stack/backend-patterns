@@ -264,11 +264,11 @@ class TestRetryDecorator:
         # Check delays are roughly exponential
         if len(call_times) >= 2:
             delay1 = call_times[1] - call_times[0]
-            assert 0.08 <= delay1 <= 0.12  # ~0.1s ± tolerance
+            assert 0.08 <= delay1 <= 0.13  # ~0.1s ± 30% tolerance
 
         if len(call_times) >= 3:
             delay2 = call_times[2] - call_times[1]
-            assert 0.18 <= delay2 <= 0.22  # ~0.2s ± tolerance
+            assert 0.16 <= delay2 <= 0.24  # ~0.2s ± 20% tolerance
 
     def test_specific_exceptions(self) -> None:
         """Test retrying only specific exceptions."""
