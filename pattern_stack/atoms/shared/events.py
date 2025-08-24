@@ -10,12 +10,13 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, TypeVar
+from typing import Any, TypeVar, overload
 from uuid import uuid4
 
 logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
+EventHandlerFunc = TypeVar("EventHandlerFunc", bound=Callable[["Event"], Any])
 
 
 @dataclass(frozen=True)
@@ -84,25 +85,47 @@ class EventBus:
         self._global_handlers: list[EventHandler] = []
         self._middleware: list[Callable[[Event], Event | None]] = []
 
+    @overload
     def subscribe(
         self,
         event_type: str,
-        handler: Callable[[Event], None | Any] | None = None,
+        handler: None = None,
         priority: int = 0,
-    ) -> (
-        Callable[[Callable[[Event], None | Any]], Callable[[Event], None | Any]] | None
-    ):
+    ) -> Callable[[EventHandlerFunc], EventHandlerFunc]:
+        """Decorator usage: @bus.subscribe("event.type")"""
+
+    @overload
+    def subscribe(
+        self,
+        event_type: str,
+        handler: Callable[[Event], Any],
+        priority: int = 0,
+    ) -> None:
+        """Direct call usage: bus.subscribe("event.type", handler)"""
+
+    def subscribe(
+        self,
+        event_type: str,
+        handler: Callable[[Event], Any] | None = None,
+        priority: int = 0,
+    ) -> Callable[[EventHandlerFunc], EventHandlerFunc] | None:
         """Subscribe a handler to a specific event type.
 
         Can be used as a decorator or called directly:
 
-        As a decorator:
-            @bus.subscribe("user.created")
-            async def handle_user_created(event):
-                ...
+        Examples:
+            As a decorator:
+                @bus.subscribe("user.created")
+                async def handle_user_created(event: Event) -> None:
+                    print(f"User created: {event}")
 
-        Direct call:
-            bus.subscribe("user.created", handle_user_created)
+                @bus.subscribe("user.updated", priority=10)
+                def handle_user_updated(event: Event) -> str:
+                    return f"Updated: {event.event_id}"
+
+            Direct call:
+                bus.subscribe("user.created", handle_user_created)
+                bus.subscribe("user.deleted", lambda e: print(e), priority=5)
 
         Args:
             event_type: The event type to subscribe to

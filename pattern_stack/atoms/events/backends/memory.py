@@ -50,6 +50,9 @@ class MemoryEventStore(EventStore):
         Args:
             max_events: Maximum number of events to keep in memory
             publish_to_bus: Whether to publish events to EventBus
+
+        Raises:
+            RuntimeError: If publish_to_bus is True but EventBus is not available
         """
         self.events: dict[UUID, SystemEvent] = {}
         self._lock = threading.Lock()
@@ -60,9 +63,20 @@ class MemoryEventStore(EventStore):
 
         # Get EventBus if publishing is enabled
         if publish_to_bus:
-            from pattern_stack.atoms.shared.events import get_event_bus
+            try:
+                from pattern_stack.atoms.shared.events import get_event_bus
 
-            self._event_bus = get_event_bus()
+                self._event_bus = get_event_bus()
+                if self._event_bus is None:
+                    raise RuntimeError(
+                        "EventBus is not available but publish_to_bus is True. "
+                        "Either set publish_to_bus=False or ensure EventBus is properly configured."
+                    )
+            except ImportError as e:
+                raise RuntimeError(
+                    f"Failed to import EventBus: {e}. "
+                    "Either set publish_to_bus=False or ensure EventBus module is available."
+                ) from e
 
     def _create_system_event(self, event_data: EventData) -> SystemEvent:
         """Convert EventData to SystemEvent model.
@@ -170,43 +184,52 @@ class MemoryEventStore(EventStore):
 
             # Publish to EventBus if enabled
             if self._event_bus and self.publish_to_bus:
-                # Create a simple event for the bus
-                # We need to import asyncio to handle async publish
-                import asyncio
-                from dataclasses import dataclass, field
+                try:
+                    # Create a simple event for the bus
+                    # We need to import asyncio to handle async publish
+                    import asyncio
+                    from dataclasses import dataclass, field
 
-                from pattern_stack.atoms.shared.events import Event
+                    from pattern_stack.atoms.shared.events import Event
 
-                @dataclass(frozen=True)
-                class EventEmitted(Event):
-                    _event_type: str = ""
-                    event_data: dict[str, Any] = field(default_factory=dict)
+                    @dataclass(frozen=True)
+                    class EventEmitted(Event):
+                        _event_type: str = ""
+                        event_data: dict[str, Any] = field(default_factory=dict)
 
-                    @property
-                    def event_type(self) -> str:
-                        return self._event_type
+                        @property
+                        def event_type(self) -> str:
+                            return self._event_type
 
-                bus_event = EventEmitted(
-                    _event_type=str(system_event.event_type),
-                    event_data={
-                        "id": str(system_event.id),
-                        "category": system_event.event_category,
-                        "entity_type": system_event.entity_type,
-                        "entity_id": str(system_event.entity_id)
-                        if system_event.entity_id
-                        else None,
-                        "timestamp": system_event.timestamp.isoformat()
-                        if system_event.timestamp
-                        else None,
-                        "metadata": getattr(system_event, "event_metadata", {}),
-                        "state_from": getattr(system_event, "state_from", None),
-                        "state_to": getattr(system_event, "state_to", None),
-                    },
-                )
+                    bus_event = EventEmitted(
+                        _event_type=str(system_event.event_type),
+                        event_data={
+                            "id": str(system_event.id),
+                            "category": system_event.event_category,
+                            "entity_type": system_event.entity_type,
+                            "entity_id": str(system_event.entity_id)
+                            if system_event.entity_id
+                            else None,
+                            "timestamp": system_event.timestamp.isoformat()
+                            if system_event.timestamp
+                            else None,
+                            "metadata": getattr(system_event, "event_metadata", {}),
+                            "state_from": getattr(system_event, "state_from", None),
+                            "state_to": getattr(system_event, "state_to", None),
+                        },
+                    )
 
-                # Fire and forget the publish
-                _ = asyncio.create_task(self._event_bus.publish(bus_event))  # noqa: RUF006
-                logger.debug(f"Published event {system_event.event_type} to EventBus")
+                    # Fire and forget the publish with error handling
+                    _ = asyncio.create_task(self._event_bus.publish(bus_event))  # noqa: RUF006
+                    logger.debug(
+                        f"Published event {system_event.event_type} to EventBus"
+                    )
+                except Exception as e:
+                    # Log the error but don't fail the event emission
+                    logger.warning(
+                        f"Failed to publish event {system_event.event_type} to EventBus: {e}",
+                        exc_info=True,
+                    )
 
             return system_event
 
@@ -236,43 +259,58 @@ class MemoryEventStore(EventStore):
 
             # Publish all events to EventBus if enabled
             if self._event_bus and self.publish_to_bus:
-                import asyncio
-                from dataclasses import dataclass, field
+                try:
+                    import asyncio
+                    from dataclasses import dataclass, field
 
-                from pattern_stack.atoms.shared.events import Event
+                    from pattern_stack.atoms.shared.events import Event
 
-                @dataclass(frozen=True)
-                class EventEmitted(Event):
-                    _event_type: str = ""
-                    event_data: dict[str, Any] = field(default_factory=dict)
+                    @dataclass(frozen=True)
+                    class EventEmitted(Event):
+                        _event_type: str = ""
+                        event_data: dict[str, Any] = field(default_factory=dict)
 
-                    @property
-                    def event_type(self) -> str:
-                        return self._event_type
+                        @property
+                        def event_type(self) -> str:
+                            return self._event_type
 
-                for system_event in stored_events:
-                    bus_event = EventEmitted(
-                        _event_type=str(system_event.event_type),
-                        event_data={
-                            "id": str(system_event.id),
-                            "category": system_event.event_category,
-                            "entity_type": system_event.entity_type,
-                            "entity_id": str(system_event.entity_id)
-                            if system_event.entity_id
-                            else None,
-                            "timestamp": system_event.timestamp.isoformat()
-                            if system_event.timestamp
-                            else None,
-                            "metadata": getattr(system_event, "event_metadata", {}),
-                            "state_from": getattr(system_event, "state_from", None),
-                            "state_to": getattr(system_event, "state_to", None),
-                        },
+                    for system_event in stored_events:
+                        try:
+                            bus_event = EventEmitted(
+                                _event_type=str(system_event.event_type),
+                                event_data={
+                                    "id": str(system_event.id),
+                                    "category": system_event.event_category,
+                                    "entity_type": system_event.entity_type,
+                                    "entity_id": str(system_event.entity_id)
+                                    if system_event.entity_id
+                                    else None,
+                                    "timestamp": system_event.timestamp.isoformat()
+                                    if system_event.timestamp
+                                    else None,
+                                    "metadata": getattr(
+                                        system_event, "event_metadata", {}
+                                    ),
+                                    "state_from": getattr(
+                                        system_event, "state_from", None
+                                    ),
+                                    "state_to": getattr(system_event, "state_to", None),
+                                },
+                            )
+                            _ = asyncio.create_task(self._event_bus.publish(bus_event))  # noqa: RUF006
+                        except Exception as e:
+                            logger.warning(
+                                f"Failed to publish event {system_event.event_type} to EventBus: {e}"
+                            )
+
+                    logger.debug(
+                        f"Published batch of {len(stored_events)} events to EventBus"
                     )
-                    _ = asyncio.create_task(self._event_bus.publish(bus_event))  # noqa: RUF006
-
-                logger.debug(
-                    f"Published batch of {len(stored_events)} events to EventBus"
-                )
+                except Exception as e:
+                    logger.warning(
+                        f"Failed to publish batch of events to EventBus: {e}",
+                        exc_info=True,
+                    )
 
             return stored_events
 
