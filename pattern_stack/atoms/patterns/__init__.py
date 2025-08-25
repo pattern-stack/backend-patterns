@@ -6,6 +6,7 @@ Now includes automatic change tracking for all patterns.
 """
 
 from pattern_stack.atoms.patterns.base import BasePattern
+from pattern_stack.atoms.patterns.categorical import CategoricalPattern
 from pattern_stack.atoms.patterns.context import (
     ContextManager,
     get_current_user_id,
@@ -17,14 +18,17 @@ from pattern_stack.atoms.patterns.event import (
     StateTransitionHookError,
 )
 from pattern_stack.atoms.patterns.fields import Field
+from pattern_stack.atoms.patterns.relational import RelationalPattern
 from pattern_stack.atoms.patterns.sequences import Sequence, get_next_sequence
 
 __all__ = [
     "BasePattern",
+    "CategoricalPattern",
     "ContextManager",
     "EventPattern",
     "Field",
     "InvalidStateTransitionError",
+    "RelationalPattern",
     "Sequence",
     "StateTransitionHookError",
     "get_current_user_id",
