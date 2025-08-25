@@ -6,6 +6,7 @@ Now includes automatic change tracking for all patterns.
 """
 
 from pattern_stack.atoms.patterns.base import BasePattern
+from pattern_stack.atoms.patterns.catalog import CatalogPattern
 from pattern_stack.atoms.patterns.categorical import CategoricalPattern
 from pattern_stack.atoms.patterns.context import (
     ContextManager,
@@ -23,6 +24,7 @@ from pattern_stack.atoms.patterns.sequences import Sequence, get_next_sequence
 
 __all__ = [
     "BasePattern",
+    "CatalogPattern",
     "CategoricalPattern",
     "ContextManager",
     "EventPattern",
