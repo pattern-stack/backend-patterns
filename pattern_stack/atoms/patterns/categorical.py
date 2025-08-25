@@ -6,6 +6,7 @@ categories.
 """
 
 import re
+import unicodedata
 import uuid
 from datetime import UTC, datetime
 from typing import Any, ClassVar
@@ -35,9 +36,25 @@ class CategoricalPattern(BasePattern):
         ... )
         >>> # Slug is auto-generated: "technology"
         >>> # Reference number: "CAT-2024-ABC123"
+        
+        >>> # Create hierarchy
+        >>> parent = CategoricalPattern(name="Science")
+        >>> child = CategoricalPattern(
+        ...     name="Physics",
+        ...     parent_id=parent.id
+        ... )
+        >>> ancestors = await child.get_ancestors(db)  # Returns [parent]
     """
 
     __tablename__ = "categories"
+    
+    # Field length constants
+    MAX_NAME_LENGTH = 255
+    MAX_SLUG_LENGTH = 255
+    MAX_DESCRIPTION_LENGTH = 1000
+    MAX_COLOR_LENGTH = 7
+    MAX_ICON_LENGTH = 50
+    MAX_REFERENCE_LENGTH = 50
 
     # Pattern configuration
     class Pattern:
@@ -51,7 +68,7 @@ class CategoricalPattern(BasePattern):
 
     # Reference number for tracking
     reference_number: Mapped[str] = mapped_column(
-        String(50),
+        String(MAX_REFERENCE_LENGTH),
         unique=True,
         nullable=False,
         index=True,
@@ -60,11 +77,11 @@ class CategoricalPattern(BasePattern):
 
     # Core classification fields
     name: Mapped[str] = mapped_column(
-        String(255), nullable=False, index=True, comment="Category name"
+        String(MAX_NAME_LENGTH), nullable=False, index=True, comment="Category name"
     )
 
     slug: Mapped[str] = mapped_column(
-        String(255),
+        String(MAX_SLUG_LENGTH),
         unique=True,
         nullable=False,
         index=True,
@@ -72,16 +89,16 @@ class CategoricalPattern(BasePattern):
     )
 
     description: Mapped[str | None] = mapped_column(
-        String(1000), nullable=True, comment="Category description"
+        String(MAX_DESCRIPTION_LENGTH), nullable=True, comment="Category description"
     )
 
     # Display fields
     color: Mapped[str | None] = mapped_column(
-        String(7), nullable=True, comment="Hex color code for UI display"
+        String(MAX_COLOR_LENGTH), nullable=True, comment="Hex color code for UI display"
     )
 
     icon: Mapped[str | None] = mapped_column(
-        String(50), nullable=True, comment="Icon identifier for UI display"
+        String(MAX_ICON_LENGTH), nullable=True, comment="Icon identifier for UI display"
     )
 
     # Management fields
@@ -123,23 +140,27 @@ class CategoricalPattern(BasePattern):
             raise ValueError("name is required")
 
         # Validate field lengths
-        if len(kwargs.get("name", "")) > 255:
-            raise ValueError("name exceeds maximum length of 255")
+        if len(kwargs.get("name", "")) > self.MAX_NAME_LENGTH:
+            raise ValueError(f"name exceeds maximum length of {self.MAX_NAME_LENGTH}")
 
-        if kwargs.get("icon") and len(kwargs["icon"]) > 50:
-            raise ValueError("icon exceeds maximum length of 50")
+        if kwargs.get("icon") and len(kwargs["icon"]) > self.MAX_ICON_LENGTH:
+            raise ValueError(f"icon exceeds maximum length of {self.MAX_ICON_LENGTH}")
 
         # Auto-generate slug if not provided
         if "slug" not in kwargs or not kwargs["slug"]:
             kwargs["slug"] = self._generate_slug(kwargs["name"])
 
-        # Validate color format if provided
-        if (
-            "color" in kwargs
-            and kwargs["color"] is not None
-            and not self._is_valid_hex_color(kwargs["color"])
-        ):
-            raise ValueError(f"Invalid hex color: {kwargs['color']}")
+        # Validate and sanitize color format if provided
+        if "color" in kwargs and kwargs["color"] is not None:
+            color = kwargs["color"]
+            # Ensure color starts with #
+            if not color.startswith("#"):
+                raise ValueError("Color must start with #")
+            # Strip any non-hex characters after # for security
+            sanitized_color = "#" + re.sub(r"[^0-9a-fA-F]", "", color[1:])
+            if not self._is_valid_hex_color(sanitized_color):
+                raise ValueError(f"Invalid hex color: {color}")
+            kwargs["color"] = sanitized_color
 
         # Generate reference number if not provided
         if "reference_number" not in kwargs:
@@ -173,8 +194,6 @@ class CategoricalPattern(BasePattern):
         Returns:
             URL-safe slug
         """
-        import unicodedata
-
         # Normalize unicode characters (é -> e, etc)
         text = unicodedata.normalize("NFKD", text)
         text = text.encode("ascii", "ignore").decode("ascii")
@@ -269,8 +288,11 @@ class CategoricalPattern(BasePattern):
         query = select(CategoricalPattern).where(
             CategoricalPattern.slug == self.slug,
             CategoricalPattern.parent_id == self.parent_id,
-            CategoricalPattern.id != self.id,  # Exclude self
         )
+        
+        # Only exclude self if we have an id (not a new instance)
+        if self.id:
+            query = query.where(CategoricalPattern.id != self.id)
 
         result = await db.execute(query)
         existing = result.scalar_one_or_none()
@@ -280,6 +302,8 @@ class CategoricalPattern(BasePattern):
 
     async def get_ancestors(self, db: AsyncSession) -> list["CategoricalPattern"]:
         """Get all ancestors of this category from closest to root.
+        
+        Note: For deep hierarchies (>5 levels), consider optimizing with CTE queries.
 
         Args:
             db: Database session
@@ -307,6 +331,9 @@ class CategoricalPattern(BasePattern):
 
     async def get_descendants(self, db: AsyncSession) -> list["CategoricalPattern"]:
         """Get all descendants of this category.
+        
+        Note: For deep hierarchies (>5 levels), consider optimizing with CTE queries
+        for better performance.
 
         Args:
             db: Database session
@@ -342,8 +369,11 @@ class CategoricalPattern(BasePattern):
         """
         query = select(CategoricalPattern).where(
             CategoricalPattern.parent_id == self.parent_id,
-            CategoricalPattern.id != self.id,  # Exclude self
         )
+        
+        # Only exclude self if we have an id
+        if self.id:
+            query = query.where(CategoricalPattern.id != self.id)
 
         result = await db.execute(query)
         return list(result.scalars().all())
