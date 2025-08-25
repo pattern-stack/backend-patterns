@@ -100,7 +100,7 @@ test-failed-first:
 	$(PYTHON) pytest --failed-first --last-failed-no-failures all
 
 test-benchmark:
-	$(PYTHON) pytest tests/test_performance_benchmarks.py \
+	$(PYTHON) pytest pattern_stack/__tests__/atoms/events/test_performance_benchmarks.py \
 		--benchmark-only \
 		--benchmark-json=benchmark.json \
 		--benchmark-min-rounds=5 \
