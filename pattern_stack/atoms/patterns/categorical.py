@@ -36,7 +36,7 @@ class CategoricalPattern(BasePattern):
         ... )
         >>> # Slug is auto-generated: "technology"
         >>> # Reference number: "CAT-2024-ABC123"
-        
+
         >>> # Create hierarchy
         >>> parent = CategoricalPattern(name="Science")
         >>> child = CategoricalPattern(
@@ -47,7 +47,7 @@ class CategoricalPattern(BasePattern):
     """
 
     __tablename__ = "categories"
-    
+
     # Field length constants
     MAX_NAME_LENGTH = 255
     MAX_SLUG_LENGTH = 255
@@ -155,7 +155,7 @@ class CategoricalPattern(BasePattern):
             color = kwargs["color"]
             # Ensure color starts with #
             if not color.startswith("#"):
-                raise ValueError("Color must start with #")
+                raise ValueError(f"Invalid hex color: {color}")
             # Strip any non-hex characters after # for security
             sanitized_color = "#" + re.sub(r"[^0-9a-fA-F]", "", color[1:])
             if not self._is_valid_hex_color(sanitized_color):
@@ -289,7 +289,7 @@ class CategoricalPattern(BasePattern):
             CategoricalPattern.slug == self.slug,
             CategoricalPattern.parent_id == self.parent_id,
         )
-        
+
         # Only exclude self if we have an id (not a new instance)
         if self.id:
             query = query.where(CategoricalPattern.id != self.id)
@@ -302,7 +302,7 @@ class CategoricalPattern(BasePattern):
 
     async def get_ancestors(self, db: AsyncSession) -> list["CategoricalPattern"]:
         """Get all ancestors of this category from closest to root.
-        
+
         Note: For deep hierarchies (>5 levels), consider optimizing with CTE queries.
 
         Args:
@@ -331,7 +331,7 @@ class CategoricalPattern(BasePattern):
 
     async def get_descendants(self, db: AsyncSession) -> list["CategoricalPattern"]:
         """Get all descendants of this category.
-        
+
         Note: For deep hierarchies (>5 levels), consider optimizing with CTE queries
         for better performance.
 
@@ -370,7 +370,7 @@ class CategoricalPattern(BasePattern):
         query = select(CategoricalPattern).where(
             CategoricalPattern.parent_id == self.parent_id,
         )
-        
+
         # Only exclude self if we have an id
         if self.id:
             query = query.where(CategoricalPattern.id != self.id)

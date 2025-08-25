@@ -10,7 +10,16 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import JSON, Boolean, DateTime, Index, String, UniqueConstraint, or_, select
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Index,
+    String,
+    UniqueConstraint,
+    or_,
+    select,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -37,7 +46,7 @@ class RelationalPattern(BasePattern):
         ...     metadata={"role": "admin", "permissions": ["read", "write"]}
         ... )
         >>> # Reference number: "REL-2024-ABC123"
-        
+
         >>> # Query relations for an entity
         >>> user_relations = await RelationalPattern.get_relations_for_entity(
         ...     db, user_id, "User"
@@ -45,7 +54,7 @@ class RelationalPattern(BasePattern):
     """
 
     __tablename__ = "relations"
-    
+
     # Field length constants
     MAX_ENTITY_TYPE_LENGTH = 100
     MAX_RELATIONSHIP_TYPE_LENGTH = 100
@@ -87,14 +96,18 @@ class RelationalPattern(BasePattern):
 
     # Entity A fields
     entity_a_type: Mapped[str] = mapped_column(
-        String(MAX_ENTITY_TYPE_LENGTH), nullable=False, comment="Type of entity A (e.g., 'User')"
+        String(MAX_ENTITY_TYPE_LENGTH),
+        nullable=False,
+        comment="Type of entity A (e.g., 'User')",
     )
 
     entity_a_id: Mapped[UUID] = mapped_column(nullable=False, comment="ID of entity A")
 
     # Entity B fields
     entity_b_type: Mapped[str] = mapped_column(
-        String(MAX_ENTITY_TYPE_LENGTH), nullable=False, comment="Type of entity B (e.g., 'Project')"
+        String(MAX_ENTITY_TYPE_LENGTH),
+        nullable=False,
+        comment="Type of entity B (e.g., 'Project')",
     )
 
     entity_b_id: Mapped[UUID] = mapped_column(nullable=False, comment="ID of entity B")
@@ -107,7 +120,10 @@ class RelationalPattern(BasePattern):
     )
 
     relationship_metadata: Mapped[dict[str, Any]] = mapped_column(
-        JSON, default=dict, nullable=False, comment="Relationship-specific metadata (max 10KB)"
+        JSON,
+        default=dict,
+        nullable=False,
+        comment="Relationship-specific metadata (max 10KB)",
     )
 
     # Lifecycle fields
@@ -158,8 +174,13 @@ class RelationalPattern(BasePattern):
             raise ValueError("Cannot create self-relationship")
 
         # Validate relationship_type length
-        if kwargs.get("relationship_type") and len(kwargs["relationship_type"]) > self.MAX_RELATIONSHIP_TYPE_LENGTH:
-            raise ValueError(f"relationship_type exceeds maximum length of {self.MAX_RELATIONSHIP_TYPE_LENGTH}")
+        if (
+            kwargs.get("relationship_type")
+            and len(kwargs["relationship_type"]) > self.MAX_RELATIONSHIP_TYPE_LENGTH
+        ):
+            raise ValueError(
+                f"relationship_type exceeds maximum length of {self.MAX_RELATIONSHIP_TYPE_LENGTH}"
+            )
 
         # Validate lifecycle dates more clearly
         started_at = kwargs.get("started_at", datetime.now(UTC))
@@ -176,12 +197,15 @@ class RelationalPattern(BasePattern):
             kwargs["relationship_metadata"] = kwargs.pop("metadata")
         elif "relationship_metadata" not in kwargs:
             kwargs["relationship_metadata"] = {}
-        
+
         # Validate metadata size to prevent DoS
         import json
+
         metadata_str = json.dumps(kwargs["relationship_metadata"])
         if len(metadata_str) > self.MAX_METADATA_SIZE:
-            raise ValueError(f"Metadata exceeds maximum size of {self.MAX_METADATA_SIZE} bytes")
+            raise ValueError(
+                f"Metadata exceeds maximum size of {self.MAX_METADATA_SIZE} bytes"
+            )
 
         if "is_active" not in kwargs:
             kwargs["is_active"] = True
@@ -243,7 +267,7 @@ class RelationalPattern(BasePattern):
         query = select(cls).where(
             or_(
                 (cls.entity_a_type == entity_type) & (cls.entity_a_id == entity_id),
-                (cls.entity_b_type == entity_type) & (cls.entity_b_id == entity_id)
+                (cls.entity_b_type == entity_type) & (cls.entity_b_id == entity_id),
             )
         )
         result = await db.execute(query)
