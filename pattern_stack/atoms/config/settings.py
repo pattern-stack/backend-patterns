@@ -231,6 +231,11 @@ class Settings(BaseSettings):
         default=None, description="Celery result backend URL"
     )
 
+    # External Service Integrations
+    LINEAR_API_TOKEN: str | None = Field(
+        default=None, description="Linear API token for project management integration"
+    )
+
     # Testing Configuration
     TESTING_SKIP_AUTH: bool = Field(
         default=False, description="Skip authentication in tests"

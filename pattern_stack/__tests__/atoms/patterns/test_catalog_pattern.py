@@ -482,21 +482,17 @@ class TestCatalogPerformance:
                 stock_quantity=i % 100,
                 minimum_stock=20,
             )
-            if i % 3 == 0:
-                cat.state = "low_stock"
-            elif i % 5 == 0:
-                cat.state = "out_of_stock"
-            else:
-                cat.state = "available"
             items.append(cat)
 
         db.add_all(items)
         await db.commit()
 
-        # Query low stock items
+        # Query low stock items (stock_quantity < minimum_stock)
         start = time.time()
         result = await db.execute(
-            select(CatalogPattern).where(CatalogPattern.state == "low_stock")
+            select(CatalogPattern).where(
+                CatalogPattern.stock_quantity < CatalogPattern.minimum_stock
+            )
         )
         low_stock = result.scalars().all()
         elapsed = time.time() - start
