@@ -231,6 +231,9 @@ class Settings(BaseSettings):
         default=None, description="Celery result backend URL"
     )
 
+    # External Service Integrations
+    # Note: External service tokens should be added in dedicated integration PRs
+
     # Testing Configuration
     TESTING_SKIP_AUTH: bool = Field(
         default=False, description="Skip authentication in tests"

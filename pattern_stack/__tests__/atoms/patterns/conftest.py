@@ -98,8 +98,14 @@ async def mock_event_store(monkeypatch):
         "pattern_stack.atoms.patterns.base.get_event_store", lambda: store
     )
 
-    # Also need to reset the cached event store
+    # Also patch where it's imported in the catalog pattern module
+    monkeypatch.setattr(
+        "pattern_stack.atoms.events.service.get_event_store", lambda: store
+    )
+
+    # Also need to reset the cached event store and service
     monkeypatch.setattr("pattern_stack.atoms.events.factory._event_store", None)
+    monkeypatch.setattr("pattern_stack.atoms.events.service._event_service", None)
 
     yield store
 

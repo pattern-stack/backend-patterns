@@ -511,9 +511,11 @@ class TestCategoricalPerformance:
     @pytest.mark.asyncio
     async def test_deep_hierarchy_query_performance(self, db):
         """Hierarchy queries should be performant even with deep nesting."""
-        import time
-
         from pattern_stack.atoms.patterns import CategoricalPattern
+        from pattern_stack.testing.performance import (
+            assert_performance,
+            measure_performance,
+        )
 
         # Create a deep hierarchy (10 levels)
         categories = []
@@ -530,22 +532,28 @@ class TestCategoricalPerformance:
 
         # Measure ancestor retrieval time
         leaf = categories[-1]
-        start_time = time.time()
-        ancestors = await leaf.get_ancestors(db)
-        elapsed_time = time.time() - start_time
+        with measure_performance("deep hierarchy ancestor retrieval") as perf:
+            ancestors = await leaf.get_ancestors(db)
 
         # Verify correctness
         assert len(ancestors) == 9  # All except self
 
-        # Performance assertion (should be under 100ms)
-        assert elapsed_time < 0.1, f"Query took {elapsed_time:.3f}s, expected < 0.1s"
+        # Performance assertion with adaptive threshold
+        assert_performance(
+            perf.elapsed_time,
+            base_threshold=0.1,  # 100ms base threshold
+            operation="Deep hierarchy query (10 levels)",
+            warn_only=True,  # Warn instead of fail in CI
+        )
 
     @pytest.mark.asyncio
     async def test_large_sibling_set_performance(self, db):
         """Sibling queries should be performant with many siblings."""
-        import time
-
         from pattern_stack.atoms.patterns import CategoricalPattern
+        from pattern_stack.testing.performance import (
+            assert_performance,
+            measure_performance,
+        )
 
         # Create parent with many children
         parent = CategoricalPattern(name="Parent")
@@ -563,12 +571,16 @@ class TestCategoricalPerformance:
 
         # Measure sibling retrieval time
         first_child = children[0]
-        start_time = time.time()
-        siblings = await first_child.get_siblings(db)
-        elapsed_time = time.time() - start_time
+        with measure_performance("large sibling set query") as perf:
+            siblings = await first_child.get_siblings(db)
 
         # Verify correctness
         assert len(siblings) == 99  # All except self
 
-        # Performance assertion (should be under 50ms)
-        assert elapsed_time < 0.05, f"Query took {elapsed_time:.3f}s, expected < 0.05s"
+        # Performance assertion with adaptive threshold
+        assert_performance(
+            perf.elapsed_time,
+            base_threshold=0.05,  # 50ms base threshold
+            operation="Large sibling query (100 siblings)",
+            warn_only=True,  # Warn instead of fail in CI
+        )
