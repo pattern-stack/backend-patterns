@@ -1,8 +1,8 @@
-"""CategoricalPattern for classification and tagging entities.
+"""CategoricalPattern for simple classification and tagging entities.
 
-CategoricalPattern provides base functionality for any entity that classifies
-or categorizes other entities, including tags, labels, statuses, and hierarchical
-categories.
+CategoricalPattern provides base functionality for flat categorization such as
+tags, labels, and statuses. For hierarchical categorization, use HierarchicalPattern
+or compose both patterns.
 """
 
 import re
@@ -10,9 +10,8 @@ import unicodedata
 import uuid
 from datetime import UTC, datetime
 from typing import Any, ClassVar
-from uuid import UUID
 
-from sqlalchemy import Boolean, ForeignKey, Integer, String, select
+from sqlalchemy import Boolean, Integer, String, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -20,13 +19,15 @@ from pattern_stack.atoms.patterns.base import BasePattern
 
 
 class CategoricalPattern(BasePattern):
-    """Pattern for classification and tagging entities.
+    """Pattern for simple classification and tagging entities.
 
     CategoricalPattern extends BasePattern to provide functionality for:
-    - Hierarchical categorization with parent-child relationships
+    - Flat categorization (tags, labels, statuses)
     - Automatic slug generation for URL-safe identifiers
     - Display customization with colors and icons
     - Ordering and activation management
+
+    For hierarchical categorization, use HierarchicalPattern or compose both patterns.
 
     Example:
         >>> category = CategoricalPattern(
@@ -37,13 +38,9 @@ class CategoricalPattern(BasePattern):
         >>> # Slug is auto-generated: "technology"
         >>> # Reference number: "CAT-2024-ABC123"
 
-        >>> # Create hierarchy
-        >>> parent = CategoricalPattern(name="Science")
-        >>> child = CategoricalPattern(
-        ...     name="Physics",
-        ...     parent_id=parent.id
-        ... )
-        >>> ancestors = await child.get_ancestors(db)  # Returns [parent]
+        >>> # Tags are flat - no parent-child relationships
+        >>> tag1 = CategoricalPattern(name="Python")
+        >>> tag2 = CategoricalPattern(name="FastAPI")
     """
 
     __tablename__ = "categories"
@@ -115,15 +112,7 @@ class CategoricalPattern(BasePattern):
         default=0,
         nullable=False,
         index=True,
-        comment="Display order among siblings",
-    )
-
-    # Hierarchy support
-    parent_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("categories.id", ondelete="CASCADE"),
-        nullable=True,
-        index=True,
-        comment="Parent category for hierarchy",
+        comment="Display order for listing",
     )
 
     def __init__(self, **kwargs: Any) -> None:
@@ -226,69 +215,24 @@ class CategoricalPattern(BasePattern):
     def validate(self) -> None:
         """Validate the categorical pattern instance.
 
-        Performs validation including:
-        - Circular reference prevention in hierarchy
-        - Field constraint validation
+        Performs basic field constraint validation.
 
         Raises:
             ValueError: If validation fails
         """
-        # Basic self-reference check
-        if self.parent_id and self.id and self.parent_id == self.id:
-            raise ValueError(
-                "Circular reference detected: category cannot be its own parent"
-            )
+        # Basic validation is handled in __init__, this can be extended if needed
 
-    async def validate_hierarchy(self, db: AsyncSession) -> None:
-        """Validate hierarchy to prevent circular references.
+    async def validate_unique_slug(self, db: AsyncSession) -> None:
+        """Validate that slug is unique across all categories.
 
         Args:
             db: Database session
 
         Raises:
-            ValueError: If circular reference is detected
-        """
-        if not self.parent_id:
-            return
-
-        # Check if setting this parent would create a circular reference
-        # by checking if this category is an ancestor of the proposed parent
-        current_id: UUID | None = self.parent_id
-        visited = set()
-
-        while current_id:
-            if current_id == self.id:
-                raise ValueError("Circular reference detected in hierarchy")
-
-            if current_id in visited:
-                # Already visited, cycle detected
-                raise ValueError("Circular reference detected in hierarchy")
-
-            visited.add(current_id)
-
-            # Get the parent of current
-            query = select(CategoricalPattern).where(
-                CategoricalPattern.id == current_id
-            )
-            result = await db.execute(query)
-            parent = result.scalar_one_or_none()
-
-            current_id = parent.parent_id if parent else None
-
-    async def validate_unique_slug_in_parent(self, db: AsyncSession) -> None:
-        """Validate that slug is unique within parent scope.
-
-        Args:
-            db: Database session
-
-        Raises:
-            ValueError: If slug is not unique within parent
+            ValueError: If slug is not unique
         """
         # Build query to check for duplicate slug
-        query = select(CategoricalPattern).where(
-            CategoricalPattern.slug == self.slug,
-            CategoricalPattern.parent_id == self.parent_id,
-        )
+        query = select(CategoricalPattern).where(CategoricalPattern.slug == self.slug)
 
         # Only exclude self if we have an id (not a new instance)
         if self.id:
@@ -298,82 +242,4 @@ class CategoricalPattern(BasePattern):
         existing = result.scalar_one_or_none()
 
         if existing:
-            raise ValueError("Slug must be unique within parent")
-
-    async def get_ancestors(self, db: AsyncSession) -> list["CategoricalPattern"]:
-        """Get all ancestors of this category from closest to root.
-
-        Note: For deep hierarchies (>5 levels), consider optimizing with CTE queries.
-
-        Args:
-            db: Database session
-
-        Returns:
-            List of ancestor categories ordered from parent to root
-        """
-        ancestors = []
-        current_parent_id = self.parent_id
-
-        while current_parent_id:
-            query = select(CategoricalPattern).where(
-                CategoricalPattern.id == current_parent_id
-            )
-            result = await db.execute(query)
-            parent = result.scalar_one_or_none()
-
-            if parent:
-                ancestors.append(parent)
-                current_parent_id = parent.parent_id
-            else:
-                break
-
-        return ancestors
-
-    async def get_descendants(self, db: AsyncSession) -> list["CategoricalPattern"]:
-        """Get all descendants of this category.
-
-        Note: For deep hierarchies (>5 levels), consider optimizing with CTE queries
-        for better performance.
-
-        Args:
-            db: Database session
-
-        Returns:
-            List of all descendant categories
-        """
-        descendants = []
-
-        # Get direct children
-        query = select(CategoricalPattern).where(
-            CategoricalPattern.parent_id == self.id
-        )
-        result = await db.execute(query)
-        children = result.scalars().all()
-
-        # Recursively get descendants
-        for child in children:
-            descendants.append(child)
-            child_descendants = await child.get_descendants(db)
-            descendants.extend(child_descendants)
-
-        return descendants
-
-    async def get_siblings(self, db: AsyncSession) -> list["CategoricalPattern"]:
-        """Get siblings (categories with same parent) excluding self.
-
-        Args:
-            db: Database session
-
-        Returns:
-            List of sibling categories
-        """
-        query = select(CategoricalPattern).where(
-            CategoricalPattern.parent_id == self.parent_id,
-        )
-
-        # Only exclude self if we have an id
-        if self.id:
-            query = query.where(CategoricalPattern.id != self.id)
-
-        result = await db.execute(query)
-        return list(result.scalars().all())
+            raise ValueError(f"Slug '{self.slug}' already exists")
