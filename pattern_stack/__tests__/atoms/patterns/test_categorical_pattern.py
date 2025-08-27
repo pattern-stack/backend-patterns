@@ -5,10 +5,10 @@ using Test-Driven Development (TDD) methodology. Tests are written before
 implementation to drive the design.
 """
 
+from typing import ClassVar
 from unittest.mock import Mock
 
 import pytest
-from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from pattern_stack.atoms.events import EventCategory
@@ -62,12 +62,12 @@ class TestCategoricalPatternDefinition:
         assert hasattr(CategoricalPattern, "is_active")
         assert hasattr(CategoricalPattern, "sort_order")
 
-    def test_has_hierarchy_support(self):
-        """CategoricalPattern should support parent-child hierarchy."""
+    def test_no_hierarchy_support(self):
+        """CategoricalPattern should not have hierarchy support (use HierarchicalPattern instead)."""
         from pattern_stack.atoms.patterns import CategoricalPattern
 
-        # Hierarchy support
-        assert hasattr(CategoricalPattern, "parent_id")
+        # Should NOT have hierarchy support
+        assert not hasattr(CategoricalPattern, "parent_id")
 
     def test_pattern_configuration(self):
         """CategoricalPattern should have correct Pattern configuration."""
@@ -183,32 +183,6 @@ class TestCategoricalFieldValidation:
         category = CategoricalPattern(name="Test")
         assert category.is_active is True
 
-    @pytest.mark.asyncio
-    async def test_parent_id_self_reference(self, db):
-        """Parent_id should support self-referencing for hierarchy."""
-        from pattern_stack.atoms.patterns import CategoricalPattern
-
-        # Create parent category
-        parent = CategoricalPattern(name="Parent Category")
-        db.add(parent)
-        await db.commit()
-
-        # Create child category with parent reference
-        child = CategoricalPattern(name="Child Category", parent_id=parent.id)
-        db.add(child)
-        await db.commit()
-
-        # Verify relationship
-        assert child.parent_id == parent.id
-
-        # Query to verify foreign key works
-        result = await db.execute(
-            select(CategoricalPattern).where(CategoricalPattern.parent_id == parent.id)
-        )
-        children = result.scalars().all()
-        assert len(children) == 1
-        assert children[0].id == child.id
-
 
 @pytest.mark.unit
 class TestCategoricalBusinessLogic:
@@ -242,67 +216,48 @@ class TestCategoricalBusinessLogic:
         assert category.slug == "custom-slug"
 
     @pytest.mark.asyncio
-    async def test_circular_reference_prevention(self, db):
-        """Should prevent circular references in hierarchy."""
+    async def test_unique_slug_globally(self, db):
+        """Slug should be unique globally across all categories."""
         from pattern_stack.atoms.patterns import CategoricalPattern
 
-        # Create hierarchy: cat1 -> cat2 -> cat3
-        cat1 = CategoricalPattern(name="Category 1")
-        cat2 = CategoricalPattern(name="Category 2")
-        cat3 = CategoricalPattern(name="Category 3")
-
-        db.add_all([cat1, cat2, cat3])
+        # Create first category with slug
+        cat1 = CategoricalPattern(name="Category 1", slug="unique-slug")
+        db.add(cat1)
         await db.commit()
 
-        # Set up hierarchy
-        cat2.parent_id = cat1.id
-        cat3.parent_id = cat2.id
-        await db.commit()
-
-        # Try to create circular reference: cat1.parent = cat3
-        cat1.parent_id = cat3.id
-
-        # Validation should detect circular reference
-        with pytest.raises(ValueError, match="Circular reference detected"):
-            await cat1.validate_hierarchy(db)
-
-    @pytest.mark.asyncio
-    async def test_unique_slug_within_parent_scope(self, db):
-        """Slug should be unique within the same parent scope."""
-        from pattern_stack.atoms.patterns import CategoricalPattern
-
-        # Create parent category
-        parent = CategoricalPattern(name="Parent", slug="parent")
-        db.add(parent)
-        await db.commit()
-
-        # Create first child with slug
-        child1 = CategoricalPattern(name="Child 1", slug="child", parent_id=parent.id)
-        db.add(child1)
-        await db.commit()
-
-        # Try to create second child with same slug under same parent
-        child2 = CategoricalPattern(name="Child 2", slug="child", parent_id=parent.id)
+        # Try to create second category with same slug
+        cat2 = CategoricalPattern(name="Category 2", slug="unique-slug")
 
         # Validation should fail
-        with pytest.raises(ValueError, match="Slug must be unique within parent"):
-            await child2.validate_unique_slug_in_parent(db)
-
-        # But same slug under different parent should be allowed
-        parent2 = CategoricalPattern(name="Parent 2", slug="parent2")
-        db.add(parent2)
-        await db.commit()
-
-        child3 = CategoricalPattern(name="Child 3", slug="child", parent_id=parent2.id)
-        await child3.validate_unique_slug_in_parent(db)  # Should not raise
+        with pytest.raises(ValueError, match="Slug .* already exists"):
+            await cat2.validate_unique_slug(db)
 
     def test_reference_number_generation(self):
-        """Reference number should be generated with CAT prefix."""
+        """Reference number should be generated with configured prefix."""
         from pattern_stack.atoms.patterns import CategoricalPattern
 
         category = CategoricalPattern(name="Test")
-        # Reference number is generated in __init__ via BasePattern
+        # Reference number is generated in __init__ with default prefix
         assert category.reference_number.startswith("CAT-")
+
+    def test_reference_prefix_configurable(self):
+        """Reference prefix should be configurable via Pattern class."""
+        from pattern_stack.atoms.patterns import CategoricalPattern
+
+        # Create subclass with custom prefix
+        class CustomCategory(CategoricalPattern):
+            class Pattern:
+                entity = "custom_category"
+                reference_prefix = "CUSTOM"
+                track_changes = True
+                change_retention = "365d"
+                track_changes_exclude: ClassVar[list[str]] = [
+                    "updated_at",
+                    "sort_order",
+                ]
+
+        custom_cat = CustomCategory(name="Test")
+        assert custom_cat.reference_number.startswith("CUSTOM-")
 
     def test_validate_method_exists(self):
         """CategoricalPattern should have a validate method."""
@@ -311,103 +266,6 @@ class TestCategoricalBusinessLogic:
         category = CategoricalPattern(name="Test")
         assert hasattr(category, "validate")
         assert callable(category.validate)
-
-
-@pytest.mark.unit
-class TestCategoricalHierarchyMethods:
-    """Test hierarchy-related methods for CategoricalPattern."""
-
-    @pytest.mark.asyncio
-    async def test_get_ancestors_method(self, db):
-        """Should retrieve all ancestors in order from closest to root."""
-        from pattern_stack.atoms.patterns import CategoricalPattern
-
-        # Create hierarchy: root -> cat1 -> cat2 -> cat3
-        root = CategoricalPattern(name="Root")
-        cat1 = CategoricalPattern(name="Level 1")
-        cat2 = CategoricalPattern(name="Level 2")
-        cat3 = CategoricalPattern(name="Level 3")
-
-        db.add_all([root, cat1, cat2, cat3])
-        await db.commit()
-
-        # Set up relationships
-        cat1.parent_id = root.id
-        cat2.parent_id = cat1.id
-        cat3.parent_id = cat2.id
-        await db.commit()
-
-        # Get ancestors of cat3
-        ancestors = await cat3.get_ancestors(db)
-
-        assert len(ancestors) == 3
-        assert ancestors[0].id == cat2.id  # Direct parent first
-        assert ancestors[1].id == cat1.id
-        assert ancestors[2].id == root.id  # Root last
-
-    @pytest.mark.asyncio
-    async def test_get_descendants_method(self, db):
-        """Should retrieve all descendants of a category."""
-        from pattern_stack.atoms.patterns import CategoricalPattern
-
-        # Create hierarchy
-        root = CategoricalPattern(name="Root")
-        child1 = CategoricalPattern(name="Child 1")
-        child2 = CategoricalPattern(name="Child 2")
-        grandchild1 = CategoricalPattern(name="Grandchild 1")
-        grandchild2 = CategoricalPattern(name="Grandchild 2")
-
-        db.add_all([root, child1, child2, grandchild1, grandchild2])
-        await db.commit()
-
-        # Set up relationships
-        child1.parent_id = root.id
-        child2.parent_id = root.id
-        grandchild1.parent_id = child1.id
-        grandchild2.parent_id = child1.id
-        await db.commit()
-
-        # Get descendants of root
-        descendants = await root.get_descendants(db)
-
-        assert len(descendants) == 4
-        descendant_ids = {d.id for d in descendants}
-        assert child1.id in descendant_ids
-        assert child2.id in descendant_ids
-        assert grandchild1.id in descendant_ids
-        assert grandchild2.id in descendant_ids
-
-    @pytest.mark.asyncio
-    async def test_get_siblings_method(self, db):
-        """Should retrieve siblings (same parent) of a category."""
-        from pattern_stack.atoms.patterns import CategoricalPattern
-
-        # Create parent and children
-        parent = CategoricalPattern(name="Parent")
-        child1 = CategoricalPattern(name="Child 1")
-        child2 = CategoricalPattern(name="Child 2")
-        child3 = CategoricalPattern(name="Child 3")
-        other_child = CategoricalPattern(name="Other Parent's Child")
-
-        db.add_all([parent, child1, child2, child3, other_child])
-        await db.commit()
-
-        # Set up relationships
-        child1.parent_id = parent.id
-        child2.parent_id = parent.id
-        child3.parent_id = parent.id
-        # other_child has no parent (or different parent)
-        await db.commit()
-
-        # Get siblings of child1
-        siblings = await child1.get_siblings(db)
-
-        assert len(siblings) == 2  # child2 and child3, not including self
-        sibling_ids = {s.id for s in siblings}
-        assert child2.id in sibling_ids
-        assert child3.id in sibling_ids
-        assert child1.id not in sibling_ids  # Exclude self
-        assert other_child.id not in sibling_ids
 
 
 @pytest.mark.integration
@@ -509,78 +367,58 @@ class TestCategoricalPerformance:
     """Performance benchmarks for CategoricalPattern operations."""
 
     @pytest.mark.asyncio
-    async def test_deep_hierarchy_query_performance(self, db):
-        """Hierarchy queries should be performant even with deep nesting."""
+    async def test_bulk_category_creation_performance(self, db):
+        """Creating many categories should be performant."""
+        import time
         from pattern_stack.atoms.patterns import CategoricalPattern
         from pattern_stack.testing.performance import (
             assert_performance,
             measure_performance,
         )
 
-        # Create a deep hierarchy (10 levels)
+        # Create many categories
         categories = []
-        parent = None
-        for i in range(10):
-            cat = CategoricalPattern(name=f"Level {i}")
-            if parent:
-                cat.parent_id = parent.id
+        for i in range(100):
+            cat = CategoricalPattern(name=f"Category {i}")
             categories.append(cat)
-            parent = cat
 
+        # Measure bulk insert time
+        start_time = time.time()
         db.add_all(categories)
         await db.commit()
-
-        # Measure ancestor retrieval time
-        leaf = categories[-1]
-        with measure_performance("deep hierarchy ancestor retrieval") as perf:
-            ancestors = await leaf.get_ancestors(db)
+        elapsed_time = time.time() - start_time
 
         # Verify correctness
-        assert len(ancestors) == 9  # All except self
+        assert len(categories) == 100
 
-        # Performance assertion with adaptive threshold
-        assert_performance(
-            perf.elapsed_time,
-            base_threshold=0.1,  # 100ms base threshold
-            operation="Deep hierarchy query (10 levels)",
-            warn_only=True,  # Warn instead of fail in CI
+        # Performance assertion (should be under 1s for 100 categories)
+        assert elapsed_time < 1.0, (
+            f"Bulk insert took {elapsed_time:.3f}s, expected < 1.0s"
         )
 
     @pytest.mark.asyncio
-    async def test_large_sibling_set_performance(self, db):
-        """Sibling queries should be performant with many siblings."""
+    async def test_slug_uniqueness_validation_performance(self, db):
+        """Slug uniqueness validation should be fast even with many existing categories."""
+        import time
         from pattern_stack.atoms.patterns import CategoricalPattern
         from pattern_stack.testing.performance import (
             assert_performance,
             measure_performance,
         )
 
-        # Create parent with many children
-        parent = CategoricalPattern(name="Parent")
-        db.add(parent)
-        await db.commit()
-
-        # Create 100 children
-        children = []
+        # Create many existing categories
         for i in range(100):
-            child = CategoricalPattern(name=f"Child {i}", parent_id=parent.id)
-            children.append(child)
-
-        db.add_all(children)
+            cat = CategoricalPattern(name=f"Category {i}", slug=f"category-{i}")
+            db.add(cat)
         await db.commit()
 
-        # Measure sibling retrieval time
-        first_child = children[0]
-        with measure_performance("large sibling set query") as perf:
-            siblings = await first_child.get_siblings(db)
+        # Create new category and measure validation time
+        new_cat = CategoricalPattern(name="New Category", slug="new-category")
+        start_time = time.time()
+        await new_cat.validate_unique_slug(db)
+        elapsed_time = time.time() - start_time
 
-        # Verify correctness
-        assert len(siblings) == 99  # All except self
-
-        # Performance assertion with adaptive threshold
-        assert_performance(
-            perf.elapsed_time,
-            base_threshold=0.05,  # 50ms base threshold
-            operation="Large sibling query (100 siblings)",
-            warn_only=True,  # Warn instead of fail in CI
+        # Performance assertion (should be under 50ms)
+        assert elapsed_time < 0.05, (
+            f"Validation took {elapsed_time:.3f}s, expected < 0.05s"
         )
