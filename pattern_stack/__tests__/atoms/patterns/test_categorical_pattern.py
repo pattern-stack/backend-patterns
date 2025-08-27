@@ -232,12 +232,28 @@ class TestCategoricalBusinessLogic:
             await cat2.validate_unique_slug(db)
 
     def test_reference_number_generation(self):
-        """Reference number should be generated with CAT prefix."""
+        """Reference number should be generated with configured prefix."""
         from pattern_stack.atoms.patterns import CategoricalPattern
 
         category = CategoricalPattern(name="Test")
-        # Reference number is generated in __init__ via BasePattern
+        # Reference number is generated in __init__ with default prefix
         assert category.reference_number.startswith("CAT-")
+
+    def test_reference_prefix_configurable(self):
+        """Reference prefix should be configurable via Pattern class."""
+        from pattern_stack.atoms.patterns import CategoricalPattern
+
+        # Create subclass with custom prefix
+        class CustomCategory(CategoricalPattern):
+            class Pattern:
+                entity = "custom_category"
+                reference_prefix = "CUSTOM"
+                track_changes = True
+                change_retention = "365d"
+                track_changes_exclude: list[str] = ["updated_at", "sort_order"]
+
+        custom_cat = CustomCategory(name="Test")
+        assert custom_cat.reference_number.startswith("CUSTOM-")
 
     def test_validate_method_exists(self):
         """CategoricalPattern should have a validate method."""

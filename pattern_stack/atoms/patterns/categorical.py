@@ -29,6 +29,14 @@ class CategoricalPattern(BasePattern):
 
     For hierarchical categorization, use HierarchicalPattern or compose both patterns.
 
+    Migration from hierarchical usage:
+        If you were using parent_id for hierarchical relationships, migrate to
+        HierarchicalPattern or compose both patterns when hierarchy is needed:
+        ```python
+        class ProductCategory(CategoricalPattern, HierarchicalPattern):
+            pass
+        ```
+
     Example:
         >>> category = CategoricalPattern(
         ...     name="Technology",
@@ -58,7 +66,7 @@ class CategoricalPattern(BasePattern):
         """Configuration for CategoricalPattern."""
 
         entity = "category"
-        reference_prefix = "CAT"
+        reference_prefix = "CAT"  # Can be overridden in subclasses
         track_changes = True
         change_retention = "365d"
         track_changes_exclude: ClassVar[list[str]] = ["updated_at", "sort_order"]
@@ -165,14 +173,15 @@ class CategoricalPattern(BasePattern):
         super().__init__(**kwargs)
 
     def _generate_reference_number(self) -> str:
-        """Generate a reference number with CAT prefix.
+        """Generate a reference number with configured prefix.
 
         Returns:
-            Reference number like CAT-2024-ABC123
+            Reference number like {prefix}-2024-ABC123
         """
         now = datetime.now(UTC)
         unique_id = uuid.uuid4().hex[:6].upper()
-        return f"CAT-{now.year}-{unique_id}"
+        prefix = getattr(self.Pattern, "reference_prefix", "CAT")
+        return f"{prefix}-{now.year}-{unique_id}"
 
     def _generate_slug(self, text: str) -> str:
         """Generate URL-safe slug from text.
@@ -215,12 +224,16 @@ class CategoricalPattern(BasePattern):
     def validate(self) -> None:
         """Validate the categorical pattern instance.
 
-        Performs basic field constraint validation.
+        This method provides a hook for subclasses to add custom validation logic.
+        Basic field validation is already performed in __init__, but this method
+        can be overridden to add domain-specific validation rules.
 
         Raises:
             ValueError: If validation fails
         """
-        # Basic validation is handled in __init__, this can be extended if needed
+        # Hook for subclasses to add custom validation
+        # Basic validation is handled in __init__
+        pass
 
     async def validate_unique_slug(self, db: AsyncSession) -> None:
         """Validate that slug is unique across all categories.
