@@ -5,6 +5,7 @@ using Test-Driven Development (TDD) methodology. Tests are written before
 implementation to drive the design.
 """
 
+from typing import ClassVar
 from unittest.mock import Mock
 
 import pytest
@@ -250,7 +251,10 @@ class TestCategoricalBusinessLogic:
                 reference_prefix = "CUSTOM"
                 track_changes = True
                 change_retention = "365d"
-                track_changes_exclude: list[str] = ["updated_at", "sort_order"]
+                track_changes_exclude: ClassVar[list[str]] = [
+                    "updated_at",
+                    "sort_order",
+                ]
 
         custom_cat = CustomCategory(name="Test")
         assert custom_cat.reference_number.startswith("CUSTOM-")

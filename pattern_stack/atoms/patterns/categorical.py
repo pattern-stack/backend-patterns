@@ -233,7 +233,6 @@ class CategoricalPattern(BasePattern):
         """
         # Hook for subclasses to add custom validation
         # Basic validation is handled in __init__
-        pass
 
     async def validate_unique_slug(self, db: AsyncSession) -> None:
         """Validate that slug is unique across all categories.
