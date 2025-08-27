@@ -147,6 +147,14 @@ class CatalogPattern(BasePattern):
         JSON, nullable=True, comment="Dimensions {length, width, height} in cm"
     )
 
+    # Optimistic locking support
+    version: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+        nullable=False,
+        comment="Version for optimistic concurrency control",
+    )
+
     def __init__(self, **kwargs: Any) -> None:
         """Initialize CatalogPattern with validation.
 
@@ -179,6 +187,10 @@ class CatalogPattern(BasePattern):
         sale_price = kwargs.get("sale_price")
         self._validate_prices(base_price, sale_price)
 
+        # Validate dimensions
+        dimensions = kwargs.get("dimensions")
+        self._validate_dimensions(dimensions)
+
         # Generate reference number if not provided
         if "reference_number" not in kwargs:
             kwargs["reference_number"] = self._generate_reference_number()
@@ -192,6 +204,8 @@ class CatalogPattern(BasePattern):
             kwargs["minimum_stock"] = 0
         if "tags" not in kwargs:
             kwargs["tags"] = []
+        if "version" not in kwargs:
+            kwargs["version"] = 0
 
         super().__init__(**kwargs)
 
@@ -261,6 +275,25 @@ class CatalogPattern(BasePattern):
         ):
             raise ValueError("sale_price cannot exceed base_price")
 
+    def _validate_dimensions(self, dimensions: dict[str, float] | None) -> None:
+        """Validate dimensions field structure.
+
+        Args:
+            dimensions: Dimensions dictionary to validate
+
+        Raises:
+            ValueError: If dimensions contains invalid keys
+        """
+        if dimensions:
+            valid_keys = {"length", "width", "height"}
+            provided_keys = set(dimensions.keys())
+            if not provided_keys.issubset(valid_keys):
+                invalid_keys = provided_keys - valid_keys
+                raise ValueError(
+                    f"Invalid dimension keys: {invalid_keys}. "
+                    f"Valid keys are: {valid_keys}"
+                )
+
     def validate(self) -> None:
         """Validate the catalog pattern instance.
 
@@ -280,7 +313,7 @@ class CatalogPattern(BasePattern):
     @classmethod
     async def bulk_update_stock(
         cls, db: AsyncSession, updates: list[dict[str, Any]]
-    ) -> list["CatalogPattern"]:
+    ) -> dict[str, Any]:
         """Efficiently update stock for multiple items.
 
         Args:
@@ -288,13 +321,16 @@ class CatalogPattern(BasePattern):
             updates: List of dicts with 'sku' and 'stock_quantity'
 
         Returns:
-            Updated catalog items
+            Dictionary with:
+                - 'updated': List of successfully updated items
+                - 'not_found': List of SKUs that don't exist
+                - 'failed': List of dicts with SKU and error reason
 
         Raises:
-            ValueError: If updates contain invalid data
+            ValueError: If updates contain invalid format
         """
         if not updates:
-            return []
+            return {"updated": [], "not_found": [], "failed": []}
 
         # Validate updates format
         for update in updates:
@@ -315,31 +351,41 @@ class CatalogPattern(BasePattern):
         # Create SKU to item mapping
         sku_to_item = {item.sku: item for item in items}
 
-        # Update stock quantities
+        # Track results
         updated_items = []
+        not_found = []
+        failed = []
+
+        # Update stock quantities
         for update in updates:
             sku = update["sku"]
             new_stock = update["stock_quantity"]
 
             if sku not in sku_to_item:
-                continue  # Skip non-existent SKUs
+                not_found.append(sku)
+                continue
 
             item = sku_to_item[sku]
 
             # Validate reserved doesn't exceed new stock
             if item.reserved_quantity > new_stock:
-                raise ValueError(
-                    f"Cannot set stock to {new_stock} for SKU {sku}: "
-                    f"reserved quantity ({item.reserved_quantity}) would exceed stock"
+                failed.append(
+                    {
+                        "sku": sku,
+                        "reason": f"Reserved quantity ({item.reserved_quantity}) would exceed new stock ({new_stock})",
+                    }
                 )
+                continue
 
             item.stock_quantity = new_stock
+            item.version += 1  # Increment version for optimistic locking
             updated_items.append(item)
 
         # Commit all changes at once
-        await db.commit()
+        if updated_items:
+            await db.commit()
 
-        return updated_items
+        return {"updated": updated_items, "not_found": not_found, "failed": failed}
 
     def adjust_stock(self, quantity_delta: int) -> None:
         """Adjust stock quantity by the specified amount.
