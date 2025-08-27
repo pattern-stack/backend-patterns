@@ -19,7 +19,6 @@ from sqlalchemy import JSON, Index, Integer, Numeric, String, UniqueConstraint, 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
-from pattern_stack.atoms.events.service import get_event_service
 from pattern_stack.atoms.patterns.base import BasePattern
 
 
@@ -55,6 +54,9 @@ class CatalogPattern(BasePattern):
     MAX_NAME_LENGTH = 255
     MAX_SKU_LENGTH = 100
     MAX_DESCRIPTION_LENGTH = 2000
+
+    # Inventory constants
+    REORDER_BUFFER = 10  # Default buffer for reorder calculations
 
     # Add unique constraint for SKU and performance indexes
     __table_args__ = (
@@ -339,26 +341,20 @@ class CatalogPattern(BasePattern):
 
         return updated_items
 
-    async def adjust_stock(
-        self,
-        quantity_delta: int,
-        reason: str,
-        user_id: UUID | None = None,
-        metadata: dict[str, Any] | None = None,
-    ) -> None:
-        """Adjust stock with full audit trail.
+    def adjust_stock(self, quantity_delta: int) -> None:
+        """Adjust stock quantity by the specified amount.
 
         Args:
             quantity_delta: Amount to adjust stock by (positive or negative)
-            reason: Reason for the adjustment
-            user_id: ID of user making the adjustment
-            metadata: Additional context data
 
         Raises:
             ValueError: If adjustment would result in invalid state
+
+        Note:
+            For audit trails, compose with EventPattern and track changes
+            through the change tracking system or emit custom events.
         """
-        old_stock = self.stock_quantity
-        new_stock = old_stock + quantity_delta
+        new_stock = self.stock_quantity + quantity_delta
 
         # Validate the adjustment
         if new_stock < 0:
@@ -372,26 +368,8 @@ class CatalogPattern(BasePattern):
                 f"less than reserved quantity ({self.reserved_quantity})"
             )
 
-        # Update stock
+        # Update stock - change tracking handles audit automatically
         self.stock_quantity = new_stock
-
-        # Create audit event
-        event_service = get_event_service()
-        await event_service.track_business_event(
-            event_type="catalog.stock_adjusted",
-            entity_type="CatalogPattern",
-            entity_id=self.id,
-            user_id=user_id,
-            metadata={
-                "sku": self.sku,
-                "old_stock": old_stock,
-                "new_stock": new_stock,
-                "quantity_delta": quantity_delta,
-                "reason": reason,
-                "available_quantity": self.available_quantity,
-                **(metadata or {}),
-            },
-        )
 
     @classmethod
     async def find_low_stock_items(
@@ -436,18 +414,21 @@ class CatalogPattern(BasePattern):
         result = await db.execute(query)
         return list(result.scalars().all())
 
-    async def reserve_stock(self, quantity: int, reference: str | None = None) -> bool:
+    def reserve_stock(self, quantity: int) -> bool:
         """Reserve stock for an order/operation.
 
         Args:
             quantity: Amount of stock to reserve
-            reference: Optional reference for the reservation
 
         Returns:
             True if reservation was successful, False if insufficient stock
 
         Raises:
             ValueError: If quantity is invalid
+
+        Note:
+            BasePattern automatically tracks the reserved_quantity change.
+            For linking reservations to orders, use RelationalPattern.
         """
         if quantity <= 0:
             raise ValueError("Reservation quantity must be positive")
@@ -455,24 +436,8 @@ class CatalogPattern(BasePattern):
         if self.available_quantity < quantity:
             return False
 
-        # Update reserved quantity
+        # Update reserved quantity - BasePattern tracks this change automatically
         self.reserved_quantity += quantity
-
-        # Create audit event
-        event_service = get_event_service()
-        await event_service.track_business_event(
-            event_type="catalog.stock_reserved",
-            entity_type="CatalogPattern",
-            entity_id=self.id,
-            metadata={
-                "sku": self.sku,
-                "reserved_quantity": quantity,
-                "total_reserved": self.reserved_quantity,
-                "available_after_reservation": self.available_quantity,
-                "reference": reference,
-            },
-        )
-
         return True
 
     def get_stock_metrics(self) -> dict[str, Any]:
@@ -523,8 +488,8 @@ class CatalogPattern(BasePattern):
             # Reorder indicators
             "needs_reorder": total_stock <= minimum_stock,
             "reorder_quantity": max(
-                0, minimum_stock - total_stock + 10
-            ),  # Buffer of 10
+                0, minimum_stock - total_stock + self.REORDER_BUFFER
+            ),
             # Financial data
             "inventory_value": inventory_value,
             # Item identification

@@ -709,28 +709,19 @@ class TestCatalogInventoryManagement:
             await CatalogPattern.bulk_update_stock(db, updates)
 
     async def test_adjust_stock_positive(self, db, mock_event_store):
-        """Test positive stock adjustment with audit trail."""
-        from uuid import uuid4
-
+        """Test positive stock adjustment."""
         from pattern_stack.atoms.patterns import CatalogPattern
 
         item = CatalogPattern(name="Test", sku="ADJUST-001", stock_quantity=50)
         db.add(item)
         await db.commit()
 
-        user_id = uuid4()
-        await item.adjust_stock(
-            quantity_delta=25,
-            reason="Inventory restock",
-            user_id=user_id,
-            metadata={"supplier": "ACME Corp"},
-        )
+        # Adjust stock positively
+        item.adjust_stock(quantity_delta=25)
         await db.commit()
 
         assert item.stock_quantity == 75
-
-        # Verify event was created (events may be queued due to circuit breaker)
-        # The important thing is that the stock was adjusted correctly
+        # BasePattern automatically tracks the change from 50 to 75
 
     async def test_adjust_stock_negative(self, db, mock_event_store):
         """Test negative stock adjustment (e.g., damage, loss)."""
@@ -742,11 +733,8 @@ class TestCatalogInventoryManagement:
         db.add(item)
         await db.commit()
 
-        await item.adjust_stock(
-            quantity_delta=-30,
-            reason="Damaged goods",
-            metadata={"damage_type": "water"},
-        )
+        # Adjust stock negatively
+        item.adjust_stock(quantity_delta=-30)
         await db.commit()
 
         assert item.stock_quantity == 70
@@ -766,11 +754,11 @@ class TestCatalogInventoryManagement:
         with pytest.raises(
             ValueError, match="Stock adjustment would result in negative stock"
         ):
-            await item.adjust_stock(-60, "Test")
+            item.adjust_stock(-60)
 
         # Stock below reserved
         with pytest.raises(ValueError, match="less than reserved quantity"):
-            await item.adjust_stock(-45, "Test")
+            item.adjust_stock(-45)
 
     async def test_find_low_stock_items(self, db):
         """Test finding low stock items."""
@@ -878,11 +866,12 @@ class TestCatalogInventoryManagement:
         await db.commit()
 
         # Reserve stock
-        success = await item.reserve_stock(30, reference="ORDER-123")
+        success = item.reserve_stock(30)
 
         assert success is True
         assert item.reserved_quantity == 50  # 20 + 30
         assert item.available_quantity == 50  # 100 - 50
+        # BasePattern tracks the reserved_quantity change automatically
 
     async def test_reserve_stock_insufficient(self, db):
         """Test stock reservation with insufficient stock."""
@@ -895,7 +884,7 @@ class TestCatalogInventoryManagement:
         await db.commit()
 
         # Try to reserve more than available (available = 20)
-        success = await item.reserve_stock(25)
+        success = item.reserve_stock(25)
 
         assert success is False
         assert item.reserved_quantity == 80  # Unchanged
@@ -910,10 +899,10 @@ class TestCatalogInventoryManagement:
 
         # Invalid quantity
         with pytest.raises(ValueError, match="Reservation quantity must be positive"):
-            await item.reserve_stock(0)
+            item.reserve_stock(0)
 
         with pytest.raises(ValueError, match="Reservation quantity must be positive"):
-            await item.reserve_stock(-5)
+            item.reserve_stock(-5)
 
     def test_get_stock_metrics_comprehensive(self):
         """Test comprehensive stock metrics calculation."""
