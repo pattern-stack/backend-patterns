@@ -15,9 +15,11 @@ from decimal import Decimal
 from typing import Any, ClassVar
 from uuid import UUID
 
-from sqlalchemy import JSON, Integer, Numeric, String, UniqueConstraint
+from sqlalchemy import JSON, Index, Integer, Numeric, String, UniqueConstraint, select
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
+from pattern_stack.atoms.events.service import get_event_service
 from pattern_stack.atoms.patterns.base import BasePattern
 
 
@@ -54,8 +56,12 @@ class CatalogPattern(BasePattern):
     MAX_SKU_LENGTH = 100
     MAX_DESCRIPTION_LENGTH = 2000
 
-    # Add unique constraint for SKU
-    __table_args__ = (UniqueConstraint("sku", name="uq_catalog_sku"),)
+    # Add unique constraint for SKU and performance indexes
+    __table_args__ = (
+        UniqueConstraint("sku", name="uq_catalog_sku"),
+        Index("ix_catalog_low_stock", "stock_quantity", "minimum_stock"),
+        Index("ix_catalog_category", "category_id", "stock_quantity"),
+    )
 
     # Pattern configuration
     class Pattern:
@@ -164,24 +170,12 @@ class CatalogPattern(BasePattern):
         # Validate stock quantities
         stock_qty = kwargs.get("stock_quantity", 0)
         reserved_qty = kwargs.get("reserved_quantity", 0)
-
-        if stock_qty < 0:
-            raise ValueError("stock_quantity cannot be negative")
-        if reserved_qty < 0:
-            raise ValueError("reserved_quantity cannot be negative")
-        if reserved_qty > stock_qty:
-            raise ValueError("reserved_quantity cannot exceed stock_quantity")
+        self._validate_stock_quantities(stock_qty, reserved_qty)
 
         # Validate prices
         base_price = kwargs.get("base_price")
         sale_price = kwargs.get("sale_price")
-
-        if (
-            base_price is not None
-            and sale_price is not None
-            and sale_price > base_price
-        ):
-            raise ValueError("sale_price cannot exceed base_price")
+        self._validate_prices(base_price, sale_price)
 
         # Generate reference number if not provided
         if "reference_number" not in kwargs:
@@ -229,6 +223,42 @@ class CatalogPattern(BasePattern):
         min_stock = self.minimum_stock if self.minimum_stock is not None else 0
         return self.available_quantity <= min_stock
 
+    def _validate_stock_quantities(self, stock_qty: int, reserved_qty: int) -> None:
+        """Validate stock quantity constraints.
+
+        Args:
+            stock_qty: Stock quantity to validate
+            reserved_qty: Reserved quantity to validate
+
+        Raises:
+            ValueError: If validation fails
+        """
+        if stock_qty < 0:
+            raise ValueError("stock_quantity cannot be negative")
+        if reserved_qty < 0:
+            raise ValueError("reserved_quantity cannot be negative")
+        if reserved_qty > stock_qty:
+            raise ValueError("reserved_quantity cannot exceed stock_quantity")
+
+    def _validate_prices(
+        self, base_price: Decimal | None, sale_price: Decimal | None
+    ) -> None:
+        """Validate price constraints.
+
+        Args:
+            base_price: Base price to validate
+            sale_price: Sale price to validate
+
+        Raises:
+            ValueError: If validation fails
+        """
+        if (
+            base_price is not None
+            and sale_price is not None
+            and sale_price > base_price
+        ):
+            raise ValueError("sale_price cannot exceed base_price")
+
     def validate(self) -> None:
         """Validate the catalog pattern instance.
 
@@ -240,17 +270,264 @@ class CatalogPattern(BasePattern):
             ValueError: If validation fails
         """
         # Validate stock quantities
-        if self.stock_quantity < 0:
-            raise ValueError("stock_quantity cannot be negative")
-        if self.reserved_quantity < 0:
-            raise ValueError("reserved_quantity cannot be negative")
-        if self.reserved_quantity > self.stock_quantity:
-            raise ValueError("reserved_quantity cannot exceed stock_quantity")
+        self._validate_stock_quantities(self.stock_quantity, self.reserved_quantity)
 
         # Validate prices
-        if (
-            self.base_price is not None
-            and self.sale_price is not None
-            and self.sale_price > self.base_price
-        ):
-            raise ValueError("sale_price cannot exceed base_price")
+        self._validate_prices(self.base_price, self.sale_price)
+
+    @classmethod
+    async def bulk_update_stock(
+        cls, db: AsyncSession, updates: list[dict[str, Any]]
+    ) -> list["CatalogPattern"]:
+        """Efficiently update stock for multiple items.
+
+        Args:
+            db: Database session
+            updates: List of dicts with 'sku' and 'stock_quantity'
+
+        Returns:
+            Updated catalog items
+
+        Raises:
+            ValueError: If updates contain invalid data
+        """
+        if not updates:
+            return []
+
+        # Validate updates format
+        for update in updates:
+            if "sku" not in update:
+                raise ValueError("Each update must contain 'sku' field")
+            if "stock_quantity" not in update:
+                raise ValueError("Each update must contain 'stock_quantity' field")
+            if update["stock_quantity"] < 0:
+                raise ValueError("stock_quantity cannot be negative")
+
+        # Get all SKUs to update
+        skus = [update["sku"] for update in updates]
+
+        # Fetch existing items in batch
+        result = await db.execute(select(cls).where(cls.sku.in_(skus)))
+        items = result.scalars().all()
+
+        # Create SKU to item mapping
+        sku_to_item = {item.sku: item for item in items}
+
+        # Update stock quantities
+        updated_items = []
+        for update in updates:
+            sku = update["sku"]
+            new_stock = update["stock_quantity"]
+
+            if sku not in sku_to_item:
+                continue  # Skip non-existent SKUs
+
+            item = sku_to_item[sku]
+
+            # Validate reserved doesn't exceed new stock
+            if item.reserved_quantity > new_stock:
+                raise ValueError(
+                    f"Cannot set stock to {new_stock} for SKU {sku}: "
+                    f"reserved quantity ({item.reserved_quantity}) would exceed stock"
+                )
+
+            item.stock_quantity = new_stock
+            updated_items.append(item)
+
+        # Commit all changes at once
+        await db.commit()
+
+        return updated_items
+
+    async def adjust_stock(
+        self,
+        quantity_delta: int,
+        reason: str,
+        user_id: UUID | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> None:
+        """Adjust stock with full audit trail.
+
+        Args:
+            quantity_delta: Amount to adjust stock by (positive or negative)
+            reason: Reason for the adjustment
+            user_id: ID of user making the adjustment
+            metadata: Additional context data
+
+        Raises:
+            ValueError: If adjustment would result in invalid state
+        """
+        old_stock = self.stock_quantity
+        new_stock = old_stock + quantity_delta
+
+        # Validate the adjustment
+        if new_stock < 0:
+            raise ValueError(
+                f"Stock adjustment would result in negative stock: {new_stock}"
+            )
+
+        if new_stock < self.reserved_quantity:
+            raise ValueError(
+                f"Stock adjustment would result in stock ({new_stock}) "
+                f"less than reserved quantity ({self.reserved_quantity})"
+            )
+
+        # Update stock
+        self.stock_quantity = new_stock
+
+        # Create audit event
+        event_service = get_event_service()
+        await event_service.track_business_event(
+            event_type="catalog.stock_adjusted",
+            entity_type="CatalogPattern",
+            entity_id=self.id,
+            user_id=user_id,
+            metadata={
+                "sku": self.sku,
+                "old_stock": old_stock,
+                "new_stock": new_stock,
+                "quantity_delta": quantity_delta,
+                "reason": reason,
+                "available_quantity": self.available_quantity,
+                **(metadata or {}),
+            },
+        )
+
+    @classmethod
+    async def find_low_stock_items(
+        cls, db: AsyncSession, include_out_of_stock: bool = True
+    ) -> list["CatalogPattern"]:
+        """Find all items at or below minimum stock levels.
+
+        Args:
+            db: Database session
+            include_out_of_stock: Include items with zero stock
+
+        Returns:
+            List of low stock items
+        """
+        query = select(cls).where(cls.stock_quantity <= cls.minimum_stock)
+
+        if not include_out_of_stock:
+            query = query.where(cls.stock_quantity > 0)
+
+        result = await db.execute(query)
+        return list(result.scalars().all())
+
+    @classmethod
+    async def find_by_category(
+        cls, db: AsyncSession, category_id: UUID, only_available: bool = False
+    ) -> list["CatalogPattern"]:
+        """Find all items in a specific category.
+
+        Args:
+            db: Database session
+            category_id: Category ID to filter by
+            only_available: Only return items with stock > reserved
+
+        Returns:
+            List of catalog items in the category
+        """
+        query = select(cls).where(cls.category_id == category_id)
+
+        if only_available:
+            query = query.where(cls.stock_quantity > cls.reserved_quantity)
+
+        result = await db.execute(query)
+        return list(result.scalars().all())
+
+    async def reserve_stock(self, quantity: int, reference: str | None = None) -> bool:
+        """Reserve stock for an order/operation.
+
+        Args:
+            quantity: Amount of stock to reserve
+            reference: Optional reference for the reservation
+
+        Returns:
+            True if reservation was successful, False if insufficient stock
+
+        Raises:
+            ValueError: If quantity is invalid
+        """
+        if quantity <= 0:
+            raise ValueError("Reservation quantity must be positive")
+
+        if self.available_quantity < quantity:
+            return False
+
+        # Update reserved quantity
+        self.reserved_quantity += quantity
+
+        # Create audit event
+        event_service = get_event_service()
+        await event_service.track_business_event(
+            event_type="catalog.stock_reserved",
+            entity_type="CatalogPattern",
+            entity_id=self.id,
+            metadata={
+                "sku": self.sku,
+                "reserved_quantity": quantity,
+                "total_reserved": self.reserved_quantity,
+                "available_after_reservation": self.available_quantity,
+                "reference": reference,
+            },
+        )
+
+        return True
+
+    def get_stock_metrics(self) -> dict[str, Any]:
+        """Get comprehensive stock metrics for reporting.
+
+        Returns:
+            Dictionary containing stock metrics and status
+        """
+        total_stock = self.stock_quantity or 0
+        reserved_stock = self.reserved_quantity or 0
+        available_stock = self.available_quantity
+        minimum_stock = self.minimum_stock or 0
+
+        # Calculate stock ratios
+        reserved_ratio = (reserved_stock / total_stock) if total_stock > 0 else 0.0
+        availability_ratio = (available_stock / total_stock) if total_stock > 0 else 0.0
+
+        # Determine stock status
+        if total_stock == 0:
+            stock_status = "out_of_stock"
+        elif available_stock <= 0:
+            stock_status = "fully_reserved"
+        elif total_stock <= minimum_stock:
+            stock_status = "low_stock"
+        elif available_stock <= minimum_stock:
+            stock_status = "low_available"
+        else:
+            stock_status = "adequate"
+
+        # Calculate financial metrics if prices are available
+        inventory_value = None
+        if self.cost_price:
+            inventory_value = float(self.cost_price) * total_stock
+
+        return {
+            # Basic stock levels
+            "total_stock": total_stock,
+            "reserved_stock": reserved_stock,
+            "available_stock": available_stock,
+            "minimum_stock": minimum_stock,
+            # Ratios and percentages
+            "reserved_ratio": round(reserved_ratio, 3),
+            "availability_ratio": round(availability_ratio, 3),
+            # Status indicators
+            "stock_status": stock_status,
+            "is_low_stock": self.is_low_stock(),
+            "has_available_stock": available_stock > 0,
+            # Reorder indicators
+            "needs_reorder": total_stock <= minimum_stock,
+            "reorder_quantity": max(
+                0, minimum_stock - total_stock + 10
+            ),  # Buffer of 10
+            # Financial data
+            "inventory_value": inventory_value,
+            # Item identification
+            "sku": self.sku,
+            "name": self.name,
+        }

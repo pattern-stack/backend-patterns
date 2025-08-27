@@ -232,9 +232,7 @@ class Settings(BaseSettings):
     )
 
     # External Service Integrations
-    LINEAR_API_TOKEN: str | None = Field(
-        default=None, description="Linear API token for project management integration"
-    )
+    # Note: External service tokens should be added in dedicated integration PRs
 
     # Testing Configuration
     TESTING_SKIP_AUTH: bool = Field(
