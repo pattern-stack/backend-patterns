@@ -1,131 +1,75 @@
-"""Fixtures for pattern testing."""
+"""Fixtures for pattern tests."""
 
-import threading
-from unittest.mock import AsyncMock, Mock
-from uuid import uuid4
+from unittest.mock import AsyncMock
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
 
-# Import database fixtures for integration tests
-from pattern_stack.__tests__.atoms.data.conftest import *  # noqa: F403
-from pattern_stack.atoms.events import EventCategory, EventStore, SystemEvent
+from pattern_stack.atoms.events import (
+    EventStoreConfig,
+    reset_event_store,
+)
+
+# Import database fixtures to make them available in this test module
+from pattern_stack.testing.fixtures.database import (  # noqa: F401
+    async_engine,
+    database_url,
+    db,
+    postgres_container,
+)
 
 
 @pytest.fixture
-async def mock_event_store(monkeypatch):
+def async_session(db: AsyncSession) -> AsyncSession:  # noqa: F811
+    """Alias db fixture as async_session for test compatibility."""
+    return db
+
+
+@pytest.fixture
+async def mock_event_store():
     """Mock event store for isolated testing."""
-    store = Mock(spec=EventStore)
+    # Reset and configure for testing with memory backend
+    reset_event_store()
+    EventStoreConfig.configure_for_testing()
 
-    # Track emitted events (thread-safe like real store)
-    emitted_events: list[SystemEvent] = []
-    lock = threading.Lock()
+    # Now get the memory event store
+    from pattern_stack.atoms.events import get_event_store
 
-    async def mock_emit(event_data):
-        """Track emitted events and return a mock SystemEvent."""
-        # Create a SystemEvent from the EventData
-        event = SystemEvent(
-            id=uuid4(),
-            event_category=event_data.event_category
-            if isinstance(event_data.event_category, EventCategory)
-            else EventCategory(event_data.event_category),
-            event_type=event_data.event_type,
-            entity_type=event_data.entity_type,
-            entity_id=event_data.entity_id,
-            field_name=getattr(event_data, "field_name", None),
-            old_value=getattr(event_data, "old_value", None),
-            new_value=getattr(event_data, "new_value", None),
-            state_from=getattr(event_data, "state_from", None),
-            state_to=getattr(event_data, "state_to", None),
-            metadata=getattr(event_data, "metadata", None) or {},
-            user_id=getattr(event_data, "user_id", None),
-            timestamp=getattr(event_data, "timestamp", None),
-            expires_at=getattr(event_data, "expires_at", None),
-        )
-        with lock:
-            emitted_events.append(event)
-        return event
+    store = get_event_store()
 
-    async def mock_query(filters):
-        """Return filtered events from tracked events."""
-        results = []
-        for event in emitted_events:
-            # Apply basic filters
-            if filters.entity_id and event.entity_id != filters.entity_id:
-                continue
-            if filters.event_category:
-                cat_value = (
-                    filters.event_category.value
-                    if hasattr(filters.event_category, "value")
-                    else filters.event_category
-                )
-                if event.event_category != cat_value:
-                    continue
-            if filters.event_type and event.event_type != filters.event_type:
-                continue
-            if filters.event_types and event.event_type not in filters.event_types:
-                continue
-            results.append(event)
+    # Mock the emit method to track calls
+    original_emit = store.emit
+    emitted_events = []
 
-        # Sort results properly like the real MemoryEventStore
-        if filters.order_by == "timestamp":
-            results.sort(key=lambda e: e.timestamp, reverse=filters.order_desc)
-        elif filters.order_by == "event_type":
-            results.sort(key=lambda e: e.event_type, reverse=filters.order_desc)
-        elif filters.order_by == "entity_type":
-            results.sort(key=lambda e: e.entity_type, reverse=filters.order_desc)
+    async def track_emit(event_data):
+        """Track emitted events and call original."""
+        result = await original_emit(event_data)
+        emitted_events.append(result)
+        return result
 
-        # Apply pagination
-        start = filters.offset
-        end = start + filters.limit
-        return results[start:end]
-
-    store.emit = AsyncMock(side_effect=mock_emit)
-    store.query = AsyncMock(side_effect=mock_query)
-    store._events = emitted_events  # For direct access in tests
-
-    # Patch the factory to return our mock
-    monkeypatch.setattr(
-        "pattern_stack.atoms.events.factory.get_event_store", lambda: store
-    )
-
-    # Also patch where it's imported in the event pattern module
-    monkeypatch.setattr(
-        "pattern_stack.atoms.patterns.event.get_event_store", lambda: store
-    )
-
-    # Also patch where it's imported in the base pattern module
-    monkeypatch.setattr(
-        "pattern_stack.atoms.patterns.base.get_event_store", lambda: store
-    )
-
-    # Also patch where it's imported in the catalog pattern module
-    monkeypatch.setattr(
-        "pattern_stack.atoms.events.service.get_event_store", lambda: store
-    )
-
-    # Also need to reset the cached event store and service
-    monkeypatch.setattr("pattern_stack.atoms.events.factory._event_store", None)
-    monkeypatch.setattr("pattern_stack.atoms.events.service._event_service", None)
+    # Create an AsyncMock that delegates to our tracking function
+    mock_emit = AsyncMock(side_effect=track_emit)
+    store.emit = mock_emit
+    store.emitted_events = emitted_events
 
     yield store
+
+    # Cleanup
+    reset_event_store()
 
 
 @pytest.fixture
 async def real_event_store():
     """Real event store for integration tests."""
-    from pattern_stack.atoms.events.factory import EventStoreConfig
-
     # Configure for testing with memory backend to avoid database dependency
+    reset_event_store()
     EventStoreConfig.configure_for_testing()
 
-    from pattern_stack.atoms.events.factory import get_event_store
+    from pattern_stack.atoms.events import get_event_store
 
-    return get_event_store()
+    store = get_event_store()
 
+    yield store
 
-@pytest.fixture
-async def event_bus():
-    """Event bus for integration tests."""
-    from pattern_stack.atoms.shared.events import EventBus
-
-    return EventBus()
+    # Cleanup
+    reset_event_store()

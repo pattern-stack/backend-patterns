@@ -370,11 +370,8 @@ class TestCategoricalPerformance:
     async def test_bulk_category_creation_performance(self, db):
         """Creating many categories should be performant."""
         import time
+
         from pattern_stack.atoms.patterns import CategoricalPattern
-        from pattern_stack.testing.performance import (
-            assert_performance,
-            measure_performance,
-        )
 
         # Create many categories
         categories = []
@@ -400,11 +397,8 @@ class TestCategoricalPerformance:
     async def test_slug_uniqueness_validation_performance(self, db):
         """Slug uniqueness validation should be fast even with many existing categories."""
         import time
+
         from pattern_stack.atoms.patterns import CategoricalPattern
-        from pattern_stack.testing.performance import (
-            assert_performance,
-            measure_performance,
-        )
 
         # Create many existing categories
         for i in range(100):
