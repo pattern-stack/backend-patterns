@@ -35,7 +35,7 @@ make test-fast       # Quick tests without slow tests
 
 ### Code Quality
 ```bash
-# Run all quality checks (lint, type-check, validate)
+# Run all quality checks (lint, type-check, validate )
 make ci
 
 # Individual checks
