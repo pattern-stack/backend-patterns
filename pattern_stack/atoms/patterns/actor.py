@@ -221,10 +221,11 @@ class ActorPattern(BasePattern):
         """Generate a reference number with ACT prefix.
 
         Returns:
-            Reference number like ACT-2024-ABC123
+            Reference number like ACT-2024-ABC123DEF
         """
         now = datetime.now(UTC)
-        unique_id = uuid.uuid4().hex[:6].upper()
+        # Use 10 hex characters for much lower collision probability
+        unique_id = uuid.uuid4().hex[:10].upper()
         return f"ACT-{now.year}-{unique_id}"
 
     def _validate_email(self, email: str) -> None:

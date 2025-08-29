@@ -75,41 +75,19 @@ jobs:
           path: coverage.xml
           retention-days: 1
 
-      # Debug: Check runner environment and paths
-      - name: Debug runner paths
-        if: matrix.python-version == '3.11' && github.event_name == 'pull_request'
-        run: |
-          echo "GITHUB_EVENT_PATH: $GITHUB_EVENT_PATH"
-          echo "RUNNER_TEMP: $RUNNER_TEMP"
-          echo "GITHUB_WORKSPACE: $GITHUB_WORKSPACE"
-          echo "Current directory: $(pwd)"
-          echo "Checking if event file exists at default location:"
-          ls -la "$GITHUB_EVENT_PATH" || echo "Event file not found at $GITHUB_EVENT_PATH"
-          echo "Contents of RUNNER_TEMP:"
-          ls -la "$RUNNER_TEMP" || echo "RUNNER_TEMP not accessible"
-
-      # Create GitHub event file for self-hosted runners
-      # The coverage comment action expects this file but self-hosted runners don't provide it
-      - name: Create event file for coverage action
-        if: matrix.python-version == '3.11' && github.event_name == 'pull_request' && steps.check-python.outputs.has-python == 'true'
-        run: |
-          # Use the RUNNER_TEMP variable to find the correct path
-          EVENT_DIR="${RUNNER_TEMP}/_github_workflow"
-          mkdir -p "$EVENT_DIR"
-          echo '${{ toJSON(github.event) }}' > "$EVENT_DIR/event.json"
-          echo "Created event.json at $EVENT_DIR/event.json"
-          ls -la "$EVENT_DIR/"
-
-      - name: Coverage comment
-        if: matrix.python-version == '3.11' && github.event_name == 'pull_request' && steps.check-python.outputs.has-python == 'true'
-        uses: py-cov-action/python-coverage-comment-action@v3
-        with:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MINIMUM_GREEN: 85
-          MINIMUM_ORANGE: 70
-          ANNOTATE_MISSING_LINES: true
-          ANNOTATION_TYPE: warning
-          VERBOSE: true
+      # Temporarily disable coverage comment for self-hosted runners
+      # The action has issues finding the event file on self-hosted runners
+      # TODO: Re-enable once we have a proper solution or switch to a different coverage reporter
+      # - name: Coverage comment
+      #   if: matrix.python-version == '3.11' && github.event_name == 'pull_request' && steps.check-python.outputs.has-python == 'true'
+      #   uses: py-cov-action/python-coverage-comment-action@v3
+      #   with:
+      #     GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      #     MINIMUM_GREEN: 85
+      #     MINIMUM_ORANGE: 70
+      #     ANNOTATE_MISSING_LINES: true
+      #     ANNOTATION_TYPE: warning
+      #     VERBOSE: true
 
       - name: Run architecture validation tests
         if: steps.check-python.outputs.has-python == 'true'
