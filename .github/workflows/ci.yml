@@ -75,18 +75,30 @@ jobs:
           path: coverage.xml
           retention-days: 1
 
+      # Debug: Check runner environment and paths
+      - name: Debug runner paths
+        if: matrix.python-version == '3.11' && github.event_name == 'pull_request'
+        run: |
+          echo "GITHUB_EVENT_PATH: $GITHUB_EVENT_PATH"
+          echo "RUNNER_TEMP: $RUNNER_TEMP"
+          echo "GITHUB_WORKSPACE: $GITHUB_WORKSPACE"
+          echo "Current directory: $(pwd)"
+          echo "Checking if event file exists at default location:"
+          ls -la "$GITHUB_EVENT_PATH" || echo "Event file not found at $GITHUB_EVENT_PATH"
+          echo "Contents of RUNNER_TEMP:"
+          ls -la "$RUNNER_TEMP" || echo "RUNNER_TEMP not accessible"
+
       # Create GitHub event file for self-hosted runners
       # The coverage comment action expects this file but self-hosted runners don't provide it
-      # We need to create it in the location that gets mounted into the Docker container
       - name: Create event file for coverage action
         if: matrix.python-version == '3.11' && github.event_name == 'pull_request' && steps.check-python.outputs.has-python == 'true'
         run: |
-          # The runner mounts /tmp/runner/_temp/_github_workflow as /github/workflow in the container
-          # So we need to create the event.json file there
-          mkdir -p /tmp/runner/_temp/_github_workflow
-          echo '${{ toJSON(github.event) }}' > /tmp/runner/_temp/_github_workflow/event.json
-          echo "Created event.json at /tmp/runner/_temp/_github_workflow/event.json"
-          ls -la /tmp/runner/_temp/_github_workflow/
+          # Use the RUNNER_TEMP variable to find the correct path
+          EVENT_DIR="${RUNNER_TEMP}/_github_workflow"
+          mkdir -p "$EVENT_DIR"
+          echo '${{ toJSON(github.event) }}' > "$EVENT_DIR/event.json"
+          echo "Created event.json at $EVENT_DIR/event.json"
+          ls -la "$EVENT_DIR/"
 
       - name: Coverage comment
         if: matrix.python-version == '3.11' && github.event_name == 'pull_request' && steps.check-python.outputs.has-python == 'true'
