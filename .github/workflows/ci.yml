@@ -75,6 +75,8 @@ jobs:
           path: coverage.xml
           retention-days: 1
 
+      # Create GitHub event file for self-hosted runners
+      # The coverage comment action expects this file but self-hosted runners don't provide it
       - name: Create event file for coverage action
         if: matrix.python-version == '3.11' && github.event_name == 'pull_request' && steps.check-python.outputs.has-python == 'true'
         run: |
