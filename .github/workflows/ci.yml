@@ -75,9 +75,17 @@ jobs:
           path: coverage.xml
           retention-days: 1
 
+      - name: Create event file for coverage action
+        if: matrix.python-version == '3.11' && github.event_name == 'pull_request' && steps.check-python.outputs.has-python == 'true'
+        run: |
+          mkdir -p /tmp/github_workflow
+          echo '${{ toJSON(github.event) }}' > /tmp/github_workflow/event.json
+
       - name: Coverage comment
         if: matrix.python-version == '3.11' && github.event_name == 'pull_request' && steps.check-python.outputs.has-python == 'true'
         uses: py-cov-action/python-coverage-comment-action@v3
+        env:
+          GITHUB_EVENT_PATH: /tmp/github_workflow/event.json
         with:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MINIMUM_GREEN: 85
