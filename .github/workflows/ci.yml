@@ -77,17 +77,20 @@ jobs:
 
       # Create GitHub event file for self-hosted runners
       # The coverage comment action expects this file but self-hosted runners don't provide it
+      # We need to create it in the location that gets mounted into the Docker container
       - name: Create event file for coverage action
         if: matrix.python-version == '3.11' && github.event_name == 'pull_request' && steps.check-python.outputs.has-python == 'true'
         run: |
-          mkdir -p /tmp/github_workflow
-          echo '${{ toJSON(github.event) }}' > /tmp/github_workflow/event.json
+          # The runner mounts /tmp/runner/_temp/_github_workflow as /github/workflow in the container
+          # So we need to create the event.json file there
+          mkdir -p /tmp/runner/_temp/_github_workflow
+          echo '${{ toJSON(github.event) }}' > /tmp/runner/_temp/_github_workflow/event.json
+          echo "Created event.json at /tmp/runner/_temp/_github_workflow/event.json"
+          ls -la /tmp/runner/_temp/_github_workflow/
 
       - name: Coverage comment
         if: matrix.python-version == '3.11' && github.event_name == 'pull_request' && steps.check-python.outputs.has-python == 'true'
         uses: py-cov-action/python-coverage-comment-action@v3
-        env:
-          GITHUB_EVENT_PATH: /tmp/github_workflow/event.json
         with:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MINIMUM_GREEN: 85
