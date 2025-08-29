@@ -1,6 +1,7 @@
 # CI/CD Pipeline for Pattern Stack
 # This workflow runs on all pull requests and pushes to main
 # It performs testing, linting, type checking, and coverage analysis
+# Now using org-level self-hosted runners for improved performance
 
 name: CI
 

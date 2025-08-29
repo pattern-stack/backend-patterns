@@ -1,0 +1,98 @@
+version: '3.8'
+
+services:
+  runner-1:
+    image: myoung34/github-runner:latest
+    container_name: github-runner-1
+    labels:
+      - "net.unraid.docker.group=CI/CD"
+      - "net.unraid.docker.icon=https://raw.githubusercontent.com/nwithan8/unraid_templates/master/images/github-runner-icon.png"
+    environment:
+      REPO_URL: https://github.com/pattern-stack
+      RUNNER_TOKEN: ${RUNNER_TOKEN_1}
+      RUNNER_NAME: unraid-org-runner-1
+      RUNNER_SCOPE: org
+      RUNNER_WORKDIR: /tmp/runner
+      LABELS: unraid,self-hosted,docker,linux,x64,runner-1
+      EPHEMERAL: "false"
+      DISABLE_AUTO_UPDATE: "true"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /mnt/user/appdata/github-runners/runner1:/home/runner
+      - /tmp/runner1:/tmp/runner
+    restart: unless-stopped
+    networks:
+      - runner-network
+
+  runner-2:
+    image: myoung34/github-runner:latest
+    container_name: github-runner-2
+    labels:
+      - "net.unraid.docker.group=CI/CD"
+      - "net.unraid.docker.icon=https://raw.githubusercontent.com/nwithan8/unraid_templates/master/images/github-runner-icon.png"
+    environment:
+      REPO_URL: https://github.com/pattern-stack
+      RUNNER_TOKEN: ${RUNNER_TOKEN_2}
+      RUNNER_NAME: unraid-org-runner-2
+      RUNNER_SCOPE: org
+      RUNNER_WORKDIR: /tmp/runner
+      LABELS: unraid,self-hosted,docker,linux,x64,runner-2
+      EPHEMERAL: "false"
+      DISABLE_AUTO_UPDATE: "true"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /mnt/user/appdata/github-runners/runner2:/home/runner
+      - /tmp/runner2:/tmp/runner
+    restart: unless-stopped
+    networks:
+      - runner-network
+
+  runner-3:
+    image: myoung34/github-runner:latest
+    container_name: github-runner-3
+    labels:
+      - "net.unraid.docker.group=CI/CD"
+      - "net.unraid.docker.icon=https://raw.githubusercontent.com/nwithan8/unraid_templates/master/images/github-runner-icon.png"
+    environment:
+      REPO_URL: https://github.com/pattern-stack
+      RUNNER_TOKEN: ${RUNNER_TOKEN_3}
+      RUNNER_NAME: unraid-org-runner-3
+      RUNNER_SCOPE: org
+      RUNNER_WORKDIR: /tmp/runner
+      LABELS: unraid,self-hosted,docker,linux,x64,runner-3
+      EPHEMERAL: "false"
+      DISABLE_AUTO_UPDATE: "true"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /mnt/user/appdata/github-runners/runner3:/home/runner
+      - /tmp/runner3:/tmp/runner
+    restart: unless-stopped
+    networks:
+      - runner-network
+
+  runner-4:
+    image: myoung34/github-runner:latest
+    container_name: github-runner-4
+    labels:
+      - "net.unraid.docker.group=CI/CD"
+      - "net.unraid.docker.icon=https://raw.githubusercontent.com/nwithan8/unraid_templates/master/images/github-runner-icon.png"
+    environment:
+      REPO_URL: https://github.com/pattern-stack
+      RUNNER_TOKEN: ${RUNNER_TOKEN_4}
+      RUNNER_NAME: unraid-org-runner-4
+      RUNNER_SCOPE: org
+      RUNNER_WORKDIR: /tmp/runner
+      LABELS: unraid,self-hosted,docker,linux,x64,runner-4
+      EPHEMERAL: "false"
+      DISABLE_AUTO_UPDATE: "true"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /mnt/user/appdata/github-runners/runner4:/home/runner
+      - /tmp/runner4:/tmp/runner
+    restart: unless-stopped
+    networks:
+      - runner-network
+
+networks:
+  runner-network:
+    driver: bridge
