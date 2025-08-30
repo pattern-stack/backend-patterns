@@ -23,7 +23,7 @@ env:
 jobs:
   test:
     name: Test Python ${{ matrix.python-version }}
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 15
     strategy:
       matrix:
@@ -75,16 +75,19 @@ jobs:
           path: coverage.xml
           retention-days: 1
 
-      - name: Coverage comment
-        if: matrix.python-version == '3.11' && github.event_name == 'pull_request' && steps.check-python.outputs.has-python == 'true'
-        uses: py-cov-action/python-coverage-comment-action@v3
-        with:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MINIMUM_GREEN: 85
-          MINIMUM_ORANGE: 70
-          ANNOTATE_MISSING_LINES: true
-          ANNOTATION_TYPE: warning
-          VERBOSE: true
+      # Temporarily disable coverage comment for self-hosted runners
+      # The action has issues finding the event file on self-hosted runners
+      # TODO: Re-enable once we have a proper solution or switch to a different coverage reporter
+      # - name: Coverage comment
+      #   if: matrix.python-version == '3.11' && github.event_name == 'pull_request' && steps.check-python.outputs.has-python == 'true'
+      #   uses: py-cov-action/python-coverage-comment-action@v3
+      #   with:
+      #     GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      #     MINIMUM_GREEN: 85
+      #     MINIMUM_ORANGE: 70
+      #     ANNOTATE_MISSING_LINES: true
+      #     ANNOTATION_TYPE: warning
+      #     VERBOSE: true
 
       - name: Run architecture validation tests
         if: steps.check-python.outputs.has-python == 'true'
@@ -118,7 +121,7 @@ jobs:
 
   lint:
     name: Lint and Format
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 10
 
     steps:
@@ -147,7 +150,7 @@ jobs:
 
   type-check:
     name: Type Check
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 10
 
     steps:
@@ -189,7 +192,7 @@ jobs:
 
   architecture-check:
     name: Architecture Validation
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 10
 
     steps:
@@ -232,7 +235,7 @@ jobs:
 
   benchmark:
     name: Performance Benchmarks
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 20
     if: github.event_name == 'pull_request'
 
@@ -321,7 +324,7 @@ jobs:
   ci-success:
     name: CI Success
     needs: [test, lint, type-check, architecture-check]
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     if: always()
 
     steps:

@@ -5,6 +5,7 @@ through configuration-driven code generation and progressive enhancement.
 Now includes automatic change tracking for all patterns.
 """
 
+from pattern_stack.atoms.patterns.actor import ActorPattern
 from pattern_stack.atoms.patterns.base import BasePattern
 from pattern_stack.atoms.patterns.catalog import CatalogPattern
 from pattern_stack.atoms.patterns.categorical import CategoricalPattern
@@ -23,6 +24,7 @@ from pattern_stack.atoms.patterns.relational import RelationalPattern
 from pattern_stack.atoms.patterns.sequences import Sequence, get_next_sequence
 
 __all__ = [
+    "ActorPattern",
     "BasePattern",
     "CatalogPattern",
     "CategoricalPattern",
