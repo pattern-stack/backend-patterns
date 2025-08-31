@@ -4,6 +4,7 @@ This plugin provides automated architecture validation and integrates
 Pattern Stack testing utilities with pytest.
 """
 
+import importlib.util
 from collections.abc import Generator
 from pathlib import Path
 from typing import Any, Optional
@@ -116,6 +117,7 @@ def pytest_addoption(parser: Any) -> None:
 def pytest_collection_modifyitems(config: Any, items: list[Any]) -> None:
     """Modify test collection based on configuration."""
     # Add architecture marker to architecture tests
+    have_benchmark = importlib.util.find_spec("pytest_benchmark") is not None
     for item in items:
         if isinstance(item, ArchitectureTestItem):
             item.add_marker(pytest.mark.architecture)
@@ -125,6 +127,18 @@ def pytest_collection_modifyitems(config: Any, items: list[Any]) -> None:
             item, ArchitectureTestItem
         ):
             item.add_marker(pytest.mark.skip(reason="Architecture validation disabled"))
+
+        # If pytest-benchmark plugin is not installed, skip any tests
+        # that rely on the benchmark fixture or are marked as benchmark.
+        if not have_benchmark:
+            has_benchmark_fixture = "benchmark" in getattr(item, "fixturenames", [])
+            is_benchmark_marked = item.get_closest_marker("benchmark") is not None
+            if has_benchmark_fixture or is_benchmark_marked:
+                item.add_marker(
+                    pytest.mark.skip(
+                        reason="pytest-benchmark not installed; skipping benchmark tests"
+                    )
+                )
 
 
 # Plugin entry point for pytest
