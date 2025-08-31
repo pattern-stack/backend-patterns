@@ -359,10 +359,15 @@ from pattern_stack.atoms.security.hashing import hash_password
 # 4. Pattern Stack features
 from pattern_stack.features.users.models import User
 
-# 5. Local imports
-from .models import EntityName
-from .schemas import EntityCreate, EntityUpdate
+# 5. Local imports (ALWAYS use absolute imports)
+from examples.finance_tracker.features.entity_name.models import EntityName
+from examples.finance_tracker.features.entity_name.schemas import (
+    EntityCreate,
+    EntityUpdate,
+)
 ```
+
+**Important**: Always use absolute imports for local modules to avoid TID252 lint errors.
 
 ## 6. Error Handling Standards
 
@@ -457,21 +462,39 @@ __tests__/features/{feature_name}/
 - Import from `typing` when needed: `List`, `Dict`, `Optional`
 - Use `UUID` type for IDs, not `str`
 
-## 10. Naming Conventions
+## 10. Pattern-Specific Considerations
 
-### 10.1 Files
+### 10.1 JSON Fields (profile_data, etc.)
+- Use sparingly - only for truly dynamic, unpredictable data
+- For known fields, add proper columns to the model
+- Framework will support typed profiles via Pydantic schemas (BE-61)
+- Avoid methods that manipulate JSON directly in services
+
+### 10.2 Activity Tracking
+- DO NOT expose `record_activity()` in service layer
+- Activity tracking belongs at molecule layer for business events
+- Framework will support automatic activity tracking (BE-60)
+
+### 10.3 Business Operations in Services
+- Keep services focused on CRUD operations
+- Complex business logic belongs in molecule layer
+- Services should be data-focused, not business-focused
+
+## 11. Naming Conventions
+
+### 11.1 Files
 - Lowercase with underscores: `user_service.py`
 - Plural for feature folders: `features/users/`
 
-### 10.2 Classes
+### 11.2 Classes
 - PascalCase: `UserService`, `AccountCreate`
 - Suffix appropriately: `Service`, `Create`, `Update`, `Response`
 
-### 10.3 Variables
+### 11.3 Variables
 - snake_case for variables and functions: `user_id`, `get_by_email`
 - UPPER_CASE for constants: `MAX_RETRIES = 3`
 
-### 10.4 Database
+### 11.4 Database
 - Table names: Plural, lowercase: `users`, `households`
 - Column names: Snake_case: `email_verified_at`
 - Foreign keys: `{table}_id`: `user_id`, `household_id`

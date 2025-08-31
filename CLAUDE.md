@@ -150,3 +150,55 @@ The framework is in Phase 1 (Core Framework) development:
 - Async-first design
 - Type hints throughout (enforced by MyPy)
 - Ruff for linting and formatting
+
+## TP (Task Patterns) CLI
+
+The `tp` command is a comprehensive task management tool designed for AI-assisted development workflows in the Pattern Stack project.
+
+### Core Task Management
+- **`tp context`** - Shows current work status (in progress, todo, completed)
+- **`tp add "task title"`** - Quick task creation during conversations
+- **`tp working <ID>`** - Mark tasks as in progress
+- **`tp done <ID>`** - Mark tasks complete (with celebration!)
+- **`tp show <ID>`** - View detailed task information
+- **`tp update <ID>`** - Update task fields
+- **`tp comment <ID> <message>`** - Add comments to tasks
+
+### Team & Organization Management
+- **Team Operations**: List, create, show stats, set defaults, apply templates
+- **Multi-team Support**: 19 teams available (BE, DUG, TASK, etc.)
+- **Team Analytics**: Performance metrics and statistics
+- **Team Templates**: Standardized team creation
+
+### Label System
+- **Hierarchical Labels**: `group:label` format (e.g., `type:feature`, `area:tasks`)
+- **Label Templates**: Pre-configured label sets (`task-patterns`, `engineering`)
+- **Label Groups**: `type`, `area`, `stage`, `layer`, `backend`
+- **Bulk Operations**: Create multiple labels efficiently
+
+### Workflow Management
+- **`tp refine`** - Move issues between workflow states (sprint planning)
+- **Dry-run Support** - Preview changes before applying
+- **State Transitions** - Manage issue lifecycle (draft → in progress → done)
+- **Sprint Planning** - Batch operations for workflow management
+
+### Configuration & Setup
+- **Local/Global Config** - Project-specific and global settings
+- **Team Filtering** - Focus on specific teams
+- **Backend Support** - Currently Linear, more backends planned
+- **Environment Management** - Development, staging, production modes
+
+### AI Integration Features
+- **`tp ai-context`** - Comprehensive context for AI assistants
+- **Collaborative Workflow** - Designed for human-AI task collaboration
+- **Architecture Awareness** - Understands Pattern Stack's atomic architecture
+- **Auto-documentation** - Suggests Co-Authored-By: Claude commits
+
+### Current Project Context
+- **Version**: 1.1.0
+- **Active Team**: BE (backend-patterns)
+- **Backend**: Linear integration
+- **Current Work**: Complex patterns implementation (Catalog, Actor, Temporal, Hierarchical)
+- **Architecture**: Atoms → Features → Molecules → Organisms layers
+
+The tool integrates seamlessly with Linear for issue tracking while maintaining abstraction for future backends.
