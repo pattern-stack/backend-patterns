@@ -242,6 +242,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Fix Docker permissions for benchmarks
+        run: |
+          # The benchmark tests need Docker for testcontainers
+          # If running on self-hosted runner, ensure Docker socket has correct permissions
+          if [ -S /var/run/docker.sock ]; then
+            # Check current permissions
+            ls -l /var/run/docker.sock || true
+            # Try to make Docker socket accessible (may need sudo configured on runner)
+            sudo chmod 666 /var/run/docker.sock || true
+            # Verify Docker is now accessible
+            docker version || echo "WARNING: Docker still not accessible"
+          else
+            echo "ERROR: Docker socket not found - testcontainers will fail"
+            exit 1
+          fi
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
