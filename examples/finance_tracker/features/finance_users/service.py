@@ -3,6 +3,8 @@
 Handles all finance user-related data operations including CRUD and business logic.
 """
 
+from uuid import UUID
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,8 +46,7 @@ class FinanceUserService(
         Returns:
             FinanceUser if found, None otherwise
         """
-        result = await db.execute(select(FinanceUser).where(FinanceUser.email == email))
-        return result.scalar_one_or_none()
+        return await self.get_by_field(db, "email", email)
 
     async def get_active_users(
         self,
@@ -67,7 +68,7 @@ class FinanceUserService(
     async def deactivate_user(
         self,
         db: AsyncSession,
-        user_id,
+        user_id: UUID,
     ) -> FinanceUser:
         """Deactivate a user account.
 
