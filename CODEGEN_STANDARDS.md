@@ -499,6 +499,66 @@ __tests__/features/{feature_name}/
 - Column names: Snake_case: `email_verified_at`
 - Foreign keys: `{table}_id`: `user_id`, `household_id`
 
+## 12. Framework Gaps and Workarounds
+
+### 12.1 Missing BaseService
+- **Issue**: No BaseService class for standard CRUD operations
+- **Current Workaround**: Implement full CRUD in each service manually
+- **TODO**: Create BaseService in `pattern_stack/features/base.py`
+- **Impact**: All services must implement create, get, update, delete, list
+
+### 12.2 Patterns Not Abstract
+- **Issue**: Base patterns (ActorPattern, EventPattern) have concrete tables
+- **Workaround**: Add `__abstract__ = True` to base patterns
+- **TODO**: Review all patterns (BE-62)
+- **Impact**: Cannot directly instantiate base patterns
+
+### 12.3 Pattern Configuration Inheritance
+- **Issue**: Pattern methods don't properly read from Pattern configuration when inherited
+- **Example**: `_generate_reference_number()` hardcoded "ACT" instead of reading `Pattern.reference_prefix`
+- **Workaround**: Manual fixes in each pattern method
+- **TODO**: Fix framework-wide (BE-63)
+- **Impact**: Must verify all Pattern config values are properly inherited
+
+### 12.4 No Field Defaults in Pattern
+- **Issue**: Cannot set field defaults via Pattern configuration
+- **Workaround**: Override `__init__` to force field values
+- **TODO**: Implement `field_defaults` in Pattern (BE-59)
+- **Desired Solution**:
+  ```python
+  class Pattern:
+      field_defaults = {"actor_type": "organization"}
+  ```
+
+### 12.5 JSON Fields Limitations
+- **Issue**: PostgreSQL doesn't support LIKE/contains on JSON; no type safety
+- **Workaround**: Avoid JSON for known fields; use for truly dynamic data only
+- **TODO**: Implement typed profiles with Pydantic (BE-61)
+- **Impact**: Cannot query JSON fields efficiently; no validation
+
+### 12.6 No Soft Delete Support
+- **Issue**: Framework lacks built-in soft delete
+- **Workaround**: Store deleted flag in profile_data JSON (not ideal)
+- **TODO**: Add proper soft delete support to BasePattern
+- **Impact**: Must implement custom soft delete logic
+
+### 12.7 Testing Considerations
+- **Issue**: Direct pattern instantiation causes SQLAlchemy mapper conflicts
+- **Solution**: Use `TestPatternMixin` for unique table names
+- **Pattern**:
+  ```python
+  from pattern_stack.testing.patterns import TestPatternMixin
+
+  class ConcreteTestActor(TestPatternMixin, ActorPattern):
+      __tablename__ = "test_actors"
+
+      class Pattern:
+          # Must include ALL config from parent
+          track_changes = True
+          change_retention = "1095d"
+  ```
+
 ## Version History
 
 - v1.0.0 (2024-12-31): Initial standards for Pattern Stack codegen
+- v1.1.0 (2024-12-31): Added Framework Gaps section based on BE-50 implementation
