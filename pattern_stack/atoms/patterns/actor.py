@@ -221,11 +221,12 @@ class ActorPattern(BasePattern):
         """Generate a reference number with configured prefix.
 
         Returns:
-            Reference number like {PREFIX}-2024-ABC123DEF
+            Reference number like {PREFIX}-2024-ABC123DEF012
         """
         now = datetime.now(UTC)
-        # Use 10 hex characters for much lower collision probability
-        unique_id = uuid.uuid4().hex[:10].upper()
+        # Use 12 hex characters for much lower collision probability
+        # This provides 16^12 = 281 trillion possible values
+        unique_id = uuid.uuid4().hex[:12].upper()
 
         # Get prefix from Pattern configuration, default to "ACT" if not set
         # TODO: BE-63 - Review other pattern methods for similar inheritance issues
