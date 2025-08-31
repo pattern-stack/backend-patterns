@@ -42,7 +42,7 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
     """
 
     # The model class this service operates on
-    model: type[ModelT] = None  # Will be set by subclasses
+    model: type[ModelT]  # Will be set by subclasses
 
     async def create(
         self,
@@ -89,6 +89,48 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
             raise
 
         return obj
+
+    async def bulk_create(
+        self,
+        db: AsyncSession,
+        items: list[CreateSchemaT],
+    ) -> list[ModelT]:
+        """Create multiple entities in a single transaction.
+
+        Args:
+            db: Database session
+            items: List of creation schemas
+
+        Returns:
+            List of created entities
+
+        Raises:
+            ValueError: If database constraints are violated
+        """
+        if not items:
+            return []
+
+        objects = [self.model(**item.model_dump(exclude_unset=True)) for item in items]
+        db.add_all(objects)
+
+        try:
+            await db.commit()
+            for obj in objects:
+                await db.refresh(obj)
+        except IntegrityError as e:
+            await db.rollback()
+            error_msg = str(e).lower()
+            if "reference_number" in error_msg:
+                raise ValueError(
+                    "Failed to generate unique reference number. Please retry."
+                ) from e
+            if "unique" in error_msg or "duplicate" in error_msg:
+                raise ValueError(
+                    f"A {self.model.__name__} with these values already exists."
+                ) from e
+            raise
+
+        return objects
 
     async def get(
         self,
@@ -176,6 +218,49 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
 
         return obj
 
+    async def bulk_update(
+        self,
+        db: AsyncSession,
+        updates: list[tuple[UUID, UpdateSchemaT]],
+    ) -> list[ModelT]:
+        """Update multiple entities in a single transaction.
+
+        Args:
+            db: Database session
+            updates: List of (id, update schema) tuples
+
+        Returns:
+            List of updated entities
+
+        Raises:
+            ValueError: If any entity is not found or update violates constraints
+        """
+        if not updates:
+            return []
+
+        objects: list[ModelT] = []
+        for obj_id, data in updates:
+            obj = await self.get(db, obj_id)
+            if not obj:
+                raise ValueError(f"{self.model.__name__} not found")
+            update_dict = data.model_dump(exclude_unset=True)
+            for field, value in update_dict.items():
+                if hasattr(obj, field):
+                    setattr(obj, field, value)
+            if hasattr(obj, "updated_at"):
+                obj.updated_at = func.now()
+            objects.append(obj)
+
+        try:
+            await db.commit()
+            for obj in objects:
+                await db.refresh(obj)
+        except IntegrityError as e:
+            await db.rollback()
+            raise ValueError(f"Bulk update failed: {e!s}") from e
+
+        return objects
+
     async def delete(
         self,
         db: AsyncSession,
@@ -213,6 +298,48 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
 
         await db.commit()
         return True
+
+    async def bulk_delete(
+        self,
+        db: AsyncSession,
+        ids: list[UUID],
+        soft: bool = True,
+    ) -> int:
+        """Delete multiple entities.
+
+        Args:
+            db: Database session
+            ids: List of entity UUIDs
+            soft: If True, perform soft delete; otherwise hard delete
+
+        Returns:
+            Number of entities deleted
+
+        Raises:
+            ValueError: If soft delete requested but model lacks deleted_at field
+        """
+        if not ids:
+            return 0
+
+        if soft and not hasattr(self.model, "deleted_at"):
+            raise ValueError(
+                f"Soft delete requested but {self.model.__name__} does not have a 'deleted_at' field. "
+                f"Either add a 'deleted_at' field to the model or use hard delete (soft=False)."
+            )
+
+        deleted = 0
+        for obj_id in ids:
+            obj = await self.get(db, obj_id)
+            if not obj:
+                continue
+            if soft:
+                obj.deleted_at = func.now()  # type: ignore[attr-defined]
+            else:
+                await db.delete(obj)
+            deleted += 1
+
+        await db.commit()
+        return deleted
 
     async def list(
         self,
