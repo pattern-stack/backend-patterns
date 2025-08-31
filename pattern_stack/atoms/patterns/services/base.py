@@ -1,0 +1,319 @@
+"""Base service class for Pattern Stack models.
+
+This module provides a generic base service class that implements standard
+CRUD operations for any Pattern Stack model. It uses generics to provide
+type safety and works with Pydantic schemas for validation.
+"""
+
+from typing import Any, Generic, TypeVar
+from uuid import UUID
+
+from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from pattern_stack.atoms.data.database import Base
+
+# Type variables for generic model and schema types
+ModelT = TypeVar("ModelT", bound=Base)
+CreateSchemaT = TypeVar("CreateSchemaT", bound=BaseModel)
+UpdateSchemaT = TypeVar("UpdateSchemaT", bound=BaseModel)
+
+
+class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
+    """Base service class providing standard CRUD operations.
+
+    This class implements common data operations for Pattern Stack models,
+    including create, read, update, delete, and list operations. It uses
+    generic types to ensure type safety and works with Pydantic schemas
+    for input validation.
+
+    Example:
+        class UserService(BaseService[User, UserCreate, UserUpdate]):
+            model = User
+
+            # Add custom methods as needed
+            async def get_by_email(self, db: AsyncSession, email: str):
+                result = await db.execute(
+                    select(self.model).where(self.model.email == email)
+                )
+                return result.scalar_one_or_none()
+    """
+
+    # The model class this service operates on
+    model: type[ModelT]
+
+    async def create(
+        self,
+        db: AsyncSession,
+        data: CreateSchemaT,
+    ) -> ModelT:
+        """Create a new entity.
+
+        Args:
+            db: Database session
+            data: Creation data validated by Pydantic schema
+
+        Returns:
+            Created entity instance
+
+        Raises:
+            IntegrityError: If database constraints are violated
+            ValueError: If reference number generation fails
+        """
+        # Convert Pydantic schema to dict, excluding unset values
+        obj_data = data.model_dump(exclude_unset=True)
+
+        # Create model instance
+        obj = self.model(**obj_data)
+
+        # Add to session
+        db.add(obj)
+
+        try:
+            await db.commit()
+            await db.refresh(obj)
+        except IntegrityError as e:
+            await db.rollback()
+            # Handle common constraint violations
+            error_msg = str(e).lower()
+            if "reference_number" in error_msg:
+                raise ValueError(
+                    "Failed to generate unique reference number. Please retry."
+                ) from e
+            if "unique" in error_msg or "duplicate" in error_msg:
+                raise ValueError(
+                    f"A {self.model.__name__} with these values already exists."
+                ) from e
+            raise
+
+        return obj
+
+    async def get(
+        self,
+        db: AsyncSession,
+        id: UUID,
+    ) -> ModelT | None:
+        """Get entity by ID.
+
+        Args:
+            db: Database session
+            id: Entity UUID
+
+        Returns:
+            Entity if found, None otherwise
+        """
+        return await db.get(self.model, id)
+
+    async def get_by_field(
+        self,
+        db: AsyncSession,
+        field_name: str,
+        field_value: Any,
+    ) -> ModelT | None:
+        """Get entity by a specific field value.
+
+        Args:
+            db: Database session
+            field_name: Name of the field to search by
+            field_value: Value to search for
+
+        Returns:
+            Entity if found, None otherwise
+
+        Raises:
+            AttributeError: If field doesn't exist on model
+        """
+        if not hasattr(self.model, field_name):
+            raise AttributeError(f"{self.model.__name__} has no field '{field_name}'")
+
+        result = await db.execute(
+            select(self.model).where(getattr(self.model, field_name) == field_value)
+        )
+        return result.scalar_one_or_none()
+
+    async def update(
+        self,
+        db: AsyncSession,
+        id: UUID,
+        data: UpdateSchemaT,
+    ) -> ModelT:
+        """Update entity.
+
+        Args:
+            db: Database session
+            id: Entity UUID
+            data: Fields to update
+
+        Returns:
+            Updated entity
+
+        Raises:
+            ValueError: If entity not found
+            IntegrityError: If update violates constraints
+        """
+        obj = await self.get(db, id)
+        if not obj:
+            raise ValueError(f"{self.model.__name__} not found")
+
+        # Update fields from schema
+        update_dict = data.model_dump(exclude_unset=True)
+        for field, value in update_dict.items():
+            if hasattr(obj, field):
+                setattr(obj, field, value)
+
+        # Update timestamp if model has it
+        if hasattr(obj, "updated_at"):
+            obj.updated_at = func.now()
+
+        try:
+            await db.commit()
+            await db.refresh(obj)
+        except IntegrityError as e:
+            await db.rollback()
+            raise ValueError(f"Update failed: {e!s}") from e
+
+        return obj
+
+    async def delete(
+        self,
+        db: AsyncSession,
+        id: UUID,
+        soft: bool = True,
+    ) -> bool:
+        """Delete entity.
+
+        Args:
+            db: Database session
+            id: Entity UUID
+            soft: If True, perform soft delete; otherwise hard delete
+
+        Returns:
+            True if deleted, False if not found
+        """
+        obj = await self.get(db, id)
+        if not obj:
+            return False
+
+        if soft and hasattr(obj, "deleted_at"):
+            # Perform soft delete
+            obj.deleted_at = func.now()
+        elif soft:
+            # TODO: Implement proper soft delete (BE-61)
+            # For now, we don't have a good soft delete mechanism
+            # Consider adding a deleted_at field to all models
+            pass
+        else:
+            # Hard delete
+            await db.delete(obj)
+
+        await db.commit()
+        return True
+
+    async def list(
+        self,
+        db: AsyncSession,
+        offset: int = 0,
+        limit: int = 100,
+        filters: dict[str, Any] | None = None,
+        exclude_deleted: bool = True,
+    ) -> tuple[list[ModelT], int]:
+        """List entities with pagination and filtering.
+
+        Args:
+            db: Database session
+            offset: Number of records to skip
+            limit: Maximum records to return
+            filters: Optional filter criteria as field:value pairs
+            exclude_deleted: Whether to exclude soft-deleted records
+
+        Returns:
+            Tuple of (entities list, total count)
+        """
+        # Build base query
+        query = select(self.model)
+        count_query = select(func.count(self.model.id))
+
+        # Apply filters
+        if filters:
+            for field_name, value in filters.items():
+                if hasattr(self.model, field_name):
+                    query = query.where(getattr(self.model, field_name) == value)
+                    count_query = count_query.where(
+                        getattr(self.model, field_name) == value
+                    )
+
+        # Exclude soft-deleted records
+        if exclude_deleted and hasattr(self.model, "deleted_at"):
+            query = query.where(self.model.deleted_at.is_(None))
+            count_query = count_query.where(self.model.deleted_at.is_(None))
+        # Note: JSON field soft delete is problematic with PostgreSQL
+        # TODO: Implement proper soft delete support (BE-61)
+
+        # Default ordering - newest first if created_at exists
+        if hasattr(self.model, "created_at"):
+            query = query.order_by(self.model.created_at.desc())
+
+        # Apply pagination
+        query = query.offset(offset).limit(limit)
+
+        # Execute queries
+        result = await db.execute(query)
+        entities = result.scalars().all()
+
+        total_result = await db.execute(count_query)
+        total_count = total_result.scalar() or 0
+
+        return list(entities), total_count
+
+    async def exists(
+        self,
+        db: AsyncSession,
+        **filters: Any,
+    ) -> bool:
+        """Check if entity exists with given filters.
+
+        Args:
+            db: Database session
+            **filters: Field filters to check
+
+        Returns:
+            True if entity exists, False otherwise
+        """
+        query = select(func.count(self.model.id))
+
+        for field_name, value in filters.items():
+            if hasattr(self.model, field_name):
+                query = query.where(getattr(self.model, field_name) == value)
+
+        result = await db.execute(query)
+        count = result.scalar() or 0
+        return count > 0
+
+    async def count(
+        self,
+        db: AsyncSession,
+        **filters: Any,
+    ) -> int:
+        """Count entities matching filters.
+
+        Args:
+            db: Database session
+            **filters: Field filters to apply
+
+        Returns:
+            Number of matching entities
+        """
+        query = select(func.count(self.model.id))
+
+        for field_name, value in filters.items():
+            if hasattr(self.model, field_name):
+                query = query.where(getattr(self.model, field_name) == value)
+
+        # Exclude soft-deleted by default
+        if hasattr(self.model, "deleted_at"):
+            query = query.where(self.model.deleted_at.is_(None))
+
+        result = await db.execute(query)
+        return result.scalar() or 0

@@ -99,10 +99,45 @@ class EntityName(EventPattern):
 
 ## 3. Service Implementation Standards
 
-### 3.1 Service Class Structure
+### 3.1 Using BaseService (Recommended)
+
+**All services should extend BaseService for standard CRUD operations:**
 
 ```python
-# service.py
+from pattern_stack.atoms.patterns.services import BaseService
+from .models import Entity
+from .schemas import EntityCreate, EntityUpdate
+
+class EntityService(BaseService[Entity, EntityCreate, EntityUpdate]):
+    """Service for entity operations."""
+
+    # REQUIRED: Specify the model class
+    model = Entity
+
+    # BaseService provides these methods automatically:
+    # - create(db, data: CreateSchema) -> Model
+    # - get(db, id: UUID) -> Model | None
+    # - get_by_field(db, field_name: str, value: Any) -> Model | None
+    # - update(db, id: UUID, data: UpdateSchema) -> Model
+    # - delete(db, id: UUID, soft: bool = True) -> bool
+    # - list(db, offset=0, limit=100, **filters) -> tuple[list[Model], int]
+    # - exists(db, **filters) -> bool
+    # - count(db, **filters) -> int
+
+    # Only add custom methods for entity-specific operations
+    async def get_by_reference(
+        self,
+        db: AsyncSession,
+        reference_number: str
+    ) -> Entity | None:
+        """Get entity by reference number."""
+        return await self.get_by_field(db, "reference_number", reference_number)
+```
+
+### 3.2 Manual Service Implementation (When BaseService doesn't fit)
+
+```python
+# service.py (manual implementation)
 import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
@@ -247,7 +282,7 @@ class EntityNameService:
         pass
 ```
 
-### 3.2 Method Naming Conventions
+### 3.3 Method Naming Conventions
 
 - CRUD: `create`, `get`, `update`, `delete`, `list`
 - Lookups: `get_by_{field}` (e.g., `get_by_email`)
