@@ -11,6 +11,20 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from pattern_stack.atoms.patterns import ActorPattern
+from pattern_stack.testing.patterns import TestPatternMixin
+
+
+# Concrete implementation for testing since ActorPattern is abstract
+class ConcreteTestActor(TestPatternMixin, ActorPattern):
+    """Concrete actor implementation for testing."""
+
+    __tablename__ = "test_actors"
+
+    class Pattern:
+        entity = "test_actor"
+        reference_prefix = "TEST"
+
 
 @pytest.mark.unit
 class TestActorPatternDefinition:
@@ -88,10 +102,15 @@ class TestActorPatternDefinition:
         assert "last_activity_at" in pattern_config.track_changes_exclude
 
     def test_table_name_configuration(self):
-        """ActorPattern should have correct table name."""
+        """ActorPattern should be abstract, concrete implementations have table names."""
         from pattern_stack.atoms.patterns import ActorPattern
 
-        assert ActorPattern.__tablename__ == "actors"
+        # ActorPattern itself should be abstract
+        assert hasattr(ActorPattern, "__abstract__")
+        assert ActorPattern.__abstract__ is True
+
+        # Concrete implementation should have table name with unique suffix from TestPatternMixin
+        assert ConcreteTestActor.__tablename__.startswith("test_actors_")
 
 
 @pytest.mark.unit
@@ -100,68 +119,64 @@ class TestActorFieldValidation:
 
     def test_required_fields_validation(self):
         """ActorPattern should validate required fields."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
         # Missing display_name should raise
         with pytest.raises(ValueError, match="display_name is required"):
-            ActorPattern(actor_type="user")
+            ConcreteTestActor(actor_type="user")
 
         # Missing actor_type should raise
         with pytest.raises(ValueError, match="actor_type is required"):
-            ActorPattern(display_name="John Doe")
+            ConcreteTestActor(display_name="John Doe")
 
         # Both required fields present should work
-        actor = ActorPattern(display_name="John Doe", actor_type="user")
+        actor = ConcreteTestActor(display_name="John Doe", actor_type="user")
         assert actor.display_name == "John Doe"
         assert actor.actor_type == "user"
 
     def test_display_name_length_validation(self):
         """Display name should respect maximum length."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
         # Valid length
-        actor = ActorPattern(display_name="A" * 255, actor_type="user")
+        actor = ConcreteTestActor(display_name="A" * 255, actor_type="user")
         assert len(actor.display_name) == 255
 
         # Exceeds maximum length
         with pytest.raises(ValueError, match="display_name exceeds maximum length"):
-            ActorPattern(display_name="A" * 256, actor_type="user")
+            ConcreteTestActor(display_name="A" * 256, actor_type="user")
 
     def test_actor_type_validation(self):
         """Actor type should be validated against allowed values."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
         # Valid actor types
         valid_types = ["user", "organization", "system", "service"]
         for actor_type in valid_types:
-            actor = ActorPattern(
+            actor = ConcreteTestActor(
                 display_name=f"Test {actor_type}", actor_type=actor_type
             )
             assert actor.actor_type == actor_type
 
         # Invalid actor type
         with pytest.raises(ValueError, match="Invalid actor_type"):
-            ActorPattern(display_name="Test Actor", actor_type="invalid_type")
+            ConcreteTestActor(display_name="Test Actor", actor_type="invalid_type")
 
     def test_email_validation(self):
         """Email should be validated when provided."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
         # Valid email
-        actor = ActorPattern(
+        actor = ConcreteTestActor(
             display_name="John Doe", actor_type="user", email="john.doe@example.com"
         )
         assert actor.email == "john.doe@example.com"
 
         # Invalid email format
         with pytest.raises(ValueError, match="Invalid email format"):
-            ActorPattern(
+            ConcreteTestActor(
                 display_name="John Doe", actor_type="user", email="not-an-email"
             )
 
         # Email too long
         with pytest.raises(ValueError, match="email exceeds maximum length"):
-            ActorPattern(
+            ConcreteTestActor(
                 display_name="John Doe",
                 actor_type="user",
                 email="a" * 315 + "@test.com",  # 315 + 9 = 324 > 320
@@ -169,31 +184,29 @@ class TestActorFieldValidation:
 
     def test_phone_validation(self):
         """Phone should be validated when provided."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
         # Valid phone
-        actor = ActorPattern(
+        actor = ConcreteTestActor(
             display_name="John Doe", actor_type="user", phone="+1234567890"
         )
         assert actor.phone == "+1234567890"
 
         # Phone too long
         with pytest.raises(ValueError, match="phone exceeds maximum length"):
-            ActorPattern(
+            ConcreteTestActor(
                 display_name="John Doe", actor_type="user", phone="+" + "1" * 21
             )
 
     def test_activity_count_validation(self):
         """Activity count should not be negative."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
         # Default should be 0
-        actor = ActorPattern(display_name="Test Actor", actor_type="system")
+        actor = ConcreteTestActor(display_name="Test Actor", actor_type="system")
         assert actor.activity_count == 0
 
         # Negative activity count should raise
         with pytest.raises(ValueError, match="activity_count cannot be negative"):
-            ActorPattern(
+            ConcreteTestActor(
                 display_name="Test Actor", actor_type="system", activity_count=-1
             )
 
@@ -204,9 +217,8 @@ class TestActorMethods:
 
     def test_record_activity(self):
         """Should update activity timestamp and increment count."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
-        actor = ActorPattern(display_name="Test Actor", actor_type="user")
+        actor = ConcreteTestActor(display_name="Test Actor", actor_type="user")
 
         # Initial state
         assert actor.last_activity_at is None
@@ -227,9 +239,8 @@ class TestActorMethods:
 
     def test_get_activity_metrics(self):
         """Should return comprehensive activity metrics."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
-        actor = ActorPattern(display_name="Test Actor", actor_type="user")
+        actor = ConcreteTestActor(display_name="Test Actor", actor_type="user")
 
         # No activity
         metrics = actor.get_activity_metrics()
@@ -248,27 +259,25 @@ class TestActorMethods:
 
     def test_is_contactable(self):
         """Should determine if actor type supports contact info."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
         # User and organization are contactable
-        user = ActorPattern(display_name="User", actor_type="user")
+        user = ConcreteTestActor(display_name="User", actor_type="user")
         assert user.is_contactable() is True
 
-        org = ActorPattern(display_name="Org", actor_type="organization")
+        org = ConcreteTestActor(display_name="Org", actor_type="organization")
         assert org.is_contactable() is True
 
         # System and service are not typically contactable
-        system = ActorPattern(display_name="System", actor_type="system")
+        system = ConcreteTestActor(display_name="System", actor_type="system")
         assert system.is_contactable() is False
 
-        service = ActorPattern(display_name="Service", actor_type="service")
+        service = ConcreteTestActor(display_name="Service", actor_type="service")
         assert service.is_contactable() is False
 
     def test_set_contact_info(self):
         """Should validate and set contact information."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
-        actor = ActorPattern(display_name="John Doe", actor_type="user")
+        actor = ConcreteTestActor(display_name="John Doe", actor_type="user")
 
         # Set valid contact info
         actor.set_contact_info(email="john.doe@example.com", phone="+1234567890")
@@ -276,7 +285,7 @@ class TestActorMethods:
         assert actor.phone == "+1234567890"
 
         # Non-contactable actor should raise
-        system = ActorPattern(display_name="System", actor_type="system")
+        system = ConcreteTestActor(display_name="System", actor_type="system")
         with pytest.raises(
             ValueError, match="Actor type 'system' does not support contact"
         ):
@@ -284,9 +293,8 @@ class TestActorMethods:
 
     def test_update_profile(self):
         """Should safely update profile data."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
-        actor = ActorPattern(display_name="Test Actor", actor_type="user")
+        actor = ConcreteTestActor(display_name="Test Actor", actor_type="user")
 
         # Initial profile is empty dict
         assert actor.profile_data == {}
@@ -303,9 +311,8 @@ class TestActorMethods:
 
     def test_get_actor_summary(self):
         """Should return formatted actor information."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
-        actor = ActorPattern(
+        actor = ConcreteTestActor(
             display_name="John Doe",
             actor_type="user",
             email="john@example.com",
@@ -329,11 +336,10 @@ class TestActorPatternComposition:
 
     def test_compose_with_event_pattern(self):
         """Test that ActorPattern and EventPattern can conceptually compose."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
         # Test that both patterns have compatible interfaces
         # ActorPattern has its specific fields
-        actor = ActorPattern(
+        actor = ConcreteTestActor(
             display_name="John Doe", actor_type="user", email="john@example.com"
         )
         assert actor.display_name == "John Doe"
@@ -351,16 +357,15 @@ class TestActorPatternComposition:
         assert actor.activity_count == 1
 
         # Test reference number generation
-        assert actor.reference_number.startswith("ACT-")
+        assert actor.reference_number.startswith("TEST-")
 
     def test_reference_number_generation(self):
         """Reference number should use ActorPattern prefix."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
-        actor = ActorPattern(display_name="Test Actor", actor_type="system")
+        actor = ConcreteTestActor(display_name="Test Actor", actor_type="system")
 
         # Should have ACT prefix
-        assert actor.reference_number.startswith("ACT-")
+        assert actor.reference_number.startswith("TEST-")
         assert len(actor.reference_number) > 4  # Has more than just prefix
 
 
@@ -399,10 +404,9 @@ class TestActorPatternDatabase:
     @pytest.mark.asyncio
     async def test_create_and_retrieve_actor(self, async_session):
         """Should create and retrieve actor from database."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
         # Create actor
-        actor = ActorPattern(
+        actor = ConcreteTestActor(
             display_name="John Doe",
             actor_type="user",
             email="john@example.com",
@@ -414,7 +418,7 @@ class TestActorPatternDatabase:
 
         # Retrieve actor
         result = await async_session.execute(
-            select(ActorPattern).where(ActorPattern.id == actor.id)
+            select(ConcreteTestActor).where(ConcreteTestActor.id == actor.id)
         )
         retrieved = result.scalar_one()
 
@@ -426,10 +430,9 @@ class TestActorPatternDatabase:
     @pytest.mark.asyncio
     async def test_unique_reference_number(self, async_session):
         """Reference numbers should be unique."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
-        actor1 = ActorPattern(display_name="Actor 1", actor_type="user")
-        actor2 = ActorPattern(display_name="Actor 2", actor_type="user")
+        actor1 = ConcreteTestActor(display_name="Actor 1", actor_type="user")
+        actor2 = ConcreteTestActor(display_name="Actor 2", actor_type="user")
 
         # Reference numbers should be different
         assert actor1.reference_number != actor2.reference_number
@@ -448,9 +451,8 @@ class TestActorPatternDatabase:
     @pytest.mark.asyncio
     async def test_activity_tracking_persistence(self, async_session):
         """Activity tracking should persist to database."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
-        actor = ActorPattern(display_name="Test Actor", actor_type="service")
+        actor = ConcreteTestActor(display_name="Test Actor", actor_type="service")
 
         # Record activities
         actor.record_activity()
@@ -468,10 +470,9 @@ class TestActorPatternDatabase:
     @pytest.mark.asyncio
     async def test_change_tracking(self, async_session):
         """Should track changes with 3-year retention."""
-        from pattern_stack.atoms.patterns import ActorPattern
         from pattern_stack.atoms.patterns.base import BasePattern
 
-        actor = ActorPattern(display_name="Original Name", actor_type="user")
+        actor = ConcreteTestActor(display_name="Original Name", actor_type="user")
 
         async_session.add(actor)
         await async_session.commit()
@@ -532,11 +533,10 @@ class TestActorEventPatternComposition:
     @pytest.mark.asyncio
     async def test_stateful_actor_persistence(self, async_session):
         """Test that ActorPattern works properly with database persistence."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
         # Just test ActorPattern persistence works correctly
         # The composition tests are already covered in the unit tests above
-        actor = ActorPattern(
+        actor = ConcreteTestActor(
             display_name="Jane Doe", actor_type="user", email="jane@example.com"
         )
 
@@ -551,7 +551,7 @@ class TestActorEventPatternComposition:
 
         # Retrieve and verify
         result = await async_session.execute(
-            select(ActorPattern).where(ActorPattern.id == actor.id)
+            select(ConcreteTestActor).where(ConcreteTestActor.id == actor.id)
         )
         retrieved = result.scalar_one()
 
@@ -560,7 +560,7 @@ class TestActorEventPatternComposition:
         assert retrieved.email == "jane@example.com"
         assert retrieved.activity_count == 1
         assert retrieved.last_activity_at is not None
-        assert retrieved.reference_number.startswith("ACT-")
+        assert retrieved.reference_number.startswith("TEST-")
 
 
 @pytest.mark.benchmark
@@ -569,12 +569,11 @@ class TestActorPatternPerformance:
 
     def test_bulk_actor_creation(self, benchmark):
         """Measure performance of creating many actors."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
         def create_actors():
             actors = []
             for i in range(100):
-                actor = ActorPattern(
+                actor = ConcreteTestActor(
                     display_name=f"Actor {i}",
                     actor_type="user" if i % 2 == 0 else "system",
                 )
@@ -586,10 +585,9 @@ class TestActorPatternPerformance:
 
     def test_activity_tracking_performance(self, benchmark):
         """Measure performance of activity tracking."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
         def record_many_activities():
-            actor = ActorPattern(display_name="Test Actor", actor_type="service")
+            actor = ConcreteTestActor(display_name="Test Actor", actor_type="service")
             for _ in range(1000):
                 actor.record_activity()
             return actor
@@ -599,9 +597,8 @@ class TestActorPatternPerformance:
 
     def test_profile_update_performance(self, benchmark):
         """Measure performance of profile updates."""
-        from pattern_stack.atoms.patterns import ActorPattern
 
-        actor = ActorPattern(display_name="Test Actor", actor_type="user")
+        actor = ConcreteTestActor(display_name="Test Actor", actor_type="user")
 
         def update_profile_many_times():
             for i in range(100):
