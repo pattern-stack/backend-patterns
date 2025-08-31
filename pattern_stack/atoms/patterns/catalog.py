@@ -216,7 +216,7 @@ class CatalogPattern(BasePattern):
             Reference number like SKU-2024-ABC123
         """
         now = datetime.now(UTC)
-        unique_id = uuid.uuid4().hex[:6].upper()
+        unique_id = uuid.uuid4().hex[:12].upper()
         return f"SKU-{now.year}-{unique_id}"
 
     @property
