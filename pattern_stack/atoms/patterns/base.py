@@ -665,11 +665,26 @@ class BasePattern(UUIDMixin, Base):
         """
 
         # Check test mode with thread safety
+        # In test mode we avoid using the thread pool executor, but if we're
+        # already inside an asyncio event loop (pytest-asyncio), we can still
+        # emit directly by scheduling the emit coroutine on the running loop.
         with cls._test_mode_lock:
             if cls._test_mode:
-                # Just store the event data for tests to verify
-                cls._add_to_pending_events(event_data)
-                return
+                try:
+                    # If an event loop is running in this thread, schedule emit now
+                    asyncio.get_running_loop()
+                    try:
+                        task = asyncio.create_task(event_store.emit(event_data))
+                        # Track the task to avoid GC and enable cleanup in tests
+                        task_ref = weakref.ref(task)
+                        cls._event_tasks.add(task_ref)
+                    except Exception as e:  # pragma: no cover - defensive
+                        logger.warning(f"Failed to schedule test-mode event emit: {e}")
+                    return
+                except RuntimeError:
+                    # No running loop; fall back to storing pending event
+                    cls._add_to_pending_events(event_data)
+                    return
 
         # Check circuit breaker
         if cls._is_circuit_open():
