@@ -52,7 +52,7 @@ class ActorPattern(BasePattern):
         ...         initial_state = "pending"
     """
 
-    __tablename__ = "actors"
+    __abstract__ = True  # ActorPattern is meant to be inherited, not used directly
 
     # Field length constants
     MAX_DISPLAY_NAME_LENGTH = 255
@@ -218,15 +218,22 @@ class ActorPattern(BasePattern):
         super().__init__(**kwargs)
 
     def _generate_reference_number(self) -> str:
-        """Generate a reference number with ACT prefix.
+        """Generate a reference number with configured prefix.
 
         Returns:
-            Reference number like ACT-2024-ABC123DEF
+            Reference number like {PREFIX}-2024-ABC123DEF
         """
         now = datetime.now(UTC)
         # Use 10 hex characters for much lower collision probability
         unique_id = uuid.uuid4().hex[:10].upper()
-        return f"ACT-{now.year}-{unique_id}"
+
+        # Get prefix from Pattern configuration, default to "ACT" if not set
+        # TODO: BE-63 - Review other pattern methods for similar inheritance issues
+        prefix = "ACT"
+        if hasattr(self, "Pattern") and hasattr(self.Pattern, "reference_prefix"):
+            prefix = self.Pattern.reference_prefix
+
+        return f"{prefix}-{now.year}-{unique_id}"
 
     def _validate_email(self, email: str) -> None:
         """Validate email format and length.
