@@ -24,6 +24,9 @@ class ConcreteTestActor(TestPatternMixin, ActorPattern):
     class Pattern:
         entity = "test_actor"
         reference_prefix = "TEST"
+        # Inherit change tracking settings from ActorPattern
+        track_changes = True
+        change_retention = "1095d"  # 3 years
 
 
 @pytest.mark.unit
