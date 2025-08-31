@@ -42,7 +42,7 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
     """
 
     # The model class this service operates on
-    model: type[ModelT]
+    model: type[ModelT] = None  # Will be set by subclasses
 
     async def create(
         self,
@@ -196,14 +196,17 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
         if not obj:
             return False
 
-        if soft and hasattr(obj, "deleted_at"):
-            # Perform soft delete
-            obj.deleted_at = func.now()
-        elif soft:
-            # TODO: Implement proper soft delete (BE-61)
-            # For now, we don't have a good soft delete mechanism
-            # Consider adding a deleted_at field to all models
-            pass
+        if soft:
+            if hasattr(obj, "deleted_at"):
+                # Perform soft delete
+                obj.deleted_at = func.now()
+            else:
+                # Model doesn't support soft delete - raise an error
+                # TODO: Implement proper soft delete (BE-61)
+                raise ValueError(
+                    f"Soft delete requested but {self.model.__name__} does not have a 'deleted_at' field. "
+                    f"Either add a 'deleted_at' field to the model or use hard delete (soft=False)."
+                )
         else:
             # Hard delete
             await db.delete(obj)
