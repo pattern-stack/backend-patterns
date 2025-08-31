@@ -146,7 +146,13 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
         Returns:
             Entity if found, None otherwise
         """
-        return await db.get(self.model, id)
+        obj = await db.get(self.model, id)
+        # In async contexts, accessing expired attributes outside an awaited
+        # load triggers MissingGreenlet. Ensure the instance is fully
+        # refreshed so attribute access doesn't perform implicit IO.
+        if obj is not None:
+            await db.refresh(obj)
+        return obj
 
     async def get_by_field(
         self,
