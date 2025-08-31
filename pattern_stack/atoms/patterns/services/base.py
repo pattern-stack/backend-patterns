@@ -233,7 +233,8 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
         """
         # Build base query
         query = select(self.model)
-        count_query = select(func.count(self.model.id))
+        # Use func.count() without specifying column for generic compatibility
+        count_query = select(func.count()).select_from(self.model)
 
         # Apply filters
         if filters:
@@ -246,14 +247,16 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
 
         # Exclude soft-deleted records
         if exclude_deleted and hasattr(self.model, "deleted_at"):
-            query = query.where(self.model.deleted_at.is_(None))
-            count_query = count_query.where(self.model.deleted_at.is_(None))
+            deleted_at = self.model.deleted_at  # type: ignore[attr-defined]
+            query = query.where(deleted_at.is_(None))
+            count_query = count_query.where(deleted_at.is_(None))
         # Note: JSON field soft delete is problematic with PostgreSQL
         # TODO: Implement proper soft delete support (BE-61)
 
         # Default ordering - newest first if created_at exists
         if hasattr(self.model, "created_at"):
-            query = query.order_by(self.model.created_at.desc())
+            created_at = self.model.created_at  # type: ignore[attr-defined]
+            query = query.order_by(created_at.desc())
 
         # Apply pagination
         query = query.offset(offset).limit(limit)
@@ -281,7 +284,7 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
         Returns:
             True if entity exists, False otherwise
         """
-        query = select(func.count(self.model.id))
+        query = select(func.count()).select_from(self.model)
 
         for field_name, value in filters.items():
             if hasattr(self.model, field_name):
@@ -305,7 +308,7 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
         Returns:
             Number of matching entities
         """
-        query = select(func.count(self.model.id))
+        query = select(func.count()).select_from(self.model)
 
         for field_name, value in filters.items():
             if hasattr(self.model, field_name):
@@ -313,7 +316,8 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
 
         # Exclude soft-deleted by default
         if hasattr(self.model, "deleted_at"):
-            query = query.where(self.model.deleted_at.is_(None))
+            deleted_at = self.model.deleted_at  # type: ignore[attr-defined]
+            query = query.where(deleted_at.is_(None))
 
         result = await db.execute(query)
         return result.scalar() or 0
