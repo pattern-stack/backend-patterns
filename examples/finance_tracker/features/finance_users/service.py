@@ -111,7 +111,7 @@ class FinanceUserService(
     # Activity tracking (record_activity) should be called at the
     # molecule layer when meaningful business events occur, not here in
     # the data service layer. The framework will eventually support
-    # automatic activity tracking through:
+    # automatic activity tracking through BE-60:
     # 1. Event listeners on business events
     # 2. @tracks_activity decorator on molecule methods
     # 3. Pattern.activity_triggers configuration
@@ -119,4 +119,4 @@ class FinanceUserService(
     # The preferences JSON field should be used for user-specific settings.
     # For known fields, we add proper columns. For dynamic preferences,
     # the framework will eventually support typed preferences through
-    # Pydantic schemas (see BE-61).
+    # Pydantic schemas (see BE-61: Typed profiles & PatternExtensions).
