@@ -217,7 +217,11 @@ class CatalogPattern(BasePattern):
         """
         now = datetime.now(UTC)
         unique_id = uuid.uuid4().hex[:12].upper()
-        return f"SKU-{now.year}-{unique_id}"
+        # TODO: BE-63 - Fix pattern inheritance issues
+        # This should read from cls.Pattern, not self.Pattern
+        # Use Pattern.reference_prefix if defined, otherwise fall back to SKU
+        prefix = getattr(self.Pattern, "reference_prefix", "SKU")
+        return f"{prefix}-{now.year}-{unique_id}"
 
     @property
     def available_quantity(self) -> int:

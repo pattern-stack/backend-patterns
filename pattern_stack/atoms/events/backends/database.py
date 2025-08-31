@@ -87,9 +87,9 @@ class DatabaseEventStore(EventStore):
 
                         @property
                         def event_type(self) -> str:
-                            return (
-                                f"events.{self.event_data.get('event_type', 'unknown')}"
-                            )
+                            # Publish with the domain event type directly for consistency
+                            # with MemoryEventStore (e.g., "rental.state_changed").
+                            return str(self.event_data.get("event_type", "unknown"))
 
                     bus_event = EventEmitted(event_data=db_event.to_dict())
                     await self._event_bus.publish(bus_event)
@@ -144,7 +144,7 @@ class DatabaseEventStore(EventStore):
 
                             @property
                             def event_type(self) -> str:
-                                return f"events.{self.event_data.get('event_type', 'unknown')}"
+                                return str(self.event_data.get("event_type", "unknown"))
 
                         bus_event = EventEmitted(event_data=db_event.to_dict())
                         await self._event_bus.publish(bus_event)
