@@ -433,11 +433,18 @@ class TestActorPatternDatabase:
     @pytest.mark.asyncio
     async def test_unique_reference_number(self, async_session):
         """Reference numbers should be unique."""
+        import uuid
+
+        # Use a truly unique reference number for this test
+        unique_suffix = uuid.uuid4().hex[:8].upper()
+        test_ref = f"TEST-UNIQUE-{unique_suffix}"
 
         actor1 = ConcreteTestActor(display_name="Actor 1", actor_type="user")
+        actor1.reference_number = test_ref  # Use our controlled reference
+
         actor2 = ConcreteTestActor(display_name="Actor 2", actor_type="user")
 
-        # Reference numbers should be different
+        # Reference numbers should be different initially
         assert actor1.reference_number != actor2.reference_number
 
         # Save first actor

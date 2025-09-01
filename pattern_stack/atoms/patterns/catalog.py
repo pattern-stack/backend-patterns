@@ -212,7 +212,8 @@ class CatalogPattern(BasePattern):
             Reference number like {prefix}-2024-ABC123
         """
         now = datetime.now(UTC)
-        unique_id = uuid.uuid4().hex[:12].upper()
+        # Use 16 hex characters for extremely low collision probability
+        unique_id = uuid.uuid4().hex[:16].upper()
 
         # Get prefix from Pattern configuration using helper method
         prefix = self._get_pattern_config("reference_prefix", "SKU")
