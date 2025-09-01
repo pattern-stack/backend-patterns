@@ -451,6 +451,9 @@ class TestActorPatternDatabase:
         with pytest.raises(IntegrityError):
             await async_session.commit()
 
+        # Rollback to clean up
+        await async_session.rollback()
+
     @pytest.mark.asyncio
     async def test_activity_tracking_persistence(self, async_session):
         """Activity tracking should persist to database."""

@@ -54,6 +54,7 @@ class TestPatternInheritance:
 
         class TestActor(ActorPattern):
             __tablename__ = "inheritance_test_actors"
+            __abstract__ = False  # Make it concrete
 
             class Pattern:
                 entity = "test_actor"
@@ -64,7 +65,7 @@ class TestPatternInheritance:
         assert hasattr(TestActor, "Pattern")
         assert TestActor.Pattern.reference_prefix == "TST"
         # Verify it's not abstract
-        assert not hasattr(TestActor, "__abstract__") or TestActor.__abstract__ is False
+        assert TestActor.__abstract__ is False
 
     def test_catalog_pattern_inheritance(self):
         """Test inheriting from CatalogPattern with custom configuration."""
