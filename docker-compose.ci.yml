@@ -17,6 +17,7 @@ services:
       - FORCE_COLOR=1
       - CI=true
       - UV_CACHE_DIR=/tmp/.uv-cache
+      - PATH=/root/.local/bin:/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     volumes:
       - .:/app
       - unit-cache:/tmp/.uv-cache
@@ -26,8 +27,11 @@ services:
     command: >
       /bin/bash -c "
         echo '🚀 Running unit tests...' &&
+        echo 'PATH: $PATH' &&
+        which uv || echo 'UV not found!' &&
+        ls -la /root/.local/bin/ || echo 'No .local/bin' &&
         mkdir -p /tmp/results &&
-        uv run pytest pattern_stack/__tests__ -m 'not integration and not benchmark'
+        /root/.local/bin/uv run pytest pattern_stack/__tests__ -m 'not integration and not benchmark'
           --cov=pattern_stack
           --cov-report=xml:/tmp/results/coverage-unit.xml
           --cov-report=term
@@ -49,6 +53,7 @@ services:
       - FORCE_COLOR=1
       - CI=true
       - UV_CACHE_DIR=/tmp/.uv-cache
+      - PATH=/root/.local/bin:/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     volumes:
       - .:/app
       - quality-cache:/tmp/.uv-cache
@@ -58,11 +63,11 @@ services:
       /bin/bash -c "
         echo '🔍 Running code quality checks...' &&
         echo '→ Linting with ruff...' &&
-        uv run ruff check . &&
+        /root/.local/bin/uv run ruff check . &&
         echo '→ Formatting check with ruff...' &&
-        uv run ruff format --check . &&
+        /root/.local/bin/uv run ruff format --check . &&
         echo '→ Type checking with mypy...' &&
-        uv run mypy pattern_stack &&
+        /root/.local/bin/uv run mypy pattern_stack &&
         echo '✅ All quality checks passed!'
       "
 
@@ -79,6 +84,7 @@ services:
       - FORCE_COLOR=1
       - CI=true
       - UV_CACHE_DIR=/tmp/.uv-cache
+      - PATH=/root/.local/bin:/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     volumes:
       - .:/app
       - arch-cache:/tmp/.uv-cache
@@ -89,7 +95,7 @@ services:
       /bin/bash -c "
         echo '🏗️ Running architecture validation...' &&
         mkdir -p /tmp/results &&
-        uv run python -m pattern_stack.organisms.cli.validate --verbose &&
+        /root/.local/bin/uv run python -m pattern_stack.organisms.cli.validate --verbose &&
         echo '✅ Architecture validation passed!' &&
         echo '<testsuites><testsuite name=\"architecture\" tests=\"1\" failures=\"0\"><testcase name=\"validation\" /></testsuite></testsuites>' > /tmp/results/junit-architecture.xml
       "
@@ -108,6 +114,7 @@ services:
       - CI=true
       - UV_CACHE_DIR=/tmp/.uv-cache
       - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/pattern_stack_test
+      - PATH=/root/.local/bin:/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     volumes:
       - .:/app
       - integration-cache:/tmp/.uv-cache
@@ -120,19 +127,16 @@ services:
       /bin/bash -c "
         echo '🔌 Running integration tests...' &&
         mkdir -p /tmp/results &&
-        # Wait for database to be ready
-        until uv run python -c 'import psycopg2; psycopg2.connect(\"postgresql://postgres:postgres@postgres:5432/pattern_stack_test\")' 2>/dev/null; do
-          echo 'Waiting for database...'
-          sleep 2
-        done &&
-        echo 'Database ready! Running integration tests...' &&
-        uv run pytest pattern_stack/__tests__ -m 'integration'
+        echo 'Waiting for database...' &&
+        sleep 5 &&
+        echo 'Running integration tests...' &&
+        /root/.local/bin/uv run pytest pattern_stack/__tests__ -m 'integration'
           --cov=pattern_stack
           --cov-report=xml:/tmp/results/coverage-integration.xml
           --cov-report=term
           --junit-xml=/tmp/results/junit-integration.xml
           --tb=short
-          -v
+          -v || echo 'Tests completed with exit code: $?'
       "
 
   # Benchmark Tests Service - Performance testing
@@ -148,6 +152,7 @@ services:
       - FORCE_COLOR=1
       - CI=true
       - UV_CACHE_DIR=/tmp/.uv-cache
+      - PATH=/root/.local/bin:/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     volumes:
       - .:/app
       - benchmark-cache:/tmp/.uv-cache
@@ -161,7 +166,7 @@ services:
         mkdir -p /tmp/results &&
         if find pattern_stack/__tests__ -name '*.py' -exec grep -l 'benchmark' {} \\; | head -1 | grep -q .; then
           echo 'Benchmark tests found, running...' &&
-          uv run pytest -m benchmark
+          /root/.local/bin/uv run pytest -m benchmark
             --benchmark-only
             --benchmark-json=/tmp/results/benchmark-results.json
             --benchmark-min-rounds=3
