@@ -249,11 +249,11 @@ class CategoricalPattern(BasePattern):
             ValueError: If slug is not unique
         """
         # Build query to check for duplicate slug
-        query = select(CategoricalPattern).where(CategoricalPattern.slug == self.slug)
+        query = select(self.__class__).where(self.__class__.slug == self.slug)
 
         # Only exclude self if we have an id (not a new instance)
         if self.id:
-            query = query.where(CategoricalPattern.id != self.id)
+            query = query.where(self.__class__.id != self.id)
 
         result = await db.execute(query)
         existing = result.scalar_one_or_none()

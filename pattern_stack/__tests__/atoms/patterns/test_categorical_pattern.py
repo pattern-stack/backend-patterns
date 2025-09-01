@@ -366,7 +366,8 @@ class TestCategoricalChangeTracking:
         assert len(creation_events) > 0
         event_data = creation_events[0]
         assert event_data.entity_id == category.id
-        assert event_data.entity_type == "CategoricalPattern"
+        # Our test implementation uses TestCategoricalPattern
+        assert event_data.entity_type == "TestCategoricalPattern"
 
 
 @pytest.mark.performance

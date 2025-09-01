@@ -53,14 +53,14 @@ class TestPatternInheritance:
         """Test inheriting from ActorPattern with custom configuration."""
 
         class TestActor(ActorPattern):
-            __tablename__ = "test_actors"
+            __tablename__ = "inheritance_test_actors"
 
             class Pattern:
                 entity = "test_actor"
                 reference_prefix = "TST"
 
         # Should be able to create the class without errors
-        assert TestActor.__tablename__ == "test_actors"
+        assert TestActor.__tablename__ == "inheritance_test_actors"
         assert hasattr(TestActor, "Pattern")
         assert TestActor.Pattern.reference_prefix == "TST"
         # Verify it's not abstract
@@ -84,13 +84,13 @@ class TestPatternInheritance:
         """Test inheriting from CategoricalPattern with custom configuration."""
 
         class TestCategory(CategoricalPattern):
-            __tablename__ = "test_categories"
+            __tablename__ = "inheritance_test_categories"
 
             class Pattern:
                 entity = "category"
                 reference_prefix = "TCAT"
 
-        assert TestCategory.__tablename__ == "test_categories"
+        assert TestCategory.__tablename__ == "inheritance_test_categories"
         assert hasattr(TestCategory, "Pattern")
         assert TestCategory.Pattern.reference_prefix == "TCAT"
 
@@ -98,13 +98,13 @@ class TestPatternInheritance:
         """Test inheriting from RelationalPattern with custom configuration."""
 
         class TestRelation(RelationalPattern):
-            __tablename__ = "test_relations"
+            __tablename__ = "inheritance_test_relations"
 
             class Pattern:
                 entity = "relation"
                 reference_prefix = "TREL"
 
-        assert TestRelation.__tablename__ == "test_relations"
+        assert TestRelation.__tablename__ == "inheritance_test_relations"
         assert hasattr(TestRelation, "Pattern")
         assert TestRelation.Pattern.reference_prefix == "TREL"
 
