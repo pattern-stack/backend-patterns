@@ -186,8 +186,7 @@ services:
       - POSTGRES_PASSWORD=postgres
       - POSTGRES_DB=pattern_stack_test
     profiles: ["integration"]
-    ports:
-      - "5433:5432"  # Avoid conflicts with local postgres
+    # No port mapping needed - containers communicate via Docker network
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
