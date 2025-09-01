@@ -1,223 +1,59 @@
-# Docker Compose CI Environment
-# Provides isolated test environments with proper resource allocation and database separation
-
-# Docker Compose file - version is no longer required
-
-x-common-test: &common-test
-  build:
-    context: .
-    dockerfile: Dockerfile.ci
-    args:
-      PYTHON_VERSION: "3.11"
-  volumes:
-    - .:/app:ro
-    - ci-cache:/root/.cache/uv
-    - ci-results:/tmp/results
-    - ci-venv:/app/.venv
-  working_dir: /app
-  environment:
-    - PYTHONUNBUFFERED=1
-    - FORCE_COLOR=1
-    - CI=true
+# Docker Compose CI configuration
 
 services:
-  # Integration Database (shared across integration tests)
-  postgres-integration:
-    image: postgres:15-alpine
-    environment:
-      POSTGRES_USER: test_user
-      POSTGRES_PASSWORD: test_pass
-      POSTGRES_DB: integration_db
-      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C"
-    ports:
-      - "5432"  # Dynamic port assignment
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U test_user -d integration_db"]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-      start_period: 10s
-    profiles: [integration, all]
-    restart: "no"
-
-  # Benchmark Database (isolated, pristine state with performance tuning)
-  postgres-benchmark:
-    image: postgres:15-alpine
-    environment:
-      POSTGRES_USER: bench_user
-      POSTGRES_PASSWORD: bench_pass
-      POSTGRES_DB: benchmark_db
-      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C"
-    ports:
-      - "5433"  # Different port to avoid conflicts
-    command: >
-      postgres
-      -c shared_buffers=256MB
-      -c effective_cache_size=1GB
-      -c maintenance_work_mem=64MB
-      -c checkpoint_completion_target=0.9
-      -c wal_buffers=16MB
-      -c default_statistics_target=100
-      -c random_page_cost=1.1
-      -c effective_io_concurrency=200
-      -c max_connections=100
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U bench_user -d benchmark_db"]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-      start_period: 10s
-    profiles: [benchmark]
-    restart: "no"
-
-  # Unit Tests (github-runner-1)
-  # Fast, parallel execution with no external dependencies
-  unit-tests:
-    <<: *common-test
-    command: >
-      bash -c "
-        echo '🧪 Starting Unit Tests...' &&
-        echo 'Installing dependencies...' &&
-        uv sync --all-groups --all-extras --no-install-project &&
-        echo 'Running unit tests...' &&
-        export PYTHONPATH=/app:$PYTHONPATH &&
-        .venv/bin/pytest -m 'unit and not slow and not postgres and not external' -n auto --dist loadscope --no-cov --junit-xml=/tmp/results/junit-unit.xml --tb=short --strict-markers
-      "
-    profiles: [unit, all, fast]
-    restart: "no"
-
-  # Integration Tests (github-runner-2)
-  # Database-dependent tests with proper isolation
-  integration-tests:
-    <<: *common-test
-    depends_on:
-      postgres-integration:
-        condition: service_healthy
-    environment:
-      - DATABASE_URL=postgresql+asyncpg://test_user:test_pass@postgres-integration:5432/integration_db
-      - TEST_DATABASE_URL=postgresql+asyncpg://test_user:test_pass@postgres-integration:5432/integration_db
-    command: >
-      bash -c "
-        echo '🔗 Starting Integration Tests...' &&
-        echo 'Installing dependencies...' &&
-        uv sync --all-groups --all-extras --no-install-project &&
-        echo 'Database URL: postgresql+asyncpg://test_user:***@postgres-integration:5432/integration_db' &&
-        echo 'Running integration tests...' &&
-        export PYTHONPATH=/app:$PYTHONPATH &&
-        export COVERAGE_FILE=/tmp/results/.coverage &&
-        .venv/bin/pytest -m 'integration or postgres' --maxfail=10 --cov=pattern_stack --cov-report=xml:/tmp/results/coverage-integration.xml --cov-report=term-missing --cov-report=html:/tmp/results/htmlcov --junit-xml=/tmp/results/junit-integration.xml --tb=short --strict-markers -v
-      "
-    profiles: [integration, all]
-    restart: "no"
-
-  # Benchmark Tests (github-runner-3 - DEDICATED)
-  # Isolated performance testing with dedicated database
-  benchmark-tests:
-    <<: *common-test
-    depends_on:
-      postgres-benchmark:
-        condition: service_healthy
-    environment:
-      - DATABASE_URL=postgresql+asyncpg://bench_user:bench_pass@postgres-benchmark:5432/benchmark_db
-      - TEST_DATABASE_URL=postgresql+asyncpg://bench_user:bench_pass@postgres-benchmark:5432/benchmark_db
-      - BENCHMARK_MODE=isolated
-      - PYTEST_DISABLE_PLUGIN_AUTOLOAD=1  # Disable unnecessary plugins for performance
-      - PYTHONPATH=/app
-    command: >
-      bash -c "
-        echo '⚡ Starting Benchmark Tests (Isolated Environment)...' &&
-        echo 'Installing dependencies...' &&
-        uv sync --all-groups --all-extras --no-install-project &&
-        echo 'Benchmark Database: postgresql+asyncpg://bench_user:***@postgres-benchmark:5432/benchmark_db' &&
-        sleep 5 &&  # Ensure DB is fully ready and stable
-        echo 'Running benchmark tests...' &&
-        export PYTHONPATH=/app:$PYTHONPATH &&
-        .venv/bin/pytest -m 'benchmark or performance' --benchmark-only --benchmark-json=/tmp/results/benchmark-results.json --benchmark-min-rounds=5 --benchmark-max-time=300 --benchmark-warmup=on --benchmark-autosave --no-cov --tb=short --strict-markers -v
-      "
-    profiles: [benchmark]
-    restart: "no"
-
-  # Code Quality (github-runner-4)
-  # Linting, formatting, and type checking
-  code-quality:
-    <<: *common-test
+  # CI Runner - mimics GitHub Actions environment
+  ci-runner:
+    build:
+      context: .
+      dockerfile: Dockerfile.ci
+    image: pattern-stack-ci:latest
+    container_name: pattern-stack-ci-runner
     environment:
       - PYTHONUNBUFFERED=1
       - FORCE_COLOR=1
       - CI=true
-      - MYPY_CACHE_DIR=/tmp/results/.mypy_cache
-      - RUFF_CACHE_DIR=/tmp/results/.ruff_cache
-    command: >
-      bash -c "
-        echo '✨ Starting Code Quality Checks...' &&
-        echo 'Installing dependencies...' &&
-        uv sync --all-groups --all-extras --no-install-project &&
-        echo '1. Installing ruff...' &&
-        uv tool install ruff &&
-        echo '2. Running linter...' &&
-        uv tool run ruff check . --no-cache --no-fix &&
-        echo '3. Checking code formatting...' &&
-        uv tool run ruff format --check . --no-cache &&
-        echo '4. Running type checker...' &&
-        export PYTHONPATH=/app:$PYTHONPATH &&
-        .venv/bin/mypy pattern_stack &&
-        echo '✅ All quality checks passed!'
-      "
-    profiles: [quality, all, fast]
-    restart: "no"
+    volumes:
+      - .:/app
+      - ci-cache:/root/.cache
+    working_dir: /app
+    command: /usr/local/bin/ci-runner
 
-  # Architecture Validation (github-runner-4)
-  # Architecture rules and dependency validation
-  architecture-tests:
-    <<: *common-test
-    command: >
-      bash -c "
-        echo '🏗️  Starting Architecture Validation...' &&
-        echo '1. Running architecture tests...' &&
-        export PYTHONPATH=/app:$PYTHONPATH &&
-        .venv/bin/pytest -m architecture
-        --verbose --no-cov
-        --junit-xml=/tmp/results/junit-architecture.xml
-        --tb=short
-        --strict-markers &&
-        echo '2. Running architecture CLI validation...' &&
-        export PYTHONPATH=/app:$PYTHONPATH &&
-        .venv/bin/python -m pattern_stack.organisms.cli.validate --verbose &&
-        echo '✅ Architecture validation passed!'
-      "
-    profiles: [architecture, all, fast]
-    restart: "no"
+  # Test different Python versions
+  test-py311:
+    build:
+      context: .
+      dockerfile: Dockerfile.ci
+      args:
+        PYTHON_VERSION: "3.11"
+    image: pattern-stack-ci:py311
+    container_name: pattern-stack-test-py311
+    environment:
+      - PYTHONUNBUFFERED=1
+      - FORCE_COLOR=1
+    volumes:
+      - .:/app
+      - ci-cache-py311:/root/.cache
+    working_dir: /app
+    command: /bin/bash -c "uv run pytest --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html"
 
-  # Development helper - runs basic checks quickly
-  dev-check:
-    <<: *common-test
-    command: >
-      bash -c "
-        echo '🚀 Quick Development Check...' &&
-        echo 'Installing dependencies...' &&
-        uv sync --all-groups --all-extras --no-install-project &&
-        echo 'Setting PYTHONPATH for tests...' &&
-        export PYTHONPATH=/app:$PYTHONPATH &&
-        echo 'Running tests...' &&
-        .venv/bin/pytest -m 'unit and not slow and not postgres' --ignore=pattern_stack/__tests__/atoms/patterns/test_base_service_bulk.py --ignore=pattern_stack/__tests__/atoms/patterns/test_categorical_pattern.py --ignore=pattern_stack/__tests__/atoms/patterns/test_relational_pattern.py --ignore=pattern_stack/__tests__/features/users/test_error_paths.py --maxfail=5 -q --no-cov &&
-        echo 'Running linter...' &&
-        uv tool install ruff &&
-        RUFF_CACHE_DIR=/tmp/results/.ruff_cache uv tool run ruff check . --select=E9,F63,F7,F82 &&  # Only critical errors
-        echo '✅ Development checks passed!'
-      "
-    profiles: [dev]
-    restart: "no"
+  test-py312:
+    build:
+      context: .
+      dockerfile: Dockerfile.ci
+      args:
+        PYTHON_VERSION: "3.12"
+    image: pattern-stack-ci:py312
+    container_name: pattern-stack-test-py312
+    environment:
+      - PYTHONUNBUFFERED=1
+      - FORCE_COLOR=1
+    volumes:
+      - .:/app
+      - ci-cache-py312:/root/.cache
+    working_dir: /app
+    command: /bin/bash -c "uv run pytest --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html"
 
 volumes:
   ci-cache:
-    driver: local
-  ci-results:
-    driver: local
-  ci-venv:
-    driver: local
-
-# Networks are automatically created by Docker Compose
-# Each profile creates an isolated network for its services
-networks:
-  default:
-    driver: bridge
+  ci-cache-py311:
+  ci-cache-py312:

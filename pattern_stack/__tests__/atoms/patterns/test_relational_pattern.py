@@ -91,8 +91,7 @@ class TestRelationalPatternDefinition:
         assert RelationalPattern.__tablename__ == "relations"
 
 
-@pytest.mark.integration
-@pytest.mark.postgres
+@pytest.mark.unit
 class TestRelationalFieldValidation:
     """Test field constraints and validation for RelationalPattern."""
 
@@ -329,8 +328,7 @@ class TestRelationalFieldValidation:
         assert types == {"member", "owner"}
 
 
-@pytest.mark.integration
-@pytest.mark.postgres
+@pytest.mark.unit
 class TestRelationalBusinessLogic:
     """Test RelationalPattern business logic and methods."""
 
@@ -447,8 +445,7 @@ class TestRelationalBusinessLogic:
         assert project_users[0].entity_a_id == user_id
 
 
-@pytest.mark.integration
-@pytest.mark.postgres
+@pytest.mark.unit
 class TestRelationalQueryMethods:
     """Test query methods for RelationalPattern."""
 

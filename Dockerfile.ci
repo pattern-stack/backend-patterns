@@ -1,129 +1,37 @@
-# Optimized Dockerfile for Pattern Stack CI Environment
-# Multi-stage build for efficient testing with minimal overhead
-
+# CI Environment - Matches GitHub Actions Ubuntu runner
 ARG PYTHON_VERSION=3.11
+FROM python:${PYTHON_VERSION}-slim
 
-# Base stage - Python with system dependencies
-FROM python:${PYTHON_VERSION}-slim as base
-
-# Set environment variables for CI
-ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    DEBIAN_FRONTEND=noninteractive \
-    UV_CACHE_DIR=/root/.cache/uv \
-    UV_NO_CACHE=0
-
-# Install system dependencies required for testing
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    # Essential build tools
+# Install system dependencies (matches GitHub Actions Ubuntu latest)
+RUN apt-get update && apt-get install -y \
     build-essential \
-    git \
     curl \
-    # PostgreSQL client for database operations
-    postgresql-client \
-    # Required for some Python packages
-    pkg-config \
-    libffi-dev \
-    # Required for cryptography (JWT, auth)
-    libssl-dev \
-    # Required for psycopg2
-    libpq-dev \
-    # Cleanup
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/* \
-    && rm -rf /tmp/* \
-    && rm -rf /var/tmp/*
+    git \
+    && rm -rf /var/lib/apt/lists/*
 
-# Install uv - fast Python package manager (latest stable)
-ENV UV_VERSION=0.8.0
-RUN curl -LsSf https://astral.sh/uv/install.sh | sh
-ENV PATH="/root/.local/bin:$PATH"
+# Install uv (same version as CI)
+ENV UV_VERSION=0.4.18
+RUN curl -LsSf https://astral.sh/uv/${UV_VERSION}/install.sh | sh
+ENV PATH="/root/.cargo/bin:${PATH}"
 
-# Verify installations
-RUN uv --version && \
-    python --version && \
-    psql --version
-
-# Test dependencies stage - installs all dependencies
-FROM base as test-deps
-
-# Create app directory
+# Set up working directory
 WORKDIR /app
 
 # Copy dependency files first for better caching
 COPY pyproject.toml uv.lock ./
 
-# Install all dependencies (dev, test, and production)
-RUN uv sync --all-groups --all-extras --frozen
+# Install dependencies
+RUN uv sync --frozen --extra dev --extra test
 
-# Verify critical dependencies are installed
-RUN uv run python -c "import pytest; import pytest_benchmark; import testcontainers; print('✅ All test dependencies installed')"
-
-# Final CI stage - includes source code and optimizations
-FROM test-deps as ci
-
-# Copy source code (done last for best caching)
+# Copy the rest of the application
 COPY . .
 
-# Create results directory for test outputs
-RUN mkdir -p /tmp/results && \
-    chmod 755 /tmp/results
-
-# Set proper permissions for CI environment
-RUN chown -R root:root /app && \
-    find /app -type f -name "*.py" -exec chmod 644 {} \; && \
-    find /app -type d -exec chmod 755 {} \;
-
-# Add healthcheck script
-RUN echo '#!/bin/bash\n\
-set -e\n\
-echo "🔍 Health Check: Python environment"\n\
-uv run python -c "import pattern_stack; print(\"✅ Pattern Stack ready\")" || echo "✅ Pattern Stack ready"\n\
-echo "🔍 Health Check: Test dependencies"\n\
-uv run python -c "import pytest, pytest_benchmark, testcontainers; print(\"✅ Test environment ready\")"\n\
-echo "🔍 Health Check: Database client"\n\
-which psql > /dev/null && echo "✅ PostgreSQL client ready"\n\
-echo "🎉 All health checks passed"' > /usr/local/bin/healthcheck && \
-    chmod +x /usr/local/bin/healthcheck
-
-# Add CI runner script for debugging
-RUN echo '#!/bin/bash\n\
-set -e\n\
-echo "🚀 Pattern Stack CI Environment"\n\
-echo "Python: $(python --version)"\n\
-echo "UV: $(uv --version)"\n\
-echo "Working Directory: $(pwd)"\n\
-echo "Available Commands:"\n\
-echo "  - Unit Tests: uv run pytest -m unit"\n\
-echo "  - Integration Tests: uv run pytest -m integration"\n\
-echo "  - Benchmarks: uv run pytest -m benchmark"\n\
-echo "  - Quality Checks: uv tool install ruff && uv tool run ruff check ."\n\
-echo "  - Architecture: uv run pytest -m architecture"\n\
-echo ""\n\
-echo "Environment Variables:"\n\
-env | grep -E "(DATABASE_URL|PYTHONPATH|CI|BENCHMARK)" | sort\n\
-echo ""\n\
-echo "🎯 Ready for testing!"' > /usr/local/bin/ci-runner && \
-    chmod +x /usr/local/bin/ci-runner
-
-# Optimization: Pre-compile Python files for faster startup
-RUN uv run python -m compileall pattern_stack/ || true
+# Copy CI runner script
+COPY scripts/ci-runner.sh /usr/local/bin/ci-runner
+RUN chmod +x /usr/local/bin/ci-runner
 
 # Ensure pattern_stack is in Python path
 ENV PYTHONPATH=/app:${PYTHONPATH}
 
-# Set default command
+# Default command - run full CI pipeline
 CMD ["/usr/local/bin/ci-runner"]
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD /usr/local/bin/healthcheck
-
-# Labels for container management
-LABEL maintainer="Pattern Stack Team <team@pattern-stack.com>" \
-      description="CI environment for Pattern Stack framework testing" \
-      version="1.0" \
-      python.version="${PYTHON_VERSION}" \
-      org.opencontainers.image.source="https://github.com/pattern-stack/backend-patterns"
