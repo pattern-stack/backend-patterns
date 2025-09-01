@@ -67,6 +67,7 @@ class ActorPattern(BasePattern):
         "organization",
         "system",
         "service",
+        "account",
     ]
 
     # Contactable actor types (support email/phone)
