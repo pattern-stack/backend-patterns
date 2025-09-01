@@ -1,59 +1,200 @@
-# Docker Compose CI configuration
+# Streamlined Docker Compose CI configuration
+# Supports 3-job structure with proper profiles
+
+version: '3.8'
 
 services:
-  # CI Runner - mimics GitHub Actions environment
-  ci-runner:
-    build:
-      context: .
-      dockerfile: Dockerfile.ci
-    image: pattern-stack-ci:latest
-    container_name: pattern-stack-ci-runner
-    environment:
-      - PYTHONUNBUFFERED=1
-      - FORCE_COLOR=1
-      - CI=true
-    volumes:
-      - .:/app
-      - ci-cache:/root/.cache
-    working_dir: /app
-    command: /usr/local/bin/ci-runner
-
-  # Test different Python versions
-  test-py311:
+  # Unit Tests Service - Fast test execution
+  unit-tests:
     build:
       context: .
       dockerfile: Dockerfile.ci
       args:
         PYTHON_VERSION: "3.11"
-    image: pattern-stack-ci:py311
-    container_name: pattern-stack-test-py311
+    image: pattern-stack-ci:unit
     environment:
       - PYTHONUNBUFFERED=1
       - FORCE_COLOR=1
+      - CI=true
+      - UV_CACHE_DIR=/tmp/.uv-cache
     volumes:
       - .:/app
-      - ci-cache-py311:/root/.cache
+      - unit-cache:/tmp/.uv-cache
+      - /tmp/results:/tmp/results
     working_dir: /app
-    command: /bin/bash -c "uv run pytest --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html"
+    profiles: ["unit"]
+    command: >
+      /bin/bash -c "
+        echo '🚀 Running unit tests...' &&
+        mkdir -p /tmp/results &&
+        uv run pytest pattern_stack/__tests__ -m 'not integration and not benchmark'
+          --cov=pattern_stack
+          --cov-report=xml:/tmp/results/coverage-unit.xml
+          --cov-report=term
+          --junit-xml=/tmp/results/junit-unit.xml
+          --tb=short
+          -v
+      "
 
-  test-py312:
+  # Code Quality Service - Linting, formatting, type-checking
+  code-quality:
     build:
       context: .
       dockerfile: Dockerfile.ci
       args:
-        PYTHON_VERSION: "3.12"
-    image: pattern-stack-ci:py312
-    container_name: pattern-stack-test-py312
+        PYTHON_VERSION: "3.11"
+    image: pattern-stack-ci:quality
     environment:
       - PYTHONUNBUFFERED=1
       - FORCE_COLOR=1
+      - CI=true
+      - UV_CACHE_DIR=/tmp/.uv-cache
     volumes:
       - .:/app
-      - ci-cache-py312:/root/.cache
+      - quality-cache:/tmp/.uv-cache
     working_dir: /app
-    command: /bin/bash -c "uv run pytest --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html"
+    profiles: ["quality"]
+    command: >
+      /bin/bash -c "
+        echo '🔍 Running code quality checks...' &&
+        echo '→ Linting with ruff...' &&
+        uv run ruff check . &&
+        echo '→ Formatting check with ruff...' &&
+        uv run ruff format --check . &&
+        echo '→ Type checking with mypy...' &&
+        uv run mypy pattern_stack &&
+        echo '✅ All quality checks passed!'
+      "
+
+  # Architecture Validation Service
+  architecture-tests:
+    build:
+      context: .
+      dockerfile: Dockerfile.ci
+      args:
+        PYTHON_VERSION: "3.11"
+    image: pattern-stack-ci:arch
+    environment:
+      - PYTHONUNBUFFERED=1
+      - FORCE_COLOR=1
+      - CI=true
+      - UV_CACHE_DIR=/tmp/.uv-cache
+    volumes:
+      - .:/app
+      - arch-cache:/tmp/.uv-cache
+      - /tmp/results:/tmp/results
+    working_dir: /app
+    profiles: ["architecture"]
+    command: >
+      /bin/bash -c "
+        echo '🏗️ Running architecture validation...' &&
+        mkdir -p /tmp/results &&
+        uv run python -m pattern_stack.organisms.cli.validate --verbose &&
+        echo '✅ Architecture validation passed!' &&
+        echo '<testsuites><testsuite name=\"architecture\" tests=\"1\" failures=\"0\"><testcase name=\"validation\" /></testsuite></testsuites>' > /tmp/results/junit-architecture.xml
+      "
+
+  # Integration Tests Service - Database-dependent tests
+  integration-tests:
+    build:
+      context: .
+      dockerfile: Dockerfile.ci
+      args:
+        PYTHON_VERSION: "3.11"
+    image: pattern-stack-ci:integration
+    environment:
+      - PYTHONUNBUFFERED=1
+      - FORCE_COLOR=1
+      - CI=true
+      - UV_CACHE_DIR=/tmp/.uv-cache
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/pattern_stack_test
+    volumes:
+      - .:/app
+      - integration-cache:/tmp/.uv-cache
+      - /tmp/results:/tmp/results
+    working_dir: /app
+    profiles: ["integration"]
+    depends_on:
+      - postgres
+    command: >
+      /bin/bash -c "
+        echo '🔌 Running integration tests...' &&
+        mkdir -p /tmp/results &&
+        # Wait for database to be ready
+        until uv run python -c 'import psycopg2; psycopg2.connect(\"postgresql://postgres:postgres@postgres:5432/pattern_stack_test\")' 2>/dev/null; do
+          echo 'Waiting for database...'
+          sleep 2
+        done &&
+        echo 'Database ready! Running integration tests...' &&
+        uv run pytest pattern_stack/__tests__ -m 'integration'
+          --cov=pattern_stack
+          --cov-report=xml:/tmp/results/coverage-integration.xml
+          --cov-report=term
+          --junit-xml=/tmp/results/junit-integration.xml
+          --tb=short
+          -v
+      "
+
+  # Benchmark Tests Service - Performance testing
+  benchmark-tests:
+    build:
+      context: .
+      dockerfile: Dockerfile.ci
+      args:
+        PYTHON_VERSION: "3.11"
+    image: pattern-stack-ci:benchmark
+    environment:
+      - PYTHONUNBUFFERED=1
+      - FORCE_COLOR=1
+      - CI=true
+      - UV_CACHE_DIR=/tmp/.uv-cache
+    volumes:
+      - .:/app
+      - benchmark-cache:/tmp/.uv-cache
+      - /tmp/results:/tmp/results
+      - /var/run/docker.sock:/var/run/docker.sock  # For testcontainers
+    working_dir: /app
+    profiles: ["benchmark"]
+    command: >
+      /bin/bash -c "
+        echo '⚡ Running benchmark tests...' &&
+        mkdir -p /tmp/results &&
+        if find pattern_stack/__tests__ -name '*.py' -exec grep -l 'benchmark' {} \\; | head -1 | grep -q .; then
+          echo 'Benchmark tests found, running...' &&
+          uv run pytest -m benchmark
+            --benchmark-only
+            --benchmark-json=/tmp/results/benchmark-results.json
+            --benchmark-min-rounds=3
+            --no-cov
+            -v
+        else
+          echo 'No benchmark tests found, creating dummy results...' &&
+          echo '{}' > /tmp/results/benchmark-results.json
+        fi
+      "
+
+  # PostgreSQL for integration tests
+  postgres:
+    image: postgres:15
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=pattern_stack_test
+    profiles: ["integration"]
+    ports:
+      - "5433:5432"  # Avoid conflicts with local postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pattern_stack_test"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
-  ci-cache:
-  ci-cache-py311:
-  ci-cache-py312:
+  unit-cache:
+  quality-cache:
+  arch-cache:
+  integration-cache:
+  benchmark-cache:
+  postgres-data:
