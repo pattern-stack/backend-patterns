@@ -5,7 +5,6 @@ applications with different scopes for different testing needs.
 """
 
 import asyncio
-import os
 from collections.abc import AsyncGenerator, Generator
 from typing import Any
 
@@ -36,68 +35,33 @@ def event_loop() -> Generator[asyncio.AbstractEventLoop, None, None]:
     loop.close()
 
 
-class CIPostgresContainer:
-    """Mock PostgreSQL container that uses CI-provided database."""
-
-    def __init__(self, database_url: str):
-        self._database_url = database_url
-
-    def get_connection_url(self) -> str:
-        """Return the CI-provided database URL."""
-        return self._database_url
-
-    def start(self) -> None:
-        """No-op for CI environment."""
-
-    def stop(self) -> None:
-        """No-op for CI environment."""
-
-
 @pytest.fixture(scope="session")
-def postgres_container() -> Generator[
-    PostgresContainer | CIPostgresContainer, None, None
-]:
+def postgres_container() -> Generator[PostgresContainer, None, None]:
     """Create a PostgreSQL container for the test session."""
-    # Check if we're in CI with a provided database URL
-    ci_database_url = os.getenv("DATABASE_URL") or os.getenv("TEST_DATABASE_URL")
+    postgres = PostgresContainer(
+        image="postgres:15-alpine",
+        username="test_user",
+        password="test_pass",
+        dbname="test_db",
+        driver="asyncpg",
+    )
+    postgres.start()
 
-    if ci_database_url and os.getenv("CI"):
-        # Use CI-provided PostgreSQL database
-        container = CIPostgresContainer(ci_database_url)
-        container.start()
-        yield container
-        container.stop()
-    else:
-        # Use testcontainers for local development
-        postgres = PostgresContainer(
-            image="postgres:15-alpine",
-            username="test_user",
-            password="test_pass",
-            dbname="test_db",
-            driver="asyncpg",
-        )
-        postgres.start()
+    # Wait for container to be ready using built-in health check
+    postgres.get_connection_url()  # This blocks until container is ready
 
-        # Wait for container to be ready using built-in health check
-        postgres.get_connection_url()  # This blocks until container is ready
+    yield postgres
 
-        yield postgres
-
-        postgres.stop()
+    postgres.stop()
 
 
 @pytest.fixture(scope="session")
-def database_url(postgres_container: PostgresContainer | CIPostgresContainer) -> str:
+def database_url(postgres_container: PostgresContainer) -> str:
     """Get the database URL from the container."""
     # Get connection URL and convert to asyncpg format
     url: str = postgres_container.get_connection_url()
-
-    # Handle different URL formats
-    if "postgresql+asyncpg://" in url:
-        return url
-    if "postgresql+psycopg2://" in url:
-        return url.replace("postgresql+psycopg2://", "postgresql+asyncpg://")
-    return url.replace("postgresql://", "postgresql+asyncpg://")
+    # Replace psycopg2 with asyncpg driver
+    return url.replace("postgresql+psycopg2://", "postgresql+asyncpg://")
 
 
 @pytest_asyncio.fixture(scope="function")

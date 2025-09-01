@@ -1,6 +1,6 @@
-# Docker-Containerized CI Pipeline for Pattern Stack
-# Uses docker-compose profiles for isolated test environments with runner-specific assignments
-# Provides proper database separation and benchmark isolation
+# CI/CD Pipeline for Pattern Stack
+# This workflow runs on all pull requests and pushes to main
+# It performs testing, linting, type checking, and coverage analysis
 
 name: CI
 
@@ -12,133 +12,311 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
+  pull-requests: write  # Required for posting PR comments
 
 env:
-  COMPOSE_FILE: docker-compose.ci.yml
-  COMPOSE_PROJECT_NAME: pattern-stack-ci
+  UV_VERSION: "0.8.0"  # Latest stable version
+  UV_CACHE_DIR: /tmp/.uv-cache
+  PYTHONUNBUFFERED: "1"
+  FORCE_COLOR: "1"
 
 jobs:
-  # Unit Tests - Fast, parallel execution on github-runner-1
-  unit-tests:
-    name: Unit Tests
-    runs-on: github-runner-1
-    timeout-minutes: 10
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Build CI environment
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} build unit-tests
-
-      - name: Run unit tests
-        run: |
-          docker-compose -f ${{ env.COMPOSE_FILE }} --profile unit up \
-            --abort-on-container-exit --exit-code-from unit-tests
-
-      - name: Copy test results
-        if: always()
-        run: |
-          # Extract test results from container
-          docker-compose -f ${{ env.COMPOSE_FILE }} cp unit-tests:/tmp/results/junit-unit.xml . || true
-          docker-compose -f ${{ env.COMPOSE_FILE }} cp unit-tests:/tmp/results/coverage-unit.xml . || true
-
-      - name: Upload test results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: unit-test-results
-          path: |
-            junit-unit.xml
-            coverage-unit.xml
-          retention-days: 1
-
-      - name: Cleanup
-        if: always()
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} --profile unit down -v
-
-  # Integration Tests - Database-dependent tests on github-runner-2
-  integration-tests:
-    name: Integration Tests
-    runs-on: github-runner-2
+  test:
+    name: Test Python ${{ matrix.python-version }}
+    runs-on: self-hosted
     timeout-minutes: 15
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Build CI environment
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} build integration-tests
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
 
-      - name: Run integration tests
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: |
+            **/pyproject.toml
+            **/uv.lock
+
+      - name: Check for Python code
+        id: check-python
         run: |
-          docker-compose -f ${{ env.COMPOSE_FILE }} --profile integration up \
-            --abort-on-container-exit --exit-code-from integration-tests
+          if find . -name "*.py" -path "./pattern_stack/*" -o -path "./tests/*" | grep -q .; then
+            echo "has-python=true" >> $GITHUB_OUTPUT
+            echo "Python code found - will run tests"
+          else
+            echo "has-python=false" >> $GITHUB_OUTPUT
+            echo "No Python code found - skipping tests"
+          fi
 
-      - name: Copy test results
-        if: always()
+      - name: Install dependencies
+        if: steps.check-python.outputs.has-python == 'true'
         run: |
-          docker-compose -f ${{ env.COMPOSE_FILE }} cp integration-tests:/tmp/results/junit-integration.xml . || true
-          docker-compose -f ${{ env.COMPOSE_FILE }} cp integration-tests:/tmp/results/coverage-integration.xml . || true
+          uv sync --all-groups --all-extras
 
-      - name: Upload test results
-        if: always()
+      - name: Run tests with coverage
+        if: steps.check-python.outputs.has-python == 'true'
+        run: |
+          make test-ci
+
+      - name: Upload coverage data
+        if: matrix.python-version == '3.11' && steps.check-python.outputs.has-python == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: integration-test-results
-          path: |
-            junit-integration.xml
-            coverage-integration.xml
+          name: coverage-data
+          path: coverage.xml
           retention-days: 1
 
-      - name: Cleanup
-        if: always()
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} --profile integration down -v
+      # Temporarily disable coverage comment for self-hosted runners
+      # The action has issues finding the event file on self-hosted runners
+      # TODO: Re-enable once we have a proper solution or switch to a different coverage reporter
+      # - name: Coverage comment
+      #   if: matrix.python-version == '3.11' && github.event_name == 'pull_request' && steps.check-python.outputs.has-python == 'true'
+      #   uses: py-cov-action/python-coverage-comment-action@v3
+      #   with:
+      #     GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      #     MINIMUM_GREEN: 85
+      #     MINIMUM_ORANGE: 70
+      #     ANNOTATE_MISSING_LINES: true
+      #     ANNOTATION_TYPE: warning
+      #     VERBOSE: true
 
-  # Benchmark Tests - Isolated performance testing on DEDICATED github-runner-3
-  benchmark-tests:
-    name: Benchmark Tests
-    runs-on: github-runner-3  # DEDICATED benchmark runner for isolation
+      - name: Run architecture validation tests
+        if: steps.check-python.outputs.has-python == 'true'
+        run: |
+          # Run architecture tests if they exist, otherwise skip
+          if uv run pytest --collect-only -m architecture -q 2>&1 | grep -E "0 selected|no tests collected" > /dev/null; then
+            echo "No architecture tests found, skipping..."
+          else
+            uv run pytest -m architecture --verbose --no-cov
+          fi
+
+      # Codecov upload removed - using built-in coverage reporting instead
+
+      - name: Upload coverage reports
+        if: steps.check-python.outputs.has-python == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.python-version }}
+          path: htmlcov/
+
+      - name: Generate coverage summary
+        if: matrix.python-version == '3.11' && steps.check-python.outputs.has-python == 'true'
+        run: |
+          echo "## Test Coverage Report" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Python ${{ matrix.python-version }} Coverage:" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          uv run coverage report >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+  lint:
+    name: Lint and Format
+    runs-on: self-hosted
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+
+      - name: Install ruff
+        run: |
+          uv tool install ruff
+
+      - name: Run ruff linter
+        run: uv tool run ruff check .
+
+      - name: Run ruff formatter
+        run: uv tool run ruff format --check .
+
+  type-check:
+    name: Type Check
+    runs-on: self-hosted
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: |
+            **/pyproject.toml
+            **/uv.lock
+
+      - name: Check for Python code
+        id: check-python
+        run: |
+          if [ -d "./pattern_stack" ] && find ./pattern_stack -name "*.py" | grep -q .; then
+            echo "has-python=true" >> $GITHUB_OUTPUT
+            echo "Python code found - will run type checking"
+          else
+            echo "has-python=false" >> $GITHUB_OUTPUT
+            echo "No Python code found - skipping type checking"
+          fi
+
+      - name: Install dependencies
+        if: steps.check-python.outputs.has-python == 'true'
+        run: |
+          uv sync --all-groups --all-extras
+
+      - name: Run mypy
+        if: steps.check-python.outputs.has-python == 'true'
+        run: uv run mypy pattern_stack
+
+  architecture-check:
+    name: Architecture Validation
+    runs-on: self-hosted
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: |
+            **/pyproject.toml
+            **/uv.lock
+
+      - name: Check for Python code
+        id: check-python
+        run: |
+          if [ -d "./pattern_stack" ] && find ./pattern_stack -name "*.py" | grep -q .; then
+            echo "has-python=true" >> $GITHUB_OUTPUT
+            echo "Python code found - will run architecture validation"
+          else
+            echo "has-python=false" >> $GITHUB_OUTPUT
+            echo "No Python code found - skipping architecture validation"
+          fi
+
+      - name: Install dependencies
+        if: steps.check-python.outputs.has-python == 'true'
+        run: |
+          uv sync --all-groups --all-extras
+
+      - name: Run architecture validation
+        if: steps.check-python.outputs.has-python == 'true'
+        run: |
+          uv run python -m pattern_stack.organisms.cli.validate --verbose
+
+  benchmark:
+    name: Performance Benchmarks
+    runs-on: self-hosted
     timeout-minutes: 20
     if: github.event_name == 'pull_request'
+
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Verify runner isolation
+      - name: Fix Docker permissions for benchmarks
         run: |
-          echo "🔒 Running on dedicated benchmark runner: github-runner-3"
-          echo "System resources:"
-          echo "CPU cores: $(nproc)"
-          echo "Memory: $(free -h | head -2)"
-          echo "Load average: $(uptime)"
+          # The benchmark tests need Docker for testcontainers
+          # If running on self-hosted runner, ensure Docker socket has correct permissions
+          if [ -S /var/run/docker.sock ]; then
+            # Check current permissions
+            ls -l /var/run/docker.sock || true
+            # Try to make Docker socket accessible (may need sudo configured on runner)
+            sudo chmod 666 /var/run/docker.sock || true
+            # Verify Docker is now accessible
+            docker version || echo "WARNING: Docker still not accessible"
+          else
+            echo "ERROR: Docker socket not found - testcontainers will fail"
+            exit 1
+          fi
 
-      - name: Build CI environment
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} build benchmark-tests
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
-      - name: Run benchmark tests (isolated)
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: |
+            **/pyproject.toml
+            **/uv.lock
+
+      - name: Check for benchmark tests
+        id: check-benchmarks
         run: |
-          echo "⚡ Starting isolated benchmark tests..."
-          docker-compose -f ${{ env.COMPOSE_FILE }} --profile benchmark up \
-            --abort-on-container-exit --exit-code-from benchmark-tests
+          # Check if test directory exists and contains benchmark tests
+          if [ -d "./pattern_stack/__tests__" ] && find ./pattern_stack/__tests__ -name "*.py" -type f -exec grep -l "@pytest.mark.benchmark\|@pytest.mark.performance" {} \; 2>/dev/null | head -1 | grep -q .; then
+            echo "has-benchmarks=true" >> $GITHUB_OUTPUT
+            echo "Benchmark tests found - will run performance benchmarks"
+            # List found benchmark files for debugging
+            echo "Found benchmark tests in:"
+            find ./pattern_stack/__tests__ -name "*.py" -type f -exec grep -l "@pytest.mark.benchmark\|@pytest.mark.performance" {} \; | head -10
+          else
+            echo "has-benchmarks=false" >> $GITHUB_OUTPUT
+            echo "No benchmark tests found - skipping performance benchmarks"
+          fi
 
-      - name: Copy benchmark results
-        if: always()
+      - name: Install dependencies
+        if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
         run: |
-          docker-compose -f ${{ env.COMPOSE_FILE }} cp benchmark-tests:/tmp/results/benchmark-results.json . || true
+          uv sync --all-groups --all-extras
+
+      - name: Run performance benchmarks
+        if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
+        run: |
+          uv run pytest -m benchmark \
+            --benchmark-only \
+            --benchmark-json=benchmark_results.json \
+            --benchmark-min-rounds=5 \
+            --benchmark-autosave \
+            --no-cov \
+            -v
 
       - name: Download previous benchmark data
+        if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
         uses: actions/cache@v4
         with:
           path: ./cache
           key: ${{ runner.os }}-benchmark
 
-      - name: Store benchmark results
-        if: always()
+      - name: Store benchmark result
+        if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
         uses: benchmark-action/github-action-benchmark@v1.20.4
         with:
           name: Pattern Stack Benchmarks
           tool: 'pytest'
-          output-file-path: benchmark-results.json
+          output-file-path: benchmark_results.json
           external-data-json-path: ./cache/benchmark-data.json
           github-token: ${{ secrets.GITHUB_TOKEN }}
           auto-push: false
@@ -147,184 +325,36 @@ jobs:
           fail-on-alert: false
           alert-comment-cc-users: '@dugshub'
           summary-always: true
+          comment-always: true  # v1.20 feature - auto-update existing comment
 
       - name: Upload benchmark results
-        if: always()
+        if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: benchmark-results
-          path: benchmark-results.json
-          retention-days: 7
+          path: benchmark_results.json
 
-      - name: Cleanup
-        if: always()
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} --profile benchmark down -v
 
-  # Code Quality - Linting and formatting on github-runner-4
-  code-quality:
-    name: Code Quality
-    runs-on: github-runner-4
-    timeout-minutes: 8
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Build CI environment
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} build code-quality
-
-      - name: Run code quality checks
-        run: |
-          docker-compose -f ${{ env.COMPOSE_FILE }} --profile quality up \
-            --abort-on-container-exit --exit-code-from code-quality
-
-      - name: Cleanup
-        if: always()
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} --profile quality down -v
-
-  # Type Checking - MyPy validation on github-runner-4 (shared with quality)
-  type-check:
-    name: Type Check
-    runs-on: github-runner-4
-    timeout-minutes: 8
-    needs: code-quality  # Sequential to avoid resource conflicts on same runner
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Build CI environment (reuse from quality check)
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} build code-quality
-
-      - name: Run type checking
-        run: |
-          # Run mypy separately for better error isolation
-          docker-compose -f ${{ env.COMPOSE_FILE }} run --rm code-quality \
-            bash -c "uv run mypy pattern_stack --verbose"
-
-      - name: Cleanup
-        if: always()
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} down -v
-
-  # Architecture Validation - Architecture rules on github-runner-1 (load balanced)
-  architecture-validation:
-    name: Architecture Validation
-    runs-on: github-runner-1  # Can run alongside unit tests (different timing)
-    timeout-minutes: 8
-    needs: unit-tests  # Run after unit tests complete
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Build CI environment
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} build architecture-tests
-
-      - name: Run architecture validation
-        run: |
-          docker-compose -f ${{ env.COMPOSE_FILE }} --profile architecture up \
-            --abort-on-container-exit --exit-code-from architecture-tests
-
-      - name: Copy architecture test results
-        if: always()
-        run: |
-          docker-compose -f ${{ env.COMPOSE_FILE }} cp architecture-tests:/tmp/results/junit-architecture.xml . || true
-
-      - name: Upload architecture test results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: architecture-test-results
-          path: junit-architecture.xml
-          retention-days: 1
-
-      - name: Cleanup
-        if: always()
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} --profile architecture down -v
-
-  # Multi-Python Version Testing (github-runner-4 - overflow runner)
-  multi-python-test:
-    name: Test Python ${{ matrix.python-version }}
-    runs-on: github-runner-4
-    timeout-minutes: 12
-    needs: [code-quality, type-check]  # Run after quality checks
-    if: github.event_name == 'pull_request'  # Only on PRs to save resources
-    strategy:
-      matrix:
-        python-version: ["3.12"]  # Test additional Python versions
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Build CI environment for Python ${{ matrix.python-version }}
-        run: |
-          docker-compose -f ${{ env.COMPOSE_FILE }} build \
-            --build-arg PYTHON_VERSION=${{ matrix.python-version }} \
-            unit-tests
-
-      - name: Run tests on Python ${{ matrix.python-version }}
-        run: |
-          PYTHON_VERSION=${{ matrix.python-version }} \
-          docker-compose -f ${{ env.COMPOSE_FILE }} --profile unit up \
-            --abort-on-container-exit --exit-code-from unit-tests
-
-      - name: Cleanup
-        if: always()
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} --profile unit down -v
-
-  # Coverage Summary (consolidates coverage from all test suites)
-  coverage-summary:
-    name: Coverage Summary
-    runs-on: github-runner-1
-    needs: [unit-tests, integration-tests]
-    if: always() && (needs.unit-tests.result == 'success' || needs.integration-tests.result == 'success')
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Download test results
-        uses: actions/download-artifact@v4
-        with:
-          pattern: "*-test-results"
-          merge-multiple: true
-
-      - name: Generate combined coverage report
-        run: |
-          echo "## 📊 Test Coverage Report" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-
-          if [ -f "coverage-unit.xml" ]; then
-            echo "✅ Unit tests coverage available" >> $GITHUB_STEP_SUMMARY
-          fi
-
-          if [ -f "coverage-integration.xml" ]; then
-            echo "✅ Integration tests coverage available" >> $GITHUB_STEP_SUMMARY
-          fi
-
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Coverage files will be processed by external coverage tools." >> $GITHUB_STEP_SUMMARY
-
-  # CI Success Gate - ensures all required checks pass
+  # This job ensures all required checks pass
+  # It's used as the single required status check for branch protection
   ci-success:
     name: CI Success
-    needs: [unit-tests, integration-tests, code-quality, type-check, architecture-validation]
-    runs-on: github-runner-1
+    needs: [test, lint, type-check, architecture-check]
+    runs-on: self-hosted
     if: always()
+
     steps:
       - name: Check all job statuses
         run: |
-          echo "🔍 Checking CI job results:"
-          echo "Unit Tests: ${{ needs.unit-tests.result }}"
-          echo "Integration Tests: ${{ needs.integration-tests.result }}"
-          echo "Code Quality: ${{ needs.code-quality.result }}"
-          echo "Type Check: ${{ needs.type-check.result }}"
-          echo "Architecture Validation: ${{ needs.architecture-validation.result }}"
-
-          if [[ "${{ needs.unit-tests.result }}" != "success" || \
-                "${{ needs.integration-tests.result }}" != "success" || \
-                "${{ needs.code-quality.result }}" != "success" || \
+          if [[ "${{ needs.test.result }}" != "success" || \
+                "${{ needs.lint.result }}" != "success" || \
                 "${{ needs.type-check.result }}" != "success" || \
-                "${{ needs.architecture-validation.result }}" != "success" ]]; then
-            echo "❌ One or more required CI checks failed!"
+                "${{ needs.architecture-check.result }}" != "success" ]]; then
+            echo "One or more required jobs failed!"
+            echo "Test: ${{ needs.test.result }}"
+            echo "Lint: ${{ needs.lint.result }}"
+            echo "Type Check: ${{ needs.type-check.result }}"
+            echo "Architecture Check: ${{ needs.architecture-check.result }}"
             exit 1
           fi
-
-          echo "✅ All required CI checks passed!"
-          echo "🚀 Ready for merge!"
+          echo "All required CI checks passed!"

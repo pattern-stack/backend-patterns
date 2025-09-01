@@ -46,8 +46,7 @@ class TestBaseServiceBulk(BaseServiceTest):
 
         return ItemService()
 
-    @pytest.mark.integration
-    @pytest.mark.postgres
+    @pytest.mark.unit
     async def test_bulk_create(
         self, db_session: AsyncSession, service: ItemService
     ) -> None:
@@ -60,8 +59,7 @@ class TestBaseServiceBulk(BaseServiceTest):
         for obj in created:
             await self.assert_db_object_exists(db_session, Item, id=obj.id)
 
-    @pytest.mark.integration
-    @pytest.mark.postgres
+    @pytest.mark.unit
     async def test_bulk_update(
         self, db_session: AsyncSession, service: ItemService
     ) -> None:
@@ -77,8 +75,7 @@ class TestBaseServiceBulk(BaseServiceTest):
             assert obj.name.endswith("-updated")
             await self.assert_db_object_exists(db_session, Item, id=obj.id)
 
-    @pytest.mark.integration
-    @pytest.mark.postgres
+    @pytest.mark.unit
     async def test_bulk_delete(
         self, db_session: AsyncSession, service: ItemService
     ) -> None:
