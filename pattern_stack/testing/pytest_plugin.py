@@ -5,6 +5,7 @@ Pattern Stack testing utilities with pytest.
 """
 
 import importlib.util
+import os
 from collections.abc import Generator
 from pathlib import Path
 from typing import Any, Optional
@@ -29,6 +30,12 @@ def pytest_configure(config: Any) -> None:
     )
     config.addinivalue_line("markers", "security: Security-related tests")
     config.addinivalue_line("markers", "migration: Database migration tests")
+    # Some tests may require access to a Docker daemon explicitly
+    config.addinivalue_line(
+        "markers", "requires_docker: Tests that need Docker daemon access"
+    )
+    # Align with repository pytest.ini markers for consistency
+    config.addinivalue_line("markers", "external: Tests that call external systems")
 
     # Enable test mode for BasePattern to avoid thread pool issues in parallel tests
     from pattern_stack.atoms.patterns.base import BasePattern
@@ -118,6 +125,22 @@ def pytest_collection_modifyitems(config: Any, items: list[Any]) -> None:
     """Modify test collection based on configuration."""
     # Add architecture marker to architecture tests
     have_benchmark = importlib.util.find_spec("pytest_benchmark") is not None
+
+    # Detect Docker availability for optionally skipping Docker-dependent tests
+    def _docker_unavailable() -> bool:
+        try:
+            # Commonly mounted in CI when Docker is accessible
+            docker_sock = Path("/var/run/docker.sock")
+            if docker_sock.exists():
+                return False
+        except Exception:
+            pass
+        # Allow override to force-run even if socket isn't present
+        return os.getenv("PS_ALLOW_DOCKER_TESTS", "0") not in {"1", "true", "TRUE"}
+
+    skip_requires_docker = pytest.mark.skip(
+        reason="Docker daemon not available in CI environment"
+    )
     for item in items:
         if isinstance(item, ArchitectureTestItem):
             item.add_marker(pytest.mark.architecture)
@@ -139,6 +162,13 @@ def pytest_collection_modifyitems(config: Any, items: list[Any]) -> None:
                         reason="pytest-benchmark not installed; skipping benchmark tests"
                     )
                 )
+
+        # Auto-skip tests explicitly marked as requiring Docker if daemon not present
+        if (
+            item.get_closest_marker("requires_docker") is not None
+            and _docker_unavailable()
+        ):
+            item.add_marker(skip_requires_docker)
 
 
 # Plugin entry point for pytest

@@ -95,7 +95,8 @@ class TestCategoricalPatternDefinition:
         assert CategoricalPattern.__tablename__ == "categories"
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.postgres
 class TestCategoricalFieldValidation:
     """Test field constraints and validation for CategoricalPattern."""
 
@@ -184,7 +185,8 @@ class TestCategoricalFieldValidation:
         assert category.is_active is True
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.postgres
 class TestCategoricalBusinessLogic:
     """Test CategoricalPattern business logic and methods."""
 

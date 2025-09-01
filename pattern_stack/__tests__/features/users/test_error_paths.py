@@ -21,7 +21,8 @@ from pattern_stack.features.users.service import UserService
 from pattern_stack.testing.base import BaseServiceTest
 
 
-@pytest.mark.unit
+@pytest.mark.integration
+@pytest.mark.postgres
 class TestUserServiceErrorPaths(BaseServiceTest):
     """Test error handling in UserService operations."""
 
