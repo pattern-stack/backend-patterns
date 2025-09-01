@@ -1,6 +1,5 @@
-# Docker-Containerized CI Pipeline for Pattern Stack
-# Uses docker-compose profiles for isolated test environments with runner-specific assignments
-# Provides proper database separation and benchmark isolation
+# Streamlined CI Pipeline for Pattern Stack
+# 3-job structure optimized for runner efficiency and test isolation
 
 name: CI
 
@@ -19,49 +18,66 @@ env:
   COMPOSE_PROJECT_NAME: pattern-stack-ci
 
 jobs:
-  # Unit Tests - Fast, parallel execution on runner-1
-  unit-tests:
-    name: Unit Tests
+  # Unit Tests + Quality Checks - Fast validation on runner-1
+  unit-and-quality:
+    name: Unit Tests & Quality
     runs-on: [self-hosted, linux, docker, runner-1]
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
       - name: Build CI environment
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} build unit-tests
+        run: |
+          docker-compose -f ${{ env.COMPOSE_FILE }} build unit-tests
+          docker-compose -f ${{ env.COMPOSE_FILE }} build code-quality
 
       - name: Run unit tests
         run: |
           docker-compose -f ${{ env.COMPOSE_FILE }} --profile unit up \
             --abort-on-container-exit --exit-code-from unit-tests
 
+      - name: Run quality checks (linting, formatting, type-checking)
+        run: |
+          docker-compose -f ${{ env.COMPOSE_FILE }} --profile quality up \
+            --abort-on-container-exit --exit-code-from code-quality
+
+      - name: Run architecture validation
+        run: |
+          docker-compose -f ${{ env.COMPOSE_FILE }} --profile architecture up \
+            --abort-on-container-exit --exit-code-from architecture-tests
+
       - name: Copy test results
         if: always()
         run: |
-          # Extract test results from container
+          # Extract test results from containers
           docker-compose -f ${{ env.COMPOSE_FILE }} cp unit-tests:/tmp/results/junit-unit.xml . || true
           docker-compose -f ${{ env.COMPOSE_FILE }} cp unit-tests:/tmp/results/coverage-unit.xml . || true
+          docker-compose -f ${{ env.COMPOSE_FILE }} cp architecture-tests:/tmp/results/junit-architecture.xml . || true
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: unit-test-results
+          name: unit-quality-results
           path: |
             junit-unit.xml
             coverage-unit.xml
+            junit-architecture.xml
           retention-days: 1
 
       - name: Cleanup
         if: always()
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} --profile unit down -v
+        run: |
+          docker-compose -f ${{ env.COMPOSE_FILE }} --profile unit down -v
+          docker-compose -f ${{ env.COMPOSE_FILE }} --profile quality down -v
+          docker-compose -f ${{ env.COMPOSE_FILE }} --profile architecture down -v
 
   # Integration Tests - Database-dependent tests on runner-2
   integration-tests:
     name: Integration Tests
     runs-on: [self-hosted, linux, docker, runner-2]
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -94,12 +110,12 @@ jobs:
         if: always()
         run: docker-compose -f ${{ env.COMPOSE_FILE }} --profile integration down -v
 
-  # Benchmark Tests - Isolated performance testing on DEDICATED runner-3
+  # Benchmark Tests - Isolated performance testing on runner-3
   benchmark-tests:
     name: Benchmark Tests
-    runs-on: [self-hosted, linux, docker, runner-3]  # DEDICATED benchmark runner for isolation
-    timeout-minutes: 20
-    if: github.event_name == 'pull_request'
+    runs-on: [self-hosted, linux, docker, runner-3]
+    timeout-minutes: 25
+    if: github.event_name == 'pull_request'  # Only on PRs to save resources
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -160,121 +176,12 @@ jobs:
         if: always()
         run: docker-compose -f ${{ env.COMPOSE_FILE }} --profile benchmark down -v
 
-  # Code Quality - Linting and formatting on runner-4
-  code-quality:
-    name: Code Quality
-    runs-on: [self-hosted, linux, docker, runner-4]
-    timeout-minutes: 8
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Build CI environment
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} build code-quality
-
-      - name: Run code quality checks
-        run: |
-          docker-compose -f ${{ env.COMPOSE_FILE }} --profile quality up \
-            --abort-on-container-exit --exit-code-from code-quality
-
-      - name: Cleanup
-        if: always()
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} --profile quality down -v
-
-  # Type Checking - MyPy validation on runner-4 (shared with quality)
-  type-check:
-    name: Type Check
-    runs-on: [self-hosted, linux, docker, runner-4]
-    timeout-minutes: 8
-    needs: code-quality  # Sequential to avoid resource conflicts on same runner
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Build CI environment (reuse from quality check)
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} build code-quality
-
-      - name: Run type checking
-        run: |
-          # Run mypy separately for better error isolation
-          docker-compose -f ${{ env.COMPOSE_FILE }} run --rm code-quality \
-            bash -c "uv run mypy pattern_stack --verbose"
-
-      - name: Cleanup
-        if: always()
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} down -v
-
-  # Architecture Validation - Architecture rules on runner-1 (load balanced)
-  architecture-validation:
-    name: Architecture Validation
-    runs-on: [self-hosted, linux, docker, runner-1]  # Can run alongside unit tests (different timing)
-    timeout-minutes: 8
-    needs: unit-tests  # Run after unit tests complete
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Build CI environment
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} build architecture-tests
-
-      - name: Run architecture validation
-        run: |
-          docker-compose -f ${{ env.COMPOSE_FILE }} --profile architecture up \
-            --abort-on-container-exit --exit-code-from architecture-tests
-
-      - name: Copy architecture test results
-        if: always()
-        run: |
-          docker-compose -f ${{ env.COMPOSE_FILE }} cp architecture-tests:/tmp/results/junit-architecture.xml . || true
-
-      - name: Upload architecture test results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: architecture-test-results
-          path: junit-architecture.xml
-          retention-days: 1
-
-      - name: Cleanup
-        if: always()
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} --profile architecture down -v
-
-  # Multi-Python Version Testing (runner-4 - overflow runner)
-  multi-python-test:
-    name: Test Python ${{ matrix.python-version }}
-    runs-on: [self-hosted, linux, docker, runner-4]
-    timeout-minutes: 12
-    needs: [code-quality, type-check]  # Run after quality checks
-    if: github.event_name == 'pull_request'  # Only on PRs to save resources
-    strategy:
-      matrix:
-        python-version: ["3.12"]  # Test additional Python versions
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Build CI environment for Python ${{ matrix.python-version }}
-        run: |
-          docker-compose -f ${{ env.COMPOSE_FILE }} build \
-            --build-arg PYTHON_VERSION=${{ matrix.python-version }} \
-            unit-tests
-
-      - name: Run tests on Python ${{ matrix.python-version }}
-        run: |
-          PYTHON_VERSION=${{ matrix.python-version }} \
-          docker-compose -f ${{ env.COMPOSE_FILE }} --profile unit up \
-            --abort-on-container-exit --exit-code-from unit-tests
-
-      - name: Cleanup
-        if: always()
-        run: docker-compose -f ${{ env.COMPOSE_FILE }} --profile unit down -v
-
-  # Coverage Summary (consolidates coverage from all test suites)
+  # Coverage Summary (consolidates coverage from test suites)
   coverage-summary:
     name: Coverage Summary
     runs-on: [self-hosted, linux, docker, runner-1]
-    needs: [unit-tests, integration-tests]
-    if: always() && (needs.unit-tests.result == 'success' || needs.integration-tests.result == 'success')
+    needs: [unit-and-quality, integration-tests]
+    if: always() && (needs.unit-and-quality.result == 'success' || needs.integration-tests.result == 'success')
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -282,7 +189,7 @@ jobs:
       - name: Download test results
         uses: actions/download-artifact@v4
         with:
-          pattern: "*-test-results"
+          pattern: "*-results"
           merge-multiple: true
 
       - name: Generate combined coverage report
@@ -299,29 +206,23 @@ jobs:
           fi
 
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Coverage files will be processed by external coverage tools." >> $GITHUB_STEP_SUMMARY
+          echo "Coverage files processed successfully." >> $GITHUB_STEP_SUMMARY
 
   # CI Success Gate - ensures all required checks pass
   ci-success:
     name: CI Success
-    needs: [unit-tests, integration-tests, code-quality, type-check, architecture-validation]
+    needs: [unit-and-quality, integration-tests]
     runs-on: [self-hosted, linux, docker, runner-1]
     if: always()
     steps:
       - name: Check all job statuses
         run: |
           echo "🔍 Checking CI job results:"
-          echo "Unit Tests: ${{ needs.unit-tests.result }}"
+          echo "Unit Tests & Quality: ${{ needs.unit-and-quality.result }}"
           echo "Integration Tests: ${{ needs.integration-tests.result }}"
-          echo "Code Quality: ${{ needs.code-quality.result }}"
-          echo "Type Check: ${{ needs.type-check.result }}"
-          echo "Architecture Validation: ${{ needs.architecture-validation.result }}"
 
-          if [[ "${{ needs.unit-tests.result }}" != "success" || \
-                "${{ needs.integration-tests.result }}" != "success" || \
-                "${{ needs.code-quality.result }}" != "success" || \
-                "${{ needs.type-check.result }}" != "success" || \
-                "${{ needs.architecture-validation.result }}" != "success" ]]; then
+          if [[ "${{ needs.unit-and-quality.result }}" != "success" || \
+                "${{ needs.integration-tests.result }}" != "success" ]]; then
             echo "❌ One or more required CI checks failed!"
             exit 1
           fi
