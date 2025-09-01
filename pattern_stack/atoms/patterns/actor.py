@@ -229,11 +229,8 @@ class ActorPattern(BasePattern):
         # This provides 16^12 = 281 trillion possible values
         unique_id = uuid.uuid4().hex[:12].upper()
 
-        # Get prefix from Pattern configuration, default to "ACT" if not set
-        # TODO: BE-63 - Review other pattern methods for similar inheritance issues
-        prefix = "ACT"
-        if hasattr(self, "Pattern") and hasattr(self.Pattern, "reference_prefix"):
-            prefix = self.Pattern.reference_prefix
+        # Get prefix from Pattern configuration using helper method
+        prefix = self._get_pattern_config("reference_prefix", "ACT")
 
         return f"{prefix}-{now.year}-{unique_id}"
 

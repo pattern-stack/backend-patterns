@@ -8,8 +8,25 @@ implementation to drive the design.
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import Index, UniqueConstraint, select
 from sqlalchemy.exc import IntegrityError
+
+# Import the abstract CatalogPattern
+from pattern_stack.atoms.patterns import CatalogPattern as BaseCatalogPattern
+
+
+# Create a concrete implementation for testing
+class CatalogPattern(BaseCatalogPattern):
+    """Concrete implementation of CatalogPattern for testing."""
+
+    __tablename__ = "catalog_items"
+
+    # Add the table constraints that were removed from the abstract pattern
+    __table_args__ = (
+        UniqueConstraint("sku", name="uq_catalog_sku"),
+        Index("ix_catalog_low_stock", "stock_quantity", "minimum_stock"),
+        Index("ix_catalog_category", "category_id", "stock_quantity"),
+    )
 
 
 @pytest.mark.unit
@@ -18,15 +35,20 @@ class TestCatalogPatternDefinition:
 
     def test_catalog_pattern_exists(self):
         """CatalogPattern class should exist and be importable."""
-        # RED: This import will fail initially
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Import the base pattern (now abstract)
+        from pattern_stack.atoms.patterns import (
+            CatalogPattern as ImportedCatalogPattern,
+        )
 
-        assert CatalogPattern is not None
+        assert ImportedCatalogPattern is not None
+        # Verify it's abstract
+        assert ImportedCatalogPattern.__abstract__ is True
 
     def test_inherits_from_base_pattern(self):
         """CatalogPattern should inherit from BasePattern, not EventPattern."""
-        from pattern_stack.atoms.patterns import BasePattern, CatalogPattern
+        from pattern_stack.atoms.patterns import BasePattern
 
+        # Use our concrete test implementation
         # Should inherit from BasePattern for independence
         assert issubclass(CatalogPattern, BasePattern)
 
@@ -37,8 +59,7 @@ class TestCatalogPatternDefinition:
 
     def test_has_catalog_identification_fields(self):
         """CatalogPattern should have catalog identification fields."""
-        from pattern_stack.atoms.patterns import CatalogPattern
-
+        # Use our concrete test implementation
         # Catalog identification
         assert hasattr(CatalogPattern, "name")
         assert hasattr(CatalogPattern, "sku")  # Stock Keeping Unit
@@ -46,8 +67,7 @@ class TestCatalogPatternDefinition:
 
     def test_has_inventory_management_fields(self):
         """CatalogPattern should have inventory management fields."""
-        from pattern_stack.atoms.patterns import CatalogPattern
-
+        # Use our concrete test implementation
         # Inventory management
         assert hasattr(CatalogPattern, "stock_quantity")
         assert hasattr(CatalogPattern, "reserved_quantity")
@@ -55,8 +75,7 @@ class TestCatalogPatternDefinition:
 
     def test_has_pricing_structure_fields(self):
         """CatalogPattern should have pricing fields with Decimal support."""
-        from pattern_stack.atoms.patterns import CatalogPattern
-
+        # Use our concrete test implementation
         # Pricing structure
         assert hasattr(CatalogPattern, "base_price")
         assert hasattr(CatalogPattern, "sale_price")
@@ -64,24 +83,21 @@ class TestCatalogPatternDefinition:
 
     def test_has_catalog_organization_fields(self):
         """CatalogPattern should have organization fields."""
-        from pattern_stack.atoms.patterns import CatalogPattern
-
+        # Use our concrete test implementation
         # Catalog organization
         assert hasattr(CatalogPattern, "category_id")
         assert hasattr(CatalogPattern, "tags")
 
     def test_has_physical_properties_fields(self):
         """CatalogPattern should have physical property fields."""
-        from pattern_stack.atoms.patterns import CatalogPattern
-
+        # Use our concrete test implementation
         # Physical properties
         assert hasattr(CatalogPattern, "weight")
         assert hasattr(CatalogPattern, "dimensions")
 
     def test_pattern_configuration(self):
         """CatalogPattern should have correct Pattern configuration."""
-        from pattern_stack.atoms.patterns import CatalogPattern
-
+        # Use our concrete test implementation
         assert hasattr(CatalogPattern, "Pattern")
         pattern_config = CatalogPattern.Pattern
 

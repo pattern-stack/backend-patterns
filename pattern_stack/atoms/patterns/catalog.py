@@ -15,7 +15,7 @@ from decimal import Decimal
 from typing import Any, ClassVar
 from uuid import UUID
 
-from sqlalchemy import JSON, Index, Integer, Numeric, String, UniqueConstraint, select
+from sqlalchemy import JSON, Integer, Numeric, String, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -48,7 +48,7 @@ class CatalogPattern(BasePattern):
         ...         states = {"available": ["out_of_stock"], ...}
     """
 
-    __tablename__ = "catalog_items"
+    __abstract__ = True  # CatalogPattern is meant to be inherited, not used directly
 
     # Field length constants
     MAX_NAME_LENGTH = 255
@@ -58,12 +58,8 @@ class CatalogPattern(BasePattern):
     # Inventory constants
     REORDER_BUFFER = 10  # Default buffer for reorder calculations
 
-    # Add unique constraint for SKU and performance indexes
-    __table_args__ = (
-        UniqueConstraint("sku", name="uq_catalog_sku"),
-        Index("ix_catalog_low_stock", "stock_quantity", "minimum_stock"),
-        Index("ix_catalog_category", "category_id", "stock_quantity"),
-    )
+    # Table constraints should be defined in concrete implementations
+    # since this is now an abstract pattern
 
     # Pattern configuration
     class Pattern:
@@ -210,17 +206,17 @@ class CatalogPattern(BasePattern):
         super().__init__(**kwargs)
 
     def _generate_reference_number(self) -> str:
-        """Generate a reference number with SKU prefix.
+        """Generate a reference number with configured prefix.
 
         Returns:
-            Reference number like SKU-2024-ABC123
+            Reference number like {prefix}-2024-ABC123
         """
         now = datetime.now(UTC)
         unique_id = uuid.uuid4().hex[:12].upper()
-        # TODO: BE-63 - Fix pattern inheritance issues
-        # This should read from cls.Pattern, not self.Pattern
-        # Use Pattern.reference_prefix if defined, otherwise fall back to SKU
-        prefix = getattr(self.Pattern, "reference_prefix", "SKU")
+
+        # Get prefix from Pattern configuration using helper method
+        prefix = self._get_pattern_config("reference_prefix", "SKU")
+
         return f"{prefix}-{now.year}-{unique_id}"
 
     @property

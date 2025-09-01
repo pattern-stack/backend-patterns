@@ -10,10 +10,35 @@ from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import Index, UniqueConstraint, select
 from sqlalchemy.exc import IntegrityError
 
 from pattern_stack.atoms.events import EventCategory
+
+# Import the abstract RelationalPattern
+from pattern_stack.atoms.patterns import RelationalPattern as BaseRelationalPattern
+
+
+# Create a concrete implementation for testing
+class RelationalPattern(BaseRelationalPattern):
+    """Concrete implementation of RelationalPattern for testing."""
+
+    __tablename__ = "relations"
+
+    # Add the table constraints that were removed from the abstract pattern
+    __table_args__ = (
+        UniqueConstraint(
+            "entity_a_type",
+            "entity_a_id",
+            "entity_b_type",
+            "entity_b_id",
+            "relationship_type",
+            name="uq_relationship_tuple",
+        ),
+        Index("ix_entity_a", "entity_a_type", "entity_a_id"),
+        Index("ix_entity_b", "entity_b_type", "entity_b_id"),
+        Index("ix_relationship_type", "relationship_type"),
+    )
 
 
 @pytest.mark.unit

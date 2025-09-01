@@ -13,6 +13,16 @@ from sqlalchemy.exc import IntegrityError
 
 from pattern_stack.atoms.events import EventCategory
 
+# Import the abstract CategoricalPattern
+from pattern_stack.atoms.patterns import CategoricalPattern as BaseCategoricalPattern
+
+
+# Create a concrete implementation for testing
+class CategoricalPattern(BaseCategoricalPattern):
+    """Concrete implementation of CategoricalPattern for testing."""
+
+    __tablename__ = "categories"
+
 
 @pytest.mark.unit
 class TestCategoricalPatternDefinition:

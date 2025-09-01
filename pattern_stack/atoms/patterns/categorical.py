@@ -51,7 +51,9 @@ class CategoricalPattern(BasePattern):
         >>> tag2 = CategoricalPattern(name="FastAPI")
     """
 
-    __tablename__ = "categories"
+    __abstract__ = (
+        True  # CategoricalPattern is meant to be inherited, not used directly
+    )
 
     # Field length constants
     MAX_NAME_LENGTH = 255
@@ -180,7 +182,10 @@ class CategoricalPattern(BasePattern):
         """
         now = datetime.now(UTC)
         unique_id = uuid.uuid4().hex[:6].upper()
-        prefix = getattr(self.Pattern, "reference_prefix", "CAT")
+
+        # Get prefix from Pattern configuration using helper method
+        prefix = self._get_pattern_config("reference_prefix", "CAT")
+
         return f"{prefix}-{now.year}-{unique_id}"
 
     def _generate_slug(self, text: str) -> str:
