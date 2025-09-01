@@ -136,7 +136,7 @@ services:
           --cov-report=term
           --junit-xml=/tmp/results/junit-integration.xml
           --tb=short
-          -v || echo 'Tests completed with exit code: $?'
+          -v
       "
 
   # Benchmark Tests Service - Performance testing
