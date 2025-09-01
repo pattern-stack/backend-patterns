@@ -10,35 +10,15 @@ from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import Index, UniqueConstraint, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from pattern_stack.atoms.events import EventCategory
 
-# Import the abstract RelationalPattern
-from pattern_stack.atoms.patterns import RelationalPattern as BaseRelationalPattern
-
-
-# Create a concrete implementation for testing
-class RelationalPattern(BaseRelationalPattern):
-    """Concrete implementation of RelationalPattern for testing."""
-
-    __tablename__ = "relations"
-
-    # Add the table constraints that were removed from the abstract pattern
-    __table_args__ = (
-        UniqueConstraint(
-            "entity_a_type",
-            "entity_a_id",
-            "entity_b_type",
-            "entity_b_id",
-            "relationship_type",
-            name="uq_relationship_tuple",
-        ),
-        Index("ix_entity_a", "entity_a_type", "entity_a_id"),
-        Index("ix_entity_b", "entity_b_type", "entity_b_id"),
-        Index("ix_relationship_type", "relationship_type"),
-    )
+# Use the shared concrete test implementation
+from pattern_stack.testing.patterns_fixtures import (
+    TestRelationalPattern as RelationalPattern,
+)
 
 
 @pytest.mark.unit
@@ -48,13 +28,14 @@ class TestRelationalPatternDefinition:
     def test_relational_pattern_exists(self):
         """RelationalPattern class should exist and be importable."""
         # RED: This import will fail initially
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         assert RelationalPattern is not None
 
     def test_inherits_from_base_pattern(self):
         """RelationalPattern should inherit from BasePattern, not EventPattern."""
-        from pattern_stack.atoms.patterns import BasePattern, RelationalPattern
+        # Use our concrete test implementation
+        from pattern_stack.atoms.patterns import BasePattern
 
         # Should inherit from BasePattern
         assert issubclass(RelationalPattern, BasePattern)
@@ -66,7 +47,7 @@ class TestRelationalPatternDefinition:
 
     def test_has_entity_fields(self):
         """RelationalPattern should have entity reference fields."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         # Entity A fields
         assert hasattr(RelationalPattern, "entity_a_type")
@@ -78,7 +59,7 @@ class TestRelationalPatternDefinition:
 
     def test_has_relationship_fields(self):
         """RelationalPattern should have relationship metadata fields."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         # Relationship fields
         assert hasattr(RelationalPattern, "relationship_type")
@@ -87,7 +68,7 @@ class TestRelationalPatternDefinition:
 
     def test_has_lifecycle_fields(self):
         """RelationalPattern should have lifecycle management fields."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         # Lifecycle fields
         assert hasattr(RelationalPattern, "is_active")
@@ -96,7 +77,7 @@ class TestRelationalPatternDefinition:
 
     def test_pattern_configuration(self):
         """RelationalPattern should have correct Pattern configuration."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         assert hasattr(RelationalPattern, "Pattern")
         pattern_config = RelationalPattern.Pattern
@@ -110,10 +91,9 @@ class TestRelationalPatternDefinition:
         assert pattern_config.change_retention == "730d"  # Longer retention for audit
 
     def test_table_name_configuration(self):
-        """RelationalPattern should have correct table name."""
-        from pattern_stack.atoms.patterns import RelationalPattern
-
-        assert RelationalPattern.__tablename__ == "relations"
+        """Concrete RelationalPattern implementation should have correct table name."""
+        # Test our concrete implementation, not the abstract base
+        assert RelationalPattern.__tablename__ == "test_relations"
 
 
 @pytest.mark.unit
@@ -122,7 +102,7 @@ class TestRelationalFieldValidation:
 
     def test_entity_fields_required(self):
         """Entity fields should be required."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         # Missing entity_a_type
         with pytest.raises(ValueError, match="entity_a_type is required"):
@@ -162,7 +142,7 @@ class TestRelationalFieldValidation:
 
     def test_prevent_self_relationship(self):
         """Should prevent entity relating to itself."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         entity_id = uuid4()
 
@@ -178,7 +158,7 @@ class TestRelationalFieldValidation:
 
     def test_relationship_type_max_length(self):
         """Relationship type should enforce max length."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         # Valid length
         valid_type = "a" * 100
@@ -204,7 +184,7 @@ class TestRelationalFieldValidation:
 
     def test_metadata_default_value(self):
         """Metadata should default to empty dict."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         rel = RelationalPattern(
             entity_a_type="User",
@@ -218,7 +198,7 @@ class TestRelationalFieldValidation:
 
     def test_is_active_default_value(self):
         """Is_active should default to True."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         rel = RelationalPattern(
             entity_a_type="User",
@@ -231,7 +211,7 @@ class TestRelationalFieldValidation:
 
     def test_started_at_default_value(self):
         """Started_at should default to current time."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         before = datetime.now(UTC)
         rel = RelationalPattern(
@@ -247,7 +227,7 @@ class TestRelationalFieldValidation:
 
     def test_lifecycle_validation(self):
         """Started_at must be before ended_at."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         now = datetime.now(UTC)
         yesterday = now - timedelta(days=1)
@@ -280,7 +260,7 @@ class TestRelationalFieldValidation:
     @pytest.mark.asyncio
     async def test_composite_unique_constraint(self, db):
         """Should enforce unique relationship tuple."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         user_id = uuid4()
         project_id = uuid4()
@@ -313,7 +293,7 @@ class TestRelationalFieldValidation:
     @pytest.mark.asyncio
     async def test_different_relationship_types_allowed(self, db):
         """Same entities can have different relationship types."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         user_id = uuid4()
         project_id = uuid4()
@@ -359,7 +339,7 @@ class TestRelationalBusinessLogic:
 
     def test_reference_number_generation(self):
         """Reference number should be generated with REL prefix."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         rel = RelationalPattern(
             entity_a_type="User",
@@ -372,7 +352,7 @@ class TestRelationalBusinessLogic:
 
     def test_validate_method_exists(self):
         """RelationalPattern should have a validate method."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         rel = RelationalPattern(
             entity_a_type="User",
@@ -386,7 +366,7 @@ class TestRelationalBusinessLogic:
 
     def test_metadata_json_storage(self):
         """Metadata should support JSON storage."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         metadata = {
             "role": "admin",
@@ -412,7 +392,7 @@ class TestRelationalBusinessLogic:
     @pytest.mark.asyncio
     async def test_bidirectional_query_support(self, db):
         """Should support querying relationships from both directions."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         user_id = uuid4()
         project1_id = uuid4()
@@ -477,7 +457,7 @@ class TestRelationalQueryMethods:
     @pytest.mark.asyncio
     async def test_get_relations_for_entity_method(self, db):
         """Should retrieve all relations for a given entity."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         entity_id = uuid4()
 
@@ -515,7 +495,7 @@ class TestRelationalQueryMethods:
     @pytest.mark.asyncio
     async def test_get_active_relations_method(self, db):
         """Should retrieve only active relationships."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         entity_id = uuid4()
 
@@ -557,7 +537,7 @@ class TestRelationalChangeTracking:
     @pytest.mark.asyncio
     async def test_relationship_changes_are_tracked(self, db, mock_event_store: Mock):
         """Changes to relationship fields should emit change events."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         # Create relationship
         rel = RelationalPattern(
@@ -597,7 +577,7 @@ class TestRelationalChangeTracking:
     @pytest.mark.asyncio
     async def test_metadata_changes_are_tracked(self, db, mock_event_store: Mock):
         """Changes to metadata should be tracked."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         # Create relationship with metadata
         rel = RelationalPattern(
@@ -631,7 +611,7 @@ class TestRelationalChangeTracking:
     @pytest.mark.asyncio
     async def test_lifecycle_changes_are_tracked(self, db, mock_event_store: Mock):
         """Lifecycle changes (is_active, ended_at) should be tracked."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
 
         # Create active relationship
         rel = RelationalPattern(
@@ -682,7 +662,7 @@ class TestRelationalPerformance:
     @pytest.mark.asyncio
     async def test_large_relationship_set_query_performance(self, db):
         """Relationship queries should be performant with many relationships."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
         from pattern_stack.testing.performance import (
             assert_performance,
             measure_performance,
@@ -730,7 +710,7 @@ class TestRelationalPerformance:
     @pytest.mark.asyncio
     async def test_relationship_type_filtering_performance(self, db):
         """Filtering by relationship type should be efficient."""
-        from pattern_stack.atoms.patterns import RelationalPattern
+        # Use our concrete test implementation
         from pattern_stack.testing.performance import (
             assert_performance,
             measure_performance,
