@@ -68,6 +68,10 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
         # Create model instance
         obj = self.model(**obj_data)
 
+        # Ensure reference number if supported
+        if hasattr(obj, "ensure_reference_number"):
+            await obj.ensure_reference_number(db)
+
         # Add to session
         db.add(obj)
 
@@ -111,6 +115,11 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
             return []
 
         objects = [self.model(**item.model_dump(exclude_unset=True)) for item in items]
+
+        for obj in objects:
+            if hasattr(obj, "ensure_reference_number"):
+                await obj.ensure_reference_number(db)
+
         db.add_all(objects)
 
         try:
