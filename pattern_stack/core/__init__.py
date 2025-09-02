@@ -13,6 +13,13 @@ from pattern_stack.core.exceptions import (
     ValidationError,
 )
 from pattern_stack.core.loader import AtomicLoader
+from pattern_stack.core.reference_numbers import (
+    ensure_pg_sequence,
+    format_reference,
+    next_pg_value,
+    next_reference_number,
+    next_sqlite_value,
+)
 from pattern_stack.core.registry import DomainRegistry
 from pattern_stack.core.types import (
     ComponentMetadata,
@@ -26,12 +33,9 @@ from pattern_stack.core.validator import (
 )
 
 __all__ = [
-    # Core components
     "ArchitectureValidator",
     "AtomicLoader",
-    # Types
     "ComponentMetadata",
-    # Exceptions
     "ComponentNotFoundError",
     "DomainConfig",
     "DomainConflictError",
@@ -43,4 +47,9 @@ __all__ = [
     "ValidationError",
     "ValidationResult",
     "assert_follows_atomic_architecture",
+    "ensure_pg_sequence",
+    "format_reference",
+    "next_pg_value",
+    "next_reference_number",
+    "next_sqlite_value",
 ]
