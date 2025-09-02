@@ -38,6 +38,13 @@ class CategoryService(BaseService[Category, CategoryCreate, CategoryUpdate]):
         Creates a complete two-level hierarchy with parent categories and
         their typical subcategories for expense, income, and transfer types.
 
+        Rationale: The curated set contains 19 categories (5 parents + 14 children)
+        that cover the most common personal finance workflows out of the box:
+        - Income (1 parent + 3 children)
+        - Expense (3 parents x 3 children each = 9 children, plus the 3 parents)
+        - Transfers (1 parent + 2 children)
+        This balances immediate usability with a simple two-level hierarchy.
+
         Args:
             db: Database session
             household_id: UUID of the household to create categories for

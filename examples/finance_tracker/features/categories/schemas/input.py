@@ -1,7 +1,8 @@
 """Category input schemas for creation and updates."""
 
+import re
 from decimal import Decimal
-from typing import Literal
+from typing import ClassVar, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
@@ -12,6 +13,9 @@ CategoryType = Literal["EXPENSE", "INCOME", "TRANSFER"]
 
 class CategoryCreate(BaseModel):
     """Schema for creating a new category."""
+
+    # Configurable limits for budget validation
+    MAX_BUDGET_AMOUNT: ClassVar[Decimal] = Decimal("999999.99")
 
     household_id: UUID = Field(
         ..., description="UUID of the household that owns this category"
@@ -71,8 +75,6 @@ class CategoryCreate(BaseModel):
         slug = v.strip().lower()
 
         # Check for basic URL-safe pattern (letters, numbers, hyphens)
-        import re
-
         if not re.match(r"^[a-z0-9-]+$", slug):
             raise ValueError(
                 "Category slug must contain only lowercase letters, numbers, and hyphens"
@@ -87,13 +89,18 @@ class CategoryCreate(BaseModel):
         if v is not None:
             if v < Decimal("0.00"):
                 raise ValueError("Default budget amount cannot be negative")
-            if v > Decimal("999999.99"):
-                raise ValueError("Default budget amount cannot exceed 999,999.99")
+            if v > cls.MAX_BUDGET_AMOUNT:
+                raise ValueError(
+                    f"Default budget amount cannot exceed {cls.MAX_BUDGET_AMOUNT}"
+                )
         return v
 
 
 class CategoryUpdate(BaseModel):
     """Schema for updating an existing category."""
+
+    # Use the same configurable budget limit as creation schema
+    MAX_BUDGET_AMOUNT: ClassVar[Decimal] = CategoryCreate.MAX_BUDGET_AMOUNT
 
     name: str | None = Field(
         default=None, min_length=1, max_length=255, description="Updated category name"
@@ -142,8 +149,6 @@ class CategoryUpdate(BaseModel):
             slug = v.strip().lower()
 
             # Check for basic URL-safe pattern
-            import re
-
             if not re.match(r"^[a-z0-9-]+$", slug):
                 raise ValueError(
                     "Category slug must contain only lowercase letters, numbers, and hyphens"
@@ -159,6 +164,8 @@ class CategoryUpdate(BaseModel):
         if v is not None:
             if v < Decimal("0.00"):
                 raise ValueError("Default budget amount cannot be negative")
-            if v > Decimal("999999.99"):
-                raise ValueError("Default budget amount cannot exceed 999,999.99")
+            if v > cls.MAX_BUDGET_AMOUNT:
+                raise ValueError(
+                    f"Default budget amount cannot exceed {cls.MAX_BUDGET_AMOUNT}"
+                )
         return v

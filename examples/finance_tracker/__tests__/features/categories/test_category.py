@@ -283,7 +283,8 @@ class TestCategoryService(BaseServiceTest):
         expense_categories = await category_service.get_by_type(
             db, household_id, "EXPENSE"
         )
-        assert len(expense_categories) == 13
+        # 3 parent expense categories + 9 child expense categories
+        assert len(expense_categories) == 12
         assert all(cat.category_type == "EXPENSE" for cat in expense_categories)
 
         # Get income categories
