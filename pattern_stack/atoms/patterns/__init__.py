@@ -20,6 +20,7 @@ from pattern_stack.atoms.patterns.event import (
     StateTransitionHookError,
 )
 from pattern_stack.atoms.patterns.fields import Field
+from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
 from pattern_stack.atoms.patterns.relational import RelationalPattern
 from pattern_stack.atoms.patterns.sequences import Sequence, get_next_sequence
 
@@ -32,6 +33,7 @@ __all__ = [
     "EventPattern",
     "Field",
     "InvalidStateTransitionError",
+    "ReferenceNumberMixin",
     "RelationalPattern",
     "Sequence",
     "StateTransitionHookError",
