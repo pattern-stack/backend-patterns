@@ -7,7 +7,6 @@ or compose both patterns.
 
 import re
 import unicodedata
-import uuid
 from datetime import UTC, datetime
 from typing import Any, ClassVar
 
@@ -161,9 +160,7 @@ class CategoricalPattern(BasePattern):
                 raise ValueError(f"Invalid hex color: {color}")
             kwargs["color"] = sanitized_color
 
-        # Generate reference number if not provided
-        if "reference_number" not in kwargs:
-            kwargs["reference_number"] = self._generate_reference_number()
+        # Reference number will be generated via ensure_reference_number(db)
 
         # Set defaults
         if "is_active" not in kwargs:
@@ -174,20 +171,38 @@ class CategoricalPattern(BasePattern):
 
         super().__init__(**kwargs)
 
-    def _generate_reference_number(self) -> str:
-        """Generate a reference number with configured prefix.
-
-        Returns:
-            Reference number like {prefix}-2024-ABC123
-        """
+    async def _generate_reference_number(self, session: Any) -> str:
+        """Generate a reference number using DB-backed sequence (BE-65)."""
+        pattern_config = getattr(self.__class__, "Pattern", None)
+        prefix = (
+            getattr(pattern_config, "reference_prefix", "CAT")
+            if pattern_config
+            else "CAT"
+        )
+        reset = (
+            getattr(pattern_config, "sequence_period", "yearly")
+            if pattern_config
+            else "yearly"
+        )
         now = datetime.now(UTC)
-        # Use 16 hex characters for extremely low collision probability
-        unique_id = uuid.uuid4().hex[:16].upper()
+        if reset == "yearly":
+            period = f"{now.year}"
+        elif reset == "monthly":
+            period = f"{now.year}-{now.month:02d}"
+        elif reset == "daily":
+            period = f"{now.year}-{now.month:02d}-{now.day:02d}"
+        elif reset in ("never", "none"):
+            period = ""
+        else:
+            period = f"{now.year}"
 
-        # Get prefix from Pattern configuration using helper method
-        prefix = self._get_pattern_config("reference_prefix", "CAT")
+        from pattern_stack.atoms.patterns.sequences import (
+            format_sequence_number,
+            get_next_sequence,
+        )
 
-        return f"{prefix}-{now.year}-{unique_id}"
+        seq = await get_next_sequence(session, prefix, period)
+        return format_sequence_number(prefix, period, seq)
 
     def _generate_slug(self, text: str) -> str:
         """Generate URL-safe slug from text.
