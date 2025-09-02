@@ -4,10 +4,10 @@ This module provides atomic sequence generation with period-based reset logic
 for generating sequential reference numbers like 'INV-2024-01-0001'.
 """
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import TYPE_CHECKING, cast
 
-from sqlalchemy import Integer, String, UniqueConstraint, select
+from sqlalchemy import DateTime, Integer, String, UniqueConstraint, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -33,8 +33,9 @@ class Sequence(Base):
     period: Mapped[str] = mapped_column(String(20), primary_key=True, default="")
     current_value: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
-        default=lambda: datetime.now(UTC),
-        onupdate=lambda: datetime.now(UTC),
+        DateTime(timezone=False),
+        server_default=func.now(),
+        onupdate=func.now(),
     )
 
 
@@ -93,6 +94,7 @@ async def get_next_sequence(
     if seq_obj is not None:
         # Increment existing sequence
         seq_obj.current_value += 1
+        seq_obj.updated_at = func.now()
         next_value: int = seq_obj.current_value
     else:
         # Create new sequence starting at 1

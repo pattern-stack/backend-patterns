@@ -273,6 +273,7 @@ class TestRelationalFieldValidation:
             entity_b_id=project_id,
             relationship_type="member",
         )
+        await rel1.ensure_reference_number(db)
         db.add(rel1)
         await db.commit()
 
@@ -284,6 +285,7 @@ class TestRelationalFieldValidation:
             entity_b_id=project_id,
             relationship_type="member",
         )
+        await rel2.ensure_reference_number(db)
         db.add(rel2)
 
         # Should raise IntegrityError
@@ -306,6 +308,7 @@ class TestRelationalFieldValidation:
             entity_b_id=project_id,
             relationship_type="member",
         )
+        await rel1.ensure_reference_number(db)
         db.add(rel1)
         await db.commit()
 
@@ -317,6 +320,7 @@ class TestRelationalFieldValidation:
             entity_b_id=project_id,
             relationship_type="owner",  # Different type
         )
+        await rel2.ensure_reference_number(db)
         db.add(rel2)
         await db.commit()  # Should succeed
 
@@ -337,8 +341,9 @@ class TestRelationalFieldValidation:
 class TestRelationalBusinessLogic:
     """Test RelationalPattern business logic and methods."""
 
-    def test_reference_number_generation(self):
-        """Reference number should be generated with REL prefix."""
+    @pytest.mark.asyncio
+    async def test_reference_number_generation(self, db):
+        """Reference number should be generated with REL prefix via DB sequence."""
         # Use our concrete test implementation
 
         rel = RelationalPattern(
@@ -348,6 +353,7 @@ class TestRelationalBusinessLogic:
             entity_b_id=uuid4(),
             relationship_type="member",
         )
+        await rel.ensure_reference_number(db)
         assert rel.reference_number.startswith("REL-")
 
     def test_validate_method_exists(self):
@@ -425,6 +431,7 @@ class TestRelationalBusinessLogic:
         ]
 
         for rel in relationships:
+            await rel.ensure_reference_number(db)
             db.add(rel)
         await db.commit()
 
@@ -479,6 +486,8 @@ class TestRelationalQueryMethods:
             relationship_type="member",
         )
 
+        await rel1.ensure_reference_number(db)
+        await rel2.ensure_reference_number(db)
         db.add_all([rel1, rel2])
         await db.commit()
 
@@ -518,6 +527,8 @@ class TestRelationalQueryMethods:
             is_active=False,
         )
 
+        await active_rel.ensure_reference_number(db)
+        await inactive_rel.ensure_reference_number(db)
         db.add_all([active_rel, inactive_rel])
         await db.commit()
 
@@ -547,6 +558,7 @@ class TestRelationalChangeTracking:
             entity_b_id=uuid4(),
             relationship_type="member",
         )
+        await rel.ensure_reference_number(db)
         db.add(rel)
         await db.commit()
 
@@ -588,6 +600,7 @@ class TestRelationalChangeTracking:
             relationship_type="member",
             metadata={"role": "developer"},
         )
+        await rel.ensure_reference_number(db)
         db.add(rel)
         await db.commit()
 
@@ -622,6 +635,7 @@ class TestRelationalChangeTracking:
             relationship_type="member",
             is_active=True,
         )
+        await rel.ensure_reference_number(db)
         db.add(rel)
         await db.commit()
 
@@ -683,6 +697,8 @@ class TestRelationalPerformance:
             )
             relationships.append(rel)
 
+        for rel in relationships:
+            await rel.ensure_reference_number(db)
         db.add_all(relationships)
         await db.commit()
 
@@ -728,6 +744,8 @@ class TestRelationalPerformance:
             )
             relationships.append(rel)
 
+        for rel in relationships:
+            await rel.ensure_reference_number(db)
         db.add_all(relationships)
         await db.commit()
 

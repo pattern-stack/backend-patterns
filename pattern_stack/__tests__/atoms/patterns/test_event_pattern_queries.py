@@ -28,6 +28,8 @@ class TestEventQueries:
             guest_id=uuid4(),
             total_price=Decimal("150.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -59,6 +61,8 @@ class TestEventQueries:
             guest_id=uuid4(),
             total_price=Decimal("200.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -95,6 +99,8 @@ class TestEventQueries:
             guest_id=uuid4(),
             total_price=Decimal("300.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -120,6 +126,8 @@ class TestEventQueries:
             guest_id=uuid4(),
             total_price=Decimal("400.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -152,6 +160,8 @@ class TestEventQueries:
             guest_id=uuid4(),
             total_price=Decimal("500.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 

@@ -75,6 +75,8 @@ class TestStateTransitionEvents:
             guest_id=uuid4(),
             total_price=Decimal("100.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -114,6 +116,8 @@ class TestStateTransitionEvents:
             guest_id=uuid4(),
             total_price=Decimal("100.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -138,7 +142,10 @@ class TestStateTransitionEvents:
         MinimalPattern.Pattern.emit_state_transitions = False  # Disable state events
 
         pattern = MinimalPattern(value="test")
+        await pattern.ensure_reference_number(db)
         pattern.state = "draft"  # Set initial state manually
+        await pattern.ensure_reference_number(db)
+
         db.add(pattern)
         await db.commit()
 
@@ -164,6 +171,8 @@ class TestStateTransitionEvents:
             guest_id=uuid4(),
             total_price=Decimal("100.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -190,6 +199,8 @@ class TestStateTransitionEvents:
             guest_id=uuid4(),
             total_price=Decimal("100.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -214,6 +225,8 @@ class TestBusinessEventEmission:
             guest_id=uuid4(),
             total_price=Decimal("250.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -243,6 +256,8 @@ class TestBusinessEventEmission:
             guest_id=uuid4(),
             total_price=Decimal("100.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -259,6 +274,8 @@ class TestBusinessEventEmission:
     async def test_empty_events_list_allows_any_event(self, db, mock_event_store: Mock):
         """When Pattern.events is empty/undefined, any event allowed."""
         minimal = MinimalPattern(value="test")
+        await minimal.ensure_reference_number(db)
+
         db.add(minimal)
         await db.commit()
 
@@ -278,6 +295,8 @@ class TestBusinessEventEmission:
             amount=Decimal("999.99"),
             method="credit_card",
         )
+        await payment.ensure_reference_number(db)
+
         db.add(payment)
         await db.commit()
 
@@ -308,6 +327,8 @@ class TestBusinessEventEmission:
             guest_id=uuid4(),
             total_price=Decimal("300.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -341,6 +362,8 @@ class TestEventQueries:
             guest_id=uuid4(),
             total_price=Decimal("150.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -372,6 +395,8 @@ class TestEventQueries:
             guest_id=uuid4(),
             total_price=Decimal("200.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -408,6 +433,8 @@ class TestEventQueries:
             guest_id=uuid4(),
             total_price=Decimal("300.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -433,6 +460,8 @@ class TestEventQueries:
             guest_id=uuid4(),
             total_price=Decimal("400.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -465,6 +494,8 @@ class TestEventQueries:
             guest_id=uuid4(),
             total_price=Decimal("500.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -496,6 +527,8 @@ class TestSyncAsyncContext:
             guest_id=uuid4(),
             total_price=Decimal("100.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -514,6 +547,8 @@ class TestSyncAsyncContext:
             guest_id=uuid4(),
             total_price=Decimal("100.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -535,6 +570,8 @@ class TestSyncAsyncContext:
                 guest_id=uuid4(),
                 total_price=Decimal(str(100 + i * 10)),
             )
+            await rental.ensure_reference_number(db)
+
             db.add(rental)
             rentals.append(rental)
         await db.commit()
@@ -580,6 +617,8 @@ class TestSyncAsyncContext:
                 guest_id=uuid4(),
                 total_price=Decimal("100.00"),
             )
+            await rental.ensure_reference_number(db)
+
             db.add(rental)
             await db.commit()
 
@@ -605,6 +644,8 @@ class TestRetentionPolicies:
             guest_id=uuid4(),
             total_price=Decimal("100.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -632,6 +673,8 @@ class TestRetentionPolicies:
             method="credit_card",
         )
 
+        await rental.ensure_reference_number(db)
+        await payment.ensure_reference_number(db)
         db.add_all([rental, payment])
         await db.commit()
 
@@ -662,6 +705,8 @@ class TestRetentionPolicies:
 
         try:
             pattern = MinimalPattern(value="important")
+            await pattern.ensure_reference_number(db)
+
             db.add(pattern)
             await db.commit()
 
@@ -691,6 +736,8 @@ class TestIntegration:
             guest_id=uuid4(),
             total_price=Decimal("500.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -753,6 +800,8 @@ class TestIntegration:
             guest_id=uuid4(),
             total_price=Decimal("200.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -781,6 +830,8 @@ class TestIntegration:
             method="credit_card",
         )
 
+        await rental.ensure_reference_number(db)
+        await payment.ensure_reference_number(db)
         db.add_all([rental, payment])
         await db.commit()
 

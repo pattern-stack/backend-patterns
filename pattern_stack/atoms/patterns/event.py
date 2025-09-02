@@ -6,7 +6,6 @@ automatic state machine validation, reference number generation, audit trails,
 and automatic event emission for state transitions and business events.
 """
 
-import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, TypeVar, cast
 
@@ -128,23 +127,24 @@ class EventPattern(BasePattern):
                 else:
                     kwargs["state"] = "draft"
 
-        # Generate reference number if not provided
-        if "reference_number" not in kwargs:
-            kwargs["reference_number"] = self._generate_reference_number()
+        # Reference number is assigned via ensure_reference_number(db) using DB sequences
 
         super().__init__(**kwargs)
 
-    def _generate_reference_number(self) -> str:
-        """Generate a reference number based on pattern configuration."""
+    async def _generate_reference_number(self, session: Any) -> str:
+        """Generate a reference number using DB-backed sequences (BE-65)."""
+        # Read config (support legacy reference_reset for backward-compat)
         pattern_config = getattr(self.__class__, "Pattern", None)
-        if not pattern_config:
-            return f"REF-{uuid.uuid4().hex[:8].upper()}"
+        prefix = "REF"
+        reset = "yearly"
+        if pattern_config:
+            prefix = getattr(pattern_config, "reference_prefix", prefix)
+            reset = getattr(
+                pattern_config,
+                "sequence_period",
+                getattr(pattern_config, "reference_reset", reset),
+            )
 
-        # Get prefix from pattern config
-        prefix = getattr(pattern_config, "reference_prefix", "REF")
-        reset = getattr(pattern_config, "reference_reset", "yearly")
-
-        # Generate based on reset period
         now = datetime.now(UTC)
         if reset == "yearly":
             period = f"{now.year}"
@@ -152,15 +152,18 @@ class EventPattern(BasePattern):
             period = f"{now.year}-{now.month:02d}"
         elif reset == "daily":
             period = f"{now.year}-{now.month:02d}-{now.day:02d}"
-        else:  # never
+        elif reset in ("never", "none"):
             period = ""
+        else:
+            period = f"{now.year}"
 
-        # Use UUID for uniqueness (in production this would be a sequence)
-        sequence = uuid.uuid4().hex[:6].upper()
+        from pattern_stack.atoms.patterns.sequences import (
+            format_sequence_number,
+            get_next_sequence,
+        )
 
-        if period:
-            return f"{prefix}-{period}-{sequence}"
-        return f"{prefix}-{sequence}"
+        seq = await get_next_sequence(session, prefix, period)
+        return format_sequence_number(prefix, period, seq)
 
     def transition_to(self, new_state: str) -> None:
         """Transition to a new state with validation and event emission.

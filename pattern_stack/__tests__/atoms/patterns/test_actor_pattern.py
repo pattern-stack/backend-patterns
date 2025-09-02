@@ -359,15 +359,16 @@ class TestActorPatternComposition:
         actor.record_activity()
         assert actor.activity_count == 1
 
-        # Test reference number generation
-        assert actor.reference_number.startswith("TEST-")
+        # Reference number is generated when persisted via DB; verified in integration tests
 
-    def test_reference_number_generation(self):
-        """Reference number should use ActorPattern prefix."""
+    @pytest.mark.asyncio
+    async def test_reference_number_generation(self, async_session):
+        """Reference number should use ActorPattern prefix via DB sequence."""
 
         actor = ConcreteTestActor(display_name="Test Actor", actor_type="system")
+        await actor.ensure_reference_number(async_session)
 
-        # Should have ACT prefix
+        # Should have TEST prefix
         assert actor.reference_number.startswith("TEST-")
         assert len(actor.reference_number) > 4  # Has more than just prefix
 
@@ -415,7 +416,7 @@ class TestActorPatternDatabase:
             email="john@example.com",
             profile_data={"department": "Engineering"},
         )
-
+        await actor.ensure_reference_number(async_session)
         async_session.add(actor)
         await async_session.commit()
 
@@ -471,6 +472,7 @@ class TestActorPatternDatabase:
         actor.record_activity()
         actor.record_activity()
 
+        await actor.ensure_reference_number(async_session)
         async_session.add(actor)
         await async_session.commit()
 
@@ -486,7 +488,7 @@ class TestActorPatternDatabase:
         from pattern_stack.atoms.patterns.base import BasePattern
 
         actor = ConcreteTestActor(display_name="Original Name", actor_type="user")
-
+        await actor.ensure_reference_number(async_session)
         async_session.add(actor)
         await async_session.commit()
 
@@ -559,6 +561,7 @@ class TestActorEventPatternComposition:
         assert actor.last_activity_at is not None
 
         # Save to database
+        await actor.ensure_reference_number(async_session)
         async_session.add(actor)
         await async_session.commit()
 

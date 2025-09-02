@@ -346,15 +346,17 @@ class TestCatalogBusinessLogic:
                 sale_price=Decimal("120.00"),
             )
 
-    def test_reference_number_generation(self):
-        """Reference number should use SKU prefix."""
+    @pytest.mark.asyncio
+    async def test_reference_number_generation(self, db):
+        """Reference number should use SKU prefix via DB sequence."""
         # Use our concrete test implementation
 
         cat = CatalogPattern(name="Test Product", sku="PROD-001")
+        await cat.ensure_reference_number(db)
 
         # Should have SKU prefix in reference number
         assert cat.reference_number.startswith("SKU-")
-        assert len(cat.reference_number) > 10  # Has timestamp/unique part
+        assert len(cat.reference_number) > 10  # Has period/sequence part
 
     def test_validate_method_stock_quantities(self):
         """Test validate() method with stock quantity constraints."""
@@ -430,6 +432,7 @@ class TestCatalogIntegration:
             stock_quantity=100,
             base_price=Decimal("99.99"),
         )
+        await cat.ensure_reference_number(db)
 
         db.add(cat)
         await db.commit()
@@ -450,11 +453,13 @@ class TestCatalogIntegration:
 
         # Create first item
         cat1 = CatalogPattern(name="Product 1", sku="UNIQUE-001")
+        await cat1.ensure_reference_number(db)
         db.add(cat1)
         await db.commit()
 
         # Try to create duplicate SKU
         cat2 = CatalogPattern(name="Product 2", sku="UNIQUE-001")
+        await cat2.ensure_reference_number(db)
         db.add(cat2)
 
         with pytest.raises(IntegrityError):
@@ -468,6 +473,7 @@ class TestCatalogIntegration:
 
         # Create a category
         category = CategoryPattern(name="Electronics", slug="electronics")
+        await category.ensure_reference_number(db)
         db.add(category)
         await db.commit()
 
@@ -478,6 +484,7 @@ class TestCatalogIntegration:
             category_id=category.id,
             stock_quantity=50,
         )
+        await cat.ensure_reference_number(db)
         db.add(cat)
         await db.commit()
 
@@ -497,6 +504,7 @@ class TestCatalogIntegration:
         cat = CatalogPattern(
             name="Test", sku="TEST-001", stock_quantity=100, minimum_stock=20
         )
+        await cat.ensure_reference_number(db)
         db.add(cat)
         await db.commit()
 
@@ -520,6 +528,7 @@ class TestCatalogIntegration:
         cat = CatalogPattern(
             name="Original", sku="TEST-001", base_price=Decimal("100.00")
         )
+        await cat.ensure_reference_number(db)
         db.add(cat)
         await db.commit()
         original_name = cat.name
@@ -562,6 +571,7 @@ class TestCatalogPerformance:
                 stock_quantity=100,
                 minimum_stock=20,
             )
+            await cat.ensure_reference_number(db)
             items.append(cat)
 
         db.add_all(items)
@@ -596,6 +606,7 @@ class TestCatalogPerformance:
                 stock_quantity=i % 100,
                 minimum_stock=20,
             )
+            await cat.ensure_reference_number(db)
             items.append(cat)
 
         db.add_all(items)
@@ -632,6 +643,7 @@ class TestCatalogPerformance:
         cat = CatalogPattern(
             name="Popular Item", sku="CONCURRENT-001", stock_quantity=100
         )
+        await cat.ensure_reference_number(db)
         db.add(cat)
         await db.commit()
         item_id = cat.id
@@ -684,6 +696,7 @@ class TestCatalogInventoryManagement:
         ]
 
         for item in items:
+            await item.ensure_reference_number(db)
             db.add(item)
         await db.commit()
 
@@ -746,6 +759,7 @@ class TestCatalogInventoryManagement:
 
         # Create test item
         item = CatalogPattern(name="Test", sku="VERSION-001", stock_quantity=100)
+        await item.ensure_reference_number(db)
         db.add(item)
         await db.commit()
 
@@ -773,6 +787,7 @@ class TestCatalogInventoryManagement:
 
         # Create one item
         item = CatalogPattern(name="Test", sku="EXISTS-001", stock_quantity=100)
+        await item.ensure_reference_number(db)
         db.add(item)
         await db.commit()
 
@@ -800,6 +815,7 @@ class TestCatalogInventoryManagement:
         item = CatalogPattern(
             name="Test", sku="RESERVE-001", stock_quantity=100, reserved_quantity=50
         )
+        await item.ensure_reference_number(db)
         db.add(item)
         await db.commit()
 
@@ -818,6 +834,7 @@ class TestCatalogInventoryManagement:
         # Use our concrete test implementation
 
         item = CatalogPattern(name="Test", sku="ADJUST-001", stock_quantity=50)
+        await item.ensure_reference_number(db)
         db.add(item)
         await db.commit()
 
@@ -835,6 +852,7 @@ class TestCatalogInventoryManagement:
         item = CatalogPattern(
             name="Test", sku="ADJUST-002", stock_quantity=100, reserved_quantity=20
         )
+        await item.ensure_reference_number(db)
         db.add(item)
         await db.commit()
 
@@ -852,6 +870,7 @@ class TestCatalogInventoryManagement:
         item = CatalogPattern(
             name="Test", sku="ADJUST-003", stock_quantity=50, reserved_quantity=10
         )
+        await item.ensure_reference_number(db)
         db.add(item)
         await db.commit()
 
@@ -886,6 +905,7 @@ class TestCatalogInventoryManagement:
         ]
 
         for item in items:
+            await item.ensure_reference_number(db)
             db.add(item)
         await db.commit()
 
@@ -916,6 +936,7 @@ class TestCatalogInventoryManagement:
 
         # Create category
         category = CategoryPattern(name="Electronics", slug="electronics")
+        await category.ensure_reference_number(db)
         db.add(category)
         await db.commit()
 
@@ -945,6 +966,7 @@ class TestCatalogInventoryManagement:
         ]
 
         for item in items:
+            await item.ensure_reference_number(db)
             db.add(item)
         await db.commit()
 
@@ -969,6 +991,7 @@ class TestCatalogInventoryManagement:
         item = CatalogPattern(
             name="Test", sku="RESERVE-001", stock_quantity=100, reserved_quantity=20
         )
+        await item.ensure_reference_number(db)
         db.add(item)
         await db.commit()
 
@@ -987,6 +1010,7 @@ class TestCatalogInventoryManagement:
         item = CatalogPattern(
             name="Test", sku="RESERVE-002", stock_quantity=100, reserved_quantity=80
         )
+        await item.ensure_reference_number(db)
         db.add(item)
         await db.commit()
 
@@ -1001,6 +1025,7 @@ class TestCatalogInventoryManagement:
         # Use our concrete test implementation
 
         item = CatalogPattern(name="Test", sku="RESERVE-003", stock_quantity=100)
+        await item.ensure_reference_number(db)
         db.add(item)
         await db.commit()
 
