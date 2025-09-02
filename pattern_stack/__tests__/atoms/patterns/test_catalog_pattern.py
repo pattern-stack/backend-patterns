@@ -11,6 +11,9 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+# Use the shared concrete test implementation
+from pattern_stack.testing.patterns_fixtures import TestCatalogPattern as CatalogPattern
+
 
 @pytest.mark.unit
 class TestCatalogPatternDefinition:
@@ -18,15 +21,20 @@ class TestCatalogPatternDefinition:
 
     def test_catalog_pattern_exists(self):
         """CatalogPattern class should exist and be importable."""
-        # RED: This import will fail initially
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Import the base pattern (now abstract)
+        from pattern_stack.atoms.patterns import (
+            CatalogPattern as ImportedCatalogPattern,
+        )
 
-        assert CatalogPattern is not None
+        assert ImportedCatalogPattern is not None
+        # Verify it's abstract
+        assert ImportedCatalogPattern.__abstract__ is True
 
     def test_inherits_from_base_pattern(self):
         """CatalogPattern should inherit from BasePattern, not EventPattern."""
-        from pattern_stack.atoms.patterns import BasePattern, CatalogPattern
+        from pattern_stack.atoms.patterns import BasePattern
 
+        # Use our concrete test implementation
         # Should inherit from BasePattern for independence
         assert issubclass(CatalogPattern, BasePattern)
 
@@ -37,8 +45,7 @@ class TestCatalogPatternDefinition:
 
     def test_has_catalog_identification_fields(self):
         """CatalogPattern should have catalog identification fields."""
-        from pattern_stack.atoms.patterns import CatalogPattern
-
+        # Use our concrete test implementation
         # Catalog identification
         assert hasattr(CatalogPattern, "name")
         assert hasattr(CatalogPattern, "sku")  # Stock Keeping Unit
@@ -46,8 +53,7 @@ class TestCatalogPatternDefinition:
 
     def test_has_inventory_management_fields(self):
         """CatalogPattern should have inventory management fields."""
-        from pattern_stack.atoms.patterns import CatalogPattern
-
+        # Use our concrete test implementation
         # Inventory management
         assert hasattr(CatalogPattern, "stock_quantity")
         assert hasattr(CatalogPattern, "reserved_quantity")
@@ -55,8 +61,7 @@ class TestCatalogPatternDefinition:
 
     def test_has_pricing_structure_fields(self):
         """CatalogPattern should have pricing fields with Decimal support."""
-        from pattern_stack.atoms.patterns import CatalogPattern
-
+        # Use our concrete test implementation
         # Pricing structure
         assert hasattr(CatalogPattern, "base_price")
         assert hasattr(CatalogPattern, "sale_price")
@@ -64,24 +69,21 @@ class TestCatalogPatternDefinition:
 
     def test_has_catalog_organization_fields(self):
         """CatalogPattern should have organization fields."""
-        from pattern_stack.atoms.patterns import CatalogPattern
-
+        # Use our concrete test implementation
         # Catalog organization
         assert hasattr(CatalogPattern, "category_id")
         assert hasattr(CatalogPattern, "tags")
 
     def test_has_physical_properties_fields(self):
         """CatalogPattern should have physical property fields."""
-        from pattern_stack.atoms.patterns import CatalogPattern
-
+        # Use our concrete test implementation
         # Physical properties
         assert hasattr(CatalogPattern, "weight")
         assert hasattr(CatalogPattern, "dimensions")
 
     def test_pattern_configuration(self):
         """CatalogPattern should have correct Pattern configuration."""
-        from pattern_stack.atoms.patterns import CatalogPattern
-
+        # Use our concrete test implementation
         assert hasattr(CatalogPattern, "Pattern")
         pattern_config = CatalogPattern.Pattern
 
@@ -100,7 +102,7 @@ class TestCatalogFieldValidation:
 
     def test_required_fields(self):
         """Name and SKU should be required fields."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         # Name is required
         with pytest.raises(ValueError, match="name is required"):
@@ -112,7 +114,7 @@ class TestCatalogFieldValidation:
 
     def test_sku_format_validation(self):
         """SKU should follow specific format constraints."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         # Valid SKU
         cat = CatalogPattern(name="Test", sku="TEST-001")
@@ -124,7 +126,7 @@ class TestCatalogFieldValidation:
 
     def test_price_decimal_precision(self):
         """Prices should support Decimal with proper precision."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         cat = CatalogPattern(
             name="Test Product",
@@ -140,7 +142,7 @@ class TestCatalogFieldValidation:
 
     def test_stock_quantity_constraints(self):
         """Stock quantities should have proper constraints."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         # Non-negative stock
         with pytest.raises(ValueError, match="stock_quantity cannot be negative"):
@@ -158,7 +160,7 @@ class TestCatalogFieldValidation:
 
     def test_name_exceeds_max_length(self):
         """Test that name exceeding MAX_NAME_LENGTH raises ValueError."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         long_name = "x" * 256  # Exceeds 255 char limit
         with pytest.raises(ValueError, match="name exceeds maximum length"):
@@ -166,7 +168,7 @@ class TestCatalogFieldValidation:
 
     def test_tags_as_list(self):
         """Tags should be stored as a list of strings."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         cat = CatalogPattern(
             name="Test", sku="TEST-001", tags=["electronics", "mobile", "smartphone"]
@@ -178,7 +180,7 @@ class TestCatalogFieldValidation:
 
     def test_dimensions_as_dict(self):
         """Dimensions should be stored as a dictionary."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         dimensions = {"length": 10.5, "width": 5.0, "height": 2.0}
         cat = CatalogPattern(name="Test", sku="TEST-001", dimensions=dimensions)
@@ -188,7 +190,7 @@ class TestCatalogFieldValidation:
 
     def test_dimensions_validation(self):
         """Dimensions should only accept valid keys."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         # Valid dimensions
         valid_dimensions = {"length": 10.5, "width": 5.0, "height": 2.0}
@@ -209,7 +211,7 @@ class TestCatalogFieldValidation:
 
     def test_version_field_for_optimistic_locking(self):
         """CatalogPattern should have version field for optimistic locking."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         cat = CatalogPattern(name="Test", sku="TEST-001")
         assert hasattr(cat, "version")
@@ -228,7 +230,8 @@ class TestCatalogWithEventPattern:
         - Both patterns' fields are included in the table
         - Both patterns' functionality is available
         """
-        from pattern_stack.atoms.patterns import CatalogPattern, EventPattern
+        # Use our concrete test implementation
+        from pattern_stack.atoms.patterns import EventPattern
 
         # In real-world usage, you'd define this at module level
         # Each composed pattern gets its own database table
@@ -276,7 +279,7 @@ class TestCatalogBusinessLogic:
 
     def test_available_quantity_calculation(self):
         """Available quantity should be stock minus reserved."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         cat = CatalogPattern(
             name="Test", sku="TEST-001", stock_quantity=100, reserved_quantity=30
@@ -294,7 +297,7 @@ class TestCatalogBusinessLogic:
 
     def test_available_quantity_is_computed(self):
         """Available quantity should be a computed property, not stored."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         cat = CatalogPattern(name="Test", sku="TEST-001", stock_quantity=100)
 
@@ -304,7 +307,7 @@ class TestCatalogBusinessLogic:
 
     def test_low_stock_detection(self):
         """Should detect when stock is low based on minimum_stock."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         cat = CatalogPattern(
             name="Test", sku="TEST-001", stock_quantity=100, minimum_stock=20
@@ -323,7 +326,7 @@ class TestCatalogBusinessLogic:
 
     def test_sale_price_validation(self):
         """Sale price should not exceed base price."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         # Valid sale price
         cat = CatalogPattern(
@@ -345,7 +348,7 @@ class TestCatalogBusinessLogic:
 
     def test_reference_number_generation(self):
         """Reference number should use SKU prefix."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         cat = CatalogPattern(name="Test Product", sku="PROD-001")
 
@@ -355,7 +358,7 @@ class TestCatalogBusinessLogic:
 
     def test_validate_method_stock_quantities(self):
         """Test validate() method with stock quantity constraints."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         # Create valid item
         cat = CatalogPattern(
@@ -383,7 +386,7 @@ class TestCatalogBusinessLogic:
 
     def test_validate_method_prices(self):
         """Test validate() method with price constraints."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         # Create valid item with prices
         cat = CatalogPattern(
@@ -417,7 +420,7 @@ class TestCatalogIntegration:
 
     async def test_database_schema_creation(self, db):
         """CatalogPattern should create proper database schema."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         # Create a catalog item
         cat = CatalogPattern(
@@ -443,7 +446,7 @@ class TestCatalogIntegration:
 
     async def test_sku_uniqueness_constraint(self, db):
         """SKU should be unique across catalog items."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         # Create first item
         cat1 = CatalogPattern(name="Product 1", sku="UNIQUE-001")
@@ -459,10 +462,12 @@ class TestCatalogIntegration:
 
     async def test_category_relationship(self, db):
         """CatalogPattern should support relationship with CategoricalPattern."""
-        from pattern_stack.atoms.patterns import CatalogPattern, CategoricalPattern
+        from pattern_stack.testing.patterns_fixtures import (
+            TestCategoricalPattern as CategoryPattern,
+        )
 
         # Create a category
-        category = CategoricalPattern(name="Electronics", slug="electronics")
+        category = CategoryPattern(name="Electronics", slug="electronics")
         db.add(category)
         await db.commit()
 
@@ -487,7 +492,7 @@ class TestCatalogIntegration:
 
     async def test_stock_change_tracking(self, db, mock_event_store):
         """Should track stock level changes."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         cat = CatalogPattern(
             name="Test", sku="TEST-001", stock_quantity=100, minimum_stock=20
@@ -510,7 +515,7 @@ class TestCatalogIntegration:
 
     async def test_change_tracking(self, db, mock_event_store):
         """Should track changes to catalog fields."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         cat = CatalogPattern(
             name="Original", sku="TEST-001", base_price=Decimal("100.00")
@@ -542,7 +547,7 @@ class TestCatalogPerformance:
 
     async def test_bulk_stock_updates(self, db):
         """Test performance of bulk stock updates."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
         from pattern_stack.testing.performance import (
             assert_performance,
             measure_performance,
@@ -580,7 +585,7 @@ class TestCatalogPerformance:
 
     async def test_inventory_query_performance(self, db):
         """Test performance of inventory queries."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         # Create catalog items with various stock levels
         items = []
@@ -622,7 +627,7 @@ class TestCatalogPerformance:
 
     async def test_concurrent_reservation_handling(self, db):
         """Test handling of concurrent reservations."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         cat = CatalogPattern(
             name="Popular Item", sku="CONCURRENT-001", stock_quantity=100
@@ -669,7 +674,7 @@ class TestCatalogInventoryManagement:
 
     async def test_bulk_update_stock_success(self, db):
         """Test successful bulk stock updates."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         # Create test items
         items = [
@@ -710,14 +715,14 @@ class TestCatalogInventoryManagement:
 
     async def test_bulk_update_stock_empty_list(self, db):
         """Test bulk update with empty list returns empty dict."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         result = await CatalogPattern.bulk_update_stock(db, [])
         assert result == {"updated": [], "not_found": [], "failed": []}
 
     async def test_bulk_update_stock_validation_errors(self, db):
         """Test bulk update with invalid data raises ValueError."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         # Missing sku
         with pytest.raises(ValueError, match="Each update must contain 'sku' field"):
@@ -737,7 +742,7 @@ class TestCatalogInventoryManagement:
 
     async def test_bulk_update_stock_increments_version(self, db):
         """Test bulk update increments version for optimistic locking."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         # Create test item
         item = CatalogPattern(name="Test", sku="VERSION-001", stock_quantity=100)
@@ -764,7 +769,7 @@ class TestCatalogInventoryManagement:
 
     async def test_bulk_update_stock_not_found_skus(self, db):
         """Test bulk update with non-existent SKUs."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         # Create one item
         item = CatalogPattern(name="Test", sku="EXISTS-001", stock_quantity=100)
@@ -789,7 +794,7 @@ class TestCatalogInventoryManagement:
 
     async def test_bulk_update_stock_reserved_validation(self, db):
         """Test bulk update validates against reserved quantities."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         # Create item with reserved stock
         item = CatalogPattern(
@@ -810,7 +815,7 @@ class TestCatalogInventoryManagement:
 
     async def test_adjust_stock_positive(self, db, mock_event_store):
         """Test positive stock adjustment."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         item = CatalogPattern(name="Test", sku="ADJUST-001", stock_quantity=50)
         db.add(item)
@@ -825,7 +830,7 @@ class TestCatalogInventoryManagement:
 
     async def test_adjust_stock_negative(self, db, mock_event_store):
         """Test negative stock adjustment (e.g., damage, loss)."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         item = CatalogPattern(
             name="Test", sku="ADJUST-002", stock_quantity=100, reserved_quantity=20
@@ -842,7 +847,7 @@ class TestCatalogInventoryManagement:
 
     async def test_adjust_stock_validation_errors(self, db):
         """Test stock adjustment validation."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         item = CatalogPattern(
             name="Test", sku="ADJUST-003", stock_quantity=50, reserved_quantity=10
@@ -862,7 +867,7 @@ class TestCatalogInventoryManagement:
 
     async def test_find_low_stock_items(self, db):
         """Test finding low stock items."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         # Create items with various stock levels
         items = [
@@ -905,10 +910,12 @@ class TestCatalogInventoryManagement:
 
     async def test_find_by_category(self, db):
         """Test finding items by category."""
-        from pattern_stack.atoms.patterns import CatalogPattern, CategoricalPattern
+        from pattern_stack.testing.patterns_fixtures import (
+            TestCategoricalPattern as CategoryPattern,
+        )
 
         # Create category
-        category = CategoricalPattern(name="Electronics", slug="electronics")
+        category = CategoryPattern(name="Electronics", slug="electronics")
         db.add(category)
         await db.commit()
 
@@ -957,7 +964,7 @@ class TestCatalogInventoryManagement:
 
     async def test_reserve_stock_success(self, db, mock_event_store):
         """Test successful stock reservation."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         item = CatalogPattern(
             name="Test", sku="RESERVE-001", stock_quantity=100, reserved_quantity=20
@@ -975,7 +982,7 @@ class TestCatalogInventoryManagement:
 
     async def test_reserve_stock_insufficient(self, db):
         """Test stock reservation with insufficient stock."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         item = CatalogPattern(
             name="Test", sku="RESERVE-002", stock_quantity=100, reserved_quantity=80
@@ -991,7 +998,7 @@ class TestCatalogInventoryManagement:
 
     async def test_reserve_stock_validation(self, db):
         """Test stock reservation validation."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         item = CatalogPattern(name="Test", sku="RESERVE-003", stock_quantity=100)
         db.add(item)
@@ -1006,7 +1013,7 @@ class TestCatalogInventoryManagement:
 
     def test_get_stock_metrics_comprehensive(self):
         """Test comprehensive stock metrics calculation."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         # Test item with various conditions
         item = CatalogPattern(
@@ -1046,7 +1053,7 @@ class TestCatalogInventoryManagement:
 
     def test_get_stock_metrics_various_statuses(self):
         """Test stock metrics with different stock statuses."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         # Out of stock
         out_of_stock = CatalogPattern(
@@ -1143,7 +1150,7 @@ class TestCatalogInventoryValidation:
 
     def test_stock_metrics_edge_cases(self):
         """Test stock metrics with edge cases."""
-        from pattern_stack.atoms.patterns import CatalogPattern
+        # Use our concrete test implementation
 
         # All zeros
         zero_item = CatalogPattern(

@@ -423,6 +423,27 @@ class BasePattern(UUIDMixin, Base):
         # Always exclude system fields
         return columns - {"id", "created_at"}
 
+    def _get_pattern_config(self, key: str, default: Any = None) -> Any:
+        """Get a configuration value from the Pattern class.
+
+        This method provides consistent access to Pattern configuration
+        values, handling missing Pattern class or attributes gracefully.
+
+        Args:
+            key: The configuration key to look up
+            default: Default value if key not found
+
+        Returns:
+            The configuration value or default
+
+        Example:
+            >>> prefix = self._get_pattern_config("reference_prefix", "REF")
+            >>> entity = self._get_pattern_config("entity", "item")
+        """
+        if hasattr(self, "Pattern") and hasattr(self.Pattern, key):
+            return getattr(self.Pattern, key)
+        return default
+
     @classmethod
     def _setup_change_tracking(cls) -> None:
         """Set up SQLAlchemy event listeners for change tracking."""

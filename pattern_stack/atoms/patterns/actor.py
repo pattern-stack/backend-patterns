@@ -225,15 +225,14 @@ class ActorPattern(BasePattern):
             Reference number like {PREFIX}-2024-ABC123DEF012
         """
         now = datetime.now(UTC)
-        # Use 12 hex characters for much lower collision probability
-        # This provides 16^12 = 281 trillion possible values
-        unique_id = uuid.uuid4().hex[:12].upper()
+        # Use 16 hex characters for extremely low collision probability
+        # This provides 16^16 = 1.8 x 10^19 possible values
+        # With 50 char limit and typical prefix of 3-5 chars + year (4) + separators (2),
+        # we have ~35-40 chars available for the unique part
+        unique_id = uuid.uuid4().hex[:16].upper()
 
-        # Get prefix from Pattern configuration, default to "ACT" if not set
-        # TODO: BE-63 - Review other pattern methods for similar inheritance issues
-        prefix = "ACT"
-        if hasattr(self, "Pattern") and hasattr(self.Pattern, "reference_prefix"):
-            prefix = self.Pattern.reference_prefix
+        # Get prefix from Pattern configuration using helper method
+        prefix = self._get_pattern_config("reference_prefix", "ACT")
 
         return f"{prefix}-{now.year}-{unique_id}"
 

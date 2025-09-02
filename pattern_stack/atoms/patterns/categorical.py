@@ -51,7 +51,9 @@ class CategoricalPattern(BasePattern):
         >>> tag2 = CategoricalPattern(name="FastAPI")
     """
 
-    __tablename__ = "categories"
+    __abstract__ = (
+        True  # CategoricalPattern is meant to be inherited, not used directly
+    )
 
     # Field length constants
     MAX_NAME_LENGTH = 255
@@ -179,8 +181,12 @@ class CategoricalPattern(BasePattern):
             Reference number like {prefix}-2024-ABC123
         """
         now = datetime.now(UTC)
-        unique_id = uuid.uuid4().hex[:6].upper()
-        prefix = getattr(self.Pattern, "reference_prefix", "CAT")
+        # Use 16 hex characters for extremely low collision probability
+        unique_id = uuid.uuid4().hex[:16].upper()
+
+        # Get prefix from Pattern configuration using helper method
+        prefix = self._get_pattern_config("reference_prefix", "CAT")
+
         return f"{prefix}-{now.year}-{unique_id}"
 
     def _generate_slug(self, text: str) -> str:
@@ -244,11 +250,11 @@ class CategoricalPattern(BasePattern):
             ValueError: If slug is not unique
         """
         # Build query to check for duplicate slug
-        query = select(CategoricalPattern).where(CategoricalPattern.slug == self.slug)
+        query = select(self.__class__).where(self.__class__.slug == self.slug)
 
         # Only exclude self if we have an id (not a new instance)
         if self.id:
-            query = query.where(CategoricalPattern.id != self.id)
+            query = query.where(self.__class__.id != self.id)
 
         result = await db.execute(query)
         existing = result.scalar_one_or_none()

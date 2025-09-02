@@ -14,9 +14,7 @@ from sqlalchemy import (
     JSON,
     Boolean,
     DateTime,
-    Index,
     String,
-    UniqueConstraint,
     or_,
     select,
 )
@@ -53,7 +51,7 @@ class RelationalPattern(BasePattern):
         ... )
     """
 
-    __tablename__ = "relations"
+    __abstract__ = True  # RelationalPattern is meant to be inherited, not used directly
 
     # Field length constants
     MAX_ENTITY_TYPE_LENGTH = 100
@@ -61,20 +59,8 @@ class RelationalPattern(BasePattern):
     MAX_REFERENCE_LENGTH = 50
     MAX_METADATA_SIZE = 10240  # 10KB limit for metadata JSON
 
-    # Add composite unique constraint
-    __table_args__ = (
-        UniqueConstraint(
-            "entity_a_type",
-            "entity_a_id",
-            "entity_b_type",
-            "entity_b_id",
-            "relationship_type",
-            name="uq_relationship_tuple",
-        ),
-        Index("ix_entity_a", "entity_a_type", "entity_a_id"),
-        Index("ix_entity_b", "entity_b_type", "entity_b_id"),
-        Index("ix_relationship_type", "relationship_type"),
-    )
+    # Table constraints should be defined in concrete implementations
+    # since this is now an abstract pattern
 
     # Pattern configuration
     class Pattern:
@@ -216,14 +202,19 @@ class RelationalPattern(BasePattern):
         super().__init__(**kwargs)
 
     def _generate_reference_number(self) -> str:
-        """Generate a reference number with REL prefix.
+        """Generate a reference number with configured prefix.
 
         Returns:
-            Reference number like REL-2024-ABC123
+            Reference number like {prefix}-2024-ABC123
         """
         now = datetime.now(UTC)
-        unique_id = uuid.uuid4().hex[:6].upper()
-        return f"REL-{now.year}-{unique_id}"
+        # Use 16 hex characters for extremely low collision probability
+        unique_id = uuid.uuid4().hex[:16].upper()
+
+        # Get prefix from Pattern configuration using helper method
+        prefix = self._get_pattern_config("reference_prefix", "REL")
+
+        return f"{prefix}-{now.year}-{unique_id}"
 
     def validate(self) -> None:
         """Validate the relational pattern instance.
