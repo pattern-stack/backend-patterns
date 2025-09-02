@@ -137,6 +137,9 @@ class BasePattern(UUIDMixin, Base):
         if hasattr(cls, "Pattern"):
             cls._register_pattern()
 
+        # Set up typed JSON fields if configured
+        cls._setup_typed_json_fields()
+
         # Set up event listeners for timestamp initialization
         @event.listens_for(cls, "init")
         def init_timestamps(target: Any, args: Any, kwargs: dict[str, Any]) -> None:
@@ -150,6 +153,148 @@ class BasePattern(UUIDMixin, Base):
         # Set up change tracking if enabled
         if cls._should_track_changes():
             cls._setup_change_tracking()
+
+    @classmethod
+    def _setup_typed_json_fields(cls) -> None:
+        """Set up typed JSON fields based on Pattern configuration.
+
+        This method processes:
+        - Pattern.profile_type: Use a built-in profile schema
+        - Pattern.profile_schema: Use a custom profile schema
+        - Pattern.json_schemas: Additional JSON fields with schemas
+        """
+        if not hasattr(cls, "Pattern"):
+            return
+
+        pattern_config = cls.Pattern
+
+        # Import here to avoid circular dependency
+        from pydantic import ValidationError
+
+        from pattern_stack.atoms.patterns.schemas.profiles import PROFILE_TYPES
+
+        # Handle profile field configuration
+        profile_type = getattr(pattern_config, "profile_type", None)
+        profile_schema = getattr(pattern_config, "profile_schema", None)
+
+        schema_class = None
+        if profile_type:
+            # Use built-in profile type
+            if profile_type not in PROFILE_TYPES:
+                raise ValueError(
+                    f"Unknown profile_type '{profile_type}'. "
+                    f"Available types: {', '.join(PROFILE_TYPES.keys())}"
+                )
+            schema_class = PROFILE_TYPES[profile_type]
+
+        elif profile_schema:
+            # Use custom profile schema
+            schema_class = profile_schema
+
+        # Set up profile property if we have a schema
+        if schema_class and hasattr(cls, "profile_data"):
+            # Store the schema class in a way that avoids closure issues
+            profile_schema = schema_class
+
+            # Create hybrid property for profile field
+            def get_profile(self):
+                """Get typed profile from JSON data."""
+                cache_attr = "_cached_profile"
+                if hasattr(self, cache_attr):
+                    return getattr(self, cache_attr)
+
+                raw_data = self.profile_data
+                if raw_data is None:
+                    instance = profile_schema()
+                elif isinstance(raw_data, dict):
+                    try:
+                        instance = profile_schema(**raw_data)
+                    except ValidationError:
+                        instance = profile_schema()
+                else:
+                    instance = raw_data
+
+                setattr(self, cache_attr, instance)
+                return instance
+
+            def set_profile(self, value):
+                """Set typed profile with validation."""
+                # Clear cache
+                cache_attr = "_cached_profile"
+                if hasattr(self, cache_attr):
+                    delattr(self, cache_attr)
+
+                if value is None:
+                    self.profile_data = {}
+                elif isinstance(value, profile_schema):
+                    self.profile_data = value.model_dump(mode="json")
+                elif isinstance(value, dict):
+                    # Validate and convert
+                    instance = profile_schema(**value)
+                    self.profile_data = instance.model_dump(mode="json")
+                else:
+                    raise TypeError(
+                        f"profile must be {profile_schema.__name__} or dict"
+                    )
+
+            # Add the property to the class
+            profile_prop = property(get_profile, set_profile)
+            cls.profile = profile_prop
+
+        # Handle additional JSON schemas
+        json_schemas = getattr(pattern_config, "json_schemas", {})
+        for field_name, schema_class in json_schemas.items():
+            # Map old field names to new ones
+            field_mappings = {
+                "integration_metadata": "integration_meta",
+            }
+
+            new_field_name = field_mappings.get(field_name, field_name)
+
+            # Check if the field exists on the class
+            if hasattr(cls, field_name):
+                # Create getter/setter for this field
+                def make_property(field_name, new_name, schema_cls):
+                    def get_field(self):
+                        cache_attr = f"_cached_{new_name}"
+                        if hasattr(self, cache_attr):
+                            return getattr(self, cache_attr)
+
+                        raw_data = getattr(self, field_name)
+                        if raw_data is None:
+                            instance = schema_cls()
+                        elif isinstance(raw_data, dict):
+                            try:
+                                instance = schema_cls(**raw_data)
+                            except ValidationError:
+                                instance = schema_cls()
+                        else:
+                            instance = raw_data
+
+                        setattr(self, cache_attr, instance)
+                        return instance
+
+                    def set_field(self, value):
+                        cache_attr = f"_cached_{new_name}"
+                        if hasattr(self, cache_attr):
+                            delattr(self, cache_attr)
+
+                        if value is None:
+                            setattr(self, field_name, {})
+                        elif isinstance(value, schema_cls):
+                            setattr(self, field_name, value.model_dump(mode="json"))
+                        elif isinstance(value, dict):
+                            instance = schema_cls(**value)
+                            setattr(self, field_name, instance.model_dump(mode="json"))
+                        else:
+                            raise TypeError(
+                                f"{new_name} must be {schema_cls.__name__} or dict"
+                            )
+
+                    return property(get_field, set_field)
+
+                prop = make_property(field_name, new_field_name, schema_class)
+                setattr(cls, new_field_name, prop)
 
     @classmethod
     def _get_executor(cls) -> ThreadPoolExecutor | None:
