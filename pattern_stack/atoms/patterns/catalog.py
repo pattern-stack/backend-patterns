@@ -9,8 +9,6 @@ with EventPattern for state management, TemporalPattern for scheduling,
 or used standalone for simple catalogs.
 """
 
-import uuid
-from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, ClassVar
 from uuid import UUID
@@ -20,9 +18,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pattern_stack.atoms.patterns.base import BasePattern
+from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
 
 
-class CatalogPattern(BasePattern):
+class CatalogPattern(ReferenceNumberMixin, BasePattern):
     """Pattern for inventory and resource management.
 
     CatalogPattern extends BasePattern to provide functionality for:
@@ -72,15 +71,6 @@ class CatalogPattern(BasePattern):
         track_changes = True
         change_retention = "365d"
         track_changes_exclude: ClassVar[list[str]] = ["updated_at"]
-
-    # Reference number for tracking
-    reference_number: Mapped[str] = mapped_column(
-        String(50),
-        unique=True,
-        nullable=False,
-        index=True,
-        comment="Unique reference number",
-    )
 
     # Catalog identification fields
     name: Mapped[str] = mapped_column(
@@ -187,10 +177,6 @@ class CatalogPattern(BasePattern):
         dimensions = kwargs.get("dimensions")
         self._validate_dimensions(dimensions)
 
-        # Generate reference number if not provided
-        if "reference_number" not in kwargs:
-            kwargs["reference_number"] = self._generate_reference_number()
-
         # Set defaults
         if "stock_quantity" not in kwargs:
             kwargs["stock_quantity"] = 0
@@ -204,21 +190,6 @@ class CatalogPattern(BasePattern):
             kwargs["version"] = 0
 
         super().__init__(**kwargs)
-
-    def _generate_reference_number(self) -> str:
-        """Generate a reference number with configured prefix.
-
-        Returns:
-            Reference number like {prefix}-2024-ABC123
-        """
-        now = datetime.now(UTC)
-        # Use 16 hex characters for extremely low collision probability
-        unique_id = uuid.uuid4().hex[:16].upper()
-
-        # Get prefix from Pattern configuration using helper method
-        prefix = self._get_pattern_config("reference_prefix", "SKU")
-
-        return f"{prefix}-{now.year}-{unique_id}"
 
     @property
     def available_quantity(self) -> int:

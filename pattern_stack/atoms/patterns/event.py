@@ -6,7 +6,6 @@ automatic state machine validation, reference number generation, audit trails,
 and automatic event emission for state transitions and business events.
 """
 
-import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, TypeVar, cast
 
@@ -22,6 +21,7 @@ from pattern_stack.atoms.events import (
 )
 from pattern_stack.atoms.patterns.base import BasePattern
 from pattern_stack.atoms.patterns.context import get_current_user_id
+from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
 
 T = TypeVar("T", bound="EventPattern")
 
@@ -59,7 +59,7 @@ class StateTransitionHookError(Exception):
         self.original_error = original_error
 
 
-class EventPattern(BasePattern):
+class EventPattern(ReferenceNumberMixin, BasePattern):
     """Base class for state-changing business entities.
 
     EventPattern extends BasePattern with:
@@ -85,16 +85,6 @@ class EventPattern(BasePattern):
 
     # EventPattern-specific columns
     # Note: id, created_at, updated_at are inherited from BasePattern
-
-    @declared_attr
-    def reference_number(cls) -> Mapped[str]:  # noqa: N805
-        """Unique reference number for the entity."""
-        return mapped_column(
-            String(50),
-            unique=True,
-            nullable=False,
-            index=True,
-        )
 
     @declared_attr
     def state(cls) -> Mapped[str]:  # noqa: N805
@@ -128,39 +118,7 @@ class EventPattern(BasePattern):
                 else:
                     kwargs["state"] = "draft"
 
-        # Generate reference number if not provided
-        if "reference_number" not in kwargs:
-            kwargs["reference_number"] = self._generate_reference_number()
-
         super().__init__(**kwargs)
-
-    def _generate_reference_number(self) -> str:
-        """Generate a reference number based on pattern configuration."""
-        pattern_config = getattr(self.__class__, "Pattern", None)
-        if not pattern_config:
-            return f"REF-{uuid.uuid4().hex[:8].upper()}"
-
-        # Get prefix from pattern config
-        prefix = getattr(pattern_config, "reference_prefix", "REF")
-        reset = getattr(pattern_config, "reference_reset", "yearly")
-
-        # Generate based on reset period
-        now = datetime.now(UTC)
-        if reset == "yearly":
-            period = f"{now.year}"
-        elif reset == "monthly":
-            period = f"{now.year}-{now.month:02d}"
-        elif reset == "daily":
-            period = f"{now.year}-{now.month:02d}-{now.day:02d}"
-        else:  # never
-            period = ""
-
-        # Use UUID for uniqueness (in production this would be a sequence)
-        sequence = uuid.uuid4().hex[:6].upper()
-
-        if period:
-            return f"{prefix}-{period}-{sequence}"
-        return f"{prefix}-{sequence}"
 
     def transition_to(self, new_state: str) -> None:
         """Transition to a new state with validation and event emission.

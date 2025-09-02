@@ -10,7 +10,6 @@ with auth atoms from the security package without duplicating functionality.
 """
 
 import re
-import uuid
 from datetime import UTC, datetime
 from typing import Any, ClassVar
 
@@ -18,9 +17,10 @@ from sqlalchemy import JSON, DateTime, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pattern_stack.atoms.patterns.base import BasePattern
+from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
 
 
-class ActorPattern(BasePattern):
+class ActorPattern(ReferenceNumberMixin, BasePattern):
     """Pattern for entities that perform actions.
 
     ActorPattern extends BasePattern to provide functionality for:
@@ -84,15 +84,6 @@ class ActorPattern(BasePattern):
         track_changes = True
         change_retention = "1095d"  # 3 years
         track_changes_exclude: ClassVar[list[str]] = ["updated_at", "last_activity_at"]
-
-    # Reference number for tracking
-    reference_number: Mapped[str] = mapped_column(
-        String(50),
-        unique=True,
-        nullable=False,
-        index=True,
-        comment="Unique reference number",
-    )
 
     # Actor identification fields
     display_name: Mapped[str] = mapped_column(
@@ -204,10 +195,6 @@ class ActorPattern(BasePattern):
         if activity_count < 0:
             raise ValueError("activity_count cannot be negative")
 
-        # Generate reference number if not provided
-        if "reference_number" not in kwargs:
-            kwargs["reference_number"] = self._generate_reference_number()
-
         # Set defaults
         if "profile_data" not in kwargs:
             kwargs["profile_data"] = {}
@@ -217,24 +204,6 @@ class ActorPattern(BasePattern):
             kwargs["activity_count"] = 0
 
         super().__init__(**kwargs)
-
-    def _generate_reference_number(self) -> str:
-        """Generate a reference number with configured prefix.
-
-        Returns:
-            Reference number like {PREFIX}-2024-ABC123DEF012
-        """
-        now = datetime.now(UTC)
-        # Use 16 hex characters for extremely low collision probability
-        # This provides 16^16 = 1.8 x 10^19 possible values
-        # With 50 char limit and typical prefix of 3-5 chars + year (4) + separators (2),
-        # we have ~35-40 chars available for the unique part
-        unique_id = uuid.uuid4().hex[:16].upper()
-
-        # Get prefix from Pattern configuration using helper method
-        prefix = self._get_pattern_config("reference_prefix", "ACT")
-
-        return f"{prefix}-{now.year}-{unique_id}"
 
     def _validate_email(self, email: str) -> None:
         """Validate email format and length.

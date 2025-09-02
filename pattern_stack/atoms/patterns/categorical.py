@@ -7,8 +7,6 @@ or compose both patterns.
 
 import re
 import unicodedata
-import uuid
-from datetime import UTC, datetime
 from typing import Any, ClassVar
 
 from sqlalchemy import Boolean, Integer, String, select
@@ -16,9 +14,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pattern_stack.atoms.patterns.base import BasePattern
+from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
 
 
-class CategoricalPattern(BasePattern):
+class CategoricalPattern(ReferenceNumberMixin, BasePattern):
     """Pattern for simple classification and tagging entities.
 
     CategoricalPattern extends BasePattern to provide functionality for:
@@ -72,15 +71,6 @@ class CategoricalPattern(BasePattern):
         track_changes = True
         change_retention = "365d"
         track_changes_exclude: ClassVar[list[str]] = ["updated_at", "sort_order"]
-
-    # Reference number for tracking
-    reference_number: Mapped[str] = mapped_column(
-        String(MAX_REFERENCE_LENGTH),
-        unique=True,
-        nullable=False,
-        index=True,
-        comment="Unique reference number",
-    )
 
     # Core classification fields
     name: Mapped[str] = mapped_column(
@@ -161,10 +151,6 @@ class CategoricalPattern(BasePattern):
                 raise ValueError(f"Invalid hex color: {color}")
             kwargs["color"] = sanitized_color
 
-        # Generate reference number if not provided
-        if "reference_number" not in kwargs:
-            kwargs["reference_number"] = self._generate_reference_number()
-
         # Set defaults
         if "is_active" not in kwargs:
             kwargs["is_active"] = True
@@ -173,21 +159,6 @@ class CategoricalPattern(BasePattern):
             kwargs["sort_order"] = 0
 
         super().__init__(**kwargs)
-
-    def _generate_reference_number(self) -> str:
-        """Generate a reference number with configured prefix.
-
-        Returns:
-            Reference number like {prefix}-2024-ABC123
-        """
-        now = datetime.now(UTC)
-        # Use 16 hex characters for extremely low collision probability
-        unique_id = uuid.uuid4().hex[:16].upper()
-
-        # Get prefix from Pattern configuration using helper method
-        prefix = self._get_pattern_config("reference_prefix", "CAT")
-
-        return f"{prefix}-{now.year}-{unique_id}"
 
     def _generate_slug(self, text: str) -> str:
         """Generate URL-safe slug from text.

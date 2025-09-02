@@ -5,7 +5,6 @@ relationships between other entities, including user favorites, assignments,
 memberships, and connections with metadata.
 """
 
-import uuid
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -22,9 +21,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pattern_stack.atoms.patterns.base import BasePattern
+from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
 
 
-class RelationalPattern(BasePattern):
+class RelationalPattern(ReferenceNumberMixin, BasePattern):
     """Pattern for many-to-many relationships and association entities.
 
     RelationalPattern extends BasePattern to provide functionality for:
@@ -70,15 +70,6 @@ class RelationalPattern(BasePattern):
         reference_prefix = "REL"
         track_changes = True
         change_retention = "730d"  # Longer retention for audit trails
-
-    # Reference number for tracking
-    reference_number: Mapped[str] = mapped_column(
-        String(MAX_REFERENCE_LENGTH),
-        unique=True,
-        nullable=False,
-        index=True,
-        comment="Unique reference number",
-    )
 
     # Entity A fields
     entity_a_type: Mapped[str] = mapped_column(
@@ -174,8 +165,6 @@ class RelationalPattern(BasePattern):
             raise ValueError("ended_at must be after started_at")
 
         # Generate reference number if not provided
-        if "reference_number" not in kwargs:
-            kwargs["reference_number"] = self._generate_reference_number()
 
         # Handle metadata vs relationship_metadata
         # Support both names for backward compatibility
@@ -200,21 +189,6 @@ class RelationalPattern(BasePattern):
             kwargs["started_at"] = datetime.now(UTC)
 
         super().__init__(**kwargs)
-
-    def _generate_reference_number(self) -> str:
-        """Generate a reference number with configured prefix.
-
-        Returns:
-            Reference number like {prefix}-2024-ABC123
-        """
-        now = datetime.now(UTC)
-        # Use 16 hex characters for extremely low collision probability
-        unique_id = uuid.uuid4().hex[:16].upper()
-
-        # Get prefix from Pattern configuration using helper method
-        prefix = self._get_pattern_config("reference_prefix", "REL")
-
-        return f"{prefix}-{now.year}-{unique_id}"
 
     def validate(self) -> None:
         """Validate the relational pattern instance.
