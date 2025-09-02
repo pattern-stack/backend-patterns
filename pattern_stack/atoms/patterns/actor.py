@@ -204,16 +204,46 @@ class ActorPattern(BasePattern):
             raise ValueError("activity_count cannot be negative")
 
         # Reference number will be generated via ensure_reference_number(db)
+        
+        # Handle profile/profile_data initialization
+        # Check if 'profile' was passed (new typed interface)
+        if "profile" in kwargs:
+            profile_value = kwargs.pop("profile")
+            # We'll set this after __init__ via the property
+            defer_profile = profile_value
+        else:
+            defer_profile = None
+            # Set default for profile_data if not provided
+            if "profile_data" not in kwargs:
+                kwargs["profile_data"] = {}
 
-        # Set defaults
-        if "profile_data" not in kwargs:
-            kwargs["profile_data"] = {}
-        if "integration_metadata" not in kwargs:
-            kwargs["integration_metadata"] = {}
+        # Handle integration_meta/integration_metadata initialization
+        if "integration_meta" in kwargs:
+            integration_value = kwargs.pop("integration_meta")
+            defer_integration = integration_value
+            # Don't set integration_metadata default if integration_meta was provided
+        elif "integration_metadata" in kwargs and hasattr(
+            self.__class__, "integration_meta"
+        ):
+            # If we have a typed field and raw data was provided, defer setting it
+            defer_integration = kwargs.pop("integration_metadata")
+        else:
+            defer_integration = None
+            # Set default for integration_metadata if not provided
+            if "integration_metadata" not in kwargs:
+                kwargs["integration_metadata"] = {}
+
+        # Set other defaults
         if "activity_count" not in kwargs:
             kwargs["activity_count"] = 0
 
         super().__init__(**kwargs)
+
+        # Set typed fields after initialization if they were provided
+        if defer_profile is not None:
+            self.profile = defer_profile
+        if defer_integration is not None:
+            self.integration_meta = defer_integration
 
     async def _generate_reference_number(self, session: Any) -> str:
         """Generate a reference number using DB-backed sequence (BE-65)."""
@@ -386,15 +416,21 @@ class ActorPattern(BasePattern):
             updates: Dictionary of profile updates to merge
 
         Note:
-            Updates are merged with existing profile data, not replaced.
+            With typed profiles, this now updates individual fields on the
+            Pydantic model rather than replacing the whole dictionary.
         """
         if not isinstance(updates, dict):
             raise ValueError("Profile updates must be a dictionary")
 
-        # Merge updates with existing profile
-        current_profile = self.profile_data or {}
-        current_profile.update(updates)
-        self.profile_data = current_profile
+        # Check if we have a typed profile
+        if hasattr(self, "profile") and hasattr(self.profile, "update"):
+            # Update the typed profile using the Pydantic model's update method
+            self.profile.update(**updates)
+        else:
+            # Fallback for non-typed profiles (backward compatibility)
+            current_profile = self.profile_data or {}
+            current_profile.update(updates)
+            self.profile_data = current_profile
 
     def get_actor_summary(self) -> dict[str, Any]:
         """Get a formatted summary of actor information.
@@ -402,6 +438,15 @@ class ActorPattern(BasePattern):
         Returns:
             Dictionary containing key actor information
         """
+        # Handle typed profile fields
+        profile_fields = []
+        if hasattr(self, "profile") and self.profile is not None:
+            # Get fields from Pydantic model
+            profile_fields = list(self.profile.model_fields.keys())
+        elif hasattr(self, "profile_data") and self.profile_data:
+            # Fallback to dict keys for non-typed profiles
+            profile_fields = list(self.profile_data.keys())
+
         return {
             "reference_number": self.reference_number,
             "display_name": self.display_name,
@@ -412,7 +457,5 @@ class ActorPattern(BasePattern):
             "is_contactable": self.is_contactable(),
             "activity_count": self.activity_count,
             "last_activity_at": self.last_activity_at,
-            "profile_fields": list(self.profile_data.keys())
-            if self.profile_data
-            else [],
+            "profile_fields": profile_fields,
         }
