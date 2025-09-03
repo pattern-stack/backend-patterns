@@ -169,7 +169,7 @@ class BasePattern(UUIDMixin, Base):
         pattern_config = cls.Pattern
 
         # Import here to avoid circular dependency
-        from pydantic import ValidationError
+        from pydantic import BaseModel, ValidationError
 
         from pattern_stack.atoms.patterns.schemas.profiles import PROFILE_TYPES
 
@@ -197,7 +197,7 @@ class BasePattern(UUIDMixin, Base):
             profile_schema = schema_class
 
             # Create hybrid property for profile field
-            def get_profile(self):
+            def get_profile(self: Any) -> Any:
                 """Get typed profile from JSON data."""
                 cache_attr = "_cached_profile"
                 if hasattr(self, cache_attr):
@@ -217,7 +217,7 @@ class BasePattern(UUIDMixin, Base):
                 setattr(self, cache_attr, instance)
                 return instance
 
-            def set_profile(self, value):
+            def set_profile(self: Any, value: Any) -> None:
                 """Set typed profile with validation."""
                 # Clear cache
                 cache_attr = "_cached_profile"
@@ -254,8 +254,10 @@ class BasePattern(UUIDMixin, Base):
             # Check if the field exists on the class
             if hasattr(cls, field_name):
                 # Create getter/setter for this field
-                def make_property(field_name, new_name, schema_cls):
-                    def get_field(self):
+                def make_property(
+                    field_name: str, new_name: str, schema_cls: type[BaseModel]
+                ) -> property:
+                    def get_field(self: Any) -> Any:
                         cache_attr = f"_cached_{new_name}"
                         if hasattr(self, cache_attr):
                             return getattr(self, cache_attr)
@@ -274,7 +276,7 @@ class BasePattern(UUIDMixin, Base):
                         setattr(self, cache_attr, instance)
                         return instance
 
-                    def set_field(self, value):
+                    def set_field(self: Any, value: Any) -> None:
                         cache_attr = f"_cached_{new_name}"
                         if hasattr(self, cache_attr):
                             delattr(self, cache_attr)

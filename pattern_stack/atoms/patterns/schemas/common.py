@@ -1,6 +1,6 @@
 """Common schema components used across multiple patterns."""
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, field_validator
 
@@ -52,7 +52,7 @@ class NotificationPreferences(TypedJSONSchema):
 
     @field_validator("quiet_hours_end")
     @classmethod
-    def validate_quiet_hours(cls, v: int | None, info) -> int | None:
+    def validate_quiet_hours(cls, v: int | None, info: Any) -> int | None:
         """Ensure quiet hours end is after start."""
         if v is not None and info.data.get("quiet_hours_start") is not None:
             start = info.data["quiet_hours_start"]
