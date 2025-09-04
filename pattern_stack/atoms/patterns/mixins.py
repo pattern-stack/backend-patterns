@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import contextlib
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import String
 from sqlalchemy.ext.declarative import declared_attr
@@ -87,7 +87,7 @@ class ReferenceNumberMixin:
                     with contextlib.suppress(Exception):
                         delattr(self, attr)
 
-    def _generate_reference_number(self, session=None):
+    def _generate_reference_number(self, session: Any = None) -> str | Any:
         """Generate a reference number.
 
         This method handles both sync and async cases for compatibility:
@@ -103,7 +103,7 @@ class ReferenceNumberMixin:
         # If session is provided, return an async function for DB sequences
         if session is not None:
 
-            async def _async_generate():
+            async def _async_generate() -> str:
                 from pattern_stack.core.reference_numbers import next_reference_number
 
                 return await next_reference_number(session, type(self))

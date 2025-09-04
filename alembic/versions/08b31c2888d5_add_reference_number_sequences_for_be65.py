@@ -35,7 +35,7 @@ def upgrade() -> None:
         "test_catalog_patterns",
         "test_actor_patterns",
         "test_categorical_patterns",
-        "test_relational_patterns",
+        "test_relations",  # Changed from test_relational_patterns
         "test_event_patterns",
         # Feature tables (if they use patterns with reference numbers)
         "users",  # If using ActorPattern
@@ -135,7 +135,7 @@ def downgrade() -> None:
         "test_catalog_patterns",
         "test_actor_patterns",
         "test_categorical_patterns",
-        "test_relational_patterns",
+        "test_relations",  # Changed from test_relational_patterns
         "test_event_patterns",
         "users",
         "categories",
