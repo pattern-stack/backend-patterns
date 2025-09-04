@@ -133,11 +133,13 @@ class TestCategoricalFieldValidation:
 
         # Create first category with a slug
         cat1 = CategoricalPattern(name="Test Category", slug="test-slug")
+        await cat1.ensure_reference_number(db)
         db.add(cat1)
         await db.commit()
 
         # Try to create second category with same slug
         cat2 = CategoricalPattern(name="Different Name", slug="test-slug")
+        await cat2.ensure_reference_number(db)
         db.add(cat2)
 
         # Should raise IntegrityError on commit
@@ -227,6 +229,7 @@ class TestCategoricalBusinessLogic:
 
         # Create first category with slug
         cat1 = CategoricalPattern(name="Category 1", slug="unique-slug")
+        await cat1.ensure_reference_number(db)
         db.add(cat1)
         await db.commit()
 
@@ -286,6 +289,7 @@ class TestCategoricalChangeTracking:
 
         # Create category
         category = CategoricalPattern(name="Original Name")
+        await category.ensure_reference_number(db)
         db.add(category)
         await db.commit()
 
@@ -320,6 +324,7 @@ class TestCategoricalChangeTracking:
 
         # Create category
         category = CategoricalPattern(name="Test", sort_order=1)
+        await category.ensure_reference_number(db)
         db.add(category)
         await db.commit()
 
@@ -349,6 +354,7 @@ class TestCategoricalChangeTracking:
         category = CategoricalPattern(
             name="New Category", slug="new-cat", color="#FF0000"
         )
+        await category.ensure_reference_number(db)
         db.add(category)
         await db.commit()
 
@@ -389,6 +395,8 @@ class TestCategoricalPerformance:
 
         # Measure bulk insert time
         start_time = time.time()
+        for cat in categories:
+            await cat.ensure_reference_number(db)
         db.add_all(categories)
         await db.commit()
         elapsed_time = time.time() - start_time
@@ -411,6 +419,7 @@ class TestCategoricalPerformance:
         # Create many existing categories
         for i in range(100):
             cat = CategoricalPattern(name=f"Category {i}", slug=f"category-{i}")
+            await cat.ensure_reference_number(db)
             db.add(cat)
         await db.commit()
 

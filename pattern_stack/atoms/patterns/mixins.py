@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import String
@@ -16,26 +18,26 @@ if TYPE_CHECKING:
 
 class ReferenceNumberMixin:
     """Mixin providing a unique reference number and helper methods.
-    
+
     This mixin adds a reference_number field to any model and provides
     the ensure_reference_number() method to generate unique references
     using database sequences (PostgreSQL) or counter tables (SQLite).
-    
+
     The reference number format is: {PREFIX}-{YEAR}-{SEQUENCE}
     where PREFIX comes from Pattern.reference_prefix (default 'REF').
-    
+
     Example:
         class MyModel(ReferenceNumberMixin, BasePattern):
             class Pattern:
                 reference_prefix = "ORD"
-        
+
         # Reference numbers will be: ORD-2025-000001, ORD-2025-000002, etc.
     """
 
     @declared_attr
     def reference_number(cls) -> Mapped[str | None]:  # noqa: N805
         """Unique reference number field.
-        
+
         Made nullable to support test fixtures and direct instantiation.
         The service layer ensures this is populated before persistence.
         """
@@ -49,16 +51,76 @@ class ReferenceNumberMixin:
 
     async def ensure_reference_number(self, db: AsyncSession) -> None:
         """Ensure the model has a reference number before persistence.
-        
+
         This method is called automatically by BaseService.create() and
         bulk_create() to generate unique reference numbers using database
         sequences.
-        
+
         Args:
             db: Active database session
-            
+
         Raises:
             ValueError: If reference generation fails
         """
-        if not getattr(self, "reference_number", None):
+        # If it's missing or was only a placeholder, replace using DB-backed sequence
+        current = getattr(self, "reference_number", None)
+        is_placeholder = getattr(self, "_is_placeholder_reference", False)
+        placeholder_value = getattr(self, "_placeholder_reference_value", None)
+
+        # If user replaced the placeholder explicitly, preserve it
+        if (
+            is_placeholder
+            and current
+            and placeholder_value
+            and current != placeholder_value
+        ):
+            with contextlib.suppress(Exception):
+                delattr(self, "_is_placeholder_reference")
+                delattr(self, "_placeholder_reference_value")
+            return
+
+        if not current or is_placeholder:
             self.reference_number = await next_reference_number(db, type(self))
+            # Clear flags
+            for attr in ("_is_placeholder_reference", "_placeholder_reference_value"):
+                if hasattr(self, attr):
+                    with contextlib.suppress(Exception):
+                        delattr(self, attr)
+
+    # Backward-compatibility helper for tests and sync contexts
+    def _generate_reference_number(self) -> str:
+        """Generate a local reference number without hitting the database.
+
+        Uses the configured Pattern.reference_prefix (or 'REF'), the current year,
+        and a millisecond-based counter to produce a compact placeholder that
+        respects the 50-char limit. The service layer may replace this with a
+        DB-backed sequence via ensure_reference_number().
+        """
+        # BasePattern provides _get_pattern_config
+        prefix = (
+            getattr(self, "_get_pattern_config", lambda k, d=None: d)(
+                "reference_prefix", "REF"
+            )
+            or "REF"
+        )
+        reset_policy = getattr(self, "_get_pattern_config", lambda k, d=None: d)(
+            "reference_reset", "yearly"
+        )
+        now = datetime.now(UTC)
+        year = now.year
+        month = now.month
+        # Derive a rolling 6-digit number from current time for low collision risk
+        n = int(now.timestamp() * 1000) % 1_000_000
+        # Build format with optional monthly component
+        if str(reset_policy).lower() == "monthly":
+            base = f"{prefix}-{year:04d}-{month:02d}-"
+        else:
+            base = f"{prefix}-{year:04d}-"
+        pad = 6
+        candidate = f"{base}{n:0{pad}d}"
+        # Trim padding if necessary to respect 50-char limit
+        if len(candidate) > 50:
+            excess = len(candidate) - 50
+            pad = max(1, pad - excess)
+            candidate = f"{base}{n:0{pad}d}"
+        return candidate

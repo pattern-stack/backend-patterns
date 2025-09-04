@@ -146,6 +146,19 @@ class BasePattern(UUIDMixin, Base):
                 target.created_at = current_time
             if target.updated_at is None:
                 target.updated_at = current_time
+            # Provide a placeholder reference number if the model supports it
+            try:
+                if (
+                    hasattr(target, "reference_number")
+                    and not getattr(target, "reference_number", None)
+                    and hasattr(target, "_generate_reference_number")
+                ):
+                    placeholder = target._generate_reference_number()
+                    target.reference_number = placeholder
+                    target._is_placeholder_reference = True
+                    target._placeholder_reference_value = placeholder
+            except Exception as e:  # Best-effort; don't block object creation
+                logger.debug(f"Reference number init skipped: {e}")
 
         # Set up change tracking if enabled
         if cls._should_track_changes():
