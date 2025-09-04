@@ -564,6 +564,11 @@ class TestCatalogPerformance:
             )
             items.append(cat)
 
+        # Ensure unique reference numbers for bulk operations
+        for item in items:
+            if hasattr(item, "ensure_reference_number"):
+                await item.ensure_reference_number(db)
+
         db.add_all(items)
         await db.commit()
 
@@ -597,6 +602,11 @@ class TestCatalogPerformance:
                 minimum_stock=20,
             )
             items.append(cat)
+
+        # Ensure unique reference numbers for bulk operations
+        for item in items:
+            if hasattr(item, "ensure_reference_number"):
+                await item.ensure_reference_number(db)
 
         db.add_all(items)
         await db.commit()
