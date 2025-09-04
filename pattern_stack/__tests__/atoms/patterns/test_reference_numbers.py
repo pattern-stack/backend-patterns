@@ -22,7 +22,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from pattern_stack.atoms.data.database import Base
 from pattern_stack.atoms.patterns.services.base import BaseService
 from pattern_stack.core.reference_numbers import (
-    _sequence_cache,
     format_reference,
     next_reference_number,
     validate_sequence_name,
@@ -233,8 +232,9 @@ class TestPostgreSQLReferenceGeneration:
 
     async def test_sequence_creation_and_usage(self, db: AsyncSession) -> None:
         """Test that sequences are created and used correctly."""
-        # Clear cache to test sequence creation
-        _sequence_cache.clear()
+        # Sequence does not exist initially because tests create tables with
+        # Base.metadata.create_all (no Alembic migration). The generator should
+        # create it idempotently on first use.
 
         # Generate reference numbers
         refs = []

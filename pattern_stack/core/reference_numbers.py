@@ -21,8 +21,12 @@ if TYPE_CHECKING:
 # Configure logging
 logger = logging.getLogger(__name__)
 
-# Cache for sequence existence checks (per session)
-_sequence_cache: set[str] = set()
+# Note: We intentionally avoid global caching of created sequences.
+# Rationale: Tests frequently create and drop databases/engines per test. A
+# process-global cache can falsely assume a sequence exists in a fresh database,
+# causing nextval() to fail. Rely on idempotent DDL (IF NOT EXISTS) instead.
+
+# No global sequence cache is used; sequence creation is idempotent.
 
 # Validation pattern for sequence names (alphanumeric + underscore only)
 SEQUENCE_NAME_PATTERN = re.compile(r"^[a-zA-Z0-9_]+$")
@@ -61,36 +65,16 @@ async def ensure_pg_sequence(session: AsyncSession, seq_name: str) -> None:
     """
     validate_sequence_name(seq_name)
 
-    # Check cache first to avoid redundant operations
-    if seq_name in _sequence_cache:
-        logger.debug(f"Sequence {seq_name} already in cache, skipping creation")
-        return
-
+    # Use idempotent DDL so we don't rely on process-global caches that can go stale
+    # across different databases/engines during tests.
     try:
-        # Try to create the sequence - if it exists, we'll catch the error
-        logger.debug(f"Creating PostgreSQL sequence if not exists: {seq_name}")
-
-        # Use a savepoint to handle sequence creation without affecting the main transaction
-        await session.execute(text("SAVEPOINT seq_creation"))
-        try:
-            await session.execute(text(f"CREATE SEQUENCE {seq_name} START WITH 1"))
-            await session.execute(text("RELEASE SAVEPOINT seq_creation"))
-            logger.info(f"Successfully created sequence: {seq_name}")
-        except DatabaseError as create_error:
-            await session.execute(text("ROLLBACK TO SAVEPOINT seq_creation"))
-            if "already exists" not in str(create_error).lower():
-                # Real error, not just sequence already existing
-                raise
-            logger.debug(f"Sequence {seq_name} already exists")
-
-        _sequence_cache.add(seq_name)
+        logger.debug(f"Ensuring PostgreSQL sequence exists: {seq_name}")
+        await session.execute(
+            text(f"CREATE SEQUENCE IF NOT EXISTS {seq_name} START WITH 1")
+        )
     except DatabaseError as e:
-        # Sequence might already exist (race condition), which is fine
-        if "already exists" not in str(e).lower():
-            logger.error(f"Failed to create sequence {seq_name}: {e}")
-            raise
-        logger.debug(f"Sequence {seq_name} already exists (race condition), continuing")
-        _sequence_cache.add(seq_name)
+        logger.error(f"Failed to ensure sequence {seq_name}: {e}")
+        raise
 
 
 async def next_pg_value(session: AsyncSession, seq_name: str) -> int:
