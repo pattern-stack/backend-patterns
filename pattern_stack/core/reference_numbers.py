@@ -67,14 +67,24 @@ async def ensure_pg_sequence(session: AsyncSession, seq_name: str) -> None:
         return
 
     try:
-        # Use parameterized query to prevent SQL injection
-        # Note: DDL statements don't support parameters, so we validate instead
-        logger.debug(f"Creating PostgreSQL sequence: {seq_name}")
-        await session.execute(
-            text(f"CREATE SEQUENCE IF NOT EXISTS {seq_name} START WITH 1")
+        # Check if sequence already exists before trying to create it
+        logger.debug(f"Checking if PostgreSQL sequence exists: {seq_name}")
+        check_result = await session.execute(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM pg_sequences WHERE schemaname = 'public' AND sequencename = :seq_name)"
+            ),
+            {"seq_name": seq_name},
         )
+        exists = check_result.scalar()
+
+        if not exists:
+            logger.debug(f"Creating PostgreSQL sequence: {seq_name}")
+            await session.execute(text(f"CREATE SEQUENCE {seq_name} START WITH 1"))
+            logger.info(f"Successfully created sequence: {seq_name}")
+        else:
+            logger.debug(f"Sequence {seq_name} already exists")
+
         _sequence_cache.add(seq_name)
-        logger.info(f"Successfully created/verified sequence: {seq_name}")
     except DatabaseError as e:
         # Sequence might already exist (race condition), which is fine
         if "already exists" not in str(e).lower():
