@@ -175,7 +175,9 @@ async def next_sqlite_value(session: AsyncSession, key: str) -> int:
         return value
 
 
-def format_reference(prefix: str, year: int, n: int, max_len: int = 50) -> str:
+def format_reference(
+    prefix: str, year: int, n: int, max_len: int = 50, month: int | None = None
+) -> str:
     """Format reference number ensuring it stays within column length.
 
     Args:
@@ -183,9 +185,10 @@ def format_reference(prefix: str, year: int, n: int, max_len: int = 50) -> str:
         year: Year component
         n: Sequence number
         max_len: Maximum length of formatted reference
+        month: Optional month component for monthly resets
 
     Returns:
-        Formatted reference number (e.g., 'SKU-2025-000123')
+        Formatted reference number (e.g., 'SKU-2025-000123' or 'SKU-2025-01-000123')
 
     Raises:
         ValueError: If reference cannot fit within max_len
@@ -198,9 +201,11 @@ def format_reference(prefix: str, year: int, n: int, max_len: int = 50) -> str:
         raise ValueError(f"Sequence number must be non-negative, got {n}")
     if year < 1900 or year > 9999:
         raise ValueError(f"Year must be between 1900 and 9999, got {year}")
+    if month is not None and (month < 1 or month > 12):
+        raise ValueError(f"Month must be between 1 and 12, got {month}")
 
     # Build base format
-    base = f"{prefix}-{year}-"
+    base = f"{prefix}-{year}-{month:02d}-" if month is not None else f"{prefix}-{year}-"
 
     # Calculate available width for sequence number
     available_width = max_len - len(base)
@@ -252,9 +257,16 @@ async def next_reference_number(session: AsyncSession, model_cls: type[Any]) -> 
     prefix = (
         getattr(pattern_config, "reference_prefix", "REF") if pattern_config else "REF"
     )
+    reset_policy = (
+        getattr(pattern_config, "reference_reset", "yearly")
+        if pattern_config
+        else "yearly"
+    )
 
-    # Get current year
-    year = datetime.now(UTC).year
+    # Get current time components
+    now = datetime.now(UTC)
+    year = now.year
+    month = now.month if reset_policy == "monthly" else None
 
     # Get table name for sequence naming
     table_name = getattr(model_cls, "__tablename__", None)
@@ -278,7 +290,7 @@ async def next_reference_number(session: AsyncSession, model_cls: type[Any]) -> 
             n = await next_sqlite_value(session, table_name)
 
         # Format and return the reference number
-        reference = format_reference(prefix, year, n, 50)
+        reference = format_reference(prefix, year, n, 50, month)
         logger.info(f"Generated reference number for {model_cls.__name__}: {reference}")
         return reference
 

@@ -87,15 +87,30 @@ class ReferenceNumberMixin:
                     with contextlib.suppress(Exception):
                         delattr(self, attr)
 
-    # Backward-compatibility helper for tests and sync contexts
-    def _generate_reference_number(self) -> str:
-        """Generate a local reference number without hitting the database.
+    def _generate_reference_number(self, session=None):
+        """Generate a reference number.
 
-        Uses the configured Pattern.reference_prefix (or 'REF'), the current year,
-        and a millisecond-based counter to produce a compact placeholder that
-        respects the 50-char limit. The service layer may replace this with a
-        DB-backed sequence via ensure_reference_number().
+        This method handles both sync and async cases for compatibility:
+        - When called without session: Returns a local placeholder string
+        - When called with session: Returns a coroutine for DB sequence generation
+
+        Args:
+            session: Optional database session for sequence generation
+
+        Returns:
+            String (no session) or Coroutine (with session)
         """
+        # If session is provided, return an async function for DB sequences
+        if session is not None:
+
+            async def _async_generate():
+                from pattern_stack.core.reference_numbers import next_reference_number
+
+                return await next_reference_number(session, type(self))
+
+            return _async_generate()
+
+        # Otherwise generate a local placeholder synchronously
         # BasePattern provides _get_pattern_config
         prefix = (
             getattr(self, "_get_pattern_config", lambda k, d=None: d)(
