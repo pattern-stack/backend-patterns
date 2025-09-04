@@ -67,21 +67,20 @@ async def ensure_pg_sequence(session: AsyncSession, seq_name: str) -> None:
         return
 
     try:
-        # Check if sequence already exists before trying to create it
-        logger.debug(f"Checking if PostgreSQL sequence exists: {seq_name}")
-        check_result = await session.execute(
-            text(
-                "SELECT EXISTS (SELECT 1 FROM pg_sequences WHERE schemaname = 'public' AND sequencename = :seq_name)"
-            ),
-            {"seq_name": seq_name},
-        )
-        exists = check_result.scalar()
+        # Try to create the sequence - if it exists, we'll catch the error
+        logger.debug(f"Creating PostgreSQL sequence if not exists: {seq_name}")
 
-        if not exists:
-            logger.debug(f"Creating PostgreSQL sequence: {seq_name}")
+        # Use a savepoint to handle sequence creation without affecting the main transaction
+        await session.execute(text("SAVEPOINT seq_creation"))
+        try:
             await session.execute(text(f"CREATE SEQUENCE {seq_name} START WITH 1"))
+            await session.execute(text("RELEASE SAVEPOINT seq_creation"))
             logger.info(f"Successfully created sequence: {seq_name}")
-        else:
+        except DatabaseError as create_error:
+            await session.execute(text("ROLLBACK TO SAVEPOINT seq_creation"))
+            if "already exists" not in str(create_error).lower():
+                # Real error, not just sequence already existing
+                raise
             logger.debug(f"Sequence {seq_name} already exists")
 
         _sequence_cache.add(seq_name)
