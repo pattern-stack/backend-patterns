@@ -32,6 +32,8 @@ class TestStateTransitionEvents:
             guest_id=uuid4(),
             total_price=Decimal("100.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -71,6 +73,8 @@ class TestStateTransitionEvents:
             guest_id=uuid4(),
             total_price=Decimal("100.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -95,7 +99,10 @@ class TestStateTransitionEvents:
         MinimalPattern.Pattern.emit_state_transitions = False  # Disable state events
 
         pattern = MinimalPattern(value="test")
+        await pattern.ensure_reference_number(db)
         pattern.state = "draft"  # Set initial state manually
+        await pattern.ensure_reference_number(db)
+
         db.add(pattern)
         await db.commit()
 
@@ -121,6 +128,8 @@ class TestStateTransitionEvents:
             guest_id=uuid4(),
             total_price=Decimal("100.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 
@@ -147,6 +156,8 @@ class TestStateTransitionEvents:
             guest_id=uuid4(),
             total_price=Decimal("100.00"),
         )
+        await rental.ensure_reference_number(db)
+
         db.add(rental)
         await db.commit()
 

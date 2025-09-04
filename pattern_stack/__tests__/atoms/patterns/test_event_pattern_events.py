@@ -140,6 +140,7 @@ class TestStateTransitionEvents:
         MinimalPattern.Pattern.emit_state_transitions = False  # Disable state events
 
         pattern = MinimalPattern(value="test")
+        await pattern.ensure_reference_number(db)
         pattern.state = "draft"  # Set initial state manually
         await pattern.ensure_reference_number(db)
         db.add(pattern)
@@ -598,6 +599,8 @@ class TestSyncAsyncContext:
                 guest_id=uuid4(),
                 total_price=Decimal("100.00"),
             )
+            await rental.ensure_reference_number(db)
+
             db.add(rental)
             await db.commit()
 
@@ -651,6 +654,8 @@ class TestRetentionPolicies:
             method="credit_card",
         )
 
+        await rental.ensure_reference_number(db)
+        await payment.ensure_reference_number(db)
         db.add_all([rental, payment])
         await db.commit()
 
@@ -681,6 +686,8 @@ class TestRetentionPolicies:
 
         try:
             pattern = MinimalPattern(value="important")
+            await pattern.ensure_reference_number(db)
+
             db.add(pattern)
             await db.commit()
 
@@ -802,6 +809,8 @@ class TestIntegration:
             method="credit_card",
         )
 
+        await rental.ensure_reference_number(db)
+        await payment.ensure_reference_number(db)
         db.add_all([rental, payment])
         await db.commit()
 

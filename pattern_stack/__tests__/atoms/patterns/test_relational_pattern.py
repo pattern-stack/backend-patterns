@@ -341,8 +341,9 @@ class TestRelationalFieldValidation:
 class TestRelationalBusinessLogic:
     """Test RelationalPattern business logic and methods."""
 
-    def test_reference_number_generation(self):
-        """Reference number should be generated with REL prefix."""
+    @pytest.mark.asyncio
+    async def test_reference_number_generation(self, db):
+        """Reference number should be generated with REL prefix via DB sequence."""
         # Use our concrete test implementation
 
         rel = RelationalPattern(
@@ -352,6 +353,7 @@ class TestRelationalBusinessLogic:
             entity_b_id=uuid4(),
             relationship_type="member",
         )
+        await rel.ensure_reference_number(db)
         assert rel.reference_number.startswith("REL-")
 
     def test_validate_method_exists(self):

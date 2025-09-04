@@ -125,7 +125,8 @@ class TestBusinessScenario:
     """Test realistic business scenarios with rental booking."""
 
     @freeze_time("2024-01-15 10:00:00")
-    def test_rental_booking_flow(self):
+    @pytest.mark.asyncio
+    async def test_rental_booking_flow(self, db):
         """Test complete rental booking lifecycle."""
         rental_class = create_rental_pattern()
 
@@ -139,12 +140,14 @@ class TestBusinessScenario:
             guest_count=4,
         )
 
-        # Check initial state
+        # Check initial state and generate reference number via DB sequence
         assert rental.state == "requested"
+        await rental.ensure_reference_number(db)
         assert rental.reference_number.startswith("BKG-2024-01-")
 
-    def test_reference_number_generation(self):
-        """Test that reference numbers are generated correctly."""
+    @pytest.mark.asyncio
+    async def test_reference_number_generation(self, db):
+        """Test that reference numbers are generated correctly via DB sequence."""
         rental_class = create_rental_pattern()
 
         with freeze_time("2024-01-15"):
@@ -156,6 +159,7 @@ class TestBusinessScenario:
                 total_price=Decimal("800.00"),
                 guest_count=2,
             )
+            await rental1.ensure_reference_number(db)
             assert rental1.reference_number.startswith("BKG-2024-01-")
 
         with freeze_time("2024-02-15"):
@@ -168,6 +172,7 @@ class TestBusinessScenario:
                 guest_count=3,
             )
             # February should have different month
+            await rental2.ensure_reference_number(db)
             assert rental2.reference_number.startswith("BKG-2024-02-")
 
     def test_state_transitions(self):

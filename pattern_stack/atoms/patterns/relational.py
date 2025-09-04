@@ -164,8 +164,6 @@ class RelationalPattern(ReferenceNumberMixin, BasePattern):
         if kwargs.get("ended_at") and kwargs["ended_at"] <= started_at:
             raise ValueError("ended_at must be after started_at")
 
-        # Generate reference number if not provided
-
         # Handle metadata vs relationship_metadata
         # Support both names for backward compatibility
         if "metadata" in kwargs:

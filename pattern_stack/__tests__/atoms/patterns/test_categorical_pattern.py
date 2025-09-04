@@ -240,15 +240,17 @@ class TestCategoricalBusinessLogic:
         with pytest.raises(ValueError, match="Slug .* already exists"):
             await cat2.validate_unique_slug(db)
 
-    def test_reference_number_generation(self):
-        """Reference number should be generated with configured prefix."""
+    @pytest.mark.asyncio
+    async def test_reference_number_generation(self, db):
+        """Reference number should be generated with configured prefix via DB sequence."""
         # Use our concrete test implementation
 
         category = CategoricalPattern(name="Test")
-        # Reference number is generated in __init__ with default prefix
+        await category.ensure_reference_number(db)
         assert category.reference_number.startswith("CAT-")
 
-    def test_reference_prefix_configurable(self):
+    @pytest.mark.asyncio
+    async def test_reference_prefix_configurable(self, db):
         """Reference prefix should be configurable via Pattern class."""
         from pattern_stack.atoms.patterns import CategoricalPattern as BaseCategorical
 
@@ -267,6 +269,7 @@ class TestCategoricalBusinessLogic:
                 ]
 
         custom_cat = CustomCategory(name="Test")
+        await custom_cat.ensure_reference_number(db)
         assert custom_cat.reference_number.startswith("CUSTOM-")
 
     def test_validate_method_exists(self):
@@ -391,6 +394,7 @@ class TestCategoricalPerformance:
         categories = []
         for i in range(100):
             cat = CategoricalPattern(name=f"Category {i}")
+            await cat.ensure_reference_number(db)
             categories.append(cat)
 
         # Measure bulk insert time
@@ -425,6 +429,7 @@ class TestCategoricalPerformance:
 
         # Create new category and measure validation time
         new_cat = CategoricalPattern(name="New Category", slug="new-category")
+        await new_cat.ensure_reference_number(db)
         start_time = time.time()
         await new_cat.validate_unique_slug(db)
         elapsed_time = time.time() - start_time
