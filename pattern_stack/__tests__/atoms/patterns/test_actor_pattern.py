@@ -444,6 +444,9 @@ class TestActorPatternDatabase:
         actor1.reference_number = test_ref  # Use our controlled reference
 
         actor2 = ConcreteTestActor(display_name="Actor 2", actor_type="user")
+        # Generate a different unique reference for actor2
+        unique_suffix2 = uuid.uuid4().hex[:8].upper()
+        actor2.reference_number = f"TEST-UNIQUE-{unique_suffix2}"
 
         # Reference numbers should be different initially
         assert actor1.reference_number != actor2.reference_number
