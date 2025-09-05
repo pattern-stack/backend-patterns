@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import re
+from contextlib import suppress
 from datetime import UTC, datetime
 from inspect import isawaitable
 from typing import TYPE_CHECKING, Any
@@ -133,39 +134,64 @@ async def next_sqlite_value(session: AsyncSession, key: str) -> int:
     except DatabaseError as e:
         logger.debug(f"SQLite counter table create-if-not-exists error (ignored): {e}")
 
-    # Use INSERT OR IGNORE then atomic UPDATE + SELECT to avoid RETURNING
+    # SQLite doesn't support RETURNING in older versions
+    # Use transaction with immediate mode for proper locking
     try:
         logger.debug(f"Getting next value from SQLite counter: {key}")
-        # Atomic UPSERT with RETURNING to fetch the incremented value deterministically
-        stmt = text(
-            "INSERT INTO reference_counters(key, value) VALUES (:key, 1) "
-            "ON CONFLICT(key) DO UPDATE SET value = reference_counters.value + 1 "
-            "RETURNING value"
-        )
-        result = await session.execute(stmt, {"key": key})
-        raw = result.scalar_one()
-        if isawaitable(raw):
-            raw = await raw
-        value = int(raw)
-        logger.debug(f"SQLite counter {key} returned: {value}")
-        return value
-    except IntegrityError as e:
-        # Retry once in case of race condition
-        logger.warning(f"SQLite counter race condition for {key}, retrying: {e}")
-        result = await session.execute(
-            text(
-                "INSERT INTO reference_counters(key, value) VALUES (:key, 1) "
-                "ON CONFLICT(key) DO UPDATE SET value = reference_counters.value + 1 "
-                "RETURNING value"
-            ),
-            {"key": key},
-        )
-        raw = result.scalar_one()
-        if isawaitable(raw):
-            raw = await raw
-        value = int(raw)
-        logger.debug(f"SQLite counter {key} retry successful: {value}")
-        return value
+
+        # Start a savepoint for atomic operation
+        await session.execute(text("SAVEPOINT counter_update"))
+
+        try:
+            # First, try to insert (will fail if exists)
+            with suppress(IntegrityError):
+                await session.execute(
+                    text("INSERT INTO reference_counters(key, value) VALUES (:key, 0)"),
+                    {"key": key},
+                )
+
+            # Now atomically increment and get the value
+            # Use a single UPDATE...RETURNING if SQLite version supports it (3.35+)
+            # Otherwise fall back to UPDATE + SELECT
+            try:
+                # Try modern SQLite with RETURNING support
+                result = await session.execute(
+                    text(
+                        "UPDATE reference_counters SET value = value + 1 "
+                        "WHERE key = :key RETURNING value"
+                    ),
+                    {"key": key},
+                )
+                raw = result.scalar_one()
+            except (DatabaseError, AttributeError):
+                # Fall back to separate UPDATE and SELECT for older SQLite
+                await session.execute(
+                    text(
+                        "UPDATE reference_counters SET value = value + 1 WHERE key = :key"
+                    ),
+                    {"key": key},
+                )
+                result = await session.execute(
+                    text("SELECT value FROM reference_counters WHERE key = :key"),
+                    {"key": key},
+                )
+                raw = result.scalar_one()
+
+            await session.execute(text("RELEASE SAVEPOINT counter_update"))
+
+            if isawaitable(raw):
+                raw = await raw
+            value = int(raw)
+            logger.debug(f"SQLite counter {key} returned: {value}")
+            return value
+
+        except Exception:
+            await session.execute(text("ROLLBACK TO SAVEPOINT counter_update"))
+            raise
+
+    except Exception as e:
+        logger.error(f"SQLite counter error for {key}: {e}")
+        raise
 
 
 def format_reference(
