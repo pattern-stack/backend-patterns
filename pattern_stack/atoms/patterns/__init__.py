@@ -22,7 +22,6 @@ from pattern_stack.atoms.patterns.event import (
 from pattern_stack.atoms.patterns.fields import Field
 from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
 from pattern_stack.atoms.patterns.relational import RelationalPattern
-from pattern_stack.atoms.patterns.sequences import Sequence, get_next_sequence
 
 __all__ = [
     "ActorPattern",
@@ -35,9 +34,7 @@ __all__ = [
     "InvalidStateTransitionError",
     "ReferenceNumberMixin",
     "RelationalPattern",
-    "Sequence",
     "StateTransitionHookError",
     "get_current_user_id",
-    "get_next_sequence",
     "set_current_user_id",
 ]
