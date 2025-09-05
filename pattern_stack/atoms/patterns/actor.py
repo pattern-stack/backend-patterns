@@ -85,10 +85,11 @@ class ActorPattern(BasePattern):
         track_changes_exclude: ClassVar[list[str]] = ["updated_at", "last_activity_at"]
 
     # Reference number for tracking
-    reference_number: Mapped[str] = mapped_column(
+    # TODO(BE-65): Make nullable=False once sequence generation is fully implemented
+    reference_number: Mapped[str | None] = mapped_column(
         String(50),
         unique=True,
-        nullable=False,
+        nullable=True,  # Temporarily nullable until BE-65 is complete
         index=True,
         comment="Unique reference number",
     )
@@ -204,7 +205,7 @@ class ActorPattern(BasePattern):
             raise ValueError("activity_count cannot be negative")
 
         # Reference number will be generated via ensure_reference_number(db)
-        
+
         # Handle profile/profile_data initialization
         # Check if 'profile' was passed (new typed interface)
         if "profile" in kwargs:
@@ -236,6 +237,12 @@ class ActorPattern(BasePattern):
         # Set other defaults
         if "activity_count" not in kwargs:
             kwargs["activity_count"] = 0
+
+        # Don't set reference_number here - let ensure_reference_number handle it
+        # The field will be populated either:
+        # 1. By ensure_reference_number() when called explicitly
+        # 2. By the caller if they provide it
+        # Note: This may cause issues if objects are saved without calling ensure_reference_number
 
         super().__init__(**kwargs)
 
