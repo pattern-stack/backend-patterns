@@ -4,6 +4,7 @@ This test module validates the BE-61 implementation for replacing untyped
 JSON dictionary fields with typed Pydantic models in Pattern Stack patterns.
 """
 
+import uuid
 from typing import ClassVar
 
 import pytest
@@ -62,7 +63,9 @@ class TestTypedProfileAccess:
     def test_profile_type_creates_typed_field(self):
         """Profile should be accessible as typed Pydantic model."""
         actor = TestActorWithTypedProfile(
-            display_name="Test Org", actor_type="organization"
+            reference_number=f"TA-2025-{uuid.uuid4().hex[:6]}",
+            display_name="Test Org",
+            actor_type="organization",
         )
 
         # Profile should be OrganizationProfile instance
@@ -76,7 +79,9 @@ class TestTypedProfileAccess:
     def test_direct_attribute_access(self):
         """Should access profile attributes directly, not as dict."""
         actor = TestActorWithTypedProfile(
-            display_name="Test Org", actor_type="organization"
+            reference_number=f"TA-2025-{uuid.uuid4().hex[:6]}",
+            display_name="Test Org",
+            actor_type="organization",
         )
 
         # Direct attribute access should work
@@ -98,7 +103,9 @@ class TestTypedProfileAccess:
     def test_immediate_validation_on_assignment(self):
         """Should validate immediately when setting invalid values."""
         actor = TestActorWithTypedProfile(
-            display_name="Test Org", actor_type="organization"
+            reference_number=f"TA-2025-{uuid.uuid4().hex[:6]}",
+            display_name="Test Org",
+            actor_type="organization",
         )
 
         # Invalid currency (not 3 chars)
@@ -122,6 +129,7 @@ class TestTypedProfileAccess:
     def test_profile_initialization_with_data(self):
         """Should initialize profile with provided data."""
         actor = TestActorWithTypedProfile(
+            reference_number=f"TA-2025-{uuid.uuid4().hex[:6]}",
             display_name="Test Org",
             actor_type="organization",
             profile=OrganizationProfile(
@@ -141,6 +149,7 @@ class TestTypedProfileAccess:
     def test_profile_initialization_from_dict(self):
         """Should auto-convert dict to profile schema on init."""
         actor = TestActorWithTypedProfile(
+            reference_number=f"TA-2025-{uuid.uuid4().hex[:6]}",
             display_name="Test Org",
             actor_type="organization",
             profile={"industry": "Finance", "size": "enterprise", "currency": "GBP"},
@@ -155,6 +164,7 @@ class TestTypedProfileAccess:
         """Should fail immediately if dict has invalid data."""
         with pytest.raises(ValidationError, match="Input should be 'small'"):
             TestActorWithTypedProfile(
+                reference_number=f"TA-2025-{uuid.uuid4().hex[:6]}",
                 display_name="Test Org",
                 actor_type="organization",
                 profile={"size": "invalid_size"},
@@ -168,6 +178,7 @@ class TestCustomSchemas:
     def test_custom_profile_schema(self):
         """Should use custom profile schema when specified."""
         actor = TestActorWithCustomSchema(
+            reference_number=f"TAC-2025-{uuid.uuid4().hex[:6]}",
             display_name="Test Contact",
             actor_type="user",
             profile=ContactProfile(
@@ -182,6 +193,7 @@ class TestCustomSchemas:
     def test_multiple_json_schemas(self):
         """Should handle multiple JSON fields with different schemas."""
         actor = TestActorWithCustomSchema(
+            reference_number=f"TAC-2025-{uuid.uuid4().hex[:6]}",
             display_name="Test Contact",
             actor_type="user",
             integration_metadata=CustomMetadata(
@@ -200,6 +212,7 @@ class TestCustomSchemas:
     def test_custom_schema_validation(self):
         """Should validate custom schemas immediately."""
         actor = TestActorWithCustomSchema(
+            reference_number=f"TAC-2025-{uuid.uuid4().hex[:6]}",
             display_name="Test Contact",
             actor_type="user",
             integration_metadata=CustomMetadata(
@@ -317,6 +330,7 @@ class TestDatabasePersistence:
         """Should serialize/deserialize typed profiles to/from database."""
         # Create with typed profile
         actor = TestActorWithTypedProfile(
+            reference_number="TA-2025-000001",
             display_name="Test Org",
             actor_type="organization",
             profile=OrganizationProfile(
@@ -353,7 +367,9 @@ class TestDatabasePersistence:
         """Should persist updates to typed fields."""
         # Create actor
         actor = TestActorWithTypedProfile(
-            display_name="Test Org", actor_type="organization"
+            reference_number=f"TA-2025-{uuid.uuid4().hex[:6]}",
+            display_name="Test Org",
+            actor_type="organization",
         )
         async_session.add(actor)
         await async_session.commit()
@@ -376,7 +392,9 @@ class TestBackwardCompatibility:
     def test_dict_assignment_validates(self):
         """Dict assignment should validate and convert to schema."""
         actor = TestActorWithTypedProfile(
-            display_name="Test Org", actor_type="organization"
+            reference_number=f"TA-2025-{uuid.uuid4().hex[:6]}",
+            display_name="Test Org",
+            actor_type="organization",
         )
 
         # Dict assignment should work but validate
@@ -391,7 +409,9 @@ class TestBackwardCompatibility:
     def test_no_dict_access(self):
         """Dict-style access should not work (breaking change)."""
         actor = TestActorWithTypedProfile(
-            display_name="Test Org", actor_type="organization"
+            reference_number=f"TA-2025-{uuid.uuid4().hex[:6]}",
+            display_name="Test Org",
+            actor_type="organization",
         )
 
         # These should raise errors (no longer allowed)
@@ -404,7 +424,9 @@ class TestBackwardCompatibility:
     def test_profile_field_exists(self):
         """New profile field should exist and be typed."""
         actor = TestActorWithTypedProfile(
-            display_name="Test Org", actor_type="organization"
+            reference_number=f"TA-2025-{uuid.uuid4().hex[:6]}",
+            display_name="Test Org",
+            actor_type="organization",
         )
 
         # New field name should exist
@@ -419,6 +441,7 @@ class TestBackwardCompatibility:
     def test_integration_meta_field_exists(self):
         """New integration_meta field should exist and be typed."""
         actor = TestActorWithCustomSchema(
+            reference_number=f"TAC-2025-{uuid.uuid4().hex[:6]}",
             display_name="Test Contact",
             actor_type="user",
             integration_metadata=CustomMetadata(api_key="1234567890"),
@@ -441,7 +464,9 @@ class TestErrorMessages:
     def test_validation_error_shows_field_path(self):
         """Validation errors should show clear field paths."""
         actor = TestActorWithTypedProfile(
-            display_name="Test Org", actor_type="organization"
+            reference_number=f"TA-2025-{uuid.uuid4().hex[:6]}",
+            display_name="Test Org",
+            actor_type="organization",
         )
 
         try:
@@ -454,7 +479,9 @@ class TestErrorMessages:
     def test_type_error_for_dict_access(self):
         """Type errors for dict access should be clear."""
         actor = TestActorWithTypedProfile(
-            display_name="Test Org", actor_type="organization"
+            reference_number=f"TA-2025-{uuid.uuid4().hex[:6]}",
+            display_name="Test Org",
+            actor_type="organization",
         )
 
         try:

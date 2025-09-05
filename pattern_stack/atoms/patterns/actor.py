@@ -85,11 +85,10 @@ class ActorPattern(BasePattern):
         track_changes_exclude: ClassVar[list[str]] = ["updated_at", "last_activity_at"]
 
     # Reference number for tracking
-    # TODO(BE-65): Make nullable=False once sequence generation is fully implemented
-    reference_number: Mapped[str | None] = mapped_column(
+    reference_number: Mapped[str] = mapped_column(
         String(50),
         unique=True,
-        nullable=True,  # Temporarily nullable until BE-65 is complete
+        nullable=False,
         index=True,
         comment="Unique reference number",
     )
@@ -253,7 +252,7 @@ class ActorPattern(BasePattern):
             self.integration_meta = defer_integration
 
     async def _generate_reference_number(self, session: Any) -> str:
-        """Generate a reference number using DB-backed sequence (BE-65)."""
+        """Generate a reference number using DB-backed sequence."""
         pattern_config = getattr(self.__class__, "Pattern", None)
         prefix = (
             getattr(pattern_config, "reference_prefix", "ACT")

@@ -172,7 +172,7 @@ class CategoricalPattern(BasePattern):
         super().__init__(**kwargs)
 
     async def _generate_reference_number(self, session: Any) -> str:
-        """Generate a reference number using DB-backed sequence (BE-65)."""
+        """Generate a reference number using DB-backed sequence."""
         pattern_config = getattr(self.__class__, "Pattern", None)
         prefix = (
             getattr(pattern_config, "reference_prefix", "CAT")

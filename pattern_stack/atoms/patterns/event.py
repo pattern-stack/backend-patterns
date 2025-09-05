@@ -132,7 +132,7 @@ class EventPattern(BasePattern):
         super().__init__(**kwargs)
 
     async def _generate_reference_number(self, session: Any) -> str:
-        """Generate a reference number using DB-backed sequences (BE-65)."""
+        """Generate a reference number using DB-backed sequences."""
         # Read config (support legacy reference_reset for backward-compat)
         pattern_config = getattr(self.__class__, "Pattern", None)
         prefix = "REF"
