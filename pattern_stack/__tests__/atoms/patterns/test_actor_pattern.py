@@ -435,10 +435,12 @@ class TestActorPatternDatabase:
     async def test_unique_reference_number(self, async_session):
         """Reference numbers should be unique."""
         import uuid
+        from datetime import UTC, datetime
 
-        # Use a truly unique reference number for this test
+        # Use timestamp + UUID to ensure uniqueness across test runs
+        timestamp = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
         unique_suffix = uuid.uuid4().hex[:8].upper()
-        test_ref = f"TEST-UNIQUE-{unique_suffix}"
+        test_ref = f"TEST-{timestamp}-{unique_suffix}"
 
         actor1 = ConcreteTestActor(display_name="Actor 1", actor_type="user")
         actor1.reference_number = test_ref  # Use our controlled reference
@@ -446,7 +448,7 @@ class TestActorPatternDatabase:
         actor2 = ConcreteTestActor(display_name="Actor 2", actor_type="user")
         # Generate a different unique reference for actor2
         unique_suffix2 = uuid.uuid4().hex[:8].upper()
-        actor2.reference_number = f"TEST-UNIQUE-{unique_suffix2}"
+        actor2.reference_number = f"TEST-{timestamp}-{unique_suffix2}"
 
         # Reference numbers should be different initially
         assert actor1.reference_number != actor2.reference_number
