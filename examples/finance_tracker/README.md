@@ -1,6 +1,6 @@
 # Finance Tracker Demo Application
 
-A demonstration application showcasing Pattern Stack's capabilities for building production-ready financial applications using Atomic Architecture v2.1.
+A demonstration application showcasing Pattern Stack's capabilities for building production-ready financial applications using Atomic Architecture v2.5.
 
 ## Overview
 
