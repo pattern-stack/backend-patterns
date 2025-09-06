@@ -117,11 +117,45 @@ class BasePattern(UUIDMixin, Base):
             server_default=text("CURRENT_TIMESTAMP"),
         )
 
+    def __init__(self, **kwargs: Any) -> None:
+        """Initialize the pattern with field defaults applied.
+
+        This method applies field defaults from the Pattern configuration
+        before calling the parent __init__. Field defaults are only applied
+        if the field is not already present in kwargs.
+
+        Args:
+            **kwargs: Field values for initialization
+
+        Example:
+            >>> class MyPattern(BasePattern):
+            ...     class Pattern:
+            ...         field_defaults = {"status": "draft", "priority": 1}
+            ...
+            >>> obj = MyPattern(name="test")  # status="draft", priority=1 applied
+            >>> obj2 = MyPattern(name="test", status="active")  # priority=1 applied, status kept as "active"
+        """
+        # Apply field defaults before initialization
+        if hasattr(self.__class__, "_field_defaults"):
+            for field_name, default_value in self.__class__._field_defaults.items():
+                if field_name not in kwargs:
+                    # Handle callable defaults (e.g., lambda: datetime.now())
+                    if callable(default_value):
+                        kwargs[field_name] = default_value()
+                    else:
+                        kwargs[field_name] = default_value
+
+        # Call parent __init__ to let SQLAlchemy handle the rest
+        super().__init__(**kwargs)
+
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Process Field instances, register pattern, and set up change tracking."""
         super().__init_subclass__(**kwargs)
 
-        # Don't process abstract classes
+        # Process field defaults even for abstract classes (needed for inheritance)
+        cls._process_field_defaults()
+
+        # Don't process other things for abstract classes
         if cls.__dict__.get("__abstract__", False):
             return
 
@@ -166,6 +200,43 @@ class BasePattern(UUIDMixin, Base):
         # Set up change tracking if enabled
         if cls._should_track_changes():
             cls._setup_change_tracking()
+
+    @classmethod
+    def _process_field_defaults(cls) -> None:
+        """Process and store field defaults from Pattern configuration.
+
+        This method extracts field_defaults from the Pattern class and stores
+        them as a class attribute. It properly handles inheritance by merging
+        parent defaults with child defaults.
+
+        The processed defaults are stored in cls._field_defaults and used
+        by __init__ to apply defaults to new instances.
+        """
+        # Start with parent defaults if they exist
+        parent_defaults = {}
+        for base in cls.__mro__[1:]:
+            if hasattr(base, "_field_defaults"):
+                # Found parent defaults, use them as base
+                parent_defaults = base._field_defaults.copy()
+                break
+
+        # Check if this class defines field_defaults
+        if hasattr(cls, "Pattern") and hasattr(cls.Pattern, "field_defaults"):
+            field_defaults = cls.Pattern.field_defaults
+            # Validate that field_defaults is a dictionary
+            if not isinstance(field_defaults, dict):
+                raise ValueError(
+                    f"Pattern.field_defaults must be a dictionary, got {type(field_defaults).__name__}"
+                )
+            # Merge parent defaults with current class defaults
+            # Current class defaults override parent defaults
+            cls._field_defaults = {**parent_defaults, **field_defaults}
+        elif parent_defaults:
+            # No local field_defaults, but we have parent defaults
+            cls._field_defaults = parent_defaults
+        else:
+            # No defaults at all
+            cls._field_defaults = {}
 
     @classmethod
     def _setup_typed_json_fields(cls) -> None:
@@ -518,6 +589,26 @@ class BasePattern(UUIDMixin, Base):
                     raise ValueError(
                         f"Invalid retention format '{retention}'. Must be format like '365d', '90d', '2y', or 'forever'"
                     )
+
+        # Validate field_defaults if present
+        if hasattr(pattern_config, "field_defaults"):
+            field_defaults = pattern_config.field_defaults
+
+            # Must be a dictionary
+            if not isinstance(field_defaults, dict):
+                raise ValueError(
+                    f"Pattern.field_defaults must be a dictionary, got {type(field_defaults).__name__}"
+                )
+
+            # Validate field names exist on the model (only if table is already created)
+            if hasattr(cls, "__table__"):
+                valid_columns = set(cls.__table__.columns.keys())
+                for field_name in field_defaults:
+                    if field_name not in valid_columns:
+                        logger.warning(
+                            f"field_defaults contains unknown field '{field_name}' "
+                            f"for {cls.__name__}. Valid fields are: {', '.join(sorted(valid_columns))}"
+                        )
 
     @property
     def pattern_type(self) -> str:
