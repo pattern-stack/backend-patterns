@@ -42,12 +42,7 @@ class SystemEvent(Base):
     __tablename__ = "system_events"
 
     # Event identification
-    id = Column(
-        PostgresUUID(as_uuid=True),
-        primary_key=True,
-        server_default=text("gen_random_uuid()"),
-        nullable=False,
-    )
+    id = Column(PostgresUUID(as_uuid=True), primary_key=True, nullable=False)
     event_category = Column(
         String(20),
         nullable=False,
@@ -93,11 +88,7 @@ class SystemEvent(Base):
         comment="ID of the user who triggered this event",
     )
     event_metadata = Column(
-        JSON,
-        nullable=True,
-        default=dict,
-        server_default=text("'{}'::jsonb"),
-        comment="Additional context data",
+        JSON, nullable=True, default=dict, comment="Additional context data"
     )
     timestamp = Column(
         DateTime(timezone=True),

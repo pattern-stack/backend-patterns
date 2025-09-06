@@ -17,9 +17,10 @@ from sqlalchemy import JSON, DateTime, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pattern_stack.atoms.patterns.base import BasePattern
+from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
 
 
-class ActorPattern(BasePattern):
+class ActorPattern(ReferenceNumberMixin, BasePattern):
     """Pattern for entities that perform actions.
 
     ActorPattern extends BasePattern to provide functionality for:
@@ -83,15 +84,6 @@ class ActorPattern(BasePattern):
         track_changes = True
         change_retention = "1095d"  # 3 years
         track_changes_exclude: ClassVar[list[str]] = ["updated_at", "last_activity_at"]
-
-    # Reference number for tracking
-    reference_number: Mapped[str] = mapped_column(
-        String(50),
-        unique=True,
-        nullable=False,
-        index=True,
-        comment="Unique reference number",
-    )
 
     # Actor identification fields
     display_name: Mapped[str] = mapped_column(
@@ -203,8 +195,6 @@ class ActorPattern(BasePattern):
         if activity_count < 0:
             raise ValueError("activity_count cannot be negative")
 
-        # Reference number will be generated via ensure_reference_number(db)
-
         # Set defaults
         if "profile_data" not in kwargs:
             kwargs["profile_data"] = {}
@@ -214,40 +204,6 @@ class ActorPattern(BasePattern):
             kwargs["activity_count"] = 0
 
         super().__init__(**kwargs)
-
-    async def _generate_reference_number(self, session: Any) -> str:
-        """Generate a reference number using DB-backed sequence (BE-65)."""
-        pattern_config = getattr(self.__class__, "Pattern", None)
-        prefix = (
-            getattr(pattern_config, "reference_prefix", "ACT")
-            if pattern_config
-            else "ACT"
-        )
-        reset = (
-            getattr(pattern_config, "sequence_period", "yearly")
-            if pattern_config
-            else "yearly"
-        )
-
-        now = datetime.now(UTC)
-        if reset == "yearly":
-            period = f"{now.year}"
-        elif reset == "monthly":
-            period = f"{now.year}-{now.month:02d}"
-        elif reset == "daily":
-            period = f"{now.year}-{now.month:02d}-{now.day:02d}"
-        elif reset in ("never", "none"):
-            period = ""
-        else:
-            period = f"{now.year}"
-
-        from pattern_stack.atoms.patterns.sequences import (
-            format_sequence_number,
-            get_next_sequence,
-        )
-
-        seq = await get_next_sequence(session, prefix, period)
-        return format_sequence_number(prefix, period, seq)
 
     def _validate_email(self, email: str) -> None:
         """Validate email format and length.

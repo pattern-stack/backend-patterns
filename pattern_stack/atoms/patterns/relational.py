@@ -21,9 +21,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pattern_stack.atoms.patterns.base import BasePattern
+from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
 
 
-class RelationalPattern(BasePattern):
+class RelationalPattern(ReferenceNumberMixin, BasePattern):
     """Pattern for many-to-many relationships and association entities.
 
     RelationalPattern extends BasePattern to provide functionality for:
@@ -69,15 +70,6 @@ class RelationalPattern(BasePattern):
         reference_prefix = "REL"
         track_changes = True
         change_retention = "730d"  # Longer retention for audit trails
-
-    # Reference number for tracking
-    reference_number: Mapped[str] = mapped_column(
-        String(MAX_REFERENCE_LENGTH),
-        unique=True,
-        nullable=False,
-        index=True,
-        comment="Unique reference number",
-    )
 
     # Entity A fields
     entity_a_type: Mapped[str] = mapped_column(
@@ -172,8 +164,6 @@ class RelationalPattern(BasePattern):
         if kwargs.get("ended_at") and kwargs["ended_at"] <= started_at:
             raise ValueError("ended_at must be after started_at")
 
-        # Reference number will be generated via ensure_reference_number(db)
-
         # Handle metadata vs relationship_metadata
         # Support both names for backward compatibility
         if "metadata" in kwargs:
@@ -197,40 +187,6 @@ class RelationalPattern(BasePattern):
             kwargs["started_at"] = datetime.now(UTC)
 
         super().__init__(**kwargs)
-
-    async def _generate_reference_number(self, session: Any) -> str:
-        """Generate a reference number using DB-backed sequence (BE-65)."""
-        pattern_config = getattr(self.__class__, "Pattern", None)
-        prefix = (
-            getattr(pattern_config, "reference_prefix", "REL")
-            if pattern_config
-            else "REL"
-        )
-        reset = (
-            getattr(pattern_config, "sequence_period", "yearly")
-            if pattern_config
-            else "yearly"
-        )
-
-        now = datetime.now(UTC)
-        if reset == "yearly":
-            period = f"{now.year}"
-        elif reset == "monthly":
-            period = f"{now.year}-{now.month:02d}"
-        elif reset == "daily":
-            period = f"{now.year}-{now.month:02d}-{now.day:02d}"
-        elif reset in ("never", "none"):
-            period = ""
-        else:
-            period = f"{now.year}"
-
-        from pattern_stack.atoms.patterns.sequences import (
-            format_sequence_number,
-            get_next_sequence,
-        )
-
-        seq = await get_next_sequence(session, prefix, period)
-        return format_sequence_number(prefix, period, seq)
 
     def validate(self) -> None:
         """Validate the relational pattern instance.

@@ -1,0 +1,336 @@
+"""Comprehensive tests for reference number generation with database sequences.
+
+Tests cover:
+- PostgreSQL sequence implementation
+- Concurrency and uniqueness guarantees
+- Error handling and edge cases
+- Service integration
+- Format validation
+"""
+
+import asyncio
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+from pydantic import BaseModel
+from sqlalchemy import text
+from sqlalchemy.exc import DatabaseError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from pattern_stack.atoms.patterns.services.base import BaseService
+from pattern_stack.core.reference_numbers import (
+    format_reference,
+    next_reference_number,
+    validate_sequence_name,
+)
+from pattern_stack.testing.patterns_fixtures import TestCatalogPattern
+
+
+# Test models
+class CatalogCreate(BaseModel):
+    """Schema for creating catalog items."""
+
+    name: str
+    sku: str
+
+
+class CatalogUpdate(BaseModel):
+    """Schema for updating catalog items."""
+
+    name: str | None = None
+    sku: str | None = None
+
+
+class CatalogService(BaseService[TestCatalogPattern, CatalogCreate, CatalogUpdate]):
+    """Service for test catalog pattern."""
+
+    model = TestCatalogPattern
+
+
+class TestSequenceNameValidation:
+    """Test sequence name validation for SQL injection prevention."""
+
+    def test_valid_sequence_names(self) -> None:
+        """Test that valid sequence names pass validation."""
+        valid_names = [
+            "test_seq",
+            "TEST_SEQ",
+            "test123",
+            "test_catalog_patterns_ref_seq",
+            "_private_seq",
+            "seq_",
+        ]
+        for name in valid_names:
+            validate_sequence_name(name)  # Should not raise
+
+    def test_invalid_sequence_names(self) -> None:
+        """Test that invalid sequence names are rejected."""
+        invalid_names = [
+            "test-seq",  # Hyphen not allowed
+            "test seq",  # Space not allowed
+            "test.seq",  # Dot not allowed
+            "test;seq",  # Semicolon not allowed
+            "test'seq",  # Quote not allowed
+            'test"seq',  # Double quote not allowed
+            "DROP TABLE users",  # SQL injection attempt
+            "test_seq; DROP TABLE users",  # SQL injection attempt
+            "",  # Empty string
+            "a" * 64,  # Too long (>63 chars)
+        ]
+        for name in invalid_names:
+            with pytest.raises(
+                ValueError, match="Invalid sequence name|exceeds maximum"
+            ):
+                validate_sequence_name(name)
+
+
+class TestFormatReference:
+    """Test reference number formatting."""
+
+    def test_standard_format(self) -> None:
+        """Test standard reference number format."""
+        result = format_reference("SKU", 2025, 123, 50)
+        assert result == "SKU-2025-000123"
+        assert len(result) <= 50
+
+    def test_large_sequence_number(self) -> None:
+        """Test formatting with large sequence numbers."""
+        result = format_reference("REF", 2025, 999999, 50)
+        assert result == "REF-2025-999999"
+        assert len(result) <= 50
+
+    def test_very_large_sequence_number(self) -> None:
+        """Test that very large numbers work without padding."""
+        result = format_reference("REF", 2025, 12345678, 50)
+        assert result == "REF-2025-12345678"
+        assert len(result) <= 50
+
+    def test_long_prefix_reduces_padding(self) -> None:
+        """Test that long prefixes reduce padding appropriately."""
+        result = format_reference("VERYLONGPREFIX", 2025, 123, 50)
+        assert result.startswith("VERYLONGPREFIX-2025-")
+        assert result.endswith("123")
+        assert len(result) <= 50
+
+    def test_empty_prefix_uses_default(self) -> None:
+        """Test that empty prefix defaults to REF."""
+        result = format_reference("", 2025, 123, 50)
+        assert result == "REF-2025-000123"
+
+    def test_invalid_year_raises_error(self) -> None:
+        """Test that invalid years raise errors."""
+        with pytest.raises(ValueError, match="Year must be between"):
+            format_reference("REF", 1899, 123, 50)
+
+        with pytest.raises(ValueError, match="Year must be between"):
+            format_reference("REF", 10000, 123, 50)
+
+    def test_negative_sequence_raises_error(self) -> None:
+        """Test that negative sequence numbers raise errors."""
+        with pytest.raises(ValueError, match="Sequence number must be non-negative"):
+            format_reference("REF", 2025, -1, 50)
+
+    def test_reference_too_long_raises_error(self) -> None:
+        """Test that references exceeding max length raise errors."""
+        # Very long prefix that can't fit
+        with pytest.raises(ValueError, match="exceeds maximum length"):
+            format_reference("A" * 45, 2025, 123456789, 50)
+
+
+@pytest.mark.asyncio
+@pytest.mark.postgres
+class TestPostgreSQLReferenceGeneration:
+    """Test PostgreSQL sequence implementation."""
+
+    async def test_sequence_creation_and_usage(self, db: AsyncSession) -> None:
+        """Test that sequences are created and used correctly."""
+        # Sequence does not exist initially because tests create tables with
+        # Base.metadata.create_all (no Alembic migration). The generator should
+        # create it idempotently on first use.
+
+        # Generate reference numbers
+        refs = []
+        for _ in range(3):
+            ref = await next_reference_number(db, TestCatalogPattern)
+            refs.append(ref)
+            await db.commit()
+
+        # Check uniqueness and format
+        assert len(set(refs)) == 3
+        for ref in refs:
+            assert ref.startswith("SKU-")
+
+        # Verify sequence exists in database
+        result = await db.execute(
+            text(
+                "SELECT EXISTS ("
+                "  SELECT FROM pg_sequences "
+                "  WHERE schemaname = 'public' "
+                "  AND sequencename = 'test_catalog_items_ref_seq'"
+                ")"
+            )
+        )
+        assert result.scalar()
+
+    async def test_concurrent_generation_postgres(self, db: AsyncSession) -> None:
+        """Test concurrent generation with PostgreSQL sequences."""
+        engine = db.bind
+        session_maker = async_sessionmaker(engine, expire_on_commit=False)
+
+        async def generate_ref() -> str:
+            async with session_maker() as session:
+                ref = await next_reference_number(session, TestCatalogPattern)
+                await session.commit()
+                return ref
+
+        # Generate many references concurrently
+        tasks = [generate_ref() for _ in range(50)]
+        refs = await asyncio.gather(*tasks)
+
+        # All should be unique
+        assert len(set(refs)) == 50
+
+        # Sequence numbers should all be different
+        numbers = [int(ref.split("-")[-1]) for ref in refs]
+        assert len(set(numbers)) == 50
+
+
+@pytest.mark.asyncio
+class TestServiceIntegration:
+    """Test reference number generation through service layer."""
+
+    async def test_service_generates_reference(self, db: AsyncSession) -> None:
+        """Test that service automatically generates reference numbers."""
+        service = CatalogService()
+
+        # Create item through service
+        item = await service.create(db, CatalogCreate(name="Test Item", sku="TEST-001"))
+
+        # Should have reference number
+        assert item.reference_number is not None
+        assert item.reference_number.startswith("SKU-")
+        assert len(item.reference_number) <= 50
+
+    async def test_bulk_create_generates_references(self, db: AsyncSession) -> None:
+        """Test that bulk_create generates unique references for all items."""
+        service = CatalogService()
+
+        # Create multiple items
+        items_data = [
+            CatalogCreate(name=f"Item {i}", sku=f"SKU-{i}") for i in range(10)
+        ]
+
+        items = await service.bulk_create(db, items_data)
+
+        # All should have unique reference numbers
+        refs = [item.reference_number for item in items]
+        assert len(set(refs)) == 10
+        assert all(ref.startswith("SKU-") for ref in refs)
+
+    async def test_explicit_reference_preserved(self, db: AsyncSession) -> None:
+        """Test that explicitly set reference numbers are preserved."""
+        service = CatalogService()
+
+        # Create item with explicit reference number
+        item_data = CatalogCreate(name="Test", sku="TEST")
+        item = service.model(**item_data.model_dump())
+        item.reference_number = "CUSTOM-REF-001"
+
+        # Ensure reference number should not overwrite
+        await item.ensure_reference_number(db)
+
+        assert item.reference_number == "CUSTOM-REF-001"
+
+
+@pytest.mark.asyncio
+class TestErrorHandling:
+    """Test error handling in reference number generation."""
+
+    async def test_database_error_handling(self) -> None:
+        """Test handling of database errors."""
+        session = AsyncMock(spec=AsyncSession)
+        session.bind = MagicMock()
+        session.bind.dialect.name = "postgresql"
+
+        # Simulate database error
+        session.execute.side_effect = DatabaseError("Connection lost", None, None)
+
+        with pytest.raises(ValueError, match="Failed to generate reference number"):
+            await next_reference_number(session, TestCatalogPattern)
+
+    async def test_invalid_model_handling(self) -> None:
+        """Test handling of models without proper configuration."""
+        session = AsyncMock(spec=AsyncSession)
+        session.bind = MagicMock()
+        session.bind.dialect.name = "postgresql"
+
+        class BadModel:
+            """Model without __tablename__."""
+
+        # Should use class name as fallback
+        session.execute.return_value.scalar_one.return_value = 1
+
+        ref = await next_reference_number(session, BadModel)
+        assert ref.startswith("REF-")  # Uses default prefix
+
+    async def test_non_postgresql_error(self) -> None:
+        """Test that non-PostgreSQL databases raise an error."""
+        session = AsyncMock(spec=AsyncSession)
+        session.bind = MagicMock()
+        session.bind.dialect.name = "sqlite"
+
+        with pytest.raises(
+            ValueError, match="Reference number generation requires PostgreSQL"
+        ):
+            await next_reference_number(session, TestCatalogPattern)
+
+
+@pytest.mark.asyncio
+class TestYearBoundary:
+    """Test reference number generation at year boundaries."""
+
+    async def test_year_in_reference(self) -> None:
+        """Test that current year is included in reference."""
+        session = AsyncMock(spec=AsyncSession)
+        session.bind = MagicMock()
+        session.bind.dialect.name = "postgresql"
+        session.execute.return_value.scalar_one.return_value = 1
+
+        ref = await next_reference_number(session, TestCatalogPattern)
+
+        current_year = datetime.now(UTC).year
+        assert f"-{current_year}-" in ref
+
+    @patch("pattern_stack.core.reference_numbers.datetime")
+    async def test_year_change(self, mock_datetime) -> None:
+        """Test reference numbers across year boundary."""
+        session = AsyncMock(spec=AsyncSession)
+        session.bind = MagicMock()
+        session.bind.dialect.name = "postgresql"
+
+        # Mock sequence values
+        call_count = 0
+
+        def get_next_value():
+            nonlocal call_count
+            call_count += 1
+            return call_count
+
+        session.execute.return_value.scalar_one.side_effect = get_next_value
+
+        # Generate reference in 2024
+        mock_datetime.now.return_value.year = 2024
+        ref_2024 = await next_reference_number(session, TestCatalogPattern)
+
+        # Generate reference in 2025
+        mock_datetime.now.return_value.year = 2025
+        ref_2025 = await next_reference_number(session, TestCatalogPattern)
+
+        assert "-2024-" in ref_2024
+        assert "-2025-" in ref_2025
+
+        # Sequence continues (doesn't reset with year)
+        num_2024 = int(ref_2024.split("-")[-1])
+        num_2025 = int(ref_2025.split("-")[-1])
+        assert num_2025 > num_2024

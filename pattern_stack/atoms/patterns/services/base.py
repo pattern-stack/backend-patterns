@@ -68,9 +68,8 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
         # Create model instance
         obj = self.model(**obj_data)
 
-        # Ensure DB-backed reference number if supported
+        # Ensure reference number if supported
         if hasattr(obj, "ensure_reference_number"):
-            # mypy: dynamic attribute on Base
             await obj.ensure_reference_number(db)
 
         # Add to session
@@ -117,7 +116,6 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
 
         objects = [self.model(**item.model_dump(exclude_unset=True)) for item in items]
 
-        # Ensure reference numbers for all supported models
         for obj in objects:
             if hasattr(obj, "ensure_reference_number"):
                 await obj.ensure_reference_number(db)
