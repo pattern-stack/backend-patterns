@@ -253,6 +253,12 @@ class BasePattern(UUIDMixin, Base):
             # Add the property to the class
             profile_prop = property(get_profile, set_profile)
             cls.profile = profile_prop
+            # Inject runtime type annotation for IDEs and type checkers
+            try:
+                cls.__annotations__ = dict(getattr(cls, "__annotations__", {}))
+                cls.__annotations__["profile"] = profile_schema | None
+            except Exception:
+                pass
 
         # Handle additional JSON schemas
         json_schemas = getattr(pattern_config, "json_schemas", {})
@@ -310,6 +316,12 @@ class BasePattern(UUIDMixin, Base):
 
                 prop = make_property(field_name, new_field_name, schema_class)
                 setattr(cls, new_field_name, prop)
+                # Inject runtime type annotation for the new typed field
+                try:
+                    cls.__annotations__ = dict(getattr(cls, "__annotations__", {}))
+                    cls.__annotations__[new_field_name] = schema_class | None
+                except Exception:
+                    pass
 
     @classmethod
     def _get_executor(cls) -> ThreadPoolExecutor | None:

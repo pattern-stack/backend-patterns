@@ -240,6 +240,23 @@ class Settings(BaseSettings):
     )
     TESTING_FIXTURES_PATH: Path = Field(default=Path("./tests/fixtures"))
 
+    # Typed JSON validation configuration
+    TYPED_JSON_VALIDATION_MODE: Literal["strict", "normal", "off"] = Field(
+        default="normal",
+        description=(
+            "Validation mode for typed JSON fields: strict|normal|off. "
+            "Controls Pydantic assignment validation and extras behavior."
+        ),
+    )
+    # Back-compat boolean toggle; if set, maps to normal/off
+    TYPED_JSON_VALIDATE_ASSIGNMENT: bool | None = Field(
+        default=None,
+        description=(
+            "Legacy toggle: when set, overrides validation mode to normal (true) "
+            "or off (false)."
+        ),
+    )
+
     @field_validator("LOG_LEVEL")
     @classmethod
     def validate_log_level(cls, v: str) -> str:

@@ -10,12 +10,20 @@ from pattern_stack.atoms.patterns.schemas.base import TypedJSONSchema
 class Address(TypedJSONSchema):
     """Physical or mailing address schema."""
 
-    street1: str | None = Field(None, max_length=100)
-    street2: str | None = Field(None, max_length=100)
-    city: str | None = Field(None, max_length=50)
-    state: str | None = Field(None, max_length=50)
-    postal_code: str | None = Field(None, max_length=20)
-    country: str = Field(default="US", min_length=2, max_length=2)
+    street1: str | None = Field(
+        None, max_length=100, description="Primary street address line"
+    )
+    street2: str | None = Field(
+        None, max_length=100, description="Secondary address line (apt/suite)"
+    )
+    city: str | None = Field(None, max_length=50, description="City or locality")
+    state: str | None = Field(None, max_length=50, description="State/region/province")
+    postal_code: str | None = Field(
+        None, max_length=20, description="Postal or ZIP code"
+    )
+    country: str = Field(
+        default="US", min_length=2, max_length=2, description="ISO-3166 alpha-2 code"
+    )
 
     @field_validator("country")
     @classmethod
@@ -36,24 +44,34 @@ class Address(TypedJSONSchema):
 class NotificationPreferences(TypedJSONSchema):
     """User notification preferences schema."""
 
-    email_enabled: bool = True
-    sms_enabled: bool = False
-    push_enabled: bool = True
+    email_enabled: bool = Field(
+        default=True, description="Enable notifications via email"
+    )
+    sms_enabled: bool = Field(default=False, description="Enable notifications via SMS")
+    push_enabled: bool = Field(
+        default=True, description="Enable push/mobile notifications"
+    )
 
     # Notification types
-    marketing: bool = False
-    updates: bool = True
-    security: bool = True
+    marketing: bool = Field(default=False, description="Receive marketing messages")
+    updates: bool = Field(default=True, description="Receive product updates")
+    security: bool = Field(default=True, description="Receive security alerts")
 
     # Frequency settings
-    digest_frequency: Literal["immediate", "daily", "weekly", "monthly"] = "immediate"
-    quiet_hours_start: int | None = Field(None, ge=0, le=23)
-    quiet_hours_end: int | None = Field(None, ge=0, le=23)
+    digest_frequency: Literal["immediate", "daily", "weekly", "monthly"] = Field(
+        default="immediate", description="Digest frequency for non-urgent messages"
+    )
+    quiet_hours_start: int | None = Field(
+        None, ge=0, le=23, description="Hour (0-23) when quiet hours start"
+    )
+    quiet_hours_end: int | None = Field(
+        None, ge=0, le=23, description="Hour (0-23) when quiet hours end"
+    )
 
     @field_validator("quiet_hours_end")
     @classmethod
     def validate_quiet_hours(cls, v: int | None, info: Any) -> int | None:
-        """Ensure quiet hours end is after start."""
+        """Ensure quiet hours end is different from start when both set."""
         if v is not None and info.data.get("quiet_hours_start") is not None:
             start = info.data["quiet_hours_start"]
             if v == start:

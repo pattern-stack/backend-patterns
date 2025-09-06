@@ -16,32 +16,65 @@ from pattern_stack.atoms.patterns.schemas.common import Address
 class BasicProfile(TypedJSONSchema):
     """Minimal key-value profile for simple use cases."""
 
-    notes: str | None = Field(None, max_length=2000)
-    tags: list[str] = Field(default_factory=list)
-    custom_fields: dict[str, Any] = Field(default_factory=dict)
+    notes: str | None = Field(
+        None,
+        max_length=2000,
+        description="Freeform notes about the entity (<=2000 chars)",
+    )
+    tags: list[str] = Field(
+        default_factory=list, description="Lightweight labels for filtering and search"
+    )
+    custom_fields: dict[str, Any] = Field(
+        default_factory=dict, description="Arbitrary key/value pairs for extensions"
+    )
 
 
 class OrganizationProfile(TypedJSONSchema):
     """Organization-specific profile data."""
 
     # Company information
-    industry: str | None = Field(None, max_length=100)
-    size: Literal["small", "medium", "large", "enterprise"] | None = None
-    website: HttpUrl | None = None
-    description: str | None = Field(None, max_length=500)
+    industry: str | None = Field(
+        None,
+        max_length=100,
+        description="Primary industry classification (e.g., Technology, Finance)",
+    )
+    size: Literal["small", "medium", "large", "enterprise"] | None = Field(
+        default=None, description="Organization size bucket"
+    )
+    website: HttpUrl | None = Field(default=None, description="Public website URL")
+    description: str | None = Field(
+        None, max_length=500, description="Short organization description (<=500 chars)"
+    )
 
     # Business settings
-    timezone: str = Field(default="UTC")
-    currency: str = Field(default="USD", pattern="^[A-Z]{3}$")
-    fiscal_year_start: int | None = Field(None, ge=1, le=12)
+    timezone: str = Field(default="UTC", description="IANA timezone name (e.g., UTC)")
+    currency: str = Field(
+        default="USD",
+        pattern="^[A-Z]{3}$",
+        description="Default ISO 4217 currency code (3 letters)",
+    )
+    fiscal_year_start: int | None = Field(
+        None, ge=1, le=12, description="Month number when fiscal year starts (1-12)"
+    )
 
     # Contact information
-    main_phone: str | None = Field(None, pattern=r"^\+?[\d\s\-\(\)]+$", max_length=20)
-    support_email: EmailStr | None = None
-    billing_email: EmailStr | None = None
+    main_phone: str | None = Field(
+        None,
+        pattern=r"^\+?[\d\s\-\(\)]+$",
+        max_length=20,
+        description="Primary organization phone number",
+    )
+    support_email: EmailStr | None = Field(
+        default=None, description="Support contact email"
+    )
+    billing_email: EmailStr | None = Field(
+        default=None, description="Billing contact email"
+    )
 
     # Address
-    headquarters: Address | None = None
+    headquarters: Address | None = Field(
+        default=None, description="Headquarters mailing address"
+    )
 
     @field_validator("currency")
     @classmethod
@@ -54,22 +87,44 @@ class UserProfile(TypedJSONSchema):
     """User-specific profile data."""
 
     # Personal information
-    first_name: str | None = Field(None, max_length=50)
-    last_name: str | None = Field(None, max_length=50)
-    middle_name: str | None = Field(None, max_length=50)
-    title: str | None = Field(None, max_length=100)
-    bio: str | None = Field(None, max_length=500)
+    first_name: str | None = Field(None, max_length=50, description="First name")
+    last_name: str | None = Field(None, max_length=50, description="Last name")
+    middle_name: str | None = Field(None, max_length=50, description="Middle name")
+    title: str | None = Field(None, max_length=100, description="Role or job title")
+    bio: str | None = Field(
+        None, max_length=500, description="Short biography or profile blurb"
+    )
 
     # Preferences
-    timezone: str = Field(default="UTC")
-    locale: str = Field(default="en-US", pattern="^[a-z]{2}-[A-Z]{2}$")
-    theme: Literal["light", "dark", "auto"] = "auto"
-    notifications_enabled: bool = True
+    timezone: str = Field(default="UTC", description="IANA timezone")
+    locale: str = Field(
+        default="en-US",
+        pattern="^[a-z]{2}-[A-Z]{2}$",
+        description="BCP 47 locale (e.g., en-US)",
+    )
+    theme: Literal["light", "dark", "auto"] = Field(
+        default="auto", description="Preferred UI theme"
+    )
+    notifications_enabled: bool = Field(
+        default=True, description="Enable product notifications"
+    )
 
     # Additional contact
-    secondary_email: EmailStr | None = None
-    mobile_phone: str | None = Field(None, pattern=r"^\+?[\d\s\-\(\)]+$", max_length=20)
-    work_phone: str | None = Field(None, pattern=r"^\+?[\d\s\-\(\)]+$", max_length=20)
+    secondary_email: EmailStr | None = Field(
+        default=None, description="Secondary email address"
+    )
+    mobile_phone: str | None = Field(
+        None,
+        pattern=r"^\+?[\d\s\-\(\)]+$",
+        max_length=20,
+        description="Mobile phone number",
+    )
+    work_phone: str | None = Field(
+        None,
+        pattern=r"^\+?[\d\s\-\(\)]+$",
+        max_length=20,
+        description="Work phone number",
+    )
 
     @field_validator("locale")
     @classmethod
@@ -85,28 +140,55 @@ class ContactProfile(TypedJSONSchema):
     """Contact information profile for external contacts."""
 
     # Name
-    first_name: str | None = Field(None, max_length=50)
-    last_name: str | None = Field(None, max_length=50)
-    company: str | None = Field(None, max_length=100)
-    job_title: str | None = Field(None, max_length=100)
+    first_name: str | None = Field(None, max_length=50, description="First name")
+    last_name: str | None = Field(None, max_length=50, description="Last name")
+    company: str | None = Field(
+        None, max_length=100, description="Company or organization"
+    )
+    job_title: str | None = Field(None, max_length=100, description="Job title or role")
 
     # Contact details
-    email: EmailStr | None = None
-    phone: str | None = Field(None, pattern=r"^\+?[\d\s\-\(\)]+$", max_length=20)
-    mobile: str | None = Field(None, pattern=r"^\+?[\d\s\-\(\)]+$", max_length=20)
-    fax: str | None = Field(None, pattern=r"^\+?[\d\s\-\(\)]+$", max_length=20)
+    email: EmailStr | None = Field(default=None, description="Email address")
+    phone: str | None = Field(
+        None,
+        pattern=r"^\+?[\d\s\-\(\)]+$",
+        max_length=20,
+        description="Primary phone number",
+    )
+    mobile: str | None = Field(
+        None,
+        pattern=r"^\+?[\d\s\-\(\)]+$",
+        max_length=20,
+        description="Mobile phone number",
+    )
+    fax: str | None = Field(
+        None,
+        pattern=r"^\+?[\d\s\-\(\)]+$",
+        max_length=20,
+        description="Fax number",
+    )
 
     # Address
-    address: Address | None = None
+    address: Address | None = Field(
+        default=None, description="Mailing or street address"
+    )
 
     # Preferences
-    preferred_contact: Literal["email", "phone", "sms"] = "email"
-    do_not_contact: bool = False
+    preferred_contact: Literal["email", "phone", "sms"] = Field(
+        default="email", description="Preferred communication channel"
+    )
+    do_not_contact: bool = Field(
+        default=False, description="Honor do-not-contact preference"
+    )
 
     # Social/Web
-    linkedin: HttpUrl | None = None
-    twitter: str | None = Field(None, pattern="^@?[a-zA-Z0-9_]{1,15}$")
-    website: HttpUrl | None = None
+    linkedin: HttpUrl | None = Field(default=None, description="LinkedIn profile URL")
+    twitter: str | None = Field(
+        None,
+        pattern="^@?[a-zA-Z0-9_]{1,15}$",
+        description="Twitter handle (with or without @)",
+    )
+    website: HttpUrl | None = Field(default=None, description="Personal website URL")
 
     @field_validator("twitter")
     @classmethod
