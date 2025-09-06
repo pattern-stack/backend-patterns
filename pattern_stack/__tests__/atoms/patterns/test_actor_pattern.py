@@ -435,20 +435,19 @@ class TestActorPatternDatabase:
     async def test_unique_reference_number(self, async_session):
         """Reference numbers should be unique."""
         import uuid
-        from datetime import UTC, datetime
 
-        # Use timestamp + UUID to ensure uniqueness across test runs
-        timestamp = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
-        unique_suffix = uuid.uuid4().hex[:8].upper()
-        test_ref = f"TEST-{timestamp}-{unique_suffix}"
+        # Use pure UUID to ensure uniqueness across parallel test runs
+        # Avoid timestamp-based references which can collide in parallel execution
+        unique_id1 = uuid.uuid4().hex[:16].upper()
+        test_ref = f"TEST-{unique_id1}"
 
         actor1 = ConcreteTestActor(display_name="Actor 1", actor_type="user")
         actor1.reference_number = test_ref  # Use our controlled reference
 
         actor2 = ConcreteTestActor(display_name="Actor 2", actor_type="user")
         # Generate a different unique reference for actor2
-        unique_suffix2 = uuid.uuid4().hex[:8].upper()
-        actor2.reference_number = f"TEST-{timestamp}-{unique_suffix2}"
+        unique_id2 = uuid.uuid4().hex[:16].upper()
+        actor2.reference_number = f"TEST-{unique_id2}"
 
         # Reference numbers should be different initially
         assert actor1.reference_number != actor2.reference_number
