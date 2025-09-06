@@ -1,33 +1,25 @@
 """Utilities for generating database-backed reference numbers.
 
-Provides database-agnostic sequence generation for unique reference numbers
-with support for PostgreSQL sequences and SQLite counter tables.
+Provides PostgreSQL sequence-based generation for unique reference numbers
+with configurable prefixes and year/month components.
 """
 
 from __future__ import annotations
 
 import logging
 import re
-from contextlib import suppress
 from datetime import UTC, datetime
 from inspect import isawaitable
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import text
-from sqlalchemy.exc import DatabaseError, IntegrityError
+from sqlalchemy.exc import DatabaseError
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 # Configure logging
 logger = logging.getLogger(__name__)
-
-# Note: We intentionally avoid global caching of created sequences.
-# Rationale: Tests frequently create and drop databases/engines per test. A
-# process-global cache can falsely assume a sequence exists in a fresh database,
-# causing nextval() to fail. Rely on idempotent DDL (IF NOT EXISTS) instead.
-
-# No global sequence cache is used; sequence creation is idempotent.
 
 # Validation pattern for sequence names (alphanumeric + underscore only)
 SEQUENCE_NAME_PATTERN = re.compile(r"^[a-zA-Z0-9_]+$")
@@ -64,15 +56,20 @@ async def ensure_pg_sequence(session: AsyncSession, seq_name: str) -> None:
         ValueError: If sequence name is invalid
         DatabaseError: If sequence creation fails
     """
+    from sqlalchemy.exc import IntegrityError
+
     validate_sequence_name(seq_name)
 
-    # Use idempotent DDL so we don't rely on process-global caches that can go stale
-    # across different databases/engines during tests.
+    # Use idempotent DDL. Handle race conditions where concurrent operations
+    # might try to create the same sequence.
     try:
         logger.debug(f"Ensuring PostgreSQL sequence exists: {seq_name}")
         await session.execute(
             text(f"CREATE SEQUENCE IF NOT EXISTS {seq_name} START WITH 1")
         )
+    except IntegrityError as e:
+        # Race condition: another connection created it first. This is fine.
+        logger.debug(f"Sequence {seq_name} already exists (race condition): {e}")
     except DatabaseError as e:
         logger.error(f"Failed to ensure sequence {seq_name}: {e}")
         raise
@@ -105,93 +102,6 @@ async def next_pg_value(session: AsyncSession, seq_name: str) -> int:
     value = int(raw)
     logger.debug(f"PostgreSQL sequence {seq_name} returned: {value}")
     return value
-
-
-async def next_sqlite_value(session: AsyncSession, key: str) -> int:
-    """Get the next sequence value for SQLite using an UPSERT counter.
-
-    Args:
-        session: Active database session
-        key: Counter key (usually table name)
-
-    Returns:
-        Next counter value
-
-    Raises:
-        DatabaseError: If operation fails
-    """
-    # Ensure the counter table exists for the current connection
-    try:
-        logger.debug("Ensuring SQLite reference_counters table exists")
-        await session.execute(
-            text(
-                "CREATE TABLE IF NOT EXISTS reference_counters ("
-                "key TEXT PRIMARY KEY, "
-                "value INTEGER NOT NULL DEFAULT 0"
-                ")"
-            )
-        )
-    except DatabaseError as e:
-        logger.debug(f"SQLite counter table create-if-not-exists error (ignored): {e}")
-
-    # SQLite doesn't support RETURNING in older versions
-    # Use transaction with immediate mode for proper locking
-    try:
-        logger.debug(f"Getting next value from SQLite counter: {key}")
-
-        # Start a savepoint for atomic operation
-        await session.execute(text("SAVEPOINT counter_update"))
-
-        try:
-            # First, try to insert (will fail if exists)
-            with suppress(IntegrityError):
-                await session.execute(
-                    text("INSERT INTO reference_counters(key, value) VALUES (:key, 0)"),
-                    {"key": key},
-                )
-
-            # Now atomically increment and get the value
-            # Use a single UPDATE...RETURNING if SQLite version supports it (3.35+)
-            # Otherwise fall back to UPDATE + SELECT
-            try:
-                # Try modern SQLite with RETURNING support
-                result = await session.execute(
-                    text(
-                        "UPDATE reference_counters SET value = value + 1 "
-                        "WHERE key = :key RETURNING value"
-                    ),
-                    {"key": key},
-                )
-                raw = result.scalar_one()
-            except (DatabaseError, AttributeError):
-                # Fall back to separate UPDATE and SELECT for older SQLite
-                await session.execute(
-                    text(
-                        "UPDATE reference_counters SET value = value + 1 WHERE key = :key"
-                    ),
-                    {"key": key},
-                )
-                result = await session.execute(
-                    text("SELECT value FROM reference_counters WHERE key = :key"),
-                    {"key": key},
-                )
-                raw = result.scalar_one()
-
-            await session.execute(text("RELEASE SAVEPOINT counter_update"))
-
-            if isawaitable(raw):
-                raw = await raw
-            value = int(raw)
-            logger.debug(f"SQLite counter {key} returned: {value}")
-            return value
-
-        except Exception:
-            await session.execute(text("ROLLBACK TO SAVEPOINT counter_update"))
-            raise
-
-    except Exception as e:
-        logger.error(f"SQLite counter error for {key}: {e}")
-        raise
 
 
 def format_reference(
@@ -257,8 +167,8 @@ def format_reference(
 async def next_reference_number(session: AsyncSession, model_cls: type[Any]) -> str:
     """Generate the next reference number for a model class.
 
-    Uses database sequences (PostgreSQL) or counter tables (SQLite) to ensure
-    globally unique reference numbers even under high concurrency.
+    Uses PostgreSQL sequences to ensure globally unique reference numbers
+    even under high concurrency.
 
     Args:
         session: Active database session
@@ -268,9 +178,16 @@ async def next_reference_number(session: AsyncSession, model_cls: type[Any]) -> 
         Unique reference number in format '{PREFIX}-{YEAR}-{SEQUENCE}'
 
     Raises:
-        ValueError: If reference generation fails
+        ValueError: If reference generation fails or database is not PostgreSQL
         DatabaseError: If database operation fails
     """
+    # Ensure we're using PostgreSQL
+    if not session.bind or session.bind.dialect.name != "postgresql":
+        raise ValueError(
+            "Reference number generation requires PostgreSQL. "
+            "SQLite and other databases are not supported."
+        )
+
     # Extract configuration from model class
     pattern_config = getattr(model_cls, "Pattern", None)
     prefix = (
@@ -299,14 +216,10 @@ async def next_reference_number(session: AsyncSession, model_cls: type[Any]) -> 
     )
 
     try:
-        # Determine database dialect and generate sequence value
-        if session.bind and session.bind.dialect.name == "postgresql":
-            seq_name = f"{table_name}_ref_seq"
-            await ensure_pg_sequence(session, seq_name)
-            n = await next_pg_value(session, seq_name)
-        else:
-            # SQLite or other databases use counter table
-            n = await next_sqlite_value(session, table_name)
+        # Generate sequence value using PostgreSQL
+        seq_name = f"{table_name}_ref_seq"
+        await ensure_pg_sequence(session, seq_name)
+        n = await next_pg_value(session, seq_name)
 
         # Format and return the reference number
         reference = format_reference(prefix, year, n, 50, month)

@@ -18,7 +18,6 @@ from pattern_stack.core.reference_numbers import (
     format_reference,
     next_pg_value,
     next_reference_number,
-    next_sqlite_value,
 )
 from pattern_stack.core.registry import DomainRegistry
 from pattern_stack.core.types import (
@@ -51,5 +50,4 @@ __all__ = [
     "format_reference",
     "next_pg_value",
     "next_reference_number",
-    "next_sqlite_value",
 ]

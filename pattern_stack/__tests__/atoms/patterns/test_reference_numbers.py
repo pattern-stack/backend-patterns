@@ -1,7 +1,6 @@
 """Comprehensive tests for reference number generation with database sequences.
 
 Tests cover:
-- SQLite counter table implementation
 - PostgreSQL sequence implementation
 - Concurrency and uniqueness guarantees
 - Error handling and edge cases
@@ -17,9 +16,8 @@ import pytest
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.exc import DatabaseError
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from pattern_stack.atoms.data.database import Base
 from pattern_stack.atoms.patterns.services.base import BaseService
 from pattern_stack.core.reference_numbers import (
     format_reference,
@@ -138,91 +136,6 @@ class TestFormatReference:
         # Very long prefix that can't fit
         with pytest.raises(ValueError, match="exceeds maximum length"):
             format_reference("A" * 45, 2025, 123456789, 50)
-
-
-@pytest.mark.asyncio
-class TestSQLiteReferenceGeneration:
-    """Test SQLite counter table implementation."""
-
-    async def test_basic_generation(self) -> None:
-        """Test basic reference number generation with SQLite."""
-        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
-        async_session = async_sessionmaker(engine, expire_on_commit=False)
-
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-
-        async with async_session() as session:
-            # Generate multiple reference numbers
-            refs = []
-            for _ in range(5):
-                ref = await next_reference_number(session, TestCatalogPattern)
-                refs.append(ref)
-                await session.commit()
-
-        await engine.dispose()
-
-        # Check format and uniqueness
-        assert len(set(refs)) == 5  # All unique
-        for ref in refs:
-            assert ref.startswith("SKU-")
-            assert len(ref) <= 50
-
-        # Check sequence is incrementing
-        numbers = [int(ref.split("-")[-1]) for ref in refs]
-        assert numbers == sorted(numbers)
-
-    async def test_concurrent_generation(self) -> None:
-        """Test that concurrent generation produces unique references."""
-        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
-        async_session = async_sessionmaker(engine, expire_on_commit=False)
-
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-
-        async def generate_ref() -> str:
-            async with async_session() as session:
-                ref = await next_reference_number(session, TestCatalogPattern)
-                await session.commit()
-                return ref
-
-        # Generate references concurrently
-        tasks = [generate_ref() for _ in range(20)]
-        refs = await asyncio.gather(*tasks)
-
-        await engine.dispose()
-
-        # All should be unique
-        assert len(set(refs)) == 20
-
-        # Extract and verify sequence numbers
-        numbers = [int(ref.split("-")[-1]) for ref in refs]
-        assert len(set(numbers)) == 20  # All unique numbers
-
-    async def test_counter_persistence(self) -> None:
-        """Test that counters persist across sessions."""
-        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
-        async_session = async_sessionmaker(engine, expire_on_commit=False)
-
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-
-        # First session
-        async with async_session() as session:
-            ref1 = await next_reference_number(session, TestCatalogPattern)
-            await session.commit()
-
-        # Second session
-        async with async_session() as session:
-            ref2 = await next_reference_number(session, TestCatalogPattern)
-            await session.commit()
-
-        await engine.dispose()
-
-        # Second reference should have higher sequence number
-        num1 = int(ref1.split("-")[-1])
-        num2 = int(ref2.split("-")[-1])
-        assert num2 == num1 + 1
 
 
 @pytest.mark.asyncio
@@ -350,7 +263,7 @@ class TestErrorHandling:
         """Test handling of models without proper configuration."""
         session = AsyncMock(spec=AsyncSession)
         session.bind = MagicMock()
-        session.bind.dialect.name = "sqlite"
+        session.bind.dialect.name = "postgresql"
 
         class BadModel:
             """Model without __tablename__."""
@@ -361,20 +274,16 @@ class TestErrorHandling:
         ref = await next_reference_number(session, BadModel)
         assert ref.startswith("REF-")  # Uses default prefix
 
-    async def test_retry_on_integrity_error(self) -> None:
-        """Test retry logic on integrity errors in SQLite."""
-        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
-        async_session = async_sessionmaker(engine, expire_on_commit=False)
+    async def test_non_postgresql_error(self) -> None:
+        """Test that non-PostgreSQL databases raise an error."""
+        session = AsyncMock(spec=AsyncSession)
+        session.bind = MagicMock()
+        session.bind.dialect.name = "sqlite"
 
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-
-        # This should handle any race conditions internally
-        async with async_session() as session:
-            ref = await next_reference_number(session, TestCatalogPattern)
-            assert ref is not None
-
-        await engine.dispose()
+        with pytest.raises(
+            ValueError, match="Reference number generation requires PostgreSQL"
+        ):
+            await next_reference_number(session, TestCatalogPattern)
 
 
 @pytest.mark.asyncio
@@ -383,16 +292,12 @@ class TestYearBoundary:
 
     async def test_year_in_reference(self) -> None:
         """Test that current year is included in reference."""
-        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
-        async_session = async_sessionmaker(engine, expire_on_commit=False)
+        session = AsyncMock(spec=AsyncSession)
+        session.bind = MagicMock()
+        session.bind.dialect.name = "postgresql"
+        session.execute.return_value.scalar_one.return_value = 1
 
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-
-        async with async_session() as session:
-            ref = await next_reference_number(session, TestCatalogPattern)
-
-        await engine.dispose()
+        ref = await next_reference_number(session, TestCatalogPattern)
 
         current_year = datetime.now(UTC).year
         assert f"-{current_year}-" in ref
@@ -400,25 +305,27 @@ class TestYearBoundary:
     @patch("pattern_stack.core.reference_numbers.datetime")
     async def test_year_change(self, mock_datetime) -> None:
         """Test reference numbers across year boundary."""
-        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
-        async_session = async_sessionmaker(engine, expire_on_commit=False)
+        session = AsyncMock(spec=AsyncSession)
+        session.bind = MagicMock()
+        session.bind.dialect.name = "postgresql"
 
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
+        # Mock sequence values
+        call_count = 0
+
+        def get_next_value():
+            nonlocal call_count
+            call_count += 1
+            return call_count
+
+        session.execute.return_value.scalar_one.side_effect = get_next_value
 
         # Generate reference in 2024
         mock_datetime.now.return_value.year = 2024
-        async with async_session() as session:
-            ref_2024 = await next_reference_number(session, TestCatalogPattern)
-            await session.commit()
+        ref_2024 = await next_reference_number(session, TestCatalogPattern)
 
         # Generate reference in 2025
         mock_datetime.now.return_value.year = 2025
-        async with async_session() as session:
-            ref_2025 = await next_reference_number(session, TestCatalogPattern)
-            await session.commit()
-
-        await engine.dispose()
+        ref_2025 = await next_reference_number(session, TestCatalogPattern)
 
         assert "-2024-" in ref_2024
         assert "-2025-" in ref_2025
