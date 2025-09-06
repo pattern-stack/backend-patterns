@@ -18,11 +18,13 @@ class EventCategory(str, Enum):
         CHANGE: Field-level changes tracking old/new values
         STATE: State machine transitions between states
         BUSINESS: Domain-specific business events
+        ACTIVITY: Actor activity tracking events
     """
 
     CHANGE = "change"
     STATE = "state"
     BUSINESS = "business"
+    ACTIVITY = "activity"
 
 
 @dataclass

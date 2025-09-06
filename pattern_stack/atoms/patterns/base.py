@@ -201,6 +201,10 @@ class BasePattern(UUIDMixin, Base):
         if cls._should_track_changes():
             cls._setup_change_tracking()
 
+        # Set up activity tracking triggers if enabled
+        if cls._should_track_activity():
+            cls._setup_activity_tracking()
+
     @classmethod
     def _process_field_defaults(cls) -> None:
         """Process and store field defaults from Pattern configuration.
@@ -706,6 +710,123 @@ class BasePattern(UUIDMixin, Base):
         if hasattr(self, "Pattern") and hasattr(self.Pattern, key):
             return getattr(self.Pattern, key)
         return default
+
+    @classmethod
+    def _should_track_activity(cls) -> bool:
+        """Check if activity tracking is enabled for this pattern.
+
+        Returns:
+            True if activity tracking is enabled
+        """
+        # Only ActorPattern and its subclasses support activity tracking
+        from pattern_stack.atoms.patterns.actor import ActorPattern
+
+        if not issubclass(cls, ActorPattern):
+            return False
+
+        # Check if Pattern has activity_triggers configured
+        if not hasattr(cls, "Pattern"):
+            return False
+
+        pattern_config = cls.Pattern
+        activity_triggers = getattr(pattern_config, "activity_triggers", None)
+
+        return bool(activity_triggers)
+
+    @classmethod
+    def _setup_activity_tracking(cls) -> None:
+        """Set up automatic activity tracking based on Pattern configuration."""
+        if not hasattr(cls, "Pattern"):
+            return
+
+        pattern_config = cls.Pattern
+        activity_triggers = getattr(pattern_config, "activity_triggers", [])
+
+        if not activity_triggers:
+            return
+
+        # Import here to avoid circular dependency
+        from pattern_stack.atoms.patterns.decorators import tracks_activity
+
+        # Process each trigger
+        for trigger in activity_triggers:
+            # Look for methods matching the trigger name
+            method_name = trigger.replace("_", "_").replace("-", "_")
+
+            # Try common method name patterns
+            method_candidates = [
+                method_name,  # Exact match
+                f"on_{method_name}",  # Event handler style
+                f"handle_{method_name}",  # Handler style
+                f"do_{method_name}",  # Action style
+            ]
+
+            for candidate in method_candidates:
+                if hasattr(cls, candidate):
+                    method = getattr(cls, candidate)
+                    if callable(method) and not candidate.startswith("_"):
+                        # Wrap the method with activity tracking
+                        decorated = tracks_activity(
+                            method,
+                            activity_type=trigger,
+                        )
+                        setattr(cls, candidate, decorated)
+                        logger.debug(
+                            f"Added activity tracking to {cls.__name__}.{candidate} for trigger '{trigger}'"
+                        )
+                        break
+
+        # Also set up event listeners for business events if configured
+        if getattr(pattern_config, "track_activity_on_events", False):
+            cls._setup_event_driven_activity_tracking(pattern_config)
+
+    @classmethod
+    def _setup_event_driven_activity_tracking(cls, pattern_config: type) -> None:
+        """Set up event-driven activity tracking.
+
+        This listens for SQLAlchemy events and automatically tracks activity
+        when relevant events occur. This reuses the same event listener
+        infrastructure already used for change tracking.
+        """
+        activity_triggers = getattr(pattern_config, "activity_triggers", [])
+
+        # Map common trigger names to SQLAlchemy events
+        event_mappings = {
+            "created": "after_insert",
+            "updated": "after_update",
+            "deleted": "after_delete",
+            "entity_created": "after_insert",
+            "entity_updated": "after_update",
+            "entity_deleted": "after_delete",
+        }
+
+        # Set up listeners for configured triggers
+        for trigger in activity_triggers:
+            if trigger in event_mappings:
+                sqlalchemy_event = event_mappings[trigger]
+
+                def make_activity_tracker(trigger_name: str, sa_event: str) -> Any:
+                    """Create activity tracker for specific trigger."""
+
+                    @event.listens_for(cls, sa_event)
+                    def track_activity_on_event(
+                        mapper: Any, connection: Any, target: Any
+                    ) -> None:
+                        """Track activity when business events occur."""
+                        if hasattr(target, "record_activity"):
+                            try:
+                                target.record_activity()
+                                logger.debug(
+                                    f"Activity tracked for {cls.__name__} via {trigger_name} event"
+                                )
+                            except Exception as e:
+                                logger.warning(
+                                    f"Failed to track activity via event: {e}"
+                                )
+
+                    return track_activity_on_event
+
+                make_activity_tracker(trigger, sqlalchemy_event)
 
     @classmethod
     def _setup_change_tracking(cls) -> None:

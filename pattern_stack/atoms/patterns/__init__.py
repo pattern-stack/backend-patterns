@@ -14,6 +14,11 @@ from pattern_stack.atoms.patterns.context import (
     get_current_user_id,
     set_current_user_id,
 )
+from pattern_stack.atoms.patterns.decorators import (
+    ActivityTrackingError,
+    activity_trigger,
+    tracks_activity,
+)
 from pattern_stack.atoms.patterns.event import (
     EventPattern,
     InvalidStateTransitionError,
@@ -24,6 +29,7 @@ from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
 from pattern_stack.atoms.patterns.relational import RelationalPattern
 
 __all__ = [
+    "ActivityTrackingError",
     "ActorPattern",
     "BasePattern",
     "CatalogPattern",
@@ -35,6 +41,8 @@ __all__ = [
     "ReferenceNumberMixin",
     "RelationalPattern",
     "StateTransitionHookError",
+    "activity_trigger",
     "get_current_user_id",
     "set_current_user_id",
+    "tracks_activity",
 ]
