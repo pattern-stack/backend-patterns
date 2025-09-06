@@ -7,7 +7,6 @@ or compose both patterns.
 
 import re
 import unicodedata
-from datetime import UTC, datetime
 from typing import Any, ClassVar
 
 from sqlalchemy import Boolean, Integer, String, select
@@ -15,9 +14,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pattern_stack.atoms.patterns.base import BasePattern
+from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
 
 
-class CategoricalPattern(BasePattern):
+class CategoricalPattern(ReferenceNumberMixin, BasePattern):
     """Pattern for simple classification and tagging entities.
 
     CategoricalPattern extends BasePattern to provide functionality for:
@@ -71,15 +71,6 @@ class CategoricalPattern(BasePattern):
         track_changes = True
         change_retention = "365d"
         track_changes_exclude: ClassVar[list[str]] = ["updated_at", "sort_order"]
-
-    # Reference number for tracking
-    reference_number: Mapped[str] = mapped_column(
-        String(MAX_REFERENCE_LENGTH),
-        unique=True,
-        nullable=False,
-        index=True,
-        comment="Unique reference number",
-    )
 
     # Core classification fields
     name: Mapped[str] = mapped_column(
@@ -160,8 +151,6 @@ class CategoricalPattern(BasePattern):
                 raise ValueError(f"Invalid hex color: {color}")
             kwargs["color"] = sanitized_color
 
-        # Reference number will be generated via ensure_reference_number(db)
-
         # Set defaults
         if "is_active" not in kwargs:
             kwargs["is_active"] = True
@@ -170,39 +159,6 @@ class CategoricalPattern(BasePattern):
             kwargs["sort_order"] = 0
 
         super().__init__(**kwargs)
-
-    async def _generate_reference_number(self, session: Any) -> str:
-        """Generate a reference number using DB-backed sequence."""
-        pattern_config = getattr(self.__class__, "Pattern", None)
-        prefix = (
-            getattr(pattern_config, "reference_prefix", "CAT")
-            if pattern_config
-            else "CAT"
-        )
-        reset = (
-            getattr(pattern_config, "sequence_period", "yearly")
-            if pattern_config
-            else "yearly"
-        )
-        now = datetime.now(UTC)
-        if reset == "yearly":
-            period = f"{now.year}"
-        elif reset == "monthly":
-            period = f"{now.year}-{now.month:02d}"
-        elif reset == "daily":
-            period = f"{now.year}-{now.month:02d}-{now.day:02d}"
-        elif reset in ("never", "none"):
-            period = ""
-        else:
-            period = f"{now.year}"
-
-        from pattern_stack.atoms.patterns.sequences import (
-            format_sequence_number,
-            get_next_sequence,
-        )
-
-        seq = await get_next_sequence(session, prefix, period)
-        return format_sequence_number(prefix, period, seq)
 
     def _generate_slug(self, text: str) -> str:
         """Generate URL-safe slug from text.

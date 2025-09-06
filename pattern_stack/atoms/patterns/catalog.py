@@ -9,7 +9,6 @@ with EventPattern for state management, TemporalPattern for scheduling,
 or used standalone for simple catalogs.
 """
 
-from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, ClassVar
 from uuid import UUID
@@ -19,9 +18,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pattern_stack.atoms.patterns.base import BasePattern
+from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
 
 
-class CatalogPattern(BasePattern):
+class CatalogPattern(ReferenceNumberMixin, BasePattern):
     """Pattern for inventory and resource management.
 
     CatalogPattern extends BasePattern to provide functionality for:
@@ -71,15 +71,6 @@ class CatalogPattern(BasePattern):
         track_changes = True
         change_retention = "365d"
         track_changes_exclude: ClassVar[list[str]] = ["updated_at"]
-
-    # Reference number for tracking
-    reference_number: Mapped[str] = mapped_column(
-        String(50),
-        unique=True,
-        nullable=False,
-        index=True,
-        comment="Unique reference number",
-    )
 
     # Catalog identification fields
     name: Mapped[str] = mapped_column(
@@ -186,8 +177,6 @@ class CatalogPattern(BasePattern):
         dimensions = kwargs.get("dimensions")
         self._validate_dimensions(dimensions)
 
-        # Reference number will be generated via ensure_reference_number(db)
-
         # Set defaults
         if "stock_quantity" not in kwargs:
             kwargs["stock_quantity"] = 0
@@ -201,40 +190,6 @@ class CatalogPattern(BasePattern):
             kwargs["version"] = 0
 
         super().__init__(**kwargs)
-
-    async def _generate_reference_number(self, session: Any) -> str:
-        """Generate a reference number using DB-backed sequence."""
-        pattern_config = getattr(self.__class__, "Pattern", None)
-        prefix = (
-            getattr(pattern_config, "reference_prefix", "SKU")
-            if pattern_config
-            else "SKU"
-        )
-        reset = (
-            getattr(pattern_config, "sequence_period", "yearly")
-            if pattern_config
-            else "yearly"
-        )
-
-        now = datetime.now(UTC)
-        if reset == "yearly":
-            period = f"{now.year}"
-        elif reset == "monthly":
-            period = f"{now.year}-{now.month:02d}"
-        elif reset == "daily":
-            period = f"{now.year}-{now.month:02d}-{now.day:02d}"
-        elif reset in ("never", "none"):
-            period = ""
-        else:
-            period = f"{now.year}"
-
-        from pattern_stack.atoms.patterns.sequences import (
-            format_sequence_number,
-            get_next_sequence,
-        )
-
-        seq = await get_next_sequence(session, prefix, period)
-        return format_sequence_number(prefix, period, seq)
 
     @property
     def available_quantity(self) -> int:

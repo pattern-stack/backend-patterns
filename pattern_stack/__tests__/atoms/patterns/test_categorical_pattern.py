@@ -399,6 +399,8 @@ class TestCategoricalPerformance:
 
         # Measure bulk insert time
         start_time = time.time()
+        for cat in categories:
+            await cat.ensure_reference_number(db)
         db.add_all(categories)
         await db.commit()
         elapsed_time = time.time() - start_time

@@ -21,6 +21,7 @@ from pattern_stack.atoms.events import (
 )
 from pattern_stack.atoms.patterns.base import BasePattern
 from pattern_stack.atoms.patterns.context import get_current_user_id
+from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
 
 T = TypeVar("T", bound="EventPattern")
 
@@ -58,7 +59,7 @@ class StateTransitionHookError(Exception):
         self.original_error = original_error
 
 
-class EventPattern(BasePattern):
+class EventPattern(ReferenceNumberMixin, BasePattern):
     """Base class for state-changing business entities.
 
     EventPattern extends BasePattern with:
@@ -84,16 +85,6 @@ class EventPattern(BasePattern):
 
     # EventPattern-specific columns
     # Note: id, created_at, updated_at are inherited from BasePattern
-
-    @declared_attr
-    def reference_number(cls) -> Mapped[str]:  # noqa: N805
-        """Unique reference number for the entity."""
-        return mapped_column(
-            String(50),
-            unique=True,
-            nullable=False,
-            index=True,
-        )
 
     @declared_attr
     def state(cls) -> Mapped[str]:  # noqa: N805
@@ -127,43 +118,7 @@ class EventPattern(BasePattern):
                 else:
                     kwargs["state"] = "draft"
 
-        # Reference number is assigned via ensure_reference_number(db) using DB sequences
-
         super().__init__(**kwargs)
-
-    async def _generate_reference_number(self, session: Any) -> str:
-        """Generate a reference number using DB-backed sequences."""
-        # Read config (support legacy reference_reset for backward-compat)
-        pattern_config = getattr(self.__class__, "Pattern", None)
-        prefix = "REF"
-        reset = "yearly"
-        if pattern_config:
-            prefix = getattr(pattern_config, "reference_prefix", prefix)
-            reset = getattr(
-                pattern_config,
-                "sequence_period",
-                getattr(pattern_config, "reference_reset", reset),
-            )
-
-        now = datetime.now(UTC)
-        if reset == "yearly":
-            period = f"{now.year}"
-        elif reset == "monthly":
-            period = f"{now.year}-{now.month:02d}"
-        elif reset == "daily":
-            period = f"{now.year}-{now.month:02d}-{now.day:02d}"
-        elif reset in ("never", "none"):
-            period = ""
-        else:
-            period = f"{now.year}"
-
-        from pattern_stack.atoms.patterns.sequences import (
-            format_sequence_number,
-            get_next_sequence,
-        )
-
-        seq = await get_next_sequence(session, prefix, period)
-        return format_sequence_number(prefix, period, seq)
 
     def transition_to(self, new_state: str) -> None:
         """Transition to a new state with validation and event emission.

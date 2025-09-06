@@ -75,7 +75,6 @@ class TestSyncAsyncContext:
             total_price=Decimal("100.00"),
         )
         await rental.ensure_reference_number(db)
-
         db.add(rental)
         await db.commit()
 
@@ -95,7 +94,6 @@ class TestSyncAsyncContext:
             total_price=Decimal("100.00"),
         )
         await rental.ensure_reference_number(db)
-
         db.add(rental)
         await db.commit()
 
@@ -118,7 +116,6 @@ class TestSyncAsyncContext:
                 total_price=Decimal(str(100 + i * 10)),
             )
             await rental.ensure_reference_number(db)
-
             db.add(rental)
             rentals.append(rental)
         await db.commit()
@@ -195,7 +192,6 @@ class TestIntegration:
             total_price=Decimal("500.00"),
         )
         await rental.ensure_reference_number(db)
-
         db.add(rental)
         await db.commit()
 
@@ -259,7 +255,6 @@ class TestIntegration:
             total_price=Decimal("200.00"),
         )
         await rental.ensure_reference_number(db)
-
         db.add(rental)
         await db.commit()
 

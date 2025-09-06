@@ -149,6 +149,19 @@ class BasePattern(UUIDMixin, Base):
                 target.created_at = current_time
             if target.updated_at is None:
                 target.updated_at = current_time
+            # Provide a placeholder reference number if the model supports it
+            try:
+                if (
+                    hasattr(target, "reference_number")
+                    and not getattr(target, "reference_number", None)
+                    and hasattr(target, "_generate_reference_number")
+                ):
+                    placeholder = target._generate_reference_number()
+                    target.reference_number = placeholder
+                    target._is_placeholder_reference = True
+                    target._placeholder_reference_value = placeholder
+            except Exception as e:  # Best-effort; don't block object creation
+                logger.debug(f"Reference number init skipped: {e}")
 
         # Set up change tracking if enabled
         if cls._should_track_changes():
@@ -508,36 +521,6 @@ class BasePattern(UUIDMixin, Base):
     def __repr__(self) -> str:
         """Return string representation of the pattern instance."""
         return f"{self.__class__.__name__}(id={self.id}, type={self.pattern_type})"
-
-    # -------------------------------------------------------------------------
-    # Reference Number Generation (BE-65)
-    # -------------------------------------------------------------------------
-    async def ensure_reference_number(self, session: "Any") -> None:
-        """Ensure a database-sequenced reference_number is set if supported.
-
-        Generates and assigns a reference_number using the database-backed
-        sequence utilities when the model defines a reference_number field
-        and hasn't set a value yet.
-
-        Args:
-            session: Async SQLAlchemy session
-        """
-        # Only proceed if the model has a reference_number attribute
-        if not hasattr(self, "reference_number"):
-            return
-
-        current = getattr(self, "reference_number", None)
-        if current:
-            return
-
-        # Delegate to pattern-specific generator when available
-        gen = getattr(self, "_generate_reference_number", None)
-        if gen is None:
-            return
-
-        # Support async generator method
-        ref = await gen(session)
-        self.reference_number = ref
 
     def validate(self) -> None:
         """Validate the pattern instance.
