@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import uuid
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
@@ -111,7 +112,7 @@ class ReferenceNumberMixin:
             return _async_generate()
 
         # Otherwise generate a local placeholder synchronously
-        # BasePattern provides _get_pattern_config
+        # Use UUID-based placeholder to avoid timing collisions in tests
         prefix = (
             getattr(self, "_get_pattern_config", lambda k, d=None: d)(
                 "reference_prefix", "REF"
@@ -124,18 +125,26 @@ class ReferenceNumberMixin:
         now = datetime.now(UTC)
         year = now.year
         month = now.month
-        # Derive a rolling 6-digit number from current time for low collision risk
-        n = int(now.timestamp() * 1000) % 1_000_000
+
+        # Use UUID hex (8 chars) for collision-free placeholders
+        unique_suffix = uuid.uuid4().hex[:8].upper()
+
         # Build format with optional monthly component
         if str(reset_policy).lower() == "monthly":
             base = f"{prefix}-{year:04d}-{month:02d}-"
         else:
             base = f"{prefix}-{year:04d}-"
-        pad = 6
-        candidate = f"{base}{n:0{pad}d}"
-        # Trim padding if necessary to respect 50-char limit
+
+        candidate = f"{base}{unique_suffix}"
+
+        # Trim if necessary to respect 50-char limit
         if len(candidate) > 50:
-            excess = len(candidate) - 50
-            pad = max(1, pad - excess)
-            candidate = f"{base}{n:0{pad}d}"
+            # Trim the UUID suffix to fit
+            max_suffix_len = 50 - len(base)
+            if max_suffix_len > 0:
+                candidate = f"{base}{unique_suffix[:max_suffix_len]}"
+            else:
+                # Fallback if even base is too long
+                candidate = f"{prefix}-{unique_suffix}"[:50]
+
         return candidate
