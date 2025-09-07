@@ -53,6 +53,29 @@ class BasePattern(UUIDMixin, Base):
     Each pattern type (EventPattern, CatalogPattern, etc.) extends this
     base and adds its specific behavior.
 
+    Configuration:
+        The Pattern inner class supports field_defaults to automatically
+        apply default values during instance creation:
+
+        >>> class MyPattern(BasePattern):
+        ...     class Pattern:
+        ...         entity = "my_entity"
+        ...         features = ["audit", "validation"]
+        ...         field_defaults: Dict[str, Any] = {
+        ...             "status": "draft",
+        ...             "priority": 1,
+        ...             "created_date": lambda: datetime.now(UTC)
+        ...         }
+        ...
+        ...     name = Field(str, required=True)
+        ...     status = Field(str)
+        ...     priority = Field(int)
+
+        Field defaults are applied before instance initialization and support:
+        - Static values (strings, numbers, booleans)
+        - Callable defaults (functions, lambdas) evaluated per instance
+        - Inheritance with child defaults overriding parent defaults
+
     Example:
         >>> class MyPattern(BasePattern):
         ...     class Pattern:
@@ -600,14 +623,28 @@ class BasePattern(UUIDMixin, Base):
                     f"Pattern.field_defaults must be a dictionary, got {type(field_defaults).__name__}"
                 )
 
-            # Validate field names exist on the model (only if table is already created)
+            # Validate field names exist on the model or inherited fields (only if table is already created)
             if hasattr(cls, "__table__"):
                 valid_columns = set(cls.__table__.columns.keys())
+
+                # Also check for fields that might exist on parent classes
+                inherited_fields = set()
+                for base_cls in cls.__mro__[1:]:  # Skip self
+                    if hasattr(base_cls, "__table__"):
+                        inherited_fields.update(base_cls.__table__.columns.keys())
+
+                all_valid_fields = valid_columns | inherited_fields
+
                 for field_name in field_defaults:
-                    if field_name not in valid_columns:
+                    if field_name not in all_valid_fields:
+                        available_fields = (
+                            ", ".join(sorted(all_valid_fields))
+                            if all_valid_fields
+                            else "none"
+                        )
                         logger.warning(
                             f"field_defaults contains unknown field '{field_name}' "
-                            f"for {cls.__name__}. Valid fields are: {', '.join(sorted(valid_columns))}"
+                            f"for {cls.__name__}. Available fields (including inherited): {available_fields}"
                         )
 
     @property

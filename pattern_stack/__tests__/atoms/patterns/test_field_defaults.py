@@ -228,6 +228,43 @@ class TestFieldDefaultsInheritance:
         assert obj.field2 == "val2"  # From level2
         assert obj.field3 == "val3"  # From level3
 
+    def test_parent_class_field_defaults(self):
+        """Test field defaults that reference fields from parent classes."""
+
+        class ParentWithFields(BasePattern):
+            __tablename__ = "test_parent_with_fields"
+            __abstract__ = True
+
+            parent_field: Mapped[str] = mapped_column(String(50), nullable=True)
+            shared_field: Mapped[str] = mapped_column(String(50), nullable=True)
+
+        class ChildWithDefaults(ParentWithFields):
+            __tablename__ = "test_child_with_defaults"
+            __abstract__ = False
+
+            class Pattern:
+                entity = "test_child"
+                # Reference both parent and child fields in defaults
+                field_defaults: ClassVar[dict[str, Any]] = {
+                    "parent_field": "from_child_defaults",  # Field exists on parent
+                    "shared_field": "shared_value",  # Field exists on parent
+                    "child_field": "child_value",  # Field exists on child
+                }
+
+            child_field: Mapped[str] = mapped_column(String(50), nullable=True)
+
+        # Test that defaults work for both parent and child fields
+        obj = ChildWithDefaults()
+        assert obj.parent_field == "from_child_defaults"
+        assert obj.shared_field == "shared_value"
+        assert obj.child_field == "child_value"
+
+        # Test overriding works for inherited fields too
+        obj2 = ChildWithDefaults(parent_field="overridden")
+        assert obj2.parent_field == "overridden"  # Override works
+        assert obj2.shared_field == "shared_value"  # Other defaults still applied
+        assert obj2.child_field == "child_value"
+
 
 class TestFieldDefaultsWithExistingPatterns:
     """Test field defaults with existing pattern types."""
