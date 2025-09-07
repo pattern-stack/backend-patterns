@@ -12,6 +12,7 @@ from collections.abc import Callable
 from functools import lru_cache
 from typing import Any, ParamSpec, TypeVar, cast
 
+from pattern_stack.atoms.config import settings
 from pattern_stack.atoms.events import EventCategory, EventData, get_event_store
 from pattern_stack.atoms.patterns.context import get_current_user_id
 from pattern_stack.atoms.shared.logging import get_logger
@@ -24,7 +25,7 @@ P = ParamSpec("P")
 
 # TODO: Replace with cache atom when implemented
 # See: https://linear.app/dugsapps/issue/BE-72
-@lru_cache(maxsize=128)
+@lru_cache(maxsize=settings.SIGNATURE_CACHE_SIZE)
 def _get_cached_signature(func: Callable[..., Any]) -> inspect.Signature:
     """Cache function signatures to avoid repeated introspection.
 
