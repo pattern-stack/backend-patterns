@@ -229,23 +229,38 @@ class TestPatternConfiguration:
 class TestEventDrivenTracking:
     """Test event-driven activity tracking."""
 
-    @patch("pattern_stack.atoms.patterns.base.event")
-    def test_sqlalchemy_event_tracking(self, mock_event, db_session):
+    def test_sqlalchemy_event_tracking(self, db_session):
         """Test that SQLAlchemy events trigger activity tracking."""
-        # This tests that the setup happens, actual event firing would need
-        # a real SQLAlchemy session with proper event propagation
 
-        # Check that event listeners were registered
-        assert mock_event.listens_for.called
+        # Create an actor with SQLAlchemy event triggers
+        class SQLEventActor(ActorPattern):
+            __tablename__ = "test_sql_event_actors"
 
-        # Verify the right events are listened to based on activity_triggers
-        call_args = [call[0] for call in mock_event.listens_for.call_args_list]
+            class Pattern:
+                entity = "sql_event_actor"
+                reference_prefix = "SEA"
+                activity_triggers: ClassVar[list[str]] = ["created", "updated"]
 
-        # Should have listeners for 'created' and 'updated' triggers
-        # Note: In real implementation, these would be set up during class creation
-        _ = [
-            args[1] for args in call_args if len(args) > 1
-        ]  # Events would be checked here
+        # Create the table
+        Base.metadata.create_all(bind=db_session.bind)
+
+        # Trigger setup
+        SQLEventActor._setup_activity_tracking()
+
+        # Verify that the class has been configured
+        assert hasattr(SQLEventActor, "_activity_tracking_configured")
+        assert SQLEventActor._activity_tracking_configured is True
+
+        # Create and save an instance (would trigger 'created' in real DB)
+        actor = SQLEventActor(
+            display_name="SQL Event Test",
+            actor_type="system",
+        )
+        db_session.add(actor)
+        db_session.commit()
+
+        # Note: Actual SQLAlchemy event firing would require a properly
+        # configured session with event propagation enabled
 
 
 class TestBackwardCompatibility:

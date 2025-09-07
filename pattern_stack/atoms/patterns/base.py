@@ -116,6 +116,11 @@ class BasePattern(UUIDMixin, Base):
     _circuit_breaker_open_time: ClassVar[float] = 0
     _circuit_breaker_lock: ClassVar[threading.Lock] = threading.Lock()
 
+    # Activity tracking setup lock
+    # TODO: Refactor to use PatternLockManager when implemented
+    # See: https://linear.app/dugsapps/issue/BE-73
+    _activity_setup_lock: ClassVar[threading.Lock] = threading.Lock()
+
     # Core columns provided by BasePattern
     # Note: id is inherited from UUIDMixin for consistency
 
@@ -772,46 +777,76 @@ class BasePattern(UUIDMixin, Base):
 
     @classmethod
     def _setup_activity_tracking(cls) -> None:
-        """Set up automatic activity tracking based on Pattern configuration."""
-        if not hasattr(cls, "Pattern"):
-            return
+        """Set up automatic activity tracking based on Pattern configuration.
 
-        pattern_config = cls.Pattern
-        activity_triggers = getattr(pattern_config, "activity_triggers", [])
+        Thread-safe setup of activity tracking decorators.
+        """
+        with cls._activity_setup_lock:
+            # Check if already set up (double-check pattern)
+            if hasattr(cls, "_activity_tracking_configured"):
+                return
 
-        if not activity_triggers:
-            return
+            if not hasattr(cls, "Pattern"):
+                return
 
-        # Import here to avoid circular dependency
-        from pattern_stack.atoms.patterns.decorators import tracks_activity
+            pattern_config = cls.Pattern
+            activity_triggers = getattr(pattern_config, "activity_triggers", [])
 
-        # Process each trigger
-        for trigger in activity_triggers:
-            # Look for methods matching the trigger name
-            method_name = trigger.replace("_", "_").replace("-", "_")
+            if not activity_triggers:
+                return
 
-            # Try common method name patterns
-            method_candidates = [
-                method_name,  # Exact match
-                f"on_{method_name}",  # Event handler style
-                f"handle_{method_name}",  # Handler style
-                f"do_{method_name}",  # Action style
-            ]
+            # Import here to avoid circular dependency
+            from pattern_stack.atoms.patterns.decorators import tracks_activity
 
-            for candidate in method_candidates:
-                if hasattr(cls, candidate):
-                    method = getattr(cls, candidate)
-                    if callable(method) and not candidate.startswith("_"):
-                        # Wrap the method with activity tracking
-                        decorated = tracks_activity(
-                            method,
-                            activity_type=trigger,
-                        )
-                        setattr(cls, candidate, decorated)
-                        logger.debug(
-                            f"Added activity tracking to {cls.__name__}.{candidate} for trigger '{trigger}'"
-                        )
-                        break
+            # Track which triggers were successfully configured
+            configured_triggers = []
+            unconfigured_triggers = []
+
+            # Process each trigger
+            for trigger in activity_triggers:
+                # Look for methods matching the trigger name
+                method_name = trigger.replace("-", "_")
+
+                # Try common method name patterns
+                method_candidates = [
+                    method_name,  # Exact match
+                    f"on_{method_name}",  # Event handler style
+                    f"handle_{method_name}",  # Handler style
+                    f"do_{method_name}",  # Action style
+                ]
+
+                method_found = False
+                for candidate in method_candidates:
+                    if hasattr(cls, candidate):
+                        method = getattr(cls, candidate)
+                        if callable(method) and not candidate.startswith("_"):
+                            # Wrap the method with activity tracking
+                            decorated = tracks_activity(
+                                method,
+                                activity_type=trigger,
+                            )
+                            setattr(cls, candidate, decorated)
+                            logger.debug(
+                                f"Added activity tracking to {cls.__name__}.{candidate} for trigger '{trigger}'"
+                            )
+                            configured_triggers.append(trigger)
+                            method_found = True
+                            break
+
+                if not method_found:
+                    unconfigured_triggers.append(trigger)
+
+            # Warn about triggers that couldn't be configured
+            if unconfigured_triggers:
+                logger.warning(
+                    f"Activity triggers configured but no matching methods found in {cls.__name__}: "
+                    f"{', '.join(unconfigured_triggers)}. "
+                    f"Expected method names: {', '.join(f'{t}' for t in unconfigured_triggers)} "
+                    f"or variations like on_{unconfigured_triggers[0]}, handle_{unconfigured_triggers[0]}, etc."
+                )
+
+            # Mark as configured to prevent re-initialization
+            cls._activity_tracking_configured = True
 
         # Also set up event listeners for business events if configured
         if getattr(pattern_config, "track_activity_on_events", False):

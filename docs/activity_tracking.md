@@ -244,6 +244,100 @@ def test_activity_tracking():
     assert user.activity_count == initial_count + 3
 ```
 
+## Best Practices and Performance Considerations
+
+### Memory Management
+
+Activity events are stored based on the `change_retention` configuration. For high-activity entities:
+
+```python
+class HighActivityActor(ActorPattern):
+    class Pattern:
+        # Limit retention for high-volume entities
+        change_retention = "30d"  # Keep events for 30 days only
+
+        # Or disable change tracking entirely while keeping activity tracking
+        track_changes = False  # Still tracks last_activity_at and activity_count
+```
+
+### Performance Optimizations
+
+The framework includes several performance optimizations:
+
+1. **Signature Caching**: Function signatures are cached to avoid repeated introspection
+2. **Fast Path Optimization**: Common cases (e.g., `self` parameter) bypass expensive operations
+3. **Thread Safety**: Concurrent activity tracking setup is protected by locks
+
+### Monitoring and Observability
+
+Monitor activity tracking health using built-in hooks:
+
+```python
+from pattern_stack.atoms.patterns import (
+    add_activity_monitoring_hook,
+    get_activity_metrics
+)
+
+# Add custom monitoring
+def activity_monitor(success: bool, details: str):
+    if not success:
+        logger.error(f"Activity tracking failed: {details}")
+        # Send to monitoring service
+        metrics.increment("activity_tracking.failures")
+
+add_activity_monitoring_hook(activity_monitor)
+
+# Check metrics
+metrics = get_activity_metrics()
+print(f"Successes: {metrics['successes']}, Failures: {metrics['failures']}")
+```
+
+### Error Handling
+
+Activity tracking failures are handled gracefully:
+- Automatic retry with exponential backoff (up to 3 attempts)
+- Failed events are logged but don't break the main operation
+- Monitoring hooks are called for both successes and failures
+
+### Configuration Validation
+
+The framework validates activity trigger configurations and warns about issues:
+
+```python
+class Actor(ActorPattern):
+    class Pattern:
+        activity_triggers = ["nonexistent_method"]  # Will log a warning
+```
+
+Warning output:
+```
+WARNING: Activity triggers configured but no matching methods found in Actor: nonexistent_method
+```
+
+### Thread Safety
+
+Activity tracking setup is thread-safe and uses double-check locking:
+
+```python
+# Safe to call from multiple threads
+Actor._setup_activity_tracking()  # Only sets up once
+```
+
+### Async/Sync Context Handling
+
+The framework automatically detects and handles both async and sync contexts:
+
+```python
+# Both work correctly
+@tracks_activity
+async def async_method(self):
+    await some_async_operation()
+
+@tracks_activity
+def sync_method(self):
+    some_sync_operation()
+```
+
 ## Future Enhancements
 
 The Pattern configuration will eventually support full molecular-level relationship definitions:
@@ -262,3 +356,10 @@ class Pattern:
 ```
 
 This will enable automatic generation of molecule-layer business logic based on pattern configuration.
+
+### Planned Improvements
+
+- **Cache Atom Integration**: Replace LRU cache with centralized cache atom (see [BE-72](https://linear.app/dugsapps/issue/BE-72))
+- **Lock Manager Pattern**: Centralized lock management for better maintainability (see [BE-73](https://linear.app/dugsapps/issue/BE-73))
+- **Metrics Integration**: Built-in metrics collection and reporting
+- **Distributed Tracing**: Activity tracking across service boundaries

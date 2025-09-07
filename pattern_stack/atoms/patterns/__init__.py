@@ -17,6 +17,8 @@ from pattern_stack.atoms.patterns.context import (
 from pattern_stack.atoms.patterns.decorators import (
     ActivityTrackingError,
     activity_trigger,
+    add_activity_monitoring_hook,
+    get_activity_metrics,
     tracks_activity,
 )
 from pattern_stack.atoms.patterns.event import (
@@ -42,6 +44,8 @@ __all__ = [
     "RelationalPattern",
     "StateTransitionHookError",
     "activity_trigger",
+    "add_activity_monitoring_hook",
+    "get_activity_metrics",
     "get_current_user_id",
     "set_current_user_id",
     "tracks_activity",

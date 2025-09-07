@@ -184,6 +184,11 @@ class Settings(BaseSettings):
         default=60, description="API response cache TTL"
     )
 
+    # Performance Configuration
+    SIGNATURE_CACHE_SIZE: int = Field(
+        default=128, description="LRU cache size for function signature introspection"
+    )
+
     # File Storage Configuration
     STORAGE_TYPE: Literal["local", "s3", "gcs"] = "local"
     STORAGE_LOCAL_PATH: Path = Field(

@@ -7,9 +7,12 @@ entities through decorators and event-driven mechanisms.
 import asyncio
 import functools
 import inspect
+import weakref
 from collections.abc import Callable
-from typing import Any, TypeVar, cast
+from functools import lru_cache
+from typing import Any, ParamSpec, TypeVar, cast
 
+from pattern_stack.atoms.config import settings
 from pattern_stack.atoms.events import EventCategory, EventData, get_event_store
 from pattern_stack.atoms.patterns.context import get_current_user_id
 from pattern_stack.atoms.shared.logging import get_logger
@@ -17,6 +20,24 @@ from pattern_stack.atoms.shared.logging import get_logger
 logger = get_logger(__name__)
 
 F = TypeVar("F", bound=Callable[..., Any])
+P = ParamSpec("P")
+
+
+# TODO: Replace with cache atom when implemented
+# See: https://linear.app/dugsapps/issue/BE-72
+@lru_cache(maxsize=settings.SIGNATURE_CACHE_SIZE)
+def _get_cached_signature(func: Callable[..., Any]) -> inspect.Signature:
+    """Cache function signatures to avoid repeated introspection.
+
+    This significantly improves performance for frequently called decorated methods.
+
+    Args:
+        func: The function to get the signature for
+
+    Returns:
+        The cached signature of the function
+    """
+    return inspect.signature(func)
 
 
 class ActivityTrackingError(Exception):
@@ -183,6 +204,8 @@ def _find_actor_entity(
 ) -> Any | None:
     """Find the actor entity from function arguments.
 
+    Optimized with fast path for common cases to avoid expensive signature introspection.
+
     Args:
         func: The function being called
         args: Positional arguments
@@ -193,10 +216,35 @@ def _find_actor_entity(
     Returns:
         The actor entity or None if not found
     """
-    # Get function signature
-    sig = inspect.signature(func)
-    bound_args = sig.bind(*args, **kwargs)
-    bound_args.apply_defaults()
+    # Fast path: Most common case - method calls with 'self' as first argument
+    if actor_param is None and actor_attr is None and args:
+        # Check if first argument looks like an actor (has record_activity)
+        potential_actor = args[0]
+        if hasattr(potential_actor, "record_activity"):
+            return potential_actor
+
+    # Fast path: Direct parameter lookup in kwargs
+    if actor_param and actor_param in kwargs:
+        actor = kwargs[actor_param]
+        if actor_attr:
+            # Handle nested actor access
+            for attr in actor_attr.split("."):
+                actor = getattr(actor, attr, None)
+                if actor is None:
+                    break
+        return actor
+
+    # Slower path: Need signature introspection
+    # Use cached signature for performance
+    sig = _get_cached_signature(func)
+
+    try:
+        bound_args = sig.bind(*args, **kwargs)
+        bound_args.apply_defaults()
+    except TypeError:
+        # Binding failed, likely due to incorrect arguments
+        logger.debug(f"Failed to bind arguments for {func.__name__}")
+        return None
 
     # If actor_param is specified, look for that parameter
     if actor_param:
@@ -222,14 +270,43 @@ def _find_actor_entity(
     return actor
 
 
+# Monitoring hooks for activity event emissions
+_activity_event_failures: int = 0
+_activity_event_successes: int = 0
+_activity_monitoring_hooks: list[Callable[[bool, str], None]] = []
+
+
+def add_activity_monitoring_hook(hook: Callable[[bool, str], None]) -> None:
+    """Add a monitoring hook for activity event emissions.
+
+    Args:
+        hook: Function called with (success: bool, details: str) after each emission attempt
+    """
+    _activity_monitoring_hooks.append(hook)
+
+
+def get_activity_metrics() -> dict[str, int]:
+    """Get current activity event metrics.
+
+    Returns:
+        Dictionary with 'failures' and 'successes' counts
+    """
+    return {
+        "failures": _activity_event_failures,
+        "successes": _activity_event_successes,
+    }
+
+
 def _emit_activity_event(
     actor: Any,
     method_name: str,
     activity_type: str,
     args: tuple[Any, ...],
     kwargs: dict[str, Any],
+    retry_count: int = 0,
+    max_retries: int = 3,
 ) -> None:
-    """Emit an activity event for tracking purposes.
+    """Emit an activity event for tracking purposes with retry logic.
 
     Args:
         actor: The actor entity
@@ -237,7 +314,11 @@ def _emit_activity_event(
         activity_type: Type of activity
         args: Method arguments
         kwargs: Method keyword arguments
+        retry_count: Current retry attempt number
+        max_retries: Maximum number of retry attempts
     """
+    global _activity_event_failures, _activity_event_successes
+
     try:
         # Prepare metadata
         metadata = {
@@ -260,6 +341,13 @@ def _emit_activity_event(
             metadata=metadata,
         )
 
+        # Check if we're in an async context
+        try:
+            asyncio.get_running_loop()
+            is_async_context = True
+        except RuntimeError:
+            is_async_context = False
+
         # Emit event asynchronously (non-blocking)
         event_store = get_event_store()
         if event_store:
@@ -267,7 +355,28 @@ def _emit_activity_event(
             from pattern_stack.atoms.patterns.base import BasePattern
 
             if isinstance(actor, BasePattern):
-                BasePattern._emit_event_sync(event_store, event_data)
+                # Use appropriate emission method based on context
+                if is_async_context:
+                    # We're in async context, create a task
+                    task = asyncio.create_task(event_store.emit(event_data))
+                    # Store weak reference to prevent garbage collection
+                    BasePattern._event_tasks.add(weakref.ref(task))
+                else:
+                    # Use sync emission helper
+                    BasePattern._emit_event_sync(event_store, event_data)
+
+                # Record success
+                _activity_event_successes += 1
+
+                # Call monitoring hooks
+                for hook in _activity_monitoring_hooks:
+                    try:
+                        hook(
+                            True,
+                            f"Activity event emitted for {type(actor).__name__}.{method_name}",
+                        )
+                    except Exception as hook_error:
+                        logger.debug(f"Monitoring hook error: {hook_error}")
             else:
                 # Fallback: try to emit directly
                 logger.debug(
@@ -275,7 +384,32 @@ def _emit_activity_event(
                 )
 
     except Exception as e:
-        logger.debug(f"Failed to emit activity event: {e}")
+        _activity_event_failures += 1
+        error_msg = f"Failed to emit activity event (attempt {retry_count + 1}/{max_retries}): {e}"
+        logger.warning(error_msg)
+
+        # Call monitoring hooks
+        for hook in _activity_monitoring_hooks:
+            try:
+                hook(False, error_msg)
+            except Exception as hook_error:
+                logger.debug(f"Monitoring hook error: {hook_error}")
+
+        # Retry with exponential backoff
+        if retry_count < max_retries - 1:
+            import time
+
+            delay = (2**retry_count) * 0.1  # 0.1s, 0.2s, 0.4s
+            time.sleep(delay)
+            _emit_activity_event(
+                actor,
+                method_name,
+                activity_type,
+                args,
+                kwargs,
+                retry_count + 1,
+                max_retries,
+            )
 
 
 def activity_trigger(event_type: str) -> Callable[[F], F]:
