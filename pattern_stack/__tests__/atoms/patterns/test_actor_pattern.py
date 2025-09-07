@@ -19,6 +19,7 @@ from pattern_stack.testing.patterns import TestPatternMixin
 class ConcreteTestActor(TestPatternMixin, ActorPattern):
     """Concrete actor implementation for testing."""
 
+    # Base table name - TestPatternMixin will add a unique suffix
     __tablename__ = "test_actors"
 
     class Pattern:

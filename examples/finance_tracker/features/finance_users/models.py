@@ -4,7 +4,7 @@ Implements the FinanceUser entity using ActorPattern to represent individual
 users who belong to households and manage financial data.
 """
 
-from typing import Any
+from typing import Any, ClassVar
 
 from sqlalchemy import JSON, Boolean, String
 from sqlalchemy.orm import Mapped, mapped_column
@@ -27,10 +27,8 @@ class FinanceUser(ActorPattern):
         entity = "finance_user"
         reference_prefix = "USR"  # Generates: USR-2024-DEF456
 
-        # TODO: BE-59 - When field defaults are supported, replace __init__ with:
-        # field_defaults = {
-        #     "actor_type": "user"
-        # }
+        # BE-59 implemented - use field defaults instead of __init__ override
+        field_defaults: ClassVar[dict[str, Any]] = {"actor_type": "user"}
 
         # Change tracking
         track_changes = True
@@ -56,14 +54,9 @@ class FinanceUser(ActorPattern):
     def __init__(self, **kwargs: Any) -> None:
         """Initialize finance user with user actor type.
 
-        TODO: BE-59 - Remove this __init__ once field defaults are supported in Pattern.
-
         Args:
             **kwargs: Field values for the finance user
         """
-        # Force actor_type to "user" for all finance users
-        kwargs["actor_type"] = "user"
-
         # Combine first and last name for display_name if not provided
         if (
             "display_name" not in kwargs

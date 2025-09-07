@@ -160,10 +160,16 @@ class ActorPattern(ReferenceNumberMixin, BasePattern):
         Raises:
             ValueError: If required fields are missing or invalid
         """
-        # Validate required fields
+        # Check if actor_type will be provided by field_defaults
+        has_actor_type_default = (
+            hasattr(self.__class__, "_field_defaults")
+            and "actor_type" in self.__class__._field_defaults
+        )
+
+        # Validate required fields (considering field_defaults)
         if "display_name" not in kwargs:
             raise ValueError("display_name is required")
-        if "actor_type" not in kwargs:
+        if "actor_type" not in kwargs and not has_actor_type_default:
             raise ValueError("actor_type is required")
 
         # Validate field lengths
@@ -172,13 +178,14 @@ class ActorPattern(ReferenceNumberMixin, BasePattern):
                 f"display_name exceeds maximum length of {self.MAX_DISPLAY_NAME_LENGTH}"
             )
 
-        # Validate actor type
-        actor_type = kwargs.get("actor_type", "")
-        if actor_type not in self.VALID_ACTOR_TYPES:
-            raise ValueError(
-                f"Invalid actor_type: {actor_type}. "
-                f"Must be one of: {', '.join(self.VALID_ACTOR_TYPES)}"
-            )
+        # Validate actor type (only if provided in kwargs, defaults are validated later)
+        if "actor_type" in kwargs:
+            actor_type = kwargs["actor_type"]
+            if actor_type not in self.VALID_ACTOR_TYPES:
+                raise ValueError(
+                    f"Invalid actor_type: {actor_type}. "
+                    f"Must be one of: {', '.join(self.VALID_ACTOR_TYPES)}"
+                )
 
         # Validate email if provided
         email = kwargs.get("email")

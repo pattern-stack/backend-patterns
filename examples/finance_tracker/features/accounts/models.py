@@ -5,7 +5,7 @@ Implements the Account entity using ActorPattern to represent financial accounts
 """
 
 from decimal import Decimal
-from typing import Any
+from typing import Any, ClassVar
 from uuid import UUID
 
 from sqlalchemy import Boolean, ForeignKey, Numeric, String
@@ -29,6 +29,9 @@ class Account(ActorPattern):
 
         entity = "account"
         reference_prefix = "ACCT"  # Generates: ACCT-2024-ABC123
+
+        # BE-59 implemented - use field defaults instead of __init__ override
+        field_defaults: ClassVar[dict[str, Any]] = {"actor_type": "account"}
 
         # Change tracking for financial audit requirements
         track_changes = True
@@ -83,16 +86,11 @@ class Account(ActorPattern):
     )
 
     def __init__(self, **kwargs: Any) -> None:
-        """Initialize account with account actor type.
+        """Initialize account with default values.
 
         Args:
             **kwargs: Field values for the account
         """
-        # Force actor_type to "account" for all accounts
-        kwargs["actor_type"] = "account"
-
-        # No need to set display_name from name since we use display_name directly
-
         # Set available_balance to current_balance if not provided
         if "available_balance" not in kwargs and "current_balance" in kwargs:
             kwargs["available_balance"] = kwargs["current_balance"]
