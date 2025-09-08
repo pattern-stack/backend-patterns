@@ -44,11 +44,11 @@ We've begun porting the atomic architecture linter from the FantasyHoops project
 ## What Remains TODO 🚧
 
 ### 1. **Immediate Tasks (High Priority)**
-   - [ ] Create default `.atomic-linter.yaml` configuration file
+   - [x] Create default `.atomic-linter.yaml` configuration file
    - [ ] Add `__init__.py` for `tests/` directory
-   - [ ] Test that the linter actually works with current codebase
-   - [ ] Add linter dependencies to `pyproject.toml`
-   - [ ] Create Makefile command for running the linter
+   - [x] Test that the linter actually works with current codebase
+   - [x] Add linter dependencies to `pyproject.toml` (already have yaml & jsonschema)
+   - [x] Create Makefile command for running the linter
 
 ### 2. **Port Test Suite**
    - [ ] Port `test_atomic_linter.py`

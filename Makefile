@@ -167,8 +167,16 @@ type-check-strict:
 	$(PYTHON) mypy pattern_stack --strict --warn-return-any --disallow-any-explicit
 
 atomic-lint:
-	@echo "Atomic linting not yet implemented"
-	@echo "This target is reserved for future atomic architecture linting tools"
+	@echo "🏗️  Running atomic architecture linter..."
+	@$(PYTHON) -m pattern_stack.tools.linters.cli pattern_stack/ || true
+	@echo "✅ Atomic linting complete!"
+
+atomic-lint-strict:
+	@echo "🏗️  Running atomic architecture linter (strict mode)..."
+	@$(PYTHON) -m pattern_stack.tools.linters.cli pattern_stack/ --quiet
+
+atomic-lint-json:
+	@$(PYTHON) -m pattern_stack.tools.linters.cli pattern_stack/ --json
 
 validate:
 	$(PYTHON) -m pattern_stack.organisms.cli.validate --verbose

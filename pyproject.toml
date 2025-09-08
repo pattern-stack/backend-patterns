@@ -181,8 +181,8 @@ ignore = [
 "migrations/*" = [
     "E501",  # line too long allowed in migrations
 ]
-"tools/linters/atomic_linter.py" = [
-    "SIM102",  # nested if statements needed for proper logic flow
+"pattern_stack/tools/linters/*.py" = [
+    "UP038",  # Use X | Y in isinstance - not compatible with ast types
 ]
 "pattern_stack/atoms/config/*.py" = [
     "N805",  # first argument of class method should be named 'cls' - false positive for Pydantic validators

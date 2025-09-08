@@ -1,0 +1,88 @@
+# Atomic Architecture Linter Configuration
+# This file configures the atomic architecture linter for pattern-stack
+
+# Linting rules
+rules:
+  # Enforce that imports only flow downward in the layer hierarchy
+  # atoms -> features -> molecules -> organisms
+  enforce_layer_hierarchy: true
+
+  # Prevent direct imports between different features
+  # Each feature should be isolated from other features
+  check_cross_feature_imports: true
+
+  # Validate that models only contain data and properties
+  # Business logic should be in services
+  validate_model_methods: true
+
+  # Check for proper separation between services and API facades
+  # Services handle business logic, API facades handle permissions
+  check_service_api_separation: true
+
+  # Detect business logic keywords in model methods
+  check_business_logic_in_models: true
+
+  # Check for proper usage of pattern-stack patterns
+  check_pattern_usage: true
+
+# Methods allowed in model classes
+# These are special methods that don't count as business logic
+allowed_model_methods:
+  # Python special methods
+  - __init__
+  - __str__
+  - __repr__
+  - __eq__
+  - __hash__
+  - __lt__
+  - __le__
+  - __gt__
+  - __ge__
+  - __bool__
+  - __getattr__
+  - __setattr__
+  - __delattr__
+  # Pydantic v2 methods
+  - model_config
+  - model_validator
+  - model_serializer
+  - model_dump
+  - model_dump_json
+  - model_validate
+  - model_validate_json
+  - model_fields
+  - model_computed_fields
+  # SQLAlchemy methods
+  - __tablename__
+  - __table_args__
+  # Common data conversion methods
+  - to_dict
+  - from_dict
+  - to_json
+  - from_json
+
+# Patterns to exclude from linting
+exclude_patterns:
+  - __pycache__
+  - .git
+  - .pytest_cache
+  - .mypy_cache
+  - .venv
+  - venv
+  - node_modules
+  - migrations
+  - alembic
+  - .ruff_cache
+  - __tests__
+  - htmlcov
+  - logs
+  - .benchmarks
+  - docs
+  - scripts
+
+# Modules that have special import privileges
+# These can import from any layer without restrictions
+privileged_modules:
+  - pattern_stack.core      # Framework infrastructure
+  - pattern_stack.testing   # Testing utilities
+  - pattern_stack.tools     # Development tools
