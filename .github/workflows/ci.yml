@@ -312,7 +312,7 @@ jobs:
 
       - name: Store benchmark result
         if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
-        uses: benchmark-action/github-action-benchmark@v1.20.4
+        uses: benchmark-action/github-action-benchmark@v1.20.7
         with:
           name: Pattern Stack Benchmarks
           tool: 'pytest'
