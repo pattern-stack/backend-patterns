@@ -16,7 +16,7 @@ from pattern_stack.__tests__.atoms.patterns.test_models import (
     PaymentPattern,
     RentalPattern,
 )
-from pattern_stack.atoms.events import EventCategory
+from pattern_stack.atoms.shared.events import EventCategory
 
 # Test patterns will be created using factories with test_registry fixture
 

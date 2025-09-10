@@ -14,9 +14,9 @@ from pattern_stack.__tests__.atoms.patterns.test_models import (
     MinimalPattern,
     RentalPattern,
 )
-from pattern_stack.atoms.events import EventCategory
 from pattern_stack.atoms.patterns.context import ContextManager
 from pattern_stack.atoms.patterns.event import InvalidStateTransitionError
+from pattern_stack.atoms.shared.events import EventCategory
 
 # Test patterns will be created using factories with test_registry fixture
 

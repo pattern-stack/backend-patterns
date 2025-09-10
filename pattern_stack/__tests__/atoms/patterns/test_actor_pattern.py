@@ -382,11 +382,11 @@ class TestActorPatternDatabase:
     @pytest.fixture(autouse=True)
     async def setup_event_store(self):
         """Configure event store for testing."""
-        from pattern_stack.atoms.events.factory import (
+        from pattern_stack.atoms.patterns.base import BasePattern
+        from pattern_stack.atoms.shared.events.factory import (
             EventStoreConfig,
             reset_event_store,
         )
-        from pattern_stack.atoms.patterns.base import BasePattern
 
         # Keep test mode enabled to avoid threading issues
         BasePattern.set_test_mode(True)
@@ -526,11 +526,11 @@ class TestActorEventPatternComposition:
     @pytest.fixture(autouse=True)
     async def setup_event_store(self):
         """Configure event store for testing."""
-        from pattern_stack.atoms.events.factory import (
+        from pattern_stack.atoms.patterns.base import BasePattern
+        from pattern_stack.atoms.shared.events.factory import (
             EventStoreConfig,
             reset_event_store,
         )
-        from pattern_stack.atoms.patterns.base import BasePattern
 
         # Keep test mode enabled to avoid threading issues
         BasePattern.set_test_mode(True)

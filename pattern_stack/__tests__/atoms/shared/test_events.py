@@ -9,10 +9,10 @@ from unittest.mock import Mock
 import pytest
 
 from pattern_stack.atoms.shared.events import (
+    BusSystemEvent,
     Event,
     EventBus,
     EventHandler,
-    SystemEvent,
     get_event_bus,
     set_event_bus,
 )
@@ -46,7 +46,7 @@ class TestEventClass:
 
     def test_event_attributes(self) -> None:
         """Test event has required attributes."""
-        event = SystemEvent(message="test")
+        event = BusSystemEvent(message="test")
 
         assert hasattr(event, "event_id")
         assert hasattr(event, "timestamp")
@@ -56,7 +56,7 @@ class TestEventClass:
 
     def test_event_immutable(self) -> None:
         """Test events are immutable."""
-        event = SystemEvent(message="test")
+        event = BusSystemEvent(message="test")
 
         with pytest.raises(FrozenInstanceError):
             event.message = "changed"  # type: ignore[misc]

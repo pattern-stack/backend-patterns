@@ -14,12 +14,12 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from pattern_stack.atoms.events.factory import EventStoreConfig
-from pattern_stack.atoms.events.models import SystemEvent
-from pattern_stack.atoms.events.types import EventCategory
 from pattern_stack.atoms.patterns.base import BasePattern
 from pattern_stack.atoms.patterns.context import ContextManager
 from pattern_stack.atoms.patterns.fields import Field
+from pattern_stack.atoms.shared.events.factory import EventStoreConfig
+from pattern_stack.atoms.shared.events.models import SystemEvent
+from pattern_stack.atoms.shared.events.types import EventCategory
 
 
 @pytest.mark.postgres
@@ -33,7 +33,7 @@ class TestChangeTrackingIntegration:
     @pytest.fixture(autouse=True)
     async def setup_event_store(self):
         """Configure event store for testing."""
-        from pattern_stack.atoms.events.factory import reset_event_store
+        from pattern_stack.atoms.shared.events.factory import reset_event_store
 
         # Keep test mode enabled to avoid threading issues
         # Events will still be tracked, just synchronously
@@ -84,7 +84,7 @@ class TestChangeTrackingIntegration:
             # Create the test pattern table using SQLAlchemy metadata
             await conn.run_sync(TestProduct.metadata.create_all)
             # SystemEvent table will be created automatically via Base.metadata
-            from pattern_stack.atoms.events.models import SystemEvent
+            from pattern_stack.atoms.shared.events.models import SystemEvent
 
             await conn.run_sync(SystemEvent.metadata.create_all)
 
@@ -124,8 +124,8 @@ class TestChangeTrackingIntegration:
             await BasePattern.flush_pending_events_for_test()
 
             # Get events from the event store
-            from pattern_stack.atoms.events.factory import get_event_store
-            from pattern_stack.atoms.events.types import EventFilters
+            from pattern_stack.atoms.shared.events.factory import get_event_store
+            from pattern_stack.atoms.shared.events.types import EventFilters
 
             store = get_event_store()
             events = await store.query(
@@ -169,8 +169,8 @@ class TestChangeTrackingIntegration:
             await db.commit()
 
             # Get events from the event store
-            from pattern_stack.atoms.events.factory import get_event_store
-            from pattern_stack.atoms.events.types import EventFilters
+            from pattern_stack.atoms.shared.events.factory import get_event_store
+            from pattern_stack.atoms.shared.events.types import EventFilters
 
             store = get_event_store()
             events = await store.query(
@@ -219,8 +219,8 @@ class TestChangeTrackingIntegration:
             await db.commit()
 
             # Get events from the event store
-            from pattern_stack.atoms.events.factory import get_event_store
-            from pattern_stack.atoms.events.types import EventFilters
+            from pattern_stack.atoms.shared.events.factory import get_event_store
+            from pattern_stack.atoms.shared.events.types import EventFilters
 
             store = get_event_store()
             events = await store.query(
@@ -302,8 +302,8 @@ class TestChangeTrackingIntegration:
             await asyncio.sleep(0.2)
 
             # Get all events from the event store
-            from pattern_stack.atoms.events.factory import get_event_store
-            from pattern_stack.atoms.events.types import EventFilters
+            from pattern_stack.atoms.shared.events.factory import get_event_store
+            from pattern_stack.atoms.shared.events.types import EventFilters
 
             store = get_event_store()
             events = await store.query(
@@ -376,8 +376,8 @@ class TestChangeTrackingIntegration:
         await BasePattern.flush_pending_events_for_test()
 
         # Get events from the event store
-        from pattern_stack.atoms.events.factory import get_event_store
-        from pattern_stack.atoms.events.types import EventFilters
+        from pattern_stack.atoms.shared.events.factory import get_event_store
+        from pattern_stack.atoms.shared.events.types import EventFilters
 
         store = get_event_store()
         events = await store.query(
@@ -412,8 +412,8 @@ class TestChangeTrackingIntegration:
             await BasePattern.flush_pending_events_for_test()
 
             # Get events from the event store
-            from pattern_stack.atoms.events.factory import get_event_store
-            from pattern_stack.atoms.events.types import EventFilters
+            from pattern_stack.atoms.shared.events.factory import get_event_store
+            from pattern_stack.atoms.shared.events.types import EventFilters
 
             store = get_event_store()
             events = await store.query(

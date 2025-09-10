@@ -5,9 +5,11 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from pattern_stack.atoms.events import (
+from pattern_stack.atoms.shared.events import (
     EventStoreConfig,
+    get_event_system,
     reset_event_store,
+    reset_event_system,
 )
 
 # Import database fixtures to make them available in this test module
@@ -32,12 +34,13 @@ async def mock_event_store():
     reset_event_store()
     EventStoreConfig.configure_for_testing()
 
-    # Now get the memory event store
-    from pattern_stack.atoms.events import get_event_store
+    # Get both the event store and event system
+    from pattern_stack.atoms.shared.events import get_event_store
 
     store = get_event_store()
+    system = get_event_system()
 
-    # Mock the emit method to track calls
+    # Mock the emit method on the store to track calls
     original_emit = store.emit
     emitted_events = []
 
@@ -52,10 +55,27 @@ async def mock_event_store():
     store.emit = mock_emit
     store.emitted_events = emitted_events
 
+    # Also track emit_sync calls on the EventSystem (for synchronous state transitions)
+    original_emit_sync = system.emit_sync
+
+    def track_emit_sync(event_data, **kwargs):
+        """Track sync emitted events."""
+        # Create the event and add to emitted_events
+        from pattern_stack.atoms.shared.events.models import SystemEvent
+
+        event = SystemEvent(**event_data.to_dict())
+        emitted_events.append(event)
+        # Also record the call for assertions
+        mock_emit.call_args_list.append(((event_data,), {}))
+        return event
+
+    system.emit_sync = track_emit_sync
+
     yield store
 
     # Cleanup
     reset_event_store()
+    reset_event_system()
 
 
 @pytest.fixture
@@ -65,7 +85,7 @@ async def real_event_store():
     reset_event_store()
     EventStoreConfig.configure_for_testing()
 
-    from pattern_stack.atoms.events import get_event_store
+    from pattern_stack.atoms.shared.events import get_event_store
 
     store = get_event_store()
 
