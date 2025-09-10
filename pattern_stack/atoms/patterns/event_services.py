@@ -4,12 +4,22 @@ This module generates service classes for EventPattern models with
 CRUD operations and state transition methods.
 """
 
+import builtins
 import types
-from typing import TYPE_CHECKING, Any, Generic, Protocol, TypeVar, runtime_checkable
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Generic,
+    Protocol,
+    TypeVar,
+    runtime_checkable,
+)
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from pattern_stack.atoms.shared.events import EventCategory, EventData, get_event_system
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -26,7 +36,7 @@ class EventProtocol(Protocol):
     updated_at: "datetime"
     deleted_at: "datetime | None"
 
-    async def transition_to(self, target_state: str) -> None:
+    def transition_to(self, target_state: str) -> None:
         """Transition to a new state."""
         ...
 
@@ -175,13 +185,20 @@ class EventService(Generic[T]):
         db: AsyncSession,
         id: UUID,
         target_state: str,
+        metadata: dict[str, Any] | None = None,
+        reason: str | None = None,
+        broadcast_override: bool | None = None,
     ) -> T | None:
-        """Transition an entity to a new state.
+        """Transition an entity to a new state with metadata and broadcast control.
 
         Args:
             db: Database session
             id: Entity ID
             target_state: Target state name
+            metadata: Additional context for the transition
+            reason: Human-readable reason for transition
+            broadcast_override: Explicitly control broadcasting
+                               (e.g., False for bulk operations)
 
         Returns:
             Updated entity instance or None if not found
@@ -190,12 +207,84 @@ class EventService(Generic[T]):
         if not instance:
             return None
 
-        # Validate and perform transition
-        await instance.transition_to(target_state)
+        # Attach temporary attributes for event emission
+        if metadata:
+            instance._transition_metadata = metadata
+
+        if reason:
+            if not hasattr(instance, "_transition_metadata"):
+                instance._transition_metadata = {}
+            instance._transition_metadata["reason"] = reason
+
+        if broadcast_override is not None:
+            instance._broadcast_override = broadcast_override
+
+        try:
+            # Perform transition (will use temporary attributes)
+            instance.transition_to(target_state)
+        finally:
+            # Clean up temporary attributes
+            if hasattr(instance, "_transition_metadata"):
+                delattr(instance, "_transition_metadata")
+            if hasattr(instance, "_broadcast_override"):
+                delattr(instance, "_broadcast_override")
 
         await db.commit()
         await db.refresh(instance)
         return instance
+
+    async def bulk_transition(
+        self,
+        db: AsyncSession,
+        ids: builtins.list[UUID],
+        target_state: str,
+        reason: str = "Bulk operation",
+    ) -> builtins.list[T]:
+        """Bulk transition with suppressed broadcasting.
+
+        Args:
+            db: Database session
+            ids: List of entity IDs to transition
+            target_state: Target state for all entities
+            reason: Reason for the bulk operation
+
+        Returns:
+            List of successfully transitioned entities
+        """
+        results = []
+
+        for id in ids:
+            result = await self.transition_state(
+                db,
+                id,
+                target_state,
+                metadata={"bulk_operation": True, "total_count": len(ids)},
+                reason=reason,
+                broadcast_override=False,  # Suppress during bulk
+            )
+            if result:
+                results.append(result)
+
+        # Single notification for entire bulk operation
+        if results:
+            event_system = get_event_system()
+            await event_system.broadcast(
+                EventData(
+                    event_category=EventCategory.UI,
+                    event_type="bulk_operation.completed",
+                    entity_type=self.model.__name__,
+                    entity_id=None,  # No specific entity
+                    metadata={
+                        "operation": f"bulk_{target_state}",
+                        "success_count": len(results),
+                        "total_count": len(ids),
+                        "entity_type": self.model.__name__,
+                    },
+                )
+            )
+
+        await db.commit()
+        return results
 
 
 def generate_event_service(model_class: type) -> type:
