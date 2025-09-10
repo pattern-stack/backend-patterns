@@ -25,9 +25,13 @@ from sqlalchemy.orm import Mapped, mapped_column
 from pattern_stack.atoms.config.settings import get_settings
 from pattern_stack.atoms.data.database import Base
 from pattern_stack.atoms.data.mixins import UUIDMixin
-from pattern_stack.atoms.events.factory import get_event_store
-from pattern_stack.atoms.events.types import EventCategory, EventData, EventFilters
 from pattern_stack.atoms.patterns.fields import Field
+from pattern_stack.atoms.shared.events import (
+    EventCategory,
+    EventData,
+    EventFilters,
+    get_event_store,
+)
 from pattern_stack.atoms.shared.logging import get_logger
 
 logger = get_logger(__name__)
@@ -1837,7 +1841,7 @@ class BasePattern(UUIDMixin, Base):
         if not cls._test_mode:
             return
 
-        from pattern_stack.atoms.events.factory import get_event_store
+        from pattern_stack.atoms.shared.events.factory import get_event_store
 
         event_store = get_event_store()
 

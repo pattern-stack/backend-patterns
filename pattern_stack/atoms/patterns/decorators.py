@@ -13,8 +13,8 @@ from functools import lru_cache
 from typing import Any, ParamSpec, TypeVar, cast
 
 from pattern_stack.atoms.config import settings
-from pattern_stack.atoms.events import EventCategory, EventData, get_event_store
 from pattern_stack.atoms.patterns.context import get_current_user_id
+from pattern_stack.atoms.shared.events import EventCategory, EventData, get_event_store
 from pattern_stack.atoms.shared.logging import get_logger
 
 logger = get_logger(__name__)
