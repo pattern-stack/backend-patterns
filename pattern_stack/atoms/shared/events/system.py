@@ -11,23 +11,23 @@ from datetime import UTC, datetime
 from typing import Any, ClassVar
 from uuid import UUID
 
-from pattern_stack.atoms.shared.events.bus import EventBus, get_event_bus
+from pattern_stack.atoms.shared.events.bus import Event, EventBus, get_event_bus
 from pattern_stack.atoms.shared.events.factory import get_event_store
 from pattern_stack.atoms.shared.events.models import SystemEvent
+from pattern_stack.atoms.shared.events.store import EventStore
 from pattern_stack.atoms.shared.events.types import EventCategory, EventData
 
 
-@dataclass(frozen=True)
-class EventNotification:
+@dataclass(frozen=True, kw_only=True)
+class EventNotification(Event):
     """Notification sent to EventBus when an event is broadcast."""
 
     category: EventCategory
     type: str
     entity_id: UUID | None
     entity_type: str | None
-    metadata: dict[str, Any] = field(default_factory=dict)
-    timestamp: datetime = field(default_factory=lambda: datetime.now(UTC))
     stored_event_id: UUID | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     @property
     def event_type(self) -> str:
@@ -51,11 +51,28 @@ class EventSystem:
         EventCategory.UI: {"persist": False, "broadcast": True},
     }
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the event system with store and bus."""
-        self.store = get_event_store()
-        self.bus: EventBus = get_event_bus()
+        # Don't cache store - use property to always get current instance
+        # This ensures test isolation when stores are reset
         self._executor = ThreadPoolExecutor(max_workers=1)
+
+    @property
+    def store(self) -> EventStore:
+        """Get the current event store instance.
+
+        Using a property instead of caching ensures we always use
+        the current store, which is important for test isolation.
+        """
+        return get_event_store()
+
+    @property
+    def bus(self) -> EventBus:
+        """Get the current event bus instance.
+
+        Using a property for consistency with store property.
+        """
+        return get_event_bus()
 
     # ===== EXPLICIT INTENT METHODS =====
 
@@ -137,14 +154,25 @@ class EventSystem:
             stored_event = await self.store.emit(event_data)
 
         if final_broadcast:
+            # Ensure category is EventCategory type
+            category = event_data.event_category
+            if isinstance(category, str):
+                category = EventCategory(category)
+
+            # Convert stored event ID to UUID type for compatibility
+            stored_id: UUID | None = None
+            if stored_event:
+                # stored_event.id should be a UUID, but type checker sees it as Column
+                stored_id = stored_event.id  # type: ignore[assignment]
+
             notification = EventNotification(
-                category=event_data.event_category,
+                category=category,
                 type=event_data.event_type,
                 entity_id=event_data.entity_id,
                 entity_type=event_data.entity_type,
+                stored_event_id=stored_id,
                 metadata=event_data.metadata or {},
                 timestamp=event_data.timestamp or datetime.now(UTC),
-                stored_event_id=stored_event.id if stored_event else None,
             )
             await self.bus.publish(notification)
 
@@ -176,7 +204,11 @@ class EventSystem:
         if source and hasattr(source, "Pattern"):
             pattern_config = source.Pattern
             if hasattr(pattern_config, "event_behavior"):
-                behaviors = pattern_config.event_behavior.get(event_data.event_category)
+                # Ensure category is EventCategory type for lookup
+                category = event_data.event_category
+                if isinstance(category, str):
+                    category = EventCategory(category)
+                behaviors = pattern_config.event_behavior.get(category)
                 if behaviors:
                     final_persist = (
                         persist
@@ -191,7 +223,11 @@ class EventSystem:
                     return final_persist, final_broadcast
 
         # 3. Fall back to global defaults
-        defaults = self.GLOBAL_DEFAULTS.get(event_data.event_category)
+        # Ensure category is EventCategory type for lookup
+        category = event_data.event_category
+        if isinstance(category, str):
+            category = EventCategory(category)
+        defaults = self.GLOBAL_DEFAULTS.get(category)
 
         # Ultimate fallback if no defaults found
         if defaults is None:
@@ -261,6 +297,13 @@ def reset_event_system() -> None:
     """
     global _event_system
     if _event_system:
-        task = asyncio.create_task(_event_system.close())
-        task.add_done_callback(lambda _: None)  # Suppress warning
+        try:
+            # Try to close if we're in an async context
+            loop = asyncio.get_running_loop()
+            task = loop.create_task(_event_system.close())
+            task.add_done_callback(lambda _: None)  # Suppress warning
+        except RuntimeError:
+            # No event loop running, just reset without closing
+            # The executor will be cleaned up by garbage collection
+            pass
     _event_system = None

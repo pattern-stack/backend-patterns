@@ -435,33 +435,41 @@ class TestActorPatternDatabase:
     @pytest.mark.asyncio
     async def test_unique_reference_number(self, async_session):
         """Reference numbers should be unique."""
+        import asyncio
         import uuid
 
-        # Use pure UUID to ensure uniqueness across parallel test runs
-        # Avoid timestamp-based references which can collide in parallel execution
-        unique_id1 = uuid.uuid4().hex[:16].upper()
-        test_ref = f"TEST-{unique_id1}"
+        # Use process ID and task ID to ensure uniqueness across parallel test runs
+        process_id = id(asyncio.current_task())
+        unique_id1 = uuid.uuid4().hex[:8].upper()
+        unique_id2 = uuid.uuid4().hex[:8].upper()
+
+        # Create highly unique reference numbers using process context
+        test_ref1 = f"TEST-{process_id:08X}-{unique_id1}"[:50]  # Respect 50-char limit
+        test_ref2 = f"TEST-{process_id:08X}-{unique_id2}"[:50]
 
         actor1 = ConcreteTestActor(display_name="Actor 1", actor_type="user")
-        actor1.reference_number = test_ref  # Use our controlled reference
+        actor1.reference_number = test_ref1
 
         actor2 = ConcreteTestActor(display_name="Actor 2", actor_type="user")
-        # Generate a different unique reference for actor2
-        unique_id2 = uuid.uuid4().hex[:16].upper()
-        actor2.reference_number = f"TEST-{unique_id2}"
+        actor2.reference_number = test_ref2
 
         # Reference numbers should be different initially
         assert actor1.reference_number != actor2.reference_number
 
-        # Save first actor
+        # Save first actor - this should succeed
         async_session.add(actor1)
         await async_session.commit()
 
-        # Force same reference number
+        # Verify first actor was saved with expected reference
+        await async_session.refresh(actor1)
+        assert actor1.reference_number == test_ref1
+
+        # Now force a duplicate reference number on the second actor
         actor2.reference_number = actor1.reference_number
         async_session.add(actor2)
 
-        with pytest.raises(IntegrityError):
+        # This should raise IntegrityError due to unique constraint violation
+        with pytest.raises(IntegrityError, match="unique constraint|duplicate key"):
             await async_session.commit()
 
         # Rollback to clean up

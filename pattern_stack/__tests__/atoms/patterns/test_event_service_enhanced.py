@@ -4,6 +4,7 @@ This test suite validates the new EventService features including
 metadata passing, broadcast override, and bulk operations.
 """
 
+from typing import ClassVar
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
@@ -23,14 +24,16 @@ class SampleTestEntity(EventPattern):
     class Pattern:
         entity = "test_entity"
         reference_prefix = "ENT"
-        states = {
+        states: ClassVar[dict] = {
             "pending": ["processing", "cancelled"],
             "processing": ["completed", "failed"],
             "completed": [],
             "failed": ["pending"],
             "cancelled": [],
         }
-        event_behavior = {EventCategory.STATE: {"persist": True, "broadcast": True}}
+        event_behavior: ClassVar[dict] = {
+            EventCategory.STATE: {"persist": True, "broadcast": True}
+        }
 
 
 class TestEventServiceMetadata:
@@ -53,7 +56,7 @@ class TestEventServiceMetadata:
         # Mock service.get to return our entity
         with patch.object(service, "get", return_value=entity):
             # Call with metadata
-            result = await service.transition_state(
+            await service.transition_state(
                 db,
                 entity_id,
                 "processing",
@@ -85,7 +88,7 @@ class TestEventServiceMetadata:
 
         with patch.object(service, "get", return_value=entity):
             # Call with broadcast override
-            result = await service.transition_state(
+            await service.transition_state(
                 db,
                 entity_id,
                 "processing",
@@ -120,19 +123,21 @@ class TestEventServiceMetadata:
 
         entity.transition_to = mock_transition
 
-        with patch.object(service, "get", return_value=entity):
-            with patch("builtins.delattr", side_effect=mock_delattr):
-                await service.transition_state(
-                    db,
-                    entity_id,
-                    "processing",
-                    metadata={"test": "data"},
-                    broadcast_override=True,
-                )
+        with (
+            patch.object(service, "get", return_value=entity),
+            patch("builtins.delattr", side_effect=mock_delattr),
+        ):
+            await service.transition_state(
+                db,
+                entity_id,
+                "processing",
+                metadata={"test": "data"},
+                broadcast_override=True,
+            )
 
-                # Verify cleanup was attempted
-                assert "_transition_metadata" in deleted_attrs
-                assert "_broadcast_override" in deleted_attrs
+            # Verify cleanup was attempted
+            assert "_transition_metadata" in deleted_attrs
+            assert "_broadcast_override" in deleted_attrs
 
     @pytest.mark.asyncio
     async def test_transition_state_without_metadata(self):
@@ -148,7 +153,7 @@ class TestEventServiceMetadata:
 
         with patch.object(service, "get", return_value=entity):
             # Call without any extra parameters (legacy style)
-            result = await service.transition_state(db, entity_id, "processing")
+            await service.transition_state(db, entity_id, "processing")
 
             # Should still work
             entity.transition_to.assert_called_once_with("processing")
@@ -186,7 +191,7 @@ class TestEventServiceBulkOperations:
 
         # Create mock entities
         entities = []
-        for i in range(3):
+        for _i in range(3):
             entity = MagicMock(spec=SampleTestEntity)
             entity.id = uuid4()
             entity.state = "pending"
@@ -207,13 +212,13 @@ class TestEventServiceBulkOperations:
         with patch.object(service, "transition_state", side_effect=mock_transition):
             # Perform bulk transition
             ids = [e.id for e in entities]
-            results = await service.bulk_transition(
+            await service.bulk_transition(
                 db, ids, "processing", "Bulk processing batch-123"
             )
 
             # Verify each transition had broadcast suppressed
             assert len(transition_calls) == 3
-            for id, state, kwargs in transition_calls:
+            for _id, _state, kwargs in transition_calls:
                 assert kwargs.get("broadcast_override") is False
                 assert kwargs.get("reason") == "Bulk processing batch-123"
                 assert kwargs.get("metadata")["bulk_operation"] is True
@@ -231,7 +236,7 @@ class TestEventServiceBulkOperations:
 
         # Create mock entities
         entities = []
-        for i in range(3):
+        for _i in range(3):
             entity = MagicMock(spec=SampleTestEntity)
             entity.id = uuid4()
             entity.state = "pending"
@@ -246,7 +251,7 @@ class TestEventServiceBulkOperations:
         with patch.object(service, "transition_state", side_effect=mock_transition):
             # Perform bulk transition
             ids = [e.id for e in entities]
-            results = await service.bulk_transition(db, ids, "processing")
+            await service.bulk_transition(db, ids, "processing")
 
             # Verify completion notification was sent
             mock_event_system.broadcast.assert_called_once()
@@ -283,7 +288,7 @@ class TestEventServiceBulkOperations:
 
         with patch.object(service, "transition_state", side_effect=mock_transition):
             # Perform bulk transition
-            all_ids = success_ids + [fail_id]
+            all_ids = [*success_ids, fail_id]
             results = await service.bulk_transition(db, all_ids, "processing")
 
             # Should only return successful entities
@@ -327,7 +332,7 @@ class TestEventServiceBulkOperations:
 
         # Create mock entities
         entities = []
-        for i in range(3):
+        for _i in range(3):
             entity = MagicMock(spec=SampleTestEntity)
             entity.id = uuid4()
             entities.append(entity)
@@ -387,25 +392,25 @@ class TestEventServiceIntegration:
             )
             emitted_events.append(event)
 
-        with patch.object(service, "get", return_value=entity):
-            with patch.object(
-                entity, "_emit_state_event_sync", side_effect=track_event
-            ):
-                await service.transition_state(
-                    db,
-                    entity_id,
-                    "processing",
-                    metadata={"processor": "worker-1"},
-                    reason="Scheduled processing",
-                )
+        with (
+            patch.object(service, "get", return_value=entity),
+            patch.object(entity, "_emit_state_event_sync", side_effect=track_event),
+        ):
+            await service.transition_state(
+                db,
+                entity_id,
+                "processing",
+                metadata={"processor": "worker-1"},
+                reason="Scheduled processing",
+            )
 
-                # Verify event was emitted with metadata
-                assert len(emitted_events) == 1
-                event = emitted_events[0]
-                assert event.state_from == "pending"
-                assert event.state_to == "processing"
-                # Note: In actual implementation, metadata would be merged
-                # This test validates the flow, not the exact merging
+            # Verify event was emitted with metadata
+            assert len(emitted_events) == 1
+            event = emitted_events[0]
+            assert event.state_from == "pending"
+            assert event.state_to == "processing"
+            # Note: In actual implementation, metadata would be merged
+            # This test validates the flow, not the exact merging
 
     @pytest.mark.asyncio
     async def test_service_methods_are_generic(self):
@@ -455,7 +460,7 @@ class TestEventServiceBackwardCompatibility:
             pass
 
         service = BasicService(SampleTestEntity)
-        db = AsyncMock(spec=AsyncSession)
+        AsyncMock(spec=AsyncSession)
 
         # Should have standard methods
         assert hasattr(service, "create")

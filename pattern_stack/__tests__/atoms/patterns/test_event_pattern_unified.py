@@ -6,6 +6,7 @@ for metadata and broadcast control.
 """
 
 from datetime import UTC, datetime
+from typing import ClassVar
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
@@ -27,7 +28,7 @@ class SampleTestPattern(EventPattern):
         reference_prefix = "TST"
         initial_state = "draft"
 
-        states = {
+        states: ClassVar[dict[str, list[str]]] = {
             "draft": ["pending", "cancelled"],
             "pending": ["active", "rejected"],
             "active": ["completed", "failed"],
@@ -37,13 +38,13 @@ class SampleTestPattern(EventPattern):
             "cancelled": [],
         }
 
-        event_behavior = {
+        event_behavior: ClassVar[dict[EventCategory, dict[str, bool]]] = {
             EventCategory.STATE: {"persist": True, "broadcast": True},
             EventCategory.BUSINESS: {"persist": True, "broadcast": False},
             EventCategory.CHANGE: {"persist": True, "broadcast": False},
         }
 
-        events = [
+        events: ClassVar[list[str]] = [
             "test_pattern.custom_event",
             "test_pattern.processing_started",
             "test_pattern.validation_failed",
@@ -99,13 +100,16 @@ class TestEventPatternUnifiedSystem:
 
             class Pattern:
                 entity = "custom"
-                event_behavior = {
+                event_behavior: ClassVar[dict[EventCategory, dict[str, bool]]] = {
                     EventCategory.STATE: {
                         "persist": True,
                         "broadcast": False,  # Override default
                     }
                 }
-                states = {"draft": ["active"], "active": []}
+                states: ClassVar[dict[str, list[str]]] = {
+                    "draft": ["active"],
+                    "active": [],
+                }
 
         pattern = CustomPattern(id=uuid4(), state="draft")
         pattern.transition_to("active")
@@ -272,7 +276,10 @@ class TestEventPatternBackwardCompatibility:
 
             class Pattern:
                 entity = "legacy"
-                states = {"draft": ["active"], "active": []}
+                states: ClassVar[dict[str, list[str]]] = {
+                    "draft": ["active"],
+                    "active": [],
+                }
                 # No event_behavior defined
 
         pattern = LegacyPattern(id=uuid4(), state="draft")
@@ -353,7 +360,10 @@ class TestEventPatternConfiguration:
             class Pattern:
                 entity = "no_events"
                 emit_state_transitions = False  # Disable state events
-                states = {"draft": ["active"], "active": []}
+                states: ClassVar[dict[str, list[str]]] = {
+                    "draft": ["active"],
+                    "active": [],
+                }
 
         pattern = NoStateEventsPattern(id=uuid4(), state="draft")
         pattern.transition_to("active")
@@ -376,7 +386,10 @@ class TestEventPatternConfiguration:
             class Pattern:
                 entity = "retention"
                 event_retention = "30d"  # 30 days retention
-                states = {"draft": ["active"], "active": []}
+                states: ClassVar[dict[str, list[str]]] = {
+                    "draft": ["active"],
+                    "active": [],
+                }
 
         pattern = RetentionPattern(id=uuid4(), state="draft")
         pattern.transition_to("active")

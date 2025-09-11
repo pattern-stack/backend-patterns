@@ -953,10 +953,18 @@ class BasePattern(UUIDMixin, Base):
             event_store = get_event_store()
             user_id = get_current_user_id()
 
+            # Use Pattern.entity if available, otherwise fall back to class name
+            pattern_config = getattr(cls, "Pattern", None)
+            entity = (
+                getattr(pattern_config, "entity", cls.__name__.lower())
+                if pattern_config
+                else cls.__name__.lower()
+            )
+
             for field_name, change in target._pending_changes.items():
                 event_data = EventData(
                     event_category=EventCategory.CHANGE,
-                    event_type=f"{cls.__name__.lower()}.{field_name}_changed",
+                    event_type=f"{entity}.{field_name}_changed",
                     entity_type=cls.__name__,
                     entity_id=target.id,
                     field_name=field_name,
@@ -990,9 +998,17 @@ class BasePattern(UUIDMixin, Base):
                     if value is not None:
                         initial_values[column.key] = cls._serialize_value(value)
 
+            # Use Pattern.entity if available, otherwise fall back to class name
+            pattern_config = getattr(cls, "Pattern", None)
+            entity = (
+                getattr(pattern_config, "entity", cls.__name__.lower())
+                if pattern_config
+                else cls.__name__.lower()
+            )
+
             event_data = EventData(
                 event_category=EventCategory.BUSINESS,
-                event_type=f"{cls.__name__.lower()}.created",
+                event_type=f"{entity}.created",
                 entity_type=cls.__name__,
                 entity_id=target.id,
                 metadata={"fields": initial_values},
@@ -1014,9 +1030,17 @@ class BasePattern(UUIDMixin, Base):
 
             from pattern_stack.atoms.patterns.context import get_current_user_id
 
+            # Use Pattern.entity if available, otherwise fall back to class name
+            pattern_config = getattr(cls, "Pattern", None)
+            entity = (
+                getattr(pattern_config, "entity", cls.__name__.lower())
+                if pattern_config
+                else cls.__name__.lower()
+            )
+
             event_data = EventData(
                 event_category=EventCategory.BUSINESS,
-                event_type=f"{cls.__name__.lower()}.deleted",
+                event_type=f"{entity}.deleted",
                 entity_type=cls.__name__,
                 entity_id=target.id,
                 metadata={"soft_delete": hasattr(target, "deleted_at")},

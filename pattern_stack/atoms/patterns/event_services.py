@@ -14,7 +14,7 @@ from typing import (
     TypeVar,
     runtime_checkable,
 )
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -209,15 +209,15 @@ class EventService(Generic[T]):
 
         # Attach temporary attributes for event emission
         if metadata:
-            instance._transition_metadata = metadata
+            instance._transition_metadata = metadata  # type: ignore[attr-defined]
 
         if reason:
             if not hasattr(instance, "_transition_metadata"):
-                instance._transition_metadata = {}
-            instance._transition_metadata["reason"] = reason
+                instance._transition_metadata = {}  # type: ignore[attr-defined]
+            instance._transition_metadata["reason"] = reason  # type: ignore[attr-defined]
 
         if broadcast_override is not None:
-            instance._broadcast_override = broadcast_override
+            instance._broadcast_override = broadcast_override  # type: ignore[attr-defined]
 
         try:
             # Perform transition (will use temporary attributes)
@@ -273,12 +273,13 @@ class EventService(Generic[T]):
                     event_category=EventCategory.UI,
                     event_type="bulk_operation.completed",
                     entity_type=self.model.__name__,
-                    entity_id=None,  # No specific entity
+                    entity_id=uuid4(),  # Generate placeholder UUID for bulk operation
                     metadata={
                         "operation": f"bulk_{target_state}",
                         "success_count": len(results),
                         "total_count": len(ids),
                         "entity_type": self.model.__name__,
+                        "is_bulk_operation": True,
                     },
                 )
             )

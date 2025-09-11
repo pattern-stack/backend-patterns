@@ -5,6 +5,7 @@ explicit intent methods of the unified event system.
 """
 
 from datetime import UTC, datetime
+from typing import ClassVar
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
@@ -31,12 +32,18 @@ def mock_event_bus():
 
 
 @pytest.fixture
-async def event_system(mock_event_store, mock_event_bus):
+async def event_system(mock_event_store, mock_event_bus, monkeypatch):
     """Create an EventSystem with mocked dependencies."""
-    system = EventSystem()
-    system.store = mock_event_store
-    system.bus = mock_event_bus
-    return system
+    # Mock the getter functions since store and bus are now properties
+    monkeypatch.setattr(
+        "pattern_stack.atoms.shared.events.system.get_event_store",
+        lambda: mock_event_store,
+    )
+    monkeypatch.setattr(
+        "pattern_stack.atoms.shared.events.system.get_event_bus", lambda: mock_event_bus
+    )
+
+    return EventSystem()
 
 
 @pytest.fixture
@@ -310,13 +317,13 @@ class TestEventSystemSyncMethods:
         )
 
         # This should not raise any errors
-        try:
+        import contextlib
+
+        with contextlib.suppress(NotImplementedError):
+            # Expected if not fully implemented yet
             system.emit_sync(
                 sample_data, persist=True, broadcast=False, source=MagicMock()
             )
-        except NotImplementedError:
-            # Expected if not fully implemented yet
-            pass
 
 
 class TestPatternEventBehavior:
@@ -331,7 +338,7 @@ class TestPatternEventBehavior:
         # Create a mock pattern with event behavior configuration
         class MockPattern:
             class Pattern:
-                event_behavior = {
+                event_behavior: ClassVar[dict] = {
                     EventCategory.STATE: {"persist": True, "broadcast": True},
                     EventCategory.CHANGE: {"persist": True, "broadcast": False},
                     EventCategory.BUSINESS: {"persist": True, "broadcast": True},

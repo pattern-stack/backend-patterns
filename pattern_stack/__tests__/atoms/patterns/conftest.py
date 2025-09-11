@@ -56,8 +56,6 @@ async def mock_event_store():
     store.emitted_events = emitted_events
 
     # Also track emit_sync calls on the EventSystem (for synchronous state transitions)
-    original_emit_sync = system.emit_sync
-
     def track_emit_sync(event_data, **kwargs):
         """Track sync emitted events."""
         # Create the event and add to emitted_events
@@ -81,8 +79,11 @@ async def mock_event_store():
 @pytest.fixture
 async def real_event_store():
     """Real event store for integration tests."""
-    # Configure for testing with memory backend to avoid database dependency
+    # Reset both systems for clean state
     reset_event_store()
+    reset_event_system()
+
+    # Configure for testing with memory backend
     EventStoreConfig.configure_for_testing()
 
     from pattern_stack.atoms.shared.events import get_event_store
@@ -93,3 +94,4 @@ async def real_event_store():
 
     # Cleanup
     reset_event_store()
+    reset_event_system()
