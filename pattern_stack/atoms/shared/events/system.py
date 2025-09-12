@@ -5,6 +5,7 @@ and EventBus (real-time notifications) with hierarchical behavior resolution.
 """
 
 import asyncio
+import json
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -144,37 +145,66 @@ class EventSystem:
 
         Returns:
             The stored event if persisted, None otherwise
+
+        Raises:
+            ValueError: If metadata exceeds size limits
         """
+        # Validate metadata size to prevent DoS attacks
+        if event_data.metadata:
+            try:
+                metadata_size = len(json.dumps(event_data.metadata))
+                if metadata_size > 64 * 1024:  # 64KB limit
+                    raise ValueError(
+                        f"Event metadata size ({metadata_size} bytes) exceeds 64KB limit"
+                    )
+            except (TypeError, ValueError) as e:
+                if "metadata size" in str(e):
+                    raise
+                # If JSON serialization fails, that's also a problem
+                raise ValueError(f"Event metadata is not JSON serializable: {e}") from e
+
         final_persist, final_broadcast = self._resolve_behavior(
             event_data, persist, broadcast, source
         )
 
         stored_event = None
         if final_persist:
-            stored_event = await self.store.emit(event_data)
+            try:
+                stored_event = await self.store.emit(event_data)
+            except Exception as e:
+                # Log error but don't fail the operation
+                # In production, this would use proper logging
+                print(f"Warning: Event storage failed: {e}")
+                # Continue without storing - this is fire-and-forget
 
         if final_broadcast:
-            # Ensure category is EventCategory type
-            category = event_data.event_category
-            if isinstance(category, str):
-                category = EventCategory(category)
+            try:
+                # Ensure category is EventCategory type
+                category = event_data.event_category
+                if isinstance(category, str):
+                    category = EventCategory(category)
 
-            # Convert stored event ID to UUID type for compatibility
-            stored_id: UUID | None = None
-            if stored_event:
-                # stored_event.id should be a UUID, but type checker sees it as Column
-                stored_id = stored_event.id  # type: ignore[assignment]
+                # Convert stored event ID to UUID type for compatibility
+                stored_id: UUID | None = None
+                if stored_event:
+                    # stored_event.id should be a UUID, but type checker sees it as Column
+                    stored_id = stored_event.id  # type: ignore[assignment]
 
-            notification = EventNotification(
-                category=category,
-                type=event_data.event_type,
-                entity_id=event_data.entity_id,
-                entity_type=event_data.entity_type,
-                stored_event_id=stored_id,
-                metadata=event_data.metadata or {},
-                timestamp=event_data.timestamp or datetime.now(UTC),
-            )
-            await self.bus.publish(notification)
+                notification = EventNotification(
+                    category=category,
+                    type=event_data.event_type,
+                    entity_id=event_data.entity_id,
+                    entity_type=event_data.entity_type,
+                    stored_event_id=stored_id,
+                    metadata=event_data.metadata or {},
+                    timestamp=event_data.timestamp or datetime.now(UTC),
+                )
+                await self.bus.publish(notification)
+            except Exception as e:
+                # Log error but don't fail the operation
+                # In production, this would use proper logging
+                print(f"Warning: Event broadcast failed: {e}")
+                # Continue without broadcasting - this is fire-and-forget
 
         return stored_event
 
@@ -259,12 +289,29 @@ class EventSystem:
             source: Pattern instance for configuration
         """
         # Schedule the async emit in the background
-        asyncio.run_coroutine_threadsafe(
-            self.emit(event_data, persist, broadcast, source),
-            asyncio.get_event_loop()
-            if asyncio._get_running_loop()
-            else asyncio.new_event_loop(),
-        )
+        try:
+            # Try to get the current event loop if one is running
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            # No event loop running, use a new one
+            # Use the default event loop for the current thread
+            try:
+                loop = asyncio.get_event_loop()
+            except RuntimeError:
+                # No default event loop, create and set one
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+
+        try:
+            asyncio.run_coroutine_threadsafe(
+                self.emit(event_data, persist, broadcast, source),
+                loop,
+            )
+        except Exception as e:
+            # Log error but don't fail the operation
+            # In production, this would use proper logging
+            print(f"Warning: Synchronous event emission failed: {e}")
+            # Continue without emitting - this is fire-and-forget
 
         # Don't wait for completion - fire and forget
         # This matches the BasePattern._emit_event_sync pattern
