@@ -433,19 +433,18 @@ class TestActorPatternDatabase:
         assert retrieved.profile_data["department"] == "Engineering"
 
     @pytest.mark.asyncio
-    async def test_unique_reference_number(self, async_session):
+    async def test_unique_reference_number(self, async_session, worker_id):
         """Reference numbers should be unique."""
-        import asyncio
         import uuid
 
-        # Use process ID and task ID to ensure uniqueness across parallel test runs
-        process_id = id(asyncio.current_task())
+        # Use worker_id and UUID to ensure uniqueness across parallel test runs
+        # worker_id is 'master' when not running in parallel, or 'gw0', 'gw1', etc. with xdist
         unique_id1 = uuid.uuid4().hex[:8].upper()
         unique_id2 = uuid.uuid4().hex[:8].upper()
 
-        # Create highly unique reference numbers using process context
-        test_ref1 = f"TEST-{process_id:08X}-{unique_id1}"[:50]  # Respect 50-char limit
-        test_ref2 = f"TEST-{process_id:08X}-{unique_id2}"[:50]
+        # Create unique reference numbers using worker context
+        test_ref1 = f"TEST-{worker_id}-{unique_id1}"
+        test_ref2 = f"TEST-{worker_id}-{unique_id2}"
 
         actor1 = ConcreteTestActor(display_name="Actor 1", actor_type="user")
         actor1.reference_number = test_ref1
