@@ -28,6 +28,16 @@ def async_session(db: AsyncSession) -> AsyncSession:  # noqa: F811
 
 
 @pytest.fixture
+def worker_id(request):
+    """Get the xdist worker ID for parallel test execution.
+
+    Returns 'master' when not running in parallel, or 'gw0', 'gw1', etc.
+    when running with pytest-xdist.
+    """
+    return getattr(request.config, "workerinput", {}).get("workerid", "master")
+
+
+@pytest.fixture
 async def mock_event_store():
     """Mock event store for isolated testing."""
     # Reset and configure for testing with memory backend
