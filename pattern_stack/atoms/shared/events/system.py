@@ -298,9 +298,12 @@ class EventSystem:
                 pass
 
             # Next, try cached class-level Pattern configuration
-            cached = self._cached_behavior(
-                getattr(source, "__class__", type(source)), category_for_lookup
-            )  # type: ignore[arg-type]
+            source_class = getattr(source, "__class__", None) or type(source)
+            # Ensure source_class is a proper type for cache key
+            if isinstance(source_class, type):
+                cached = self._cached_behavior(source_class, category_for_lookup)
+            else:
+                cached = None
             if cached is not None:
                 persist_cfg, broadcast_cfg = cached
                 defaults = self.GLOBAL_DEFAULTS.get(
@@ -329,11 +332,9 @@ class EventSystem:
         category = event_data.event_category
         if isinstance(category, str):
             category = EventCategory(category)
-        defaults = self.GLOBAL_DEFAULTS.get(category)
-
-        # Ultimate fallback if no defaults found
-        if defaults is None:
-            defaults = {"persist": True, "broadcast": False}
+        defaults = self.GLOBAL_DEFAULTS.get(
+            category, {"persist": True, "broadcast": False}
+        )
 
         final_persist = persist if persist is not None else defaults["persist"]
         final_broadcast = broadcast if broadcast is not None else defaults["broadcast"]

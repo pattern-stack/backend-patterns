@@ -37,6 +37,18 @@ def pytest_configure(config: Any) -> None:
     config.addinivalue_line("markers", "architecture: Architecture validation tests")
 
 
+# Ensure BasePattern test mode is enabled at the start of every test to prevent
+# cross-test contamination from modules that toggle it off.
+
+
+@pytest.fixture(autouse=True)
+def _ensure_basepattern_test_mode() -> None:
+    from pattern_stack.atoms.patterns.base import BasePattern
+
+    BasePattern.set_test_mode(True)
+    yield
+
+
 def pytest_collect_file(
     file_path: Path, parent: Any
 ) -> Optional["ArchitectureTestFile"]:
@@ -64,6 +76,18 @@ class ArchitectureTestFile(pytest.File):
 
 class ArchitectureTestItem(pytest.Item):
     """Custom test item for architecture validation."""
+
+    def reportinfo(self) -> tuple[str, int, str]:
+        """Provide location info so pytest can report this item correctly.
+
+        Returning a (path, lineno, domaininfo) tuple prevents internal errors
+        under xdist/coverage where a missing line number would otherwise cause
+        TestReport.from_item_and_call to assert.
+        """
+        # Prefer the parent file path; fall back to a generic label.
+        if getattr(self, "parent", None) is not None and hasattr(self.parent, "path"):
+            return (str(self.parent.path), 0, self.name)
+        return ("<architecture>", 0, self.name)
 
     def runtest(self) -> None:
         """Run architecture validation test."""
@@ -139,9 +163,3 @@ def pytest_collection_modifyitems(config: Any, items: list[Any]) -> None:
                         reason="pytest-benchmark not installed; skipping benchmark tests"
                     )
                 )
-
-
-# Plugin entry point for pytest
-def pytest_plugins() -> list[str]:
-    """Register this module as a pytest plugin."""
-    return [__name__]

@@ -1183,8 +1183,23 @@ class BasePattern(UUIDMixin, Base):
                         # Track the task to avoid GC and enable cleanup in tests
                         task_ref = weakref.ref(task)
                         cls._event_tasks.add(task_ref)
+
+                        # Ensure failures in the scheduled task still update circuit and queue
+                        def _on_emit_done(t: asyncio.Task[Any]) -> None:
+                            try:
+                                # Propagate exception if any
+                                t.result()
+                                cls._record_circuit_success()
+                            except Exception as e:  # pragma: no cover - defensive
+                                logger.warning(f"Test-mode event emit failed: {e}")
+                                cls._record_circuit_failure()
+                                cls._add_to_pending_events(event_data)
+
+                        task.add_done_callback(_on_emit_done)
                     except Exception as e:  # pragma: no cover - defensive
                         logger.warning(f"Failed to schedule test-mode event emit: {e}")
+                        # If scheduling fails, ensure we don't drop the event
+                        cls._add_to_pending_events(event_data)
                     return
                 except RuntimeError:
                     # No running loop; fall back to storing pending event
