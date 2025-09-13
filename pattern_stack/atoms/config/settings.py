@@ -130,6 +130,12 @@ class Settings(BaseSettings):
     CACHE_MAX_SIZE: int = Field(
         default=10000, description="Maximum number of entries for in-memory cache"
     )
+    CACHE_ALLOW_GLOBAL_CLEAR: bool = Field(
+        default=False,
+        description=(
+            "Allow cache.clear(None) to flush entire backend (dangerous; enable only in tests)."
+        ),
+    )
 
     # Security Limits Configuration
     RATE_LIMIT_MAX_ATTEMPTS: int = Field(
