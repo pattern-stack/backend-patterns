@@ -320,7 +320,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             cache = get_cache()
             # Use unique key with timestamp to prevent conflicts
             check_key = f"health_check_{int(time.time() * 1000000)}"
-            await cache.set(check_key, "ok", expire=1)
+            await cache.set(check_key, "ok", ttl=1)
             value = await cache.get(check_key)
             checks["cache"] = value == "ok"
         except ImportError:
