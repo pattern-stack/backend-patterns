@@ -179,11 +179,26 @@ class TestArchitectureTestFile:
 
         assert len(items) == 1
         assert isinstance(items[0], ArchitectureTestItem)
-        assert "architecture_compliance_database.py" in items[0].name
+        assert items[0].name == "architecture: pattern_stack/atoms/database.py"
 
 
 class TestArchitectureTestItem:
     """Test ArchitectureTestItem class."""
+
+    def test_reportinfo_returns_parent_path_and_name(self) -> None:
+        """Reportinfo should include parent path and a reasonable line number."""
+        mock_parent = MagicMock()
+        mock_parent.path = Path("/project/pattern_stack/atoms/database.py")
+
+        item = ArchitectureTestItem.from_parent(
+            mock_parent, name="architecture: pattern_stack/atoms/database.py"
+        )
+        item.parent = mock_parent
+
+        path, lineno, name = item.reportinfo()
+        assert path == "/project/pattern_stack/atoms/database.py"
+        assert lineno == 1
+        assert name == "architecture: pattern_stack/atoms/database.py"
 
     @patch("pattern_stack.testing.pytest_plugin.AtomicArchitectureValidator")
     def test_runtest_passes_with_no_violations(self, mock_validator: Any) -> None:

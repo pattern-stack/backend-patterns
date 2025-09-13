@@ -2,6 +2,13 @@
 
 This plugin provides automated architecture validation and integrates
 Pattern Stack testing utilities with pytest.
+
+Notes:
+- Architecture tests are collected for source files under pattern_stack/* and
+  are skipped by default unless --validate-architecture is provided.
+- Custom pytest.Item (ArchitectureTestItem) implements reportinfo() to provide a
+  stable source location for reporting. This avoids internal errors in
+  pytest-xdist/coverage when a line number is missing during report generation.
 """
 
 import importlib.util
@@ -69,8 +76,15 @@ class ArchitectureTestFile(pytest.File):
 
     def collect(self) -> Generator["ArchitectureTestItem", None, None]:
         """Collect architecture test items."""
+        # Build a readable display name like "architecture: pattern_stack/atoms/foo.py"
+        parts = self.path.parts
+        if "pattern_stack" in parts:
+            idx = parts.index("pattern_stack")
+            display_rel = "/".join(parts[idx:])
+        else:
+            display_rel = self.path.name
         yield ArchitectureTestItem.from_parent(
-            self, name=f"architecture_compliance_{self.path.name}"
+            self, name=f"architecture: {display_rel}"
         )
 
 
@@ -86,8 +100,8 @@ class ArchitectureTestItem(pytest.Item):
         """
         # Prefer the parent file path; fall back to a generic label.
         if getattr(self, "parent", None) is not None and hasattr(self.parent, "path"):
-            return (str(self.parent.path), 0, self.name)
-        return ("<architecture>", 0, self.name)
+            return (str(self.parent.path), 1, self.name)
+        return ("<architecture>", 1, self.name)
 
     def runtest(self) -> None:
         """Run architecture validation test."""
