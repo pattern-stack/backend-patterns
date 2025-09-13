@@ -9,6 +9,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import lru_cache
 from typing import Any, ClassVar
 from uuid import UUID
 
@@ -42,6 +43,30 @@ class EventSystem:
     Provides both explicit intent methods and flexible emission with
     hierarchical configuration resolution.
     """
+
+    # Small cache for pattern behavior lookups to avoid repeated getattr/dict ops
+    # Keyed by (pattern_cls, EventCategory)
+    @staticmethod
+    @lru_cache(maxsize=256)
+    def _cached_behavior(
+        pattern_cls: type[Any], category: EventCategory
+    ) -> tuple[bool | None, bool | None] | None:
+        try:
+            pattern_config = getattr(pattern_cls, "Pattern", None)
+            if pattern_config and hasattr(pattern_config, "event_behavior"):
+                behaviors = pattern_config.event_behavior.get(category)
+                if behaviors:
+                    # Return possibly None values if keys are absent; caller applies defaults
+                    return behaviors.get("persist"), behaviors.get("broadcast")
+        except Exception:
+            # Defensive: on any error, treat as no config
+            return None
+        return None
+
+    @staticmethod
+    def clear_behavior_cache() -> None:
+        """Clear the behavior resolution cache (useful for tests)."""
+        EventSystem._cached_behavior.cache_clear()
 
     # Global defaults by event category
     GLOBAL_DEFAULTS: ClassVar[dict[EventCategory, dict[str, bool]]] = {
@@ -231,26 +256,73 @@ class EventSystem:
             return persist, broadcast
 
         # 2. Check pattern-level configuration
-        if source and hasattr(source, "Pattern"):
-            pattern_config = source.Pattern
-            if hasattr(pattern_config, "event_behavior"):
-                # Ensure category is EventCategory type for lookup
-                category = event_data.event_category
-                if isinstance(category, str):
-                    category = EventCategory(category)
-                behaviors = pattern_config.event_behavior.get(category)
-                if behaviors:
-                    final_persist = (
-                        persist
-                        if persist is not None
-                        else behaviors.get("persist", True)
+        if source is not None:
+            # Ensure category is EventCategory type for lookup/cache key
+            category_for_lookup = event_data.event_category
+            if isinstance(category_for_lookup, str):
+                category_for_lookup = EventCategory(category_for_lookup)
+
+            # First, try instance-level Pattern configuration (not cached)
+            try:
+                pattern_config = getattr(source, "Pattern", None)
+                if pattern_config and hasattr(pattern_config, "event_behavior"):
+                    behaviors = pattern_config.event_behavior.get(category_for_lookup)
+                    if behaviors is not None:
+                        persist_cfg = behaviors.get("persist")
+                        broadcast_cfg = behaviors.get("broadcast")
+                        # Fall back to global defaults when keys are missing
+                        defaults = self.GLOBAL_DEFAULTS.get(
+                            category_for_lookup, {"persist": True, "broadcast": False}
+                        )
+                        final_persist = (
+                            persist
+                            if persist is not None
+                            else (
+                                persist_cfg
+                                if persist_cfg is not None
+                                else defaults["persist"]
+                            )
+                        )
+                        final_broadcast = (
+                            broadcast
+                            if broadcast is not None
+                            else (
+                                broadcast_cfg
+                                if broadcast_cfg is not None
+                                else defaults["broadcast"]
+                            )
+                        )
+                        return final_persist, final_broadcast
+            except Exception:
+                # Defensive: ignore any errors in instance-level lookup and continue
+                pass
+
+            # Next, try cached class-level Pattern configuration
+            cached = self._cached_behavior(
+                getattr(source, "__class__", type(source)), category_for_lookup
+            )  # type: ignore[arg-type]
+            if cached is not None:
+                persist_cfg, broadcast_cfg = cached
+                defaults = self.GLOBAL_DEFAULTS.get(
+                    category_for_lookup, {"persist": True, "broadcast": False}
+                )
+                final_persist = (
+                    persist
+                    if persist is not None
+                    else (
+                        persist_cfg if persist_cfg is not None else defaults["persist"]
                     )
-                    final_broadcast = (
-                        broadcast
-                        if broadcast is not None
-                        else behaviors.get("broadcast", False)
+                )
+                final_broadcast = (
+                    broadcast
+                    if broadcast is not None
+                    else (
+                        broadcast_cfg
+                        if broadcast_cfg is not None
+                        else defaults["broadcast"]
                     )
-                    return final_persist, final_broadcast
+                )
+                return final_persist, final_broadcast
 
         # 3. Fall back to global defaults
         # Ensure category is EventCategory type for lookup
