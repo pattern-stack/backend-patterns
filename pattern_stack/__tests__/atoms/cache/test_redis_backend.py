@@ -31,19 +31,28 @@ def redis_url() -> str:
         return url
     if HAS_TESTCONTAINERS:
         with RedisContainer("redis:7-alpine") as c:
-            yield c.get_connection_url()
+            # Build Redis URL from container host and port
+            host = c.get_container_host_ip()
+            port = c.get_exposed_port(6379)
+            yield f"redis://{host}:{port}"
             return
     pytest.skip("No REDIS_URL and Testcontainers not available; skipping Redis tests.")
 
 
-@pytest.fixture(autouse=True, scope="session")
+@pytest.fixture(autouse=True)
 def configure_cache_for_redis(redis_url: str) -> None:
     # Prefer env-vars so settings pick them up naturally
     os.environ["CACHE_BACKEND"] = "redis"
     os.environ["REDIS_URL"] = redis_url
     # Safety: allow flush in tests only
     os.environ["CACHE_ALLOW_GLOBAL_CLEAR"] = "true"
-    # Reset factory singleton
+
+    # Clear the settings cache so it picks up new env vars
+    from pattern_stack.atoms.config.settings import get_settings
+
+    get_settings.cache_clear()
+
+    # Reset factory singleton before each test to ensure Redis is used
     reset_cache()
 
 
