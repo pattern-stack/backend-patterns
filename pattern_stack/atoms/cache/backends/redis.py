@@ -30,7 +30,7 @@ class RedisCache(CacheBase):
             raise ValueError("RedisCache requires REDIS_URL")
 
         try:
-            from redis.asyncio import Redis  # type: ignore
+            from redis.asyncio import Redis
         except Exception as exc:  # pragma: no cover - import failure
             raise RuntimeError("redis>=5 is required for Redis backend") from exc
 
