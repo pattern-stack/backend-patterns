@@ -10,8 +10,8 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pattern_stack.atoms.events.models import SystemEvent
-from pattern_stack.atoms.events.types import EventData, EventFilters, EventStats
+from pattern_stack.atoms.shared.events.models import SystemEvent
+from pattern_stack.atoms.shared.events.types import EventData, EventFilters, EventStats
 
 
 class EventStore(ABC):

@@ -6,7 +6,7 @@ the appropriate event storage backend based on application settings.
 
 from typing import Any
 
-from pattern_stack.atoms.events.base import EventStore
+from pattern_stack.atoms.shared.events.store import EventStore
 from pattern_stack.atoms.shared.logging import get_logger
 
 logger = get_logger(__name__)
@@ -46,7 +46,9 @@ def get_event_store() -> EventStore:
             from contextlib import asynccontextmanager
 
             from pattern_stack.atoms.data.session import get_db
-            from pattern_stack.atoms.events.backends.database import DatabaseEventStore
+            from pattern_stack.atoms.shared.events.backends.database import (
+                DatabaseEventStore,
+            )
 
             def session_factory() -> Any:
                 """Create an async database session context manager."""
@@ -65,7 +67,9 @@ def get_event_store() -> EventStore:
             )
 
         elif backend == "memory":
-            from pattern_stack.atoms.events.backends.memory import MemoryEventStore
+            from pattern_stack.atoms.shared.events.backends.memory import (
+                MemoryEventStore,
+            )
 
             _event_store = MemoryEventStore(
                 max_events=getattr(settings, "EVENT_MEMORY_MAX_EVENTS", 10000)
@@ -147,7 +151,7 @@ class EventStoreConfig:
         reset_event_store()
 
         # Force memory backend
-        from pattern_stack.atoms.events.backends.memory import MemoryEventStore
+        from pattern_stack.atoms.shared.events.backends.memory import MemoryEventStore
 
         _event_store = MemoryEventStore(max_events=1000, publish_to_bus=publish_to_bus)
         logger.debug("Event store configured for testing with memory backend")
@@ -168,7 +172,9 @@ class EventStoreConfig:
         reset_event_store()
 
         from pattern_stack.atoms.data.session import get_session_manager
-        from pattern_stack.atoms.events.backends.database import DatabaseEventStore
+        from pattern_stack.atoms.shared.events.backends.database import (
+            DatabaseEventStore,
+        )
 
         # Use provided URL or fall back to settings
         if database_url:

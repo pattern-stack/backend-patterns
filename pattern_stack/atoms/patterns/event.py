@@ -13,15 +13,16 @@ from sqlalchemy import DateTime, String
 from sqlalchemy.ext.declarative import declared_attr
 from sqlalchemy.orm import Mapped, mapped_column
 
-from pattern_stack.atoms.events import (
+from pattern_stack.atoms.patterns.base import BasePattern
+from pattern_stack.atoms.patterns.context import get_current_user_id
+from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
+from pattern_stack.atoms.shared.events import (
     EventCategory,
     EventData,
     EventFilters,
     get_event_store,
+    get_event_system,
 )
-from pattern_stack.atoms.patterns.base import BasePattern
-from pattern_stack.atoms.patterns.context import get_current_user_id
-from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
 
 T = TypeVar("T", bound="EventPattern")
 
@@ -279,7 +280,7 @@ class EventPattern(ReferenceNumberMixin, BasePattern):
         """Emit a state transition event from sync context.
 
         This is called from transition_to which is synchronous.
-        We follow the same pattern as BasePattern for async emission.
+        We use the unified EventSystem for emission.
         """
         pattern_config = getattr(self.__class__, "Pattern", None)
         entity = (
@@ -305,9 +306,20 @@ class EventPattern(ReferenceNumberMixin, BasePattern):
             expires_at=self._calculate_event_expiry(),
         )
 
-        # Use BasePattern's sync emission helper
-        event_store = get_event_store()
-        self._emit_event_sync(event_store, event_data)
+        # Add transition metadata if available
+        if hasattr(self, "_transition_metadata"):
+            event_data.metadata.update(self._transition_metadata)
+
+        # Check for temporary overrides from service layer
+        broadcast_override = getattr(self, "_broadcast_override", None)
+
+        # Use unified system with pattern as source
+        event_system = get_event_system()
+        event_system.emit_sync(
+            event_data,
+            broadcast=broadcast_override,  # Service override if present
+            source=self,  # Pattern config used as default
+        )
 
     @classmethod
     def _calculate_event_expiry(cls) -> datetime | None:
@@ -333,13 +345,19 @@ class EventPattern(ReferenceNumberMixin, BasePattern):
         return datetime.now(UTC) + timedelta(days=90)
 
     async def emit_event(
-        self, event_type: str, metadata: dict[str, Any] | None = None
+        self,
+        event_type: str,
+        metadata: dict[str, Any] | None = None,
+        persist: bool | None = None,
+        broadcast: bool | None = None,
     ) -> None:
-        """Emit a business event.
+        """Emit a business event with optional overrides.
 
         Args:
             event_type: Type of event to emit (e.g., "rental.payment_authorized")
             metadata: Optional metadata to include with the event
+            persist: Explicitly control storage (overrides Pattern.event_behavior)
+            broadcast: Explicitly control broadcasting (overrides Pattern.event_behavior)
 
         Raises:
             ValueError: If event_type is not in Pattern.events list (if defined)
@@ -354,21 +372,31 @@ class EventPattern(ReferenceNumberMixin, BasePattern):
                     f"Must be one of: {allowed_events}"
                 )
 
+        # Add transition metadata if available
+        final_metadata = metadata or {}
+        if hasattr(self, "_transition_metadata"):
+            final_metadata = {**self._transition_metadata, **final_metadata}
+
         # Build event data
         event_data = EventData(
             event_category=EventCategory.BUSINESS,
             event_type=event_type,
             entity_type=self.__class__.__name__,
             entity_id=self.id,
-            metadata=metadata or {},
+            metadata=final_metadata,
             user_id=get_current_user_id(),
             timestamp=datetime.now(UTC),
             expires_at=self._calculate_event_expiry(),
         )
 
-        # Emit to event store
-        event_store = get_event_store()
-        await event_store.emit(event_data)
+        # Use unified system
+        event_system = get_event_system()
+        await event_system.emit(
+            event_data,
+            persist=persist,
+            broadcast=broadcast,
+            source=self,  # Use our Pattern config as default
+        )
 
     async def get_events(
         self,

@@ -25,9 +25,13 @@ from sqlalchemy.orm import Mapped, mapped_column
 from pattern_stack.atoms.config.settings import get_settings
 from pattern_stack.atoms.data.database import Base
 from pattern_stack.atoms.data.mixins import UUIDMixin
-from pattern_stack.atoms.events.factory import get_event_store
-from pattern_stack.atoms.events.types import EventCategory, EventData, EventFilters
 from pattern_stack.atoms.patterns.fields import Field
+from pattern_stack.atoms.shared.events import (
+    EventCategory,
+    EventData,
+    EventFilters,
+    get_event_store,
+)
 from pattern_stack.atoms.shared.logging import get_logger
 
 logger = get_logger(__name__)
@@ -949,10 +953,18 @@ class BasePattern(UUIDMixin, Base):
             event_store = get_event_store()
             user_id = get_current_user_id()
 
+            # Use Pattern.entity if available, otherwise fall back to class name
+            pattern_config = getattr(cls, "Pattern", None)
+            entity = (
+                getattr(pattern_config, "entity", cls.__name__.lower())
+                if pattern_config
+                else cls.__name__.lower()
+            )
+
             for field_name, change in target._pending_changes.items():
                 event_data = EventData(
                     event_category=EventCategory.CHANGE,
-                    event_type=f"{cls.__name__.lower()}.{field_name}_changed",
+                    event_type=f"{entity}.{field_name}_changed",
                     entity_type=cls.__name__,
                     entity_id=target.id,
                     field_name=field_name,
@@ -986,9 +998,17 @@ class BasePattern(UUIDMixin, Base):
                     if value is not None:
                         initial_values[column.key] = cls._serialize_value(value)
 
+            # Use Pattern.entity if available, otherwise fall back to class name
+            pattern_config = getattr(cls, "Pattern", None)
+            entity = (
+                getattr(pattern_config, "entity", cls.__name__.lower())
+                if pattern_config
+                else cls.__name__.lower()
+            )
+
             event_data = EventData(
                 event_category=EventCategory.BUSINESS,
-                event_type=f"{cls.__name__.lower()}.created",
+                event_type=f"{entity}.created",
                 entity_type=cls.__name__,
                 entity_id=target.id,
                 metadata={"fields": initial_values},
@@ -1010,9 +1030,17 @@ class BasePattern(UUIDMixin, Base):
 
             from pattern_stack.atoms.patterns.context import get_current_user_id
 
+            # Use Pattern.entity if available, otherwise fall back to class name
+            pattern_config = getattr(cls, "Pattern", None)
+            entity = (
+                getattr(pattern_config, "entity", cls.__name__.lower())
+                if pattern_config
+                else cls.__name__.lower()
+            )
+
             event_data = EventData(
                 event_category=EventCategory.BUSINESS,
-                event_type=f"{cls.__name__.lower()}.deleted",
+                event_type=f"{entity}.deleted",
                 entity_type=cls.__name__,
                 entity_id=target.id,
                 metadata={"soft_delete": hasattr(target, "deleted_at")},
@@ -1155,8 +1183,23 @@ class BasePattern(UUIDMixin, Base):
                         # Track the task to avoid GC and enable cleanup in tests
                         task_ref = weakref.ref(task)
                         cls._event_tasks.add(task_ref)
+
+                        # Ensure failures in the scheduled task still update circuit and queue
+                        def _on_emit_done(t: asyncio.Task[Any]) -> None:
+                            try:
+                                # Propagate exception if any
+                                t.result()
+                                cls._record_circuit_success()
+                            except Exception as e:  # pragma: no cover - defensive
+                                logger.warning(f"Test-mode event emit failed: {e}")
+                                cls._record_circuit_failure()
+                                cls._add_to_pending_events(event_data)
+
+                        task.add_done_callback(_on_emit_done)
                     except Exception as e:  # pragma: no cover - defensive
                         logger.warning(f"Failed to schedule test-mode event emit: {e}")
+                        # If scheduling fails, ensure we don't drop the event
+                        cls._add_to_pending_events(event_data)
                     return
                 except RuntimeError:
                     # No running loop; fall back to storing pending event
@@ -1837,7 +1880,7 @@ class BasePattern(UUIDMixin, Base):
         if not cls._test_mode:
             return
 
-        from pattern_stack.atoms.events.factory import get_event_store
+        from pattern_stack.atoms.shared.events.factory import get_event_store
 
         event_store = get_event_store()
 

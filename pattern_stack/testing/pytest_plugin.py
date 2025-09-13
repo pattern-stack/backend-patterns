@@ -2,6 +2,13 @@
 
 This plugin provides automated architecture validation and integrates
 Pattern Stack testing utilities with pytest.
+
+Notes:
+- Architecture tests are collected for source files under pattern_stack/* and
+  are skipped by default unless --validate-architecture is provided.
+- Custom pytest.Item (ArchitectureTestItem) implements reportinfo() to provide a
+  stable source location for reporting. This avoids internal errors in
+  pytest-xdist/coverage when a line number is missing during report generation.
 """
 
 import importlib.util
@@ -37,6 +44,18 @@ def pytest_configure(config: Any) -> None:
     config.addinivalue_line("markers", "architecture: Architecture validation tests")
 
 
+# Ensure BasePattern test mode is enabled at the start of every test to prevent
+# cross-test contamination from modules that toggle it off.
+
+
+@pytest.fixture(autouse=True)
+def _ensure_basepattern_test_mode() -> None:
+    from pattern_stack.atoms.patterns.base import BasePattern
+
+    BasePattern.set_test_mode(True)
+    yield
+
+
 def pytest_collect_file(
     file_path: Path, parent: Any
 ) -> Optional["ArchitectureTestFile"]:
@@ -57,13 +76,32 @@ class ArchitectureTestFile(pytest.File):
 
     def collect(self) -> Generator["ArchitectureTestItem", None, None]:
         """Collect architecture test items."""
+        # Build a readable display name like "architecture: pattern_stack/atoms/foo.py"
+        parts = self.path.parts
+        if "pattern_stack" in parts:
+            idx = parts.index("pattern_stack")
+            display_rel = "/".join(parts[idx:])
+        else:
+            display_rel = self.path.name
         yield ArchitectureTestItem.from_parent(
-            self, name=f"architecture_compliance_{self.path.name}"
+            self, name=f"architecture: {display_rel}"
         )
 
 
 class ArchitectureTestItem(pytest.Item):
     """Custom test item for architecture validation."""
+
+    def reportinfo(self) -> tuple[str, int, str]:
+        """Provide location info so pytest can report this item correctly.
+
+        Returning a (path, lineno, domaininfo) tuple prevents internal errors
+        under xdist/coverage where a missing line number would otherwise cause
+        TestReport.from_item_and_call to assert.
+        """
+        # Prefer the parent file path; fall back to a generic label.
+        if getattr(self, "parent", None) is not None and hasattr(self.parent, "path"):
+            return (str(self.parent.path), 1, self.name)
+        return ("<architecture>", 1, self.name)
 
     def runtest(self) -> None:
         """Run architecture validation test."""
@@ -139,9 +177,3 @@ def pytest_collection_modifyitems(config: Any, items: list[Any]) -> None:
                         reason="pytest-benchmark not installed; skipping benchmark tests"
                     )
                 )
-
-
-# Plugin entry point for pytest
-def pytest_plugins() -> list[str]:
-    """Register this module as a pytest plugin."""
-    return [__name__]

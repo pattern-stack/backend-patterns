@@ -8,10 +8,10 @@ from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from pattern_stack.atoms.events.base import EventStore
-from pattern_stack.atoms.events.factory import get_event_store
-from pattern_stack.atoms.events.models import SystemEvent
-from pattern_stack.atoms.events.types import (
+from pattern_stack.atoms.shared.events.factory import get_event_store
+from pattern_stack.atoms.shared.events.models import SystemEvent
+from pattern_stack.atoms.shared.events.store import EventStore
+from pattern_stack.atoms.shared.events.types import (
     EventCategory,
     EventData,
     EventFilters,

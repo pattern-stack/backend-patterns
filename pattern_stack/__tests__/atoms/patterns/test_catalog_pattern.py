@@ -447,18 +447,22 @@ class TestCatalogIntegration:
         assert loaded.stock_quantity == 100
         assert loaded.base_price == Decimal("99.99")
 
-    async def test_sku_uniqueness_constraint(self, db):
+    async def test_sku_uniqueness_constraint(self, db, worker_id):
         """SKU should be unique across catalog items."""
         # Use our concrete test implementation
 
+        # Use worker_id to ensure unique SKU across parallel test workers
+        # If not running in parallel, worker_id will be "master"
+        unique_sku = f"UNIQUE-{worker_id}-001"
+
         # Create first item
-        cat1 = CatalogPattern(name="Product 1", sku="UNIQUE-001")
+        cat1 = CatalogPattern(name="Product 1", sku=unique_sku)
         await cat1.ensure_reference_number(db)
         db.add(cat1)
         await db.commit()
 
         # Try to create duplicate SKU
-        cat2 = CatalogPattern(name="Product 2", sku="UNIQUE-001")
+        cat2 = CatalogPattern(name="Product 2", sku=unique_sku)
         await cat2.ensure_reference_number(db)
         db.add(cat2)
 

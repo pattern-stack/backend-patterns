@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from pattern_stack.atoms.events import EventCategory
+from pattern_stack.atoms.shared.events import EventCategory
 
 # Use the shared concrete test implementation
 from pattern_stack.testing.patterns_fixtures import (

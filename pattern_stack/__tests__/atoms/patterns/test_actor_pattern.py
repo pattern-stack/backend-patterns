@@ -382,11 +382,11 @@ class TestActorPatternDatabase:
     @pytest.fixture(autouse=True)
     async def setup_event_store(self):
         """Configure event store for testing."""
-        from pattern_stack.atoms.events.factory import (
+        from pattern_stack.atoms.patterns.base import BasePattern
+        from pattern_stack.atoms.shared.events.factory import (
             EventStoreConfig,
             reset_event_store,
         )
-        from pattern_stack.atoms.patterns.base import BasePattern
 
         # Keep test mode enabled to avoid threading issues
         BasePattern.set_test_mode(True)
@@ -433,35 +433,42 @@ class TestActorPatternDatabase:
         assert retrieved.profile_data["department"] == "Engineering"
 
     @pytest.mark.asyncio
-    async def test_unique_reference_number(self, async_session):
+    async def test_unique_reference_number(self, async_session, worker_id):
         """Reference numbers should be unique."""
         import uuid
 
-        # Use pure UUID to ensure uniqueness across parallel test runs
-        # Avoid timestamp-based references which can collide in parallel execution
-        unique_id1 = uuid.uuid4().hex[:16].upper()
-        test_ref = f"TEST-{unique_id1}"
+        # Use worker_id and UUID to ensure uniqueness across parallel test runs
+        # worker_id is 'master' when not running in parallel, or 'gw0', 'gw1', etc. with xdist
+        unique_id1 = uuid.uuid4().hex[:8].upper()
+        unique_id2 = uuid.uuid4().hex[:8].upper()
+
+        # Create unique reference numbers using worker context
+        test_ref1 = f"TEST-{worker_id}-{unique_id1}"
+        test_ref2 = f"TEST-{worker_id}-{unique_id2}"
 
         actor1 = ConcreteTestActor(display_name="Actor 1", actor_type="user")
-        actor1.reference_number = test_ref  # Use our controlled reference
+        actor1.reference_number = test_ref1
 
         actor2 = ConcreteTestActor(display_name="Actor 2", actor_type="user")
-        # Generate a different unique reference for actor2
-        unique_id2 = uuid.uuid4().hex[:16].upper()
-        actor2.reference_number = f"TEST-{unique_id2}"
+        actor2.reference_number = test_ref2
 
         # Reference numbers should be different initially
         assert actor1.reference_number != actor2.reference_number
 
-        # Save first actor
+        # Save first actor - this should succeed
         async_session.add(actor1)
         await async_session.commit()
 
-        # Force same reference number
+        # Verify first actor was saved with expected reference
+        await async_session.refresh(actor1)
+        assert actor1.reference_number == test_ref1
+
+        # Now force a duplicate reference number on the second actor
         actor2.reference_number = actor1.reference_number
         async_session.add(actor2)
 
-        with pytest.raises(IntegrityError):
+        # This should raise IntegrityError due to unique constraint violation
+        with pytest.raises(IntegrityError, match="unique constraint|duplicate key"):
             await async_session.commit()
 
         # Rollback to clean up
@@ -526,11 +533,11 @@ class TestActorEventPatternComposition:
     @pytest.fixture(autouse=True)
     async def setup_event_store(self):
         """Configure event store for testing."""
-        from pattern_stack.atoms.events.factory import (
+        from pattern_stack.atoms.patterns.base import BasePattern
+        from pattern_stack.atoms.shared.events.factory import (
             EventStoreConfig,
             reset_event_store,
         )
-        from pattern_stack.atoms.patterns.base import BasePattern
 
         # Keep test mode enabled to avoid threading issues
         BasePattern.set_test_mode(True)

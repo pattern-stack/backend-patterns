@@ -12,15 +12,15 @@ from uuid import UUID
 from sqlalchemy import and_, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from pattern_stack.atoms.events.base import EventStore
-from pattern_stack.atoms.events.models import SystemEvent
-from pattern_stack.atoms.events.types import (
+from pattern_stack.atoms.shared.events.bus import get_event_bus
+from pattern_stack.atoms.shared.events.models import SystemEvent
+from pattern_stack.atoms.shared.events.store import EventStore
+from pattern_stack.atoms.shared.events.types import (
     EventCategory,
     EventData,
     EventFilters,
     EventStats,
 )
-from pattern_stack.atoms.shared.events import get_event_bus
 from pattern_stack.atoms.shared.logging import get_logger
 
 logger = get_logger(__name__)

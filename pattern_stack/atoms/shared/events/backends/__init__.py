@@ -6,8 +6,8 @@ This package contains the various backend implementations for event storage:
 - redis: Redis-based storage (future)
 """
 
-from pattern_stack.atoms.events.backends.database import DatabaseEventStore
-from pattern_stack.atoms.events.backends.memory import MemoryEventStore
+from pattern_stack.atoms.shared.events.backends.database import DatabaseEventStore
+from pattern_stack.atoms.shared.events.backends.memory import MemoryEventStore
 
 __all__ = [
     "DatabaseEventStore",

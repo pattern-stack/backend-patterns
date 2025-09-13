@@ -19,12 +19,14 @@ class EventCategory(str, Enum):
         STATE: State machine transitions between states
         BUSINESS: Domain-specific business events
         ACTIVITY: Actor activity tracking events
+        UI: User interface events (ephemeral, broadcast-only)
     """
 
     CHANGE = "change"
     STATE = "state"
     BUSINESS = "business"
     ACTIVITY = "activity"
+    UI = "ui"
 
 
 @dataclass

@@ -12,18 +12,18 @@ from uuid import UUID
 
 import pytest
 
-from pattern_stack.atoms.events.backends.memory import MemoryEventStore
-from pattern_stack.atoms.events.factory import reset_event_store
-from pattern_stack.atoms.events.types import EventCategory
 from pattern_stack.atoms.patterns.base import BasePattern
 from pattern_stack.atoms.patterns.context import ContextManager, get_current_user_id
 from pattern_stack.atoms.patterns.fields import Field
+from pattern_stack.atoms.shared.events.backends.memory import MemoryEventStore
+from pattern_stack.atoms.shared.events.factory import reset_event_store
+from pattern_stack.atoms.shared.events.types import EventCategory
 
 
 @pytest.fixture
 def memory_event_store():
     """Set up memory event store for testing."""
-    from pattern_stack.atoms.events import factory
+    from pattern_stack.atoms.shared.events import factory
 
     # Reset any existing store
     reset_event_store()
@@ -412,7 +412,7 @@ class TestQueryMethods:
         entity.id = uuid.uuid4()
 
         # Manually emit some test events
-        from pattern_stack.atoms.events.types import EventData
+        from pattern_stack.atoms.shared.events.types import EventData
 
         await memory_event_store.emit(
             EventData(
@@ -451,7 +451,7 @@ class TestQueryMethods:
         entity.id = uuid.uuid4()
 
         # Emit multiple price changes
-        from pattern_stack.atoms.events.types import EventData
+        from pattern_stack.atoms.shared.events.types import EventData
 
         for i, (old, new) in enumerate([(10.0, 15.0), (15.0, 20.0), (20.0, 18.0)]):
             await memory_event_store.emit(
@@ -495,7 +495,7 @@ class TestQueryMethods:
         entity.id = uuid.uuid4()
 
         # Emit changes at different times
-        from pattern_stack.atoms.events.types import EventData
+        from pattern_stack.atoms.shared.events.types import EventData
 
         time1 = datetime.now(UTC)
         time2 = time1 + timedelta(minutes=5)
@@ -665,7 +665,7 @@ class TestErrorRecoveryMechanisms:
 
     def test_add_to_pending_events(self, memory_event_store):
         """Events should be added to pending retry queue with metadata."""
-        from pattern_stack.atoms.events.types import EventData
+        from pattern_stack.atoms.shared.events.types import EventData
 
         # Clear any existing events
         BasePattern.clear_pending_events()
@@ -694,7 +694,7 @@ class TestErrorRecoveryMechanisms:
     @pytest.mark.asyncio
     async def test_retry_pending_events_success(self, memory_event_store):
         """Successfully retrying events should move them out of pending queue."""
-        from pattern_stack.atoms.events.types import EventData
+        from pattern_stack.atoms.shared.events.types import EventData
 
         # Clear any existing events
         BasePattern.clear_pending_events()
@@ -731,7 +731,7 @@ class TestErrorRecoveryMechanisms:
         """Events exceeding max retries should move to dead letter queue."""
         from unittest.mock import patch
 
-        from pattern_stack.atoms.events.types import EventData
+        from pattern_stack.atoms.shared.events.types import EventData
 
         # Clear any existing events
         BasePattern.clear_pending_events()
@@ -783,7 +783,7 @@ class TestErrorRecoveryMechanisms:
         import time
         from unittest.mock import patch
 
-        from pattern_stack.atoms.events.types import EventData
+        from pattern_stack.atoms.shared.events.types import EventData
 
         # Clear any existing events
         BasePattern.clear_pending_events()
@@ -831,7 +831,7 @@ class TestErrorRecoveryMechanisms:
 
     def test_clear_queues(self, memory_event_store):
         """Queue clearing methods should work correctly."""
-        from pattern_stack.atoms.events.types import EventData
+        from pattern_stack.atoms.shared.events.types import EventData
 
         # Add some test events
         event_data = EventData(
@@ -1017,7 +1017,7 @@ class TestCircuitBreaker:
     ):
         """Retry should skip when circuit breaker is open."""
         from pattern_stack.atoms.config.settings import Settings
-        from pattern_stack.atoms.events.types import EventData
+        from pattern_stack.atoms.shared.events.types import EventData
 
         # Mock settings with circuit breaker that's already open
         mock_settings = Settings()
@@ -1060,7 +1060,7 @@ class TestCircuitBreaker:
         from unittest.mock import patch
 
         from pattern_stack.atoms.config.settings import Settings
-        from pattern_stack.atoms.events.types import EventData
+        from pattern_stack.atoms.shared.events.types import EventData
 
         # Mock settings
         mock_settings = Settings()

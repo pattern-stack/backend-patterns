@@ -12,10 +12,13 @@ from typing import ClassVar
 
 import pytest
 
-from pattern_stack.atoms.events.factory import EventStoreConfig, reset_event_store
 from pattern_stack.atoms.patterns.base import BasePattern
 from pattern_stack.atoms.patterns.context import ContextManager
 from pattern_stack.atoms.patterns.fields import Field
+from pattern_stack.atoms.shared.events.factory import (
+    EventStoreConfig,
+    reset_event_store,
+)
 
 
 @pytest.mark.benchmark
@@ -234,8 +237,8 @@ class TestChangeTrackingPerformance:
     @pytest.mark.skip(reason="Requires database setup for event store")
     async def test_event_query_performance(self, pattern_with_tracking):
         """Test performance of querying change history."""
-        from pattern_stack.atoms.events.factory import get_event_store
-        from pattern_stack.atoms.events.types import EventCategory, EventData
+        from pattern_stack.atoms.shared.events.factory import get_event_store
+        from pattern_stack.atoms.shared.events.types import EventCategory, EventData
 
         store = get_event_store()
         user_id = uuid.uuid4()
