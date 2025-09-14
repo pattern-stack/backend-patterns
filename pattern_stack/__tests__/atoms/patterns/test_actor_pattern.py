@@ -435,20 +435,20 @@ class TestActorPatternDatabase:
     @pytest.mark.asyncio
     async def test_unique_reference_number(self, async_session, worker_id):
         """Reference numbers should be unique."""
+        import random
         import time
         import uuid
 
-        # Use worker_id, timestamp, and UUID to ensure uniqueness across parallel test runs
+        # Use worker_id, timestamp, UUID, and random number to ensure uniqueness across parallel test runs
         # worker_id is 'master' when not running in parallel, or 'gw0', 'gw1', etc. with xdist
-        timestamp = str(int(time.time() * 1000000))[
-            -6:
-        ]  # Last 6 digits of microsecond timestamp
-        unique_id1 = uuid.uuid4().hex[:8].upper()
-        unique_id2 = uuid.uuid4().hex[:8].upper()
+        # Use full microsecond timestamp plus random component for better uniqueness
+        timestamp_ns = int(time.time_ns())
+        random_suffix = random.randint(10000, 99999)
 
-        # Create unique reference numbers using worker context and timestamp
-        test_ref1 = f"TEST-{worker_id}-{timestamp}-{unique_id1}"
-        test_ref2 = f"TEST-{worker_id}-{timestamp}-{unique_id2}"
+        # Create truly unique reference numbers using multiple entropy sources
+        # Format: TEST-{worker}-{last_10_digits_of_ns_timestamp}-{random}-{uuid_part}
+        test_ref1 = f"TEST-{worker_id}-{str(timestamp_ns)[-10:]}-{random_suffix}-{uuid.uuid4().hex[:8].upper()}"
+        test_ref2 = f"TEST-{worker_id}-{str(timestamp_ns + 1)[-10:]}-{random_suffix + 1}-{uuid.uuid4().hex[:8].upper()}"
 
         actor1 = ConcreteTestActor(display_name="Actor 1", actor_type="user")
         actor1.reference_number = test_ref1
