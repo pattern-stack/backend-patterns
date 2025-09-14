@@ -31,7 +31,7 @@ fi
 
 # Initialize Redis data structures
 echo ""
-echo "🔴 Initializing Redis namespaces..."
+echo "🔑 Initializing Redis namespaces..."
 docker-compose exec -T redis redis-cli <<EOF
 SELECT 0
 SET pattern_stack:initialized "$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
@@ -82,7 +82,7 @@ echo "  - app.*     : Application tables"
 echo "  - audit.*   : Audit/event tables"
 echo "  - public.*  : Default/migration tables"
 echo ""
-echo "🔴 Redis Databases:"
+echo "🔑 Redis Databases:"
 echo "  - DB 0: Cache (default)"
 echo "  - DB 1: Sessions"
 echo "  - DB 2: Rate limiting"
