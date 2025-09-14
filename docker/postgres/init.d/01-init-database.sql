@@ -43,13 +43,8 @@ CREATE TABLE IF NOT EXISTS audit.events (
 CREATE INDEX IF NOT EXISTS idx_events_created_at ON audit.events(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_events_entity ON audit.events(entity_type, entity_id);
 
--- Grant permissions (for future use with different users)
-GRANT ALL PRIVILEGES ON SCHEMA app TO pattern_stack;
-GRANT ALL PRIVILEGES ON SCHEMA audit TO pattern_stack;
-GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA app TO pattern_stack;
-GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA audit TO pattern_stack;
-GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA app TO pattern_stack;
-GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA audit TO pattern_stack;
+-- Note: pattern_stack user is already the owner of these schemas and tables
+-- Additional permissions would only be needed for multi-user scenarios
 
 -- Create a test database for running tests
 CREATE DATABASE pattern_stack_test WITH TEMPLATE pattern_stack OWNER pattern_stack;

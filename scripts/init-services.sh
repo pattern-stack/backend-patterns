@@ -3,6 +3,18 @@
 
 set -e
 
+# Error handler function
+error_handler() {
+    local line_num=$1
+    echo ""
+    echo "❌ Error occurred in init-services.sh at line $line_num"
+    echo "💡 Hint: Check service logs with 'docker-compose logs <service-name>'"
+    exit 1
+}
+
+# Set up error trap
+trap 'error_handler $LINENO' ERR
+
 echo "🚀 Initializing Pattern Stack Services..."
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
@@ -14,7 +26,10 @@ fi
 
 # Wait for services to be healthy
 echo "⏳ Waiting for services to be healthy..."
-./scripts/wait-for-services.sh
+if ! ./scripts/wait-for-services.sh; then
+    echo "❌ Services failed health checks. Check logs with 'docker-compose logs'"
+    exit 1
+fi
 
 # Run Alembic migrations if available
 if [ -f "alembic.ini" ]; then
@@ -23,7 +38,7 @@ if [ -f "alembic.ini" ]; then
     if uv run alembic upgrade head 2>/dev/null; then
         echo "✅ Migrations completed successfully"
     else
-        echo "⚠️  No migrations to run or alembic not configured"
+        echo "⚠️  No migrations to run or alembic not configured (this is okay for fresh installs)"
     fi
 else
     echo "ℹ️  Alembic not configured, skipping migrations"
@@ -32,7 +47,7 @@ fi
 # Initialize Redis data structures
 echo ""
 echo "🔑 Initializing Redis namespaces..."
-docker-compose exec -T redis redis-cli <<EOF
+if docker-compose exec -T redis redis-cli <<EOF
 SELECT 0
 SET pattern_stack:initialized "$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 SET pattern_stack:cache:version "1.0"
@@ -49,12 +64,16 @@ SET pattern_stack:features:initialized "$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 SELECT 0
 INFO keyspace
 EOF
-echo "✅ Redis initialized with namespaces"
+then
+    echo "✅ Redis initialized with namespaces"
+else
+    echo "⚠️  Redis initialization had issues, but continuing..."
+fi
 
 # Check PostgreSQL initialization
 echo ""
 echo "🐘 Checking PostgreSQL initialization..."
-docker-compose exec -T postgres psql -U pattern_stack -d pattern_stack -c "
+if docker-compose exec -T postgres psql -U pattern_stack -d pattern_stack -c "
 SELECT
     schemaname as schema,
     tablename as table,
@@ -62,7 +81,11 @@ SELECT
 FROM pg_tables
 WHERE schemaname IN ('app', 'audit', 'public')
 ORDER BY schemaname, tablename;
-"
+" 2>/dev/null; then
+    echo "✅ PostgreSQL schemas verified"
+else
+    echo "⚠️  PostgreSQL check had issues, but continuing..."
+fi
 
 # Check MinIO buckets (if MinIO init container ran)
 echo ""

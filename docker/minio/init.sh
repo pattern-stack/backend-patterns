@@ -4,14 +4,22 @@
 
 set -e
 
-# Wait for MinIO to be ready
+# Wait for MinIO to be ready with proper health check
 echo "Waiting for MinIO to be ready..."
-sleep 10
+MAX_RETRIES=30
+RETRY_COUNT=0
 
-echo "MinIO is ready. Configuring..."
+until mc alias set local http://minio:9000 ${MINIO_ROOT_USER:-minioadmin} ${MINIO_ROOT_PASSWORD:-minioadmin} 2>/dev/null; do
+    RETRY_COUNT=$((RETRY_COUNT+1))
+    if [ $RETRY_COUNT -ge $MAX_RETRIES ]; then
+        echo "❌ Failed to connect to MinIO after $MAX_RETRIES attempts"
+        exit 1
+    fi
+    echo "Waiting for MinIO... (attempt $RETRY_COUNT/$MAX_RETRIES)"
+    sleep 2
+done
 
-# Configure mc (MinIO Client)
-mc alias set local http://minio:9000 ${MINIO_ROOT_USER:-minioadmin} ${MINIO_ROOT_PASSWORD:-minioadmin}
+echo "✅ MinIO is ready. Configuring..."
 
 # Create default buckets
 mc mb local/pattern-stack --ignore-existing

@@ -24,7 +24,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: pattern-stack-redis
-    command: redis-server --appendonly yes --databases 16
+    command: redis-server /usr/local/etc/redis/redis.conf --appendonly yes --databases 16
     ports:
       - "${REDIS_PORT:-6379}:6379"
     volumes:
@@ -89,6 +89,8 @@ services:
       ADMINER_DEFAULT_DB: pattern_stack
       ADMINER_DEFAULT_USER: pattern_stack
       ADMINER_DEFAULT_PASSWORD: password
+      # ⚠️ SECURITY WARNING: Auto-login is enabled for development convenience only!
+      # NEVER use auto-login in production environments as it bypasses authentication.
       ADMINER_AUTOLOGIN: 1  # Enable auto-login for development
     depends_on:
       - postgres
