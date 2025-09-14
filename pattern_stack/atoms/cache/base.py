@@ -39,3 +39,20 @@ class CacheBase(ABC):
     async def clear(self, namespace: str | None = None) -> None:
         """Clear the entire cache or a specific namespace."""
         raise NotImplementedError
+
+    async def health_check(self) -> bool:
+        """Check if cache backend is healthy and accessible.
+
+        Returns:
+            True if cache is operational, False otherwise.
+        """
+        try:
+            # Default implementation: try a simple set/get/delete operation
+            test_key = "__health_check__"
+            test_value = {"status": "ok"}
+            await self.set(test_key, test_value, ttl=1, namespace="__system__")
+            result = await self.get(test_key, namespace="__system__")
+            await self.delete(test_key, namespace="__system__")
+            return result == test_value
+        except Exception:
+            return False

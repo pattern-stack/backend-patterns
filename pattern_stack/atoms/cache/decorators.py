@@ -74,29 +74,24 @@ def cached(
                 await cache.set(key, result, ttl=default_ttl, namespace=ns)
                 return result
 
-            # Handle event loop more carefully to avoid conflicts in test environments
+            # Handle event loop for sync functions calling async cache
             try:
-                # First try asyncio.run which is the cleanest approach
+                # Standard approach: create new event loop for sync context
                 return asyncio.run(_go())
             except RuntimeError as e:
-                # If asyncio.run fails, try to use existing event loop
-                if "There is no current event loop" not in str(
-                    e
-                ) and "Event loop is closed" not in str(e):
-                    raise  # Re-raise if it's a different error
+                # Event loop issues (common in test environments)
+                if "Event loop is closed" in str(e):
+                    # Fallback: run without caching and log warning
+                    import warnings
 
-                try:
-                    # Try to get or create an event loop
-                    loop = asyncio.new_event_loop()
-                    asyncio.set_event_loop(loop)
-                    try:
-                        return loop.run_until_complete(_go())
-                    finally:
-                        loop.close()
-                        asyncio.set_event_loop(None)
-                except Exception:
-                    # Last resort: run without caching
+                    warnings.warn(
+                        f"Cache disabled for {func.__name__}: Event loop closed. "
+                        "This can happen in test environments with parallel execution.",
+                        RuntimeWarning,
+                        stacklevel=2,
+                    )
                     return func(*args, **kwargs)
+                raise  # Re-raise other runtime errors
 
         @functools.wraps(func)
         async def async_wrapper(*args: Any, **kwargs: Any) -> Any:

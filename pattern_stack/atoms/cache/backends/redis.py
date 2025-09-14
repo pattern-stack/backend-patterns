@@ -132,3 +132,18 @@ class RedisCache(CacheBase):
             return bool(pong)
         except Exception:
             return False
+
+    async def close(self) -> None:
+        """Close Redis connection pool cleanly."""
+        try:
+            await self._redis.close()
+        except Exception as e:
+            logger.warning(f"Error closing Redis connection: {e}")
+
+    async def health_check(self) -> bool:
+        """Check Redis connectivity with PING command.
+
+        Returns:
+            True if Redis is accessible, False otherwise.
+        """
+        return await self._ping()

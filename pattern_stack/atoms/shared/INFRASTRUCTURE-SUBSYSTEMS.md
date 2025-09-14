@@ -28,10 +28,14 @@ Infrastructure subsystems are specialized vertical slices within the atoms layer
 - **Public API**: `pattern_stack.atoms.cache` (CacheBase, get_cache, reset_cache, cache_get, cache_set, cache_delete, cache_clear) and `pattern_stack.atoms.cache.decorators.cached`
 - **Settings**:
   - `CACHE_BACKEND`: "memory" | "redis" (default: "memory")
-  - `CACHE_TTL_DEFAULT`: int (default: 300)
+  - `CACHE_TTL_DEFAULT`: int (default: 300 seconds)
+    - Used when TTL is not specified or is None
+    - TTL=0 or negative values will use this default
+    - Minimum effective TTL is 1 second
   - `CACHE_NAMESPACE_DEFAULT`: str (default: "default")
-  - `CACHE_MAX_SIZE`: int (default: 10000)
-  - Reuses `REDIS_URL`, `REDIS_ENABLED`, `REDIS_TIMEOUT`, `REDIS_MAX_CONNECTIONS` for future Redis backend.
+  - `CACHE_MAX_SIZE`: int (default: 10000, memory backend only)
+  - `CACHE_ALLOW_GLOBAL_CLEAR`: bool (default: false) - Enable cache.clear() without namespace
+  - Reuses `REDIS_URL`, `REDIS_ENABLED`, `REDIS_TIMEOUT`, `REDIS_MAX_CONNECTIONS` for Redis backend.
 
 #### Usage Examples
 
