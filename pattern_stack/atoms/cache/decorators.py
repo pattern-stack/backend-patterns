@@ -80,17 +80,29 @@ def cached(
                 return asyncio.run(_go())
             except RuntimeError as e:
                 # Event loop issues (common in test environments)
-                if "Event loop is closed" in str(e):
-                    # Fallback: run without caching and log warning
-                    import warnings
+                if "Event loop is closed" in str(
+                    e
+                ) or "There is no current event loop" in str(e):
+                    # Try to create a fresh event loop
+                    try:
+                        loop = asyncio.new_event_loop()
+                        asyncio.set_event_loop(loop)
+                        try:
+                            return loop.run_until_complete(_go())
+                        finally:
+                            loop.close()
+                            asyncio.set_event_loop(None)
+                    except Exception:
+                        # Last resort: run without caching
+                        import warnings
 
-                    warnings.warn(
-                        f"Cache disabled for {func.__name__}: Event loop closed. "
-                        "This can happen in test environments with parallel execution.",
-                        RuntimeWarning,
-                        stacklevel=2,
-                    )
-                    return func(*args, **kwargs)
+                        warnings.warn(
+                            f"Cache disabled for {func.__name__}: Unable to create event loop. "
+                            "Running without cache.",
+                            RuntimeWarning,
+                            stacklevel=2,
+                        )
+                        return func(*args, **kwargs)
                 raise  # Re-raise other runtime errors
 
         @functools.wraps(func)
