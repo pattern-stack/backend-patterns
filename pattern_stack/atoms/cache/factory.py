@@ -27,7 +27,10 @@ def get_cache() -> CacheBase:
     if _cache_instance is None:
         settings = get_settings()
         backend = getattr(settings, "CACHE_BACKEND", "memory")
-        logger.info(f"Initializing cache backend: {backend}")
+        enable_metrics = getattr(settings, "CACHE_METRICS_ENABLED", False)
+        logger.info(
+            f"Initializing cache backend: {backend} (metrics: {enable_metrics})"
+        )
 
         if backend == "redis" and getattr(settings, "REDIS_URL", None):
             # Deferred: implemented in Phase 1
@@ -37,13 +40,17 @@ def get_cache() -> CacheBase:
                 raise RuntimeError(
                     "Redis backend requested but not implemented."
                 ) from exc
-            _cache_instance = RedisCache(url=settings.REDIS_URL)
+            _cache_instance = RedisCache(
+                url=settings.REDIS_URL,
+                enable_metrics=enable_metrics,
+            )
         else:
             from pattern_stack.atoms.cache.backends.memory import MemoryCache
 
             _cache_instance = MemoryCache(
                 max_size=getattr(settings, "CACHE_MAX_SIZE", 10000),
                 default_ttl=getattr(settings, "CACHE_TTL_DEFAULT", 300),
+                enable_metrics=enable_metrics,
             )
 
         logger.info("Cache backend initialized")

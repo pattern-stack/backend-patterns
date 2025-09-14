@@ -9,7 +9,10 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from types import TracebackType
 
 from pattern_stack.atoms.cache.base import CacheBase
 from pattern_stack.atoms.config.settings import get_settings
@@ -23,11 +26,18 @@ _GLOBAL_PREFIX = "cache:"
 class RedisCache(CacheBase):
     """Redis-backed cache using redis.asyncio client."""
 
-    def __init__(self, url: str | None = None) -> None:
+    def __init__(self, url: str | None = None, enable_metrics: bool = False) -> None:
+        super().__init__()
         settings = get_settings()
         self._url = url or settings.REDIS_URL
         if not self._url:
             raise ValueError("RedisCache requires REDIS_URL")
+
+        # Initialize metrics if enabled
+        if enable_metrics:
+            from pattern_stack.atoms.cache.metrics import CacheMetrics
+
+            self.metrics = CacheMetrics()
 
         try:
             from redis.asyncio import Redis
@@ -53,12 +63,19 @@ class RedisCache(CacheBase):
             logger.warning(f"Redis GET failed for {full}: {e}")
             raise
         if raw is None:
+            if self.metrics:
+                self.metrics.increment_miss()
             return None
         try:
-            return json.loads(raw)
+            result = json.loads(raw)
+            if self.metrics:
+                self.metrics.increment_hit()
+            return result
         except Exception as e:
             logger.warning(f"JSON decode failed for {full}: {e}")
             # Treat as miss if corrupt
+            if self.metrics:
+                self.metrics.increment_miss()
             return None
 
     async def set(
@@ -81,6 +98,8 @@ class RedisCache(CacheBase):
             ) from e
         try:
             await self._redis.set(full, payload, ex=ttl_seconds)
+            if self.metrics:
+                self.metrics.increment_set()
         except Exception as e:
             logger.warning(f"Redis SET failed for {full}: {e}")
             raise
@@ -89,7 +108,10 @@ class RedisCache(CacheBase):
         full = self._full_key(key, namespace)
         try:
             removed = await self._redis.delete(full)
-            return bool(removed)
+            result = bool(removed)
+            if result and self.metrics:
+                self.metrics.increment_delete()
+            return result
         except Exception as e:
             logger.warning(f"Redis DELETE failed for {full}: {e}")
             raise
@@ -147,3 +169,13 @@ class RedisCache(CacheBase):
             True if Redis is accessible, False otherwise.
         """
         return await self._ping()
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        """Exit async context manager, closing Redis connection."""
+        await self.close()
+        logger.debug("RedisCache: Closed connection on context exit")
