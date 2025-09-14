@@ -342,7 +342,7 @@ def _get_redis_blacklist_client() -> Any:
         from pattern_stack.atoms.config.settings import settings
 
         if settings.REDIS_ENABLED and settings.REDIS_URL:
-            return redis.from_url(
+            return redis.from_url(  # type: ignore[no-untyped-call]
                 settings.REDIS_URL,
                 socket_timeout=settings.REDIS_TIMEOUT,
                 decode_responses=True,

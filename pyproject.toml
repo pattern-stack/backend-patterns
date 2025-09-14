@@ -59,6 +59,7 @@ dev = [
     "pre-commit>=3.3.0",
     "pytest-mock>=3.11.0",
     "testcontainers[postgres]>=4.0.0",
+    "testcontainers[redis]>=4.0.0",
     "types-PyYAML>=6.0.0",
 ]
 test = [
@@ -72,6 +73,7 @@ test = [
     "httpx>=0.24.0",
     "pytest-mock>=3.11.0",
     "testcontainers[postgres]>=4.0.0",
+    "testcontainers[redis]>=4.0.0",
 ]
 
 [tool.pytest.ini_options]
@@ -98,6 +100,7 @@ markers = [
     "performance: Performance benchmark tests",
     "benchmark: Performance benchmark tests (pytest-benchmark)",
     "postgres: Tests that require PostgreSQL database",
+    "redis: Tests that require Redis (or Testcontainers for Redis)",
     "critical: Critical path tests that must always pass",
     "architecture: Architecture validation tests",
 ]
@@ -272,6 +275,7 @@ dev = [
     "pytest-xdist>=3.8.0",
     "ruff>=0.12.5",
     "testcontainers[postgres]>=4.10.0",
+    "testcontainers[redis]>=4.10.0",
     "types-bleach>=6.2.0.20250514",
     "types-pytz>=2025.2.0.20250809",
     "types-pyyaml>=6.0.12.20250516",

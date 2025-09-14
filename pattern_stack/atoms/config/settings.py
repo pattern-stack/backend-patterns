@@ -120,6 +120,22 @@ class Settings(BaseSettings):
     CACHE_TTL_USER_SESSION: int = Field(
         default=3600, description="User session cache TTL"
     )
+    # Cache Subsystem Settings
+    CACHE_BACKEND: Literal["memory", "redis"] = Field(
+        default="memory", description="Cache backend type"
+    )
+    CACHE_NAMESPACE_DEFAULT: str = Field(
+        default="default", description="Default cache namespace"
+    )
+    CACHE_MAX_SIZE: int = Field(
+        default=10000, description="Maximum number of entries for in-memory cache"
+    )
+    CACHE_ALLOW_GLOBAL_CLEAR: bool = Field(
+        default=False,
+        description=(
+            "Allow cache.clear(None) to flush entire backend (dangerous; enable only in tests)."
+        ),
+    )
 
     # Security Limits Configuration
     RATE_LIMIT_MAX_ATTEMPTS: int = Field(

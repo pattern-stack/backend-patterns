@@ -11,6 +11,8 @@ from functools import lru_cache
 from typing import Any
 
 import bleach
+import redis
+from redis import Redis
 
 from pattern_stack.atoms.config.auth import get_cached_auth_config
 
@@ -64,19 +66,18 @@ def generate_otp(length: int = 6, numeric_only: bool = True) -> str:
     return "".join(secrets.choice(alphabet) for _ in range(length))
 
 
-def _get_redis_client() -> Any:
+def _get_redis_client() -> Redis | None:
     """Get Redis client if available."""
     try:
-        import redis
-
         from pattern_stack.atoms.config.settings import settings
 
         if settings.REDIS_ENABLED and settings.REDIS_URL:
-            return redis.from_url(
+            return redis.from_url(  # type: ignore[no-untyped-call, no-any-return]
                 settings.REDIS_URL,
                 socket_timeout=settings.REDIS_TIMEOUT,
                 decode_responses=True,
             )
+        return None
     except ImportError:
         logger.debug("Redis not available, falling back to in-memory storage")
     except Exception as e:
