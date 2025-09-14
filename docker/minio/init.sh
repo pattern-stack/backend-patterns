@@ -1,0 +1,66 @@
+#!/bin/bash
+# MinIO initialization script
+# Creates default buckets and sets up policies
+
+set -e
+
+# Wait for MinIO to be ready
+echo "Waiting for MinIO to be ready..."
+sleep 10
+
+echo "MinIO is ready. Configuring..."
+
+# Configure mc (MinIO Client)
+mc alias set local http://minio:9000 ${MINIO_ROOT_USER:-minioadmin} ${MINIO_ROOT_PASSWORD:-minioadmin}
+
+# Create default buckets
+mc mb local/pattern-stack --ignore-existing
+mc mb local/uploads --ignore-existing
+mc mb local/backups --ignore-existing
+mc mb local/test-data --ignore-existing
+
+# Set bucket policies
+# Public read for uploads bucket (example)
+cat > /tmp/public-read-policy.json <<EOF
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Effect": "Allow",
+            "Principal": {"AWS": "*"},
+            "Action": ["s3:GetObject"],
+            "Resource": ["arn:aws:s3:::uploads/public/*"]
+        }
+    ]
+}
+EOF
+
+# Apply policies
+mc policy set-json /tmp/public-read-policy.json local/uploads
+
+# Create some test files
+echo "Hello from Pattern Stack!" | mc pipe local/pattern-stack/welcome.txt
+echo '{"service": "minio", "status": "initialized"}' | mc pipe local/pattern-stack/status.json
+
+# Set up lifecycle rules (optional - delete old files in test bucket)
+cat > /tmp/lifecycle.json <<EOF
+{
+    "Rules": [
+        {
+            "ID": "delete-old-test-files",
+            "Status": "Enabled",
+            "Expiration": {
+                "Days": 7
+            }
+        }
+    ]
+}
+EOF
+
+mc ilm import local/test-data < /tmp/lifecycle.json --overwrite
+
+# List all buckets
+echo "Buckets created:"
+mc ls local/
+
+echo "MinIO initialization complete!"

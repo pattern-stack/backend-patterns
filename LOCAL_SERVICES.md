@@ -5,39 +5,67 @@ This document describes the local development services setup for Pattern Stack.
 ## Quick Start
 
 ```bash
-# Start all services
+# Start core services only (no UIs)
 make services-up
+
+# Start services WITH web UIs (recommended for development)
+make services-up-with-ui
 
 # Check services health
 make services-check
 
-# View service logs
-make services-logs
+# View all UI URLs
+make services-ui-urls
 
 # Stop services
 make services-down
 ```
 
-## Services
+## Core Services
 
 ### PostgreSQL 15
 - **URL**: `postgresql://pattern_stack:password@localhost:5432/pattern_stack`
 - **Port**: 5432
 - **Credentials**: pattern_stack/password
 - **Data**: Persisted in Docker volume
+- **Web UI**: Adminer at http://localhost:8080 (when using `services-up-with-ui`)
 
 ### Redis 7
 - **URL**: `redis://localhost:6379`
 - **Port**: 6379
 - **Data**: Persisted in Docker volume (AOF enabled)
 - **Usage**: Cache backend, future pub/sub
+- **Web UI**: Redis Commander at http://localhost:8081 (when using `services-up-with-ui`)
 
 ### MinIO (S3-compatible)
 - **API URL**: `http://localhost:9000`
-- **Console URL**: `http://localhost:9001`
+- **Console URL**: `http://localhost:9001` (always available)
 - **Credentials**: minioadmin/minioadmin
 - **Default Bucket**: pattern-stack
 - **Data**: Persisted in Docker volume
+
+## Web UIs
+
+When starting services with `make services-up-with-ui`, you get:
+
+### Adminer (PostgreSQL)
+- **URL**: http://localhost:8080
+- **Features**: Browse tables, run queries, import/export data
+- **Login**:
+  - Server: `postgres`
+  - Username: `pattern_stack`
+  - Password: `password`
+  - Database: `pattern_stack`
+
+### Redis Commander
+- **URL**: http://localhost:8081
+- **Features**: Browse keys, view/edit values, monitor activity
+- **No login required** (unless configured in .env)
+
+### MinIO Console
+- **URL**: http://localhost:9001
+- **Features**: Manage buckets, upload files, set policies
+- **Login**: minioadmin/minioadmin
 
 ## Configuration
 
@@ -60,21 +88,26 @@ The services use these environment variables from `.env`:
 ## Service Management
 
 ```bash
-# Start services and wait for health
-make services-up
-make services-wait
+# Start services
+make services-up          # Core services only
+make services-up-with-ui  # Include web UIs
 
 # Check service health
 make services-check        # Python-based health check
 make services-status       # Docker status
+make services-wait        # Wait for services to be ready
 
-# Access service CLIs
-make db-shell             # PostgreSQL shell
+# Access services
+make db-shell             # PostgreSQL CLI
 make redis-cli            # Redis CLI
-make minio-console        # Open MinIO web console
+make adminer              # Open Adminer (PostgreSQL UI)
+make minio-console        # Open MinIO console
+make services-ui-urls     # Show all UI URLs
 
-# Clean up (WARNING: Deletes all data)
-make services-clean
+# Maintenance
+make services-logs        # View logs
+make services-restart     # Restart all services
+make services-clean       # Stop and DELETE all data
 ```
 
 ## Testing

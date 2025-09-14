@@ -1,7 +1,7 @@
 # Use uv run for all Python commands
 PYTHON := uv run
 
-.PHONY: help test test-unit test-integration test-benchmark test-watch test-fast test-parallel test-failed-first coverage-report coverage-html lint format typecheck atomic-lint type-check type-check-strict validate pre-commit-install pre-commit-run install-dev clean quality-check ci ci-docker ci-docker-build ci-docker-run ci-docker-shell ci-docker-clean docker-build docker-up docker-down docker-test docker-shell services-up services-down services-restart services-status services-check services-wait services-logs services-clean db-up db-down db-reset migrate migration db-shell redis-cli minio-console loc loc-tests loc-prod
+.PHONY: help test test-unit test-integration test-benchmark test-watch test-fast test-parallel test-failed-first coverage-report coverage-html lint format typecheck atomic-lint type-check type-check-strict validate pre-commit-install pre-commit-run install-dev clean quality-check ci ci-docker ci-docker-build ci-docker-run ci-docker-shell ci-docker-clean docker-build docker-up docker-down docker-test docker-shell services-up services-up-with-ui services-down services-restart services-status services-check services-wait services-logs services-clean services-init services-ui-urls db-up db-down db-reset migrate migration db-shell redis-cli minio-console adminer pgadmin loc loc-tests loc-prod
 
 help:
 	@echo "Available commands:"
@@ -45,14 +45,16 @@ help:
 	@echo "  make docker-shell  - Open shell in app container"
 	@echo ""
 	@echo "Local Services commands:"
-	@echo "  make services-up   - Start all local services (PostgreSQL, Redis, MinIO)"
-	@echo "  make services-down - Stop all local services"
-	@echo "  make services-restart - Restart all local services"
+	@echo "  make services-up   - Start core services (PostgreSQL, Redis, MinIO)"
+	@echo "  make services-up-with-ui - Start services WITH web UIs"
+	@echo "  make services-down - Stop all services"
+	@echo "  make services-restart - Restart all services"
 	@echo "  make services-status - Show status of local services"
 	@echo "  make services-check - Check health of all services"
 	@echo "  make services-wait - Wait for all services to be healthy"
 	@echo "  make services-logs - Follow logs from all services"
 	@echo "  make services-clean - Stop services and remove volumes (WARNING: deletes data)"
+	@echo "  make services-ui-urls - Show all UI URLs"
 	@echo ""
 	@echo "Database commands:"
 	@echo "  make db-up         - Start PostgreSQL database only"
@@ -246,7 +248,7 @@ docker-shell:
 
 # Local Services commands
 services-up:
-	@echo "Starting local services (PostgreSQL, Redis, MinIO)..."
+	@echo "Starting core services (PostgreSQL, Redis, MinIO)..."
 	docker-compose up -d
 	@echo "Waiting for services to be healthy..."
 	@sleep 5
@@ -257,6 +259,18 @@ services-up:
 	@echo "  - Redis: localhost:6379"
 	@echo "  - MinIO API: http://localhost:9000"
 	@echo "  - MinIO Console: http://localhost:9001 (user: minioadmin, pass: minioadmin)"
+	@echo ""
+	@echo "💡 Tip: Run 'make services-up-with-ui' to include web UIs for PostgreSQL and Redis"
+
+services-up-with-ui:
+	@echo "Starting all services with web UIs..."
+	docker-compose --profile ui up -d
+	@echo "Waiting for services to be healthy..."
+	@sleep 7
+	@docker-compose --profile ui ps
+	@$(MAKE) services-ui-urls
+	@echo ""
+	@echo "💡 Run 'make services-init' to initialize databases and create buckets"
 
 services-down:
 	@echo "Stopping local services..."
@@ -281,8 +295,28 @@ services-clean:
 	@echo "WARNING: This will delete all service data!"
 	@echo "Press Ctrl+C to cancel, or wait 5 seconds to continue..."
 	@sleep 5
-	docker-compose down -v
+	docker-compose --profile ui down -v
 	@echo "Services stopped and all data removed."
+
+services-ui-urls:
+	@echo ""
+	@echo "🌐 Web UI URLs:"
+	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+	@echo "  Adminer (PostgreSQL):  http://localhost:8080"
+	@echo "    Server: postgres"
+	@echo "    Username: pattern_stack"
+	@echo "    Password: password"
+	@echo "    Database: pattern_stack"
+	@echo ""
+	@echo "  Redis Commander:       http://localhost:8081"
+	@echo ""
+	@echo "  MinIO Console:         http://localhost:9001"
+	@echo "    Username: minioadmin"
+	@echo "    Password: minioadmin"
+	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+services-init:
+	@./scripts/init-services.sh
 
 # Database-specific commands
 db-up:
@@ -327,6 +361,22 @@ minio-console:
 		xdg-open http://localhost:9001; \
 	else \
 		echo "Please open http://localhost:9001 in your browser"; \
+	fi
+
+adminer:
+	@echo "Opening Adminer (PostgreSQL UI)..."
+	@echo "URL: http://localhost:8080"
+	@echo "Connection details:"
+	@echo "  Server: postgres"
+	@echo "  Username: pattern_stack"
+	@echo "  Password: password"
+	@echo "  Database: pattern_stack"
+	@if command -v open >/dev/null 2>&1; then \
+		open http://localhost:8080; \
+	elif command -v xdg-open >/dev/null 2>&1; then \
+		xdg-open http://localhost:8080; \
+	else \
+		echo "Please open http://localhost:8080 in your browser"; \
 	fi
 
 # CI Docker commands - exactly mimics GitHub Actions
