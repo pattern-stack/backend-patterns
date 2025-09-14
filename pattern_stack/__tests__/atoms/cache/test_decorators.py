@@ -10,6 +10,14 @@ from pattern_stack.atoms.cache.decorators import cached
 from pattern_stack.atoms.cache.factory import reset_cache
 
 
+@pytest.fixture(autouse=True)
+def reset_cache_before_test():
+    """Reset cache singleton before each test for isolation."""
+    reset_cache()
+    yield
+    reset_cache()
+
+
 @pytest.mark.asyncio
 async def test_async_decorator_caches_results() -> None:
     call_count = 0
@@ -20,8 +28,6 @@ async def test_async_decorator_caches_results() -> None:
         call_count += 1
         await asyncio.sleep(0)
         return x * 2
-
-    reset_cache()
 
     r1 = await expensive(5)
     r2 = await expensive(5)
@@ -39,8 +45,6 @@ def test_sync_decorator_caches_results() -> None:
         nonlocal call_count
         call_count += 1
         return x + 3
-
-    reset_cache()
 
     r1 = expensive(5)
     r2 = expensive(5)
