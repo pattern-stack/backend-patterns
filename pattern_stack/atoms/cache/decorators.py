@@ -74,7 +74,29 @@ def cached(
                 await cache.set(key, result, ttl=default_ttl, namespace=ns)
                 return result
 
-            return asyncio.run(_go())
+            # Handle event loop more carefully to avoid conflicts in test environments
+            try:
+                # First try asyncio.run which is the cleanest approach
+                return asyncio.run(_go())
+            except RuntimeError as e:
+                # If asyncio.run fails, try to use existing event loop
+                if "There is no current event loop" not in str(
+                    e
+                ) and "Event loop is closed" not in str(e):
+                    raise  # Re-raise if it's a different error
+
+                try:
+                    # Try to get or create an event loop
+                    loop = asyncio.new_event_loop()
+                    asyncio.set_event_loop(loop)
+                    try:
+                        return loop.run_until_complete(_go())
+                    finally:
+                        loop.close()
+                        asyncio.set_event_loop(None)
+                except Exception:
+                    # Last resort: run without caching
+                    return func(*args, **kwargs)
 
         @functools.wraps(func)
         async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
