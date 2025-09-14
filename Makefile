@@ -1,7 +1,7 @@
 # Use uv run for all Python commands
 PYTHON := uv run
 
-.PHONY: help test test-unit test-integration test-benchmark test-watch test-fast test-parallel test-failed-first coverage-report coverage-html lint format typecheck atomic-lint type-check type-check-strict validate pre-commit-install pre-commit-run install-dev clean quality-check ci ci-docker ci-docker-build ci-docker-run ci-docker-shell ci-docker-clean docker-build docker-up docker-down docker-test docker-shell db-up db-down db-reset migrate migration db-shell loc loc-tests loc-prod
+.PHONY: help test test-unit test-integration test-benchmark test-watch test-fast test-parallel test-failed-first coverage-report coverage-html lint format typecheck atomic-lint type-check type-check-strict validate pre-commit-install pre-commit-run install-dev clean quality-check ci ci-docker ci-docker-build ci-docker-run ci-docker-shell ci-docker-clean docker-build docker-up docker-down docker-test docker-shell services-up services-down services-restart services-status services-check services-wait services-logs services-clean db-up db-down db-reset migrate migration db-shell redis-cli minio-console loc loc-tests loc-prod
 
 help:
 	@echo "Available commands:"
@@ -44,6 +44,16 @@ help:
 	@echo "  make docker-test   - Run tests in Docker"
 	@echo "  make docker-shell  - Open shell in app container"
 	@echo ""
+	@echo "Local Services commands:"
+	@echo "  make services-up   - Start all local services (PostgreSQL, Redis, MinIO)"
+	@echo "  make services-down - Stop all local services"
+	@echo "  make services-restart - Restart all local services"
+	@echo "  make services-status - Show status of local services"
+	@echo "  make services-check - Check health of all services"
+	@echo "  make services-wait - Wait for all services to be healthy"
+	@echo "  make services-logs - Follow logs from all services"
+	@echo "  make services-clean - Stop services and remove volumes (WARNING: deletes data)"
+	@echo ""
 	@echo "Database commands:"
 	@echo "  make db-up         - Start PostgreSQL database only"
 	@echo "  make db-down       - Stop PostgreSQL database"
@@ -51,6 +61,8 @@ help:
 	@echo "  make migrate       - Run database migrations"
 	@echo "  make migration msg=\"description\" - Create new migration"
 	@echo "  make db-shell      - Open PostgreSQL shell"
+	@echo "  make redis-cli     - Open Redis CLI"
+	@echo "  make minio-console - Open MinIO console URL"
 	@echo ""
 	@echo "Code size commands:"
 	@echo "  make loc           - Count Python LOC for tests and production"
@@ -232,6 +244,46 @@ docker-test:
 docker-shell:
 	docker-compose run --rm app /bin/bash
 
+# Local Services commands
+services-up:
+	@echo "Starting local services (PostgreSQL, Redis, MinIO)..."
+	docker-compose up -d
+	@echo "Waiting for services to be healthy..."
+	@sleep 5
+	@docker-compose ps
+	@echo ""
+	@echo "Services are running:"
+	@echo "  - PostgreSQL: localhost:5432"
+	@echo "  - Redis: localhost:6379"
+	@echo "  - MinIO API: http://localhost:9000"
+	@echo "  - MinIO Console: http://localhost:9001 (user: minioadmin, pass: minioadmin)"
+
+services-down:
+	@echo "Stopping local services..."
+	docker-compose down
+	@echo "Services stopped."
+
+services-restart: services-down services-up
+
+services-status:
+	@docker-compose ps
+
+services-check:
+	@$(PYTHON) scripts/check_services.py
+
+services-wait:
+	@./scripts/wait-for-services.sh
+
+services-logs:
+	docker-compose logs -f
+
+services-clean:
+	@echo "WARNING: This will delete all service data!"
+	@echo "Press Ctrl+C to cancel, or wait 5 seconds to continue..."
+	@sleep 5
+	docker-compose down -v
+	@echo "Services stopped and all data removed."
+
 # Database-specific commands
 db-up:
 	docker-compose up -d postgres
@@ -260,6 +312,22 @@ migration:
 
 db-shell:
 	docker-compose exec postgres psql -U $${DB_USER:-postgres} -d $${DB_NAME:-pattern_stack}
+
+redis-cli:
+	docker-compose exec redis redis-cli
+
+minio-console:
+	@echo "Opening MinIO Console..."
+	@echo "URL: http://localhost:9001"
+	@echo "Username: minioadmin"
+	@echo "Password: minioadmin"
+	@if command -v open >/dev/null 2>&1; then \
+		open http://localhost:9001; \
+	elif command -v xdg-open >/dev/null 2>&1; then \
+		xdg-open http://localhost:9001; \
+	else \
+		echo "Please open http://localhost:9001 in your browser"; \
+	fi
 
 # CI Docker commands - exactly mimics GitHub Actions
 ci-docker-build:
