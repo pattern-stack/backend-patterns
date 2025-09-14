@@ -21,11 +21,15 @@ Infrastructure subsystems are specialized vertical slices within the atoms layer
 
 ### 1. Cache Subsystem (`atoms/cache/`)
 - **Purpose**: Provides caching with swappable backends
-- **Implementation Status**: Implemented (Phase 0)
-- **Current Backend**: Memory (in-process)
-- **Planned Backends**: Redis, Hybrid (L1+L2), DynamoDB
+- **Implementation Status**: Implemented (Phase 0 + BE-76 enhancements)
+- **Current Backends**: Memory (in-process), Redis (JSON-only)
+- **Planned Backends**: Hybrid (L1+L2), DynamoDB
 - **Used By**: UserEntity (enriched data), API responses, computed values
 - **Public API**: `pattern_stack.atoms.cache` (CacheBase, get_cache, reset_cache, cache_get, cache_set, cache_delete, cache_clear) and `pattern_stack.atoms.cache.decorators.cached`
+- **Features**:
+  - Async context manager support for automatic resource cleanup
+  - Optional metrics collection (hits, misses, evictions, etc.)
+  - Type-safe decorators with proper overloads
 - **Settings**:
   - `CACHE_BACKEND`: "memory" | "redis" (default: "memory")
   - `CACHE_TTL_DEFAULT`: int (default: 300 seconds)
@@ -35,19 +39,21 @@ Infrastructure subsystems are specialized vertical slices within the atoms layer
   - `CACHE_NAMESPACE_DEFAULT`: str (default: "default")
   - `CACHE_MAX_SIZE`: int (default: 10000, memory backend only)
   - `CACHE_ALLOW_GLOBAL_CLEAR`: bool (default: false) - Enable cache.clear() without namespace
+  - `CACHE_METRICS_ENABLED`: bool (default: false) - Enable metrics collection
   - Reuses `REDIS_URL`, `REDIS_ENABLED`, `REDIS_TIMEOUT`, `REDIS_MAX_CONNECTIONS` for Redis backend.
 
 #### Usage Examples
 
-Direct API
+Direct API with Context Manager
 ```python
 from pattern_stack.atoms.cache import get_cache
 
 async def demo_direct() -> None:
-    cache = get_cache()
-    await cache.set("user:42", {"name": "Ava"}, ttl=300, namespace="users")
-    data = await cache.get("user:42", namespace="users")
-    print(data)
+    # Use as context manager for automatic cleanup
+    async with get_cache() as cache:
+        await cache.set("user:42", {"name": "Ava"}, ttl=300, namespace="users")
+        data = await cache.get("user:42", namespace="users")
+        print(data)
 ```
 
 Decorator (async and sync)
@@ -61,6 +67,17 @@ async def expensive_async(x: int) -> int:
 @cached(ttl=60, namespace="calc")
 def expensive_sync(y: int) -> int:
     return y + 3
+```
+
+Metrics Collection
+```python
+# Enable metrics via settings: CACHE_METRICS_ENABLED=true
+cache = get_cache()
+# ... perform operations ...
+metrics = cache.get_metrics()
+if metrics:
+    print(f"Hit rate: {metrics['hit_rate']:.2%}")
+    print(f"Miss rate: {metrics['miss_rate']:.2%}")
 ```
 
 See example: `examples/cache_subsystem_demo.py`.

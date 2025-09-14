@@ -58,3 +58,31 @@ async def test_namespaces_isolated(cache_backend: Any) -> None:
 
     assert await cache_backend.get("k", namespace="a") == "v1"
     assert await cache_backend.get("k", namespace="b") == "v2"
+
+
+@pytest.mark.asyncio
+async def test_async_context_manager(cache_backend: Any) -> None:
+    """Test that cache works as an async context manager."""
+    async with cache_backend as cache:
+        # Should be able to use cache normally within context
+        await cache.set("ctx_key", "ctx_value", ttl=10)
+        result = await cache.get("ctx_key")
+        assert result == "ctx_value"
+
+    # After context, cache should still be usable (not closed for memory backend)
+    # But any cleanup should have been performed
+    result = await cache_backend.get("ctx_key")
+    assert result == "ctx_value"  # Still there since TTL not expired
+
+
+@pytest.mark.asyncio
+async def test_context_manager_cleanup_on_exception(cache_backend: Any) -> None:
+    """Test that cleanup happens even when exception occurs in context."""
+    with pytest.raises(ValueError):
+        async with cache_backend as cache:
+            await cache.set("error_key", "error_value", ttl=10)
+            raise ValueError("Test exception")
+
+    # Cache should still be usable after exception
+    result = await cache_backend.get("error_key")
+    assert result == "error_value"

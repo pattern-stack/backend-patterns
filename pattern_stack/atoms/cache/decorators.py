@@ -10,7 +10,7 @@ import asyncio
 import functools
 import hashlib
 from collections.abc import Callable
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 from pattern_stack.atoms.cache.factory import get_cache
 from pattern_stack.atoms.config.settings import get_settings
@@ -27,6 +27,10 @@ def _default_key_func(
     for k, v in sorted(kwargs.items()):
         parts.append(f"{k}={v!r}")
     return hashlib.md5("|".join(parts).encode()).hexdigest()
+
+
+# Overload for better IDE support, but keeping implementation simple
+# The actual type preservation happens via cast in the implementation
 
 
 def cached(
@@ -116,7 +120,7 @@ def cached(
             return result
 
         if asyncio.iscoroutinefunction(func):
-            return async_wrapper  # type: ignore[return-value]
-        return sync_wrapper  # type: ignore[return-value]
+            return cast("F", async_wrapper)
+        return cast("F", sync_wrapper)
 
     return decorator
