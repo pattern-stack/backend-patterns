@@ -51,11 +51,21 @@ make validate        # Run architecture validation
 make ci-docker       # Run complete CI pipeline in Docker
 make ci-docker-matrix # Test on Python 3.11 & 3.12
 
+# Local Development Services
+make services-up     # Start core services (PostgreSQL, Redis, MinIO)
+make services-up-with-ui # Include web UIs (Adminer, Redis Commander)
+make services-init   # Initialize databases with schemas and data
+make services-down   # Stop all services
+make services-clean  # Remove all data (WARNING!)
+
 # Database operations
-make db-up           # Start PostgreSQL
+make db-up           # Start PostgreSQL only
 make db-down         # Stop PostgreSQL
 make db-reset        # Reset database
 make migrate         # Run migrations
+make db-shell        # PostgreSQL CLI
+make redis-cli       # Redis CLI
+make adminer         # Open PostgreSQL web UI
 ```
 
 ## Architecture
