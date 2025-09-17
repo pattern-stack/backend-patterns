@@ -18,7 +18,7 @@ from pattern_stack.atoms.security.hashing import (
     validate_password_strength,
     verify_password,
 )
-from pattern_stack.atoms.shared.cache import cache_manager
+from pattern_stack.atoms.cache import get_cache
 from pattern_stack.atoms.validators import validate_email
 from pattern_stack.features.auth.service import AuthService
 from pattern_stack.features.users.models import User

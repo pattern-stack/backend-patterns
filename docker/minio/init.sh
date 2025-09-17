@@ -43,8 +43,8 @@ cat > /tmp/public-read-policy.json <<EOF
 }
 EOF
 
-# Apply policies
-mc policy set-json /tmp/public-read-policy.json local/uploads
+# Apply policies (using anonymous command for public access)
+mc anonymous set download local/uploads/public
 
 # Create some test files
 echo "Hello from Pattern Stack!" | mc pipe local/pattern-stack/welcome.txt
@@ -65,7 +65,8 @@ cat > /tmp/lifecycle.json <<EOF
 }
 EOF
 
-mc ilm import local/test-data < /tmp/lifecycle.json --overwrite
+# mc ilm import local/test-data < /tmp/lifecycle.json
+# Note: Lifecycle rules can be set up later if needed
 
 # List all buckets
 echo "Buckets created:"

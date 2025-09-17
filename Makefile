@@ -44,7 +44,13 @@ help:
 	@echo "  make docker-test   - Run tests in Docker"
 	@echo "  make docker-shell  - Open shell in app container"
 	@echo ""
-	@echo "Local Services commands:"
+	@echo "Local Services commands (NEW - Python-based):"
+	@echo "  make services       - Show service status"
+	@echo "  make services-start - Start core services"
+	@echo "  make services-start-ui - Start services with UI tools"
+	@echo "  make services-stop  - Stop all services"
+	@echo ""
+	@echo "Legacy Services commands (docker-compose):"
 	@echo "  make services-up   - Start core services (PostgreSQL, Redis, MinIO)"
 	@echo "  make services-up-with-ui - Start services WITH web UIs"
 	@echo "  make services-down - Stop all services"
@@ -247,6 +253,23 @@ docker-shell:
 	docker-compose run --rm app /bin/bash
 
 # Local Services commands
+# New Python-based service management (recommended)
+services:
+	@scripts/services/services.sh status
+
+services-start:
+	@scripts/services/services.sh up --profile core
+
+services-start-ui:
+	@scripts/services/services.sh up --with-ui
+
+services-stop:
+	@scripts/services/services.sh down
+
+services-clean-all:
+	@scripts/services/services.sh down --volumes
+
+# Legacy docker-compose commands (kept for compatibility)
 services-up:
 	@echo "Starting core services (PostgreSQL, Redis, MinIO)..."
 	docker-compose up -d
@@ -264,11 +287,34 @@ services-up:
 
 services-up-with-ui:
 	@echo "Starting all services with web UIs..."
+	@echo "Choose Redis UI option:"
+	@echo "  - 'make services-up-redis-commander' for Redis Commander (lightweight, requires Rosetta on ARM64)"
+	@echo "  - 'make services-up-redis-insight' for RedisInsight (native ARM64, more features)"
 	docker-compose --profile ui up -d
 	@echo "Waiting for services to be healthy..."
 	@sleep 7
 	@docker-compose --profile ui ps
+
+services-up-redis-commander:
+	@echo "Starting services with Redis Commander..."
+	docker-compose --profile redis-commander --profile ui up -d
+	@echo "Waiting for services to be healthy..."
+	@sleep 7
+	@docker-compose --profile redis-commander --profile ui ps
 	@$(MAKE) services-ui-urls
+
+services-up-redis-insight:
+	@echo "Starting services with RedisInsight (native ARM64)..."
+	docker-compose --profile redis-insight --profile ui-native up -d
+	@echo "Waiting for services to be healthy..."
+	@sleep 7
+	@docker-compose --profile redis-insight --profile ui-native ps
+	@echo ""
+	@echo ""
+	@echo "🌐 Web UIs available at:"
+	@echo "  - Adminer (PostgreSQL): http://localhost:8080"
+	@echo "  - RedisInsight: http://localhost:8001"
+	@echo "  - MinIO Console: http://localhost:9001"
 	@echo ""
 	@echo "💡 Run 'make services-init' to initialize databases and create buckets"
 
@@ -308,7 +354,12 @@ services-ui-urls:
 	@echo "    Password: password"
 	@echo "    Database: pattern_stack"
 	@echo ""
-	@echo "  Redis Commander:       http://localhost:8081"
+	@echo "  Redis Commander:       http://localhost:8081  (if using redis-commander profile)"
+	@echo "    Username: (none by default, set REDIS_COMMANDER_USER in .env)"
+	@echo "    Password: (none by default, set REDIS_COMMANDER_PASSWORD in .env)"
+	@echo ""
+	@echo "  RedisInsight:          http://localhost:8001  (if using redis-insight profile)"
+	@echo "    No authentication required"
 	@echo ""
 	@echo "  MinIO Console:         http://localhost:9001"
 	@echo "    Username: minioadmin"

@@ -2,7 +2,7 @@ services:
   # Core Services - Always running
   postgres:
     image: postgres:15-alpine
-    container_name: pattern-stack-postgres
+    container_name: ${PROJECT_PREFIX:+${PROJECT_PREFIX}-}pattern-stack-postgres
     environment:
       POSTGRES_USER: ${DB_USER:-pattern_stack}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-password}
@@ -23,7 +23,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: pattern-stack-redis
+    container_name: ${PROJECT_PREFIX:+${PROJECT_PREFIX}-}pattern-stack-redis
     command: redis-server /usr/local/etc/redis/redis.conf --appendonly yes --databases 16
     ports:
       - "${REDIS_PORT:-6379}:6379"
@@ -40,7 +40,7 @@ services:
 
   minio:
     image: minio/minio:latest
-    container_name: pattern-stack-minio
+    container_name: ${PROJECT_PREFIX:+${PROJECT_PREFIX}-}pattern-stack-minio
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
@@ -62,7 +62,7 @@ services:
   # MinIO bucket initialization (runs once)
   minio-init:
     image: minio/mc:latest
-    container_name: pattern-stack-minio-init
+    container_name: ${PROJECT_PREFIX:+${PROJECT_PREFIX}-}pattern-stack-minio-init
     depends_on:
       minio:
         condition: service_healthy
@@ -79,7 +79,7 @@ services:
   # Optional UI Services - Enable with --profile ui
   adminer:
     image: adminer:latest
-    container_name: pattern-stack-adminer
+    container_name: ${PROJECT_PREFIX:+${PROJECT_PREFIX}-}pattern-stack-adminer
     profiles: ["ui", "full"]
     ports:
       - "${ADMINER_PORT:-8080}:8080"
@@ -97,10 +97,12 @@ services:
     networks:
       - pattern-stack
 
+  # Redis Commander - Lightweight option (requires Rosetta on ARM64 Macs)
   redis-commander:
     image: rediscommander/redis-commander:latest
-    container_name: pattern-stack-redis-commander
-    profiles: ["ui", "full"]
+    platform: linux/amd64  # Force Rosetta emulation for ARM64 Macs
+    container_name: ${PROJECT_PREFIX:+${PROJECT_PREFIX}-}pattern-stack-redis-commander
+    profiles: ["redis-commander", "ui", "full"]
     environment:
       - REDIS_HOSTS=local:redis:6379:0
       - HTTP_USER=${REDIS_COMMANDER_USER:-}
@@ -112,10 +114,28 @@ services:
     networks:
       - pattern-stack
 
+  # RedisInsight - Full-featured with native ARM64 support
+  redis-insight:
+    image: redislabs/redisinsight:latest
+    container_name: ${PROJECT_PREFIX:+${PROJECT_PREFIX}-}pattern-stack-redis-insight
+    profiles: ["redis-insight", "ui-native", "full"]
+    ports:
+      - "${REDIS_INSIGHT_PORT:-8001}:8001"
+    volumes:
+      - redisinsight_data:/db
+    environment:
+      - RIPORT=8001
+    depends_on:
+      - redis
+    networks:
+      - pattern-stack
+
 volumes:
   postgres_data:
     driver: local
   redis_data:
+    driver: local
+  redisinsight_data:
     driver: local
   minio_data:
     driver: local

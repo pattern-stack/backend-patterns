@@ -36,7 +36,11 @@ dependencies = [
     "pytz>=2025.2",
     "make>=0.1.6.post2",
     "pytest-benchmark>=5.1.0",
+    "python-dotenv>=1.0.0",
 ]
+
+[project.scripts]
+pattern-stack = "pattern_stack.organisms.cli.main:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
