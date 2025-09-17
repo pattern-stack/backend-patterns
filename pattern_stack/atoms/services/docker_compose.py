@@ -2,11 +2,17 @@
 
 import os
 import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Optional
 
 from pattern_stack.atoms.services.config import ServiceConfig
+
+if sys.version_info >= (3, 9):
+    from importlib import resources
+else:
+    import pkg_resources
 
 
 class DockerComposeWrapper:
@@ -47,25 +53,29 @@ class DockerComposeWrapper:
         if self.config.project_prefix:
             env["PROJECT_PREFIX"] = self.config.project_prefix
 
-        # Check if docker-compose.yml exists in working directory
-        compose_file = self.working_dir / self.config.compose_file
-        if not compose_file.exists():
-            # Use the Pattern Stack docker-compose.yml
-            pattern_stack_root = Path(__file__).parent.parent.parent.parent
-            compose_file = pattern_stack_root / "docker-compose.yml"
-            if compose_file.exists():
-                # Override the command to use Pattern Stack's docker-compose
-                cmd = ["docker-compose", "-f", str(compose_file)]
-                if self.config.env_file and Path(self.config.env_file).exists():
-                    cmd.extend(["--env-file", self.config.env_file])
-                if profiles:
-                    for profile in profiles:
-                        cmd.extend(["--profile", profile])
-                cmd.extend(args)
+        # Build compose command with file discovery
+        compose_files = self._find_compose_files()
+        if not compose_files:
+            raise FileNotFoundError("No docker-compose.yml found")
+
+        # Rebuild command with all compose files
+        cmd = ["docker-compose"]
+        for compose_file in compose_files:
+            cmd.extend(["-f", str(compose_file)])
+
+        if self.config.env_file and Path(self.config.env_file).exists():
+            cmd.extend(["--env-file", self.config.env_file])
+        if profiles:
+            for profile in profiles:
+                cmd.extend(["--profile", profile])
+        cmd.extend(args)
+
+        # Use the directory of the first compose file as working directory
+        working_dir = compose_files[0].parent
 
         return subprocess.run(
             cmd,
-            cwd=self.working_dir if compose_file == self.working_dir / self.config.compose_file else compose_file.parent,
+            cwd=working_dir,
             check=check,
             capture_output=capture_output,
             text=True,
@@ -189,3 +199,65 @@ class DockerComposeWrapper:
 
         result = self._run_command(args, capture_output=True, check=False)
         return bool(result.stdout.strip())
+
+    def _find_compose_files(self) -> list[Path]:
+        """Find all docker-compose files to use.
+
+        Returns:
+            List of compose files in order of precedence
+        """
+        compose_files = []
+
+        # 1. Check for local docker-compose.yml
+        local_compose = self.working_dir / "docker-compose.yml"
+        if local_compose.exists():
+            compose_files.append(local_compose)
+        else:
+            # 2. Use packaged docker-compose.yml
+            packaged = self._get_packaged_compose()
+            if packaged:
+                compose_files.append(packaged)
+
+        # 3. Add override if exists (only if we have a base file)
+        if compose_files:
+            override_file = self.working_dir / "docker-compose.override.yml"
+            if override_file.exists():
+                compose_files.append(override_file)
+
+        return compose_files
+
+    def _get_packaged_compose(self) -> Optional[Path]:
+        """Get the packaged docker-compose.yml file.
+
+        Returns:
+            Path to packaged docker-compose.yml or None
+        """
+        # Try package data first
+        try:
+            if sys.version_info >= (3, 9):
+                files = resources.files("pattern_stack")
+                compose_file = files / "__docker__" / "docker-compose.yml"
+                if compose_file.is_file():
+                    return Path(str(compose_file))
+            else:
+                # For older Python
+                resource_path = pkg_resources.resource_filename(
+                    "pattern_stack", "__docker__/docker-compose.yml"
+                )
+                if Path(resource_path).exists():
+                    return Path(resource_path)
+        except Exception:
+            pass
+
+        # Fallback for development
+        dev_root = Path(__file__).parent.parent.parent.parent
+        dev_compose = dev_root / "docker-compose.yml"
+        if dev_compose.exists():
+            return dev_compose
+
+        # Try package __docker__ directory
+        package_compose = dev_root / "pattern_stack" / "__docker__" / "docker-compose.yml"
+        if package_compose.exists():
+            return package_compose
+
+        return None
