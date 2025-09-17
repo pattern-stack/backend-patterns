@@ -57,9 +57,12 @@ class DockerComposeWrapper:
             env["PROJECT_PREFIX"] = self.config.project_prefix
 
         # Set COMPOSE_PROJECT_NAME to avoid "docker_" prefix
-        # Use PROJECT_NAME if set, otherwise "pattern-stack"
+        # Match the container naming pattern: PROJECT_NAME-pattern-stack
         if "COMPOSE_PROJECT_NAME" not in env:
-            env["COMPOSE_PROJECT_NAME"] = self.config.project_prefix or "pattern-stack"
+            if self.config.project_prefix:
+                env["COMPOSE_PROJECT_NAME"] = f"{self.config.project_prefix}-pattern-stack"
+            else:
+                env["COMPOSE_PROJECT_NAME"] = "pattern-stack"
 
         # Build compose command with file discovery
         compose_files = self._find_compose_files()

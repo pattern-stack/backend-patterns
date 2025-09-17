@@ -62,7 +62,7 @@ services:
     if not env_example.exists() or force:
         env_content = """# Pattern Stack Services Configuration
 PROJECT_NAME=myapp  # Your project name (creates myapp-pattern-stack-postgres, etc.)
-COMPOSE_PROJECT_NAME=myapp  # Docker Compose project (for network/volume names)
+# COMPOSE_PROJECT_NAME is auto-set to PROJECT_NAME-pattern-stack if not specified
 
 # Database Configuration
 DB_USER=pattern_stack
