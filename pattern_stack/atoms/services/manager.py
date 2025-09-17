@@ -51,25 +51,28 @@ class ServiceManager:
             if env_path.exists():
                 from dotenv import load_dotenv
                 load_dotenv(env_path)
-
-                # Update config with env values
-                # PROJECT_NAME is the new standard, but support PROJECT_PREFIX for backwards compat
-                if "PROJECT_NAME" in os.environ:
-                    self.config.project_prefix = os.environ["PROJECT_NAME"]
-                elif "PROJECT_PREFIX" in os.environ:
-                    self.config.project_prefix = os.environ["PROJECT_PREFIX"]
             else:
                 # If .env doesn't exist, set env_file to None to avoid docker-compose error
                 self.config.env_file = None
+
+        # Check environment for PROJECT_NAME (whether from .env or shell)
+        # PROJECT_NAME is the new standard, but support PROJECT_PREFIX for backwards compat
+        if "PROJECT_NAME" in os.environ:
+            self.config.project_prefix = os.environ["PROJECT_NAME"]
+        elif "PROJECT_PREFIX" in os.environ:
+            self.config.project_prefix = os.environ["PROJECT_PREFIX"]
 
         # Apply systematic port numbering based on project
         self._apply_project_ports()
 
     def _apply_project_ports(self) -> None:
         """Apply systematic port numbering based on project name."""
-        # Skip if ports are already overridden in environment
-        if any(key.endswith('_PORT') for key in os.environ):
-            # User has explicitly set ports, respect their choices
+        # Check if user has explicitly set Pattern Stack service ports
+        pattern_stack_ports = ['DB_PORT', 'ADMINER_PORT', 'REDIS_PORT',
+                               'REDIS_INSIGHT_PORT', 'MINIO_PORT', 'MINIO_CONSOLE_PORT']
+        if any(port in os.environ for port in pattern_stack_ports):
+            # User has explicitly set Pattern Stack ports, respect their choices
+            print("📌 Using user-defined ports from environment")
             return
 
         # Get ports for this project
@@ -95,6 +98,9 @@ class ServiceManager:
         if self.config.project_prefix:
             project_id = PortManager.hash_project_name(self.config.project_prefix)
             print(f"📍 Using port set {project_id} for project '{self.config.project_prefix}'")
+            print(f"   Ports: PostgreSQL={ports['postgres']}, Redis={ports['redis']}, MinIO={ports['minio']}")
+        else:
+            print(f"📍 Using default port set 0 (no PROJECT_NAME set)")
             print(f"   Ports: PostgreSQL={ports['postgres']}, Redis={ports['redis']}, MinIO={ports['minio']}")
 
     def start(
