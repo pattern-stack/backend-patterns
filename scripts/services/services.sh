@@ -19,4 +19,4 @@ else
 fi
 
 # Run the Python CLI with all arguments passed through
-exec $PYTHON_CMD -m pattern_stack.organisms.cli.services "$@"
+exec $PYTHON_CMD -m pattern_stack.__cli__.services "$@"

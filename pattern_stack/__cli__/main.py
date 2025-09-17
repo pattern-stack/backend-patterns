@@ -75,10 +75,11 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     # Dispatch to appropriate sub-command
     if args.command == "services":
-        from pattern_stack.organisms.cli.services import main as services_main
+        from pattern_stack.__cli__.services import main as services_main
         return services_main(remaining)
 
     elif args.command == "validate":
+        # Validate stays in organisms since it validates app architecture
         from pattern_stack.organisms.cli.validate import main as validate_main
         return validate_main()
 

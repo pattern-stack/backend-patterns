@@ -2,6 +2,7 @@
 """CLI for Pattern Stack service management."""
 
 import argparse
+import shutil
 import sys
 from pathlib import Path
 from typing import Optional
@@ -12,6 +13,87 @@ sys.path.insert(0, str(project_root))
 
 from pattern_stack.atoms.services import ServiceManager
 from pattern_stack.atoms.services.config import RedisUI, ServiceProfile
+
+
+def init_project(target_dir: Path, force: bool = False) -> None:
+    """Initialize a project with Pattern Stack service files.
+
+    Args:
+        target_dir: Directory to initialize
+        force: Overwrite existing files
+    """
+    target_dir = target_dir.resolve()
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    print(f"🚀 Initializing Pattern Stack services in {target_dir}")
+
+    # Create docker-compose.override.yml template
+    override_file = target_dir / "docker-compose.override.yml"
+    if not override_file.exists() or force:
+        override_content = """# Docker Compose Override for Pattern Stack
+# This file extends the base Pattern Stack services
+# Add your customizations here
+
+version: '3.8'
+
+services:
+  # Example: Change PostgreSQL port
+  # postgres:
+  #   ports:
+  #     - "5433:5432"
+
+  # Example: Add your own service
+  # my-app:
+  #   build: .
+  #   depends_on:
+  #     - postgres
+  #     - redis
+  #   environment:
+  #     DATABASE_URL: postgresql://pattern_stack:password@postgres:5432/pattern_stack
+  #     REDIS_URL: redis://redis:6379/0
+"""
+        override_file.write_text(override_content)
+        print(f"✅ Created {override_file.name}")
+    else:
+        print(f"⚠️  {override_file.name} already exists (use --force to overwrite)")
+
+    # Create .env.example
+    env_example = target_dir / ".env.example"
+    if not env_example.exists() or force:
+        env_content = """# Pattern Stack Services Configuration
+PROJECT_PREFIX=
+DB_USER=pattern_stack
+DB_PASSWORD=password
+DB_NAME=pattern_stack
+REDIS_COMMANDER_PORT=8081
+REDIS_INSIGHT_PORT=8001
+MINIO_ROOT_USER=minioadmin
+MINIO_ROOT_PASSWORD=minioadmin
+"""
+        env_example.write_text(env_content)
+        print(f"✅ Created {env_example.name}")
+
+    # Create .gitignore if needed
+    gitignore = target_dir / ".gitignore"
+    if not gitignore.exists():
+        gitignore_content = """.env
+*.pyc
+__pycache__/
+.pytest_cache/
+.coverage
+"""
+        gitignore.write_text(gitignore_content)
+        print(f"✅ Created {gitignore.name}")
+
+    print("\n📦 Pattern Stack services initialized!")
+    print("\n🎯 Next steps:")
+    print(f"  1. cd {target_dir}")
+    print("  2. cp .env.example .env")
+    print("  3. pattern-stack services up")
+    print("\n💡 Tips:")
+    print("  - Edit docker-compose.override.yml to add your services")
+    print("  - The base services are provided by Pattern Stack")
+    print("  - Your override file extends/modifies the base services")
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -121,7 +203,21 @@ def create_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("check", help="Check service health")
 
     # Init command
-    subparsers.add_parser("init", help="Initialize services")
+    init_parser = subparsers.add_parser(
+        "init",
+        help="Initialize project with Pattern Stack services"
+    )
+    init_parser.add_argument(
+        "path",
+        nargs="?",
+        default=".",
+        help="Path to initialize (default: current directory)"
+    )
+    init_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite existing files"
+    )
 
     # Exec command
     exec_parser = subparsers.add_parser(
@@ -197,7 +293,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                 return 1
 
         elif args.command == "init":
-            manager.init_services()
+            # Init doesn't need a service manager, just create files
+            init_project(Path(args.path), force=args.force)
 
         elif args.command == "exec":
             if not args.command:
