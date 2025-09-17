@@ -40,12 +40,21 @@ dependencies = [
 ]
 
 [project.scripts]
-pattern-stack = "pattern_stack.organisms.cli.main:main"
+pattern-stack = "pattern_stack.__cli__.main:main"
+pts = "pattern_stack.__cli__.main:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["pattern_stack*"]
 exclude = ["alembic*", "tests*", "scripts*", "docs*"]
+
+[tool.setuptools.package-data]
+pattern_stack = [
+    "__docker__/docker-compose.yml",
+    "__docker__/**/*.sh",
+    "__docker__/**/*.sql",
+    "__docker__/**/*.conf",
+]
 
 [project.optional-dependencies]
 dev = [

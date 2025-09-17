@@ -1,0 +1,145 @@
+services:
+  # Core Services - Always running
+  postgres:
+    image: postgres:15-alpine
+    container_name: ${PROJECT_PREFIX:+${PROJECT_PREFIX}-}pattern-stack-postgres
+    environment:
+      POSTGRES_USER: ${DB_USER:-pattern_stack}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-password}
+      POSTGRES_DB: ${DB_NAME:-pattern_stack}
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.d:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-pattern_stack} -d ${DB_NAME:-pattern_stack}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - pattern-stack
+
+  redis:
+    image: redis:7-alpine
+    container_name: ${PROJECT_PREFIX:+${PROJECT_PREFIX}-}pattern-stack-redis
+    command: redis-server /usr/local/etc/redis/redis.conf --appendonly yes --databases 16
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+      - ./docker/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - pattern-stack
+
+  minio:
+    image: minio/minio:latest
+    container_name: ${PROJECT_PREFIX:+${PROJECT_PREFIX}-}pattern-stack-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_DEFAULT_BUCKETS: ${MINIO_DEFAULT_BUCKETS:-pattern-stack}
+    ports:
+      - "${MINIO_PORT:-9000}:9000"  # API
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"  # Console
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - pattern-stack
+
+  # MinIO bucket initialization (runs once)
+  minio-init:
+    image: minio/mc:latest
+    container_name: ${PROJECT_PREFIX:+${PROJECT_PREFIX}-}pattern-stack-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    volumes:
+      - ./docker/minio/init.sh:/init.sh:ro
+    entrypoint: /bin/bash
+    command: /init.sh
+    networks:
+      - pattern-stack
+
+  # Optional UI Services - Enable with --profile ui
+  adminer:
+    image: adminer:latest
+    container_name: ${PROJECT_PREFIX:+${PROJECT_PREFIX}-}pattern-stack-adminer
+    profiles: ["ui", "full"]
+    ports:
+      - "${ADMINER_PORT:-8080}:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+      ADMINER_DESIGN: pepa-linha  # Nice modern theme
+      ADMINER_DEFAULT_DB: pattern_stack
+      ADMINER_DEFAULT_USER: pattern_stack
+      ADMINER_DEFAULT_PASSWORD: password
+      # ⚠️ SECURITY WARNING: Auto-login is enabled for development convenience only!
+      # NEVER use auto-login in production environments as it bypasses authentication.
+      ADMINER_AUTOLOGIN: 1  # Enable auto-login for development
+    depends_on:
+      - postgres
+    networks:
+      - pattern-stack
+
+  # Redis Commander - Lightweight option (requires Rosetta on ARM64 Macs)
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    platform: linux/amd64  # Force Rosetta emulation for ARM64 Macs
+    container_name: ${PROJECT_PREFIX:+${PROJECT_PREFIX}-}pattern-stack-redis-commander
+    profiles: ["redis-commander", "ui", "full"]
+    environment:
+      - REDIS_HOSTS=local:redis:6379:0
+      - HTTP_USER=${REDIS_COMMANDER_USER:-}
+      - HTTP_PASSWORD=${REDIS_COMMANDER_PASSWORD:-}
+    ports:
+      - "${REDIS_COMMANDER_PORT:-8081}:8081"
+    depends_on:
+      - redis
+    networks:
+      - pattern-stack
+
+  # RedisInsight - Full-featured with native ARM64 support
+  redis-insight:
+    image: redislabs/redisinsight:latest
+    container_name: ${PROJECT_PREFIX:+${PROJECT_PREFIX}-}pattern-stack-redis-insight
+    profiles: ["redis-insight", "ui-native", "full"]
+    ports:
+      - "${REDIS_INSIGHT_PORT:-8001}:8001"
+    volumes:
+      - redisinsight_data:/db
+    environment:
+      - RIPORT=8001
+    depends_on:
+      - redis
+    networks:
+      - pattern-stack
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  redisinsight_data:
+    driver: local
+  minio_data:
+    driver: local
+
+networks:
+  pattern-stack:
+    driver: bridge
