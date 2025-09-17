@@ -83,13 +83,69 @@ class ServiceManager:
         try:
             self.docker.up(profiles=profiles)
         except subprocess.CalledProcessError as e:
-            if "container name" in str(e) and "already in use" in str(e):
+            error_output = str(e.stderr if hasattr(e, 'stderr') else str(e))
+
+            # Check for port binding errors
+            if "bind" in error_output.lower() and "failed" in error_output.lower():
+                print("\n⚠️  Port conflict detected!")
+                print("Another service is already using one or more required ports.")
+
+                # Try to identify which port from the error
+                import re
+                port_match = re.search(r':(\d+).*failed', error_output)
+                if port_match:
+                    port = port_match.group(1)
+                    print(f"Conflicting port: {port}")
+
+                    # Check what's using the port
+                    try:
+                        result = subprocess.run(
+                            ["lsof", "-i", f":{port}"],
+                            capture_output=True,
+                            text=True,
+                            timeout=2
+                        )
+                        if result.stdout:
+                            lines = result.stdout.strip().split('\n')[1:]  # Skip header
+                            if lines:
+                                print(f"Port {port} is being used by: {lines[0].split()[0]}")
+                    except:
+                        pass
+
+                print("\n🔧 Solutions:")
+                print("1. Set a unique PROJECT_NAME in .env (recommended for multiple projects)")
+                print("   Example: PROJECT_NAME=myapp")
+                print("\n2. Stop the conflicting service:")
+                print("   docker ps  # to see running containers")
+                print("   docker stop <container-name>")
+                print("\n3. Use different ports in .env:")
+                print("   DB_PORT=5433")
+                print("   REDIS_PORT=6380")
+                print("   MINIO_PORT=9100")
+                raise
+            elif "container name" in error_output and "already in use" in error_output:
                 print("\n⚠️  Container name conflict detected!")
-                print("This happens when switching between projects or after unclean shutdowns.")
-                print("\nOptions to fix:")
-                print("1. Stop existing containers: pts services down")
-                print("2. Remove all containers: docker rm -f $(docker ps -aq)")
-                print("3. Use a different PROJECT_NAME in .env")
+
+                # Extract container name from error
+                import re
+                name_match = re.search(r'name "([^"]+)".*already in use', error_output)
+                if name_match:
+                    container_name = name_match.group(1)
+                    print(f"Conflicting container: {container_name}")
+
+                    # Check if it's from another project
+                    if "pattern-stack" in container_name:
+                        other_project = container_name.split("-pattern-stack")[0] if "-pattern-stack" in container_name else None
+                        if other_project and other_project != self.config.project_prefix:
+                            print(f"This container belongs to project: {other_project}")
+
+                print("\n🔧 Solutions:")
+                print("1. Stop the existing container:")
+                print(f"   docker stop {container_name if name_match else '<container-name>'}")
+                print("\n2. Or use a different PROJECT_NAME in .env:")
+                print("   PROJECT_NAME=myapp2")
+                print("\n3. Or stop all Pattern Stack services:")
+                print("   pts services down")
                 raise
             else:
                 raise

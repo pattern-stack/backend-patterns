@@ -84,14 +84,32 @@ class DockerComposeWrapper:
         # Use the directory of the first compose file as working directory
         working_dir = compose_files[0].parent
 
-        return subprocess.run(
+        result = subprocess.run(
             cmd,
             cwd=working_dir,
-            check=check,
-            capture_output=capture_output,
+            check=False,  # Don't raise immediately
+            capture_output=True,  # Always capture for error handling
             text=True,
             env=env
         )
+
+        # If not capturing output, print it
+        if not capture_output:
+            if result.stdout:
+                print(result.stdout, end='')
+            if result.stderr:
+                print(result.stderr, end='', file=sys.stderr)
+
+        # Check for errors and enhance the exception
+        if check and result.returncode != 0:
+            error = subprocess.CalledProcessError(
+                result.returncode, result.args, result.stdout, result.stderr
+            )
+            # Store stderr as an attribute for error handling
+            error.stderr = result.stderr
+            raise error
+
+        return result
 
     def up(self, profiles: list[str] = None, detach: bool = True) -> None:
         """Start services.
