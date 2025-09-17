@@ -13,6 +13,7 @@ from pattern_stack.atoms.services.config import (
     ServiceProfile
 )
 from pattern_stack.atoms.services.docker_compose import DockerComposeWrapper
+from pattern_stack.atoms.services.port_manager import PortManager
 from pattern_stack.atoms.services.ui_info import UIInfoProvider
 
 
@@ -60,6 +61,41 @@ class ServiceManager:
             else:
                 # If .env doesn't exist, set env_file to None to avoid docker-compose error
                 self.config.env_file = None
+
+        # Apply systematic port numbering based on project
+        self._apply_project_ports()
+
+    def _apply_project_ports(self) -> None:
+        """Apply systematic port numbering based on project name."""
+        # Skip if ports are already overridden in environment
+        if any(key.endswith('_PORT') for key in os.environ):
+            # User has explicitly set ports, respect their choices
+            return
+
+        # Get ports for this project
+        ports = PortManager.get_ports_for_project(self.config.project_prefix)
+
+        # Apply to environment for docker-compose
+        os.environ['DB_PORT'] = str(ports['postgres'])
+        os.environ['ADMINER_PORT'] = str(ports['adminer'])
+        os.environ['REDIS_PORT'] = str(ports['redis'])
+        os.environ['REDIS_INSIGHT_PORT'] = str(ports['redis_insight'])
+        os.environ['MINIO_PORT'] = str(ports['minio'])
+        os.environ['MINIO_CONSOLE_PORT'] = str(ports['minio_console'])
+
+        # Update config
+        self.config.ports.postgres = ports['postgres']
+        self.config.ports.adminer = ports['adminer']
+        self.config.ports.redis = ports['redis']
+        self.config.ports.redis_insight = ports['redis_insight']
+        self.config.ports.minio = ports['minio']
+        self.config.ports.minio_console = ports['minio_console']
+
+        # Show which project ID we're using
+        if self.config.project_prefix:
+            project_id = PortManager.hash_project_name(self.config.project_prefix)
+            print(f"📍 Using port set {project_id} for project '{self.config.project_prefix}'")
+            print(f"   Ports: PostgreSQL={ports['postgres']}, Redis={ports['redis']}, MinIO={ports['minio']}")
 
     def start(
         self,

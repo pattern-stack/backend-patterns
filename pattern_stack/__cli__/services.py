@@ -69,8 +69,18 @@ DB_USER=pattern_stack
 DB_PASSWORD=password
 DB_NAME=pattern_stack
 
-# Service Ports
-REDIS_INSIGHT_PORT=8001
+# Service Ports (Pattern Stack systematic numbering)
+# Format: 5XYZZ (5=Pattern Stack, X=project 0-9, Y=service, ZZ=component)
+# Defaults are for project 0 (50xxx)
+DB_PORT=50000           # PostgreSQL
+ADMINER_PORT=50001      # Adminer (PostgreSQL UI)
+REDIS_PORT=50100        # Redis
+REDIS_INSIGHT_PORT=50101 # RedisInsight
+MINIO_PORT=50200        # MinIO API
+MINIO_CONSOLE_PORT=50201 # MinIO Console
+
+# For additional projects, use PROJECT_NAME to auto-calculate ports
+# Or manually set ports: project 1 = 51xxx, project 2 = 52xxx, etc.
 
 # MinIO Configuration
 MINIO_ROOT_USER=minioadmin

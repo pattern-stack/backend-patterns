@@ -9,7 +9,7 @@ services:
       POSTGRES_DB: ${DB_NAME:-pattern_stack}
       POSTGRES_HOST_AUTH_METHOD: trust
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "${DB_PORT:-50000}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/init.d:/docker-entrypoint-initdb.d:ro
@@ -26,7 +26,7 @@ services:
     container_name: ${PROJECT_NAME:+${PROJECT_NAME}-}pattern-stack-redis
     command: redis-server /usr/local/etc/redis/redis.conf --appendonly yes --databases 16
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "${REDIS_PORT:-50100}:6379"
     volumes:
       - redis_data:/data
       - ./docker/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
@@ -47,8 +47,8 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
       MINIO_DEFAULT_BUCKETS: ${MINIO_DEFAULT_BUCKETS:-pattern-stack}
     ports:
-      - "${MINIO_PORT:-9000}:9000"  # API
-      - "${MINIO_CONSOLE_PORT:-9001}:9001"  # Console
+      - "${MINIO_PORT:-50200}:9000"  # API
+      - "${MINIO_CONSOLE_PORT:-50201}:9001"  # Console
     volumes:
       - minio_data:/data
     healthcheck:
@@ -65,7 +65,7 @@ services:
     container_name: ${PROJECT_NAME:+${PROJECT_NAME}-}pattern-stack-adminer
     profiles: ["ui", "full"]
     ports:
-      - "${ADMINER_PORT:-8080}:8080"
+      - "${ADMINER_PORT:-50001}:8080"
     environment:
       ADMINER_DEFAULT_SERVER: postgres
       ADMINER_DESIGN: pepa-linha  # Nice modern theme
@@ -86,7 +86,7 @@ services:
     container_name: ${PROJECT_NAME:+${PROJECT_NAME}-}pattern-stack-redis-insight
     profiles: ["ui", "full"]
     ports:
-      - "${REDIS_INSIGHT_PORT:-8001}:8001"
+      - "${REDIS_INSIGHT_PORT:-50101}:8001"
     volumes:
       - redisinsight_data:/db
     environment:

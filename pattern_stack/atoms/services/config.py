@@ -20,13 +20,22 @@ class ServiceProfile(str, Enum):
 
 @dataclass
 class ServicePorts:
-    """Default service ports."""
-    postgres: int = 5432
-    redis: int = 6379
-    minio: int = 9000
-    minio_console: int = 9001
-    adminer: int = 8080
-    redis_insight: int = 8001
+    """Service ports using Pattern Stack systematic numbering.
+
+    Format: 5XYZZ where:
+    - 5: Pattern Stack namespace
+    - X: Project instance (0-9)
+    - Y: Service category (0=PostgreSQL, 1=Redis, 2=MinIO)
+    - ZZ: Component (00=main, 01=UI/console)
+
+    Default is project 0 (50000-50299 range)
+    """
+    postgres: int = 50000      # 50000: Project 0, PostgreSQL, main
+    adminer: int = 50001       # 50001: Project 0, PostgreSQL, UI
+    redis: int = 50100         # 50100: Project 0, Redis, main
+    redis_insight: int = 50101 # 50101: Project 0, Redis, UI
+    minio: int = 50200         # 50200: Project 0, MinIO, API
+    minio_console: int = 50201 # 50201: Project 0, MinIO, Console
 
 
 @dataclass

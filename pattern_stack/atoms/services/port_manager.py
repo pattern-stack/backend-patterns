@@ -5,20 +5,50 @@ from typing import Dict, Optional
 
 
 class PortManager:
-    """Manages port allocation with automatic conflict resolution."""
+    """Manages port allocation using Pattern Stack systematic numbering.
 
-    # Default ports for services
-    DEFAULT_PORTS = {
-        'postgres': 5432,
-        'redis': 6379,
-        'minio': 9000,
-        'minio_console': 9001,
-        'adminer': 8080,
-        'redis_insight': 8001,
+    Port Format: 5XYZZ where:
+    - 5: Pattern Stack namespace
+    - X: Project instance (0-9)
+    - Y: Service category
+    - ZZ: Component/purpose
+    """
+
+    # Base port for Pattern Stack (50000)
+    BASE_PORT = 50000
+
+    # Service categories (Y position)
+    SERVICE_CATEGORIES = {
+        'postgres': 0,      # 0xx
+        'adminer': 0,       # 0xx (PostgreSQL ecosystem)
+        'redis': 1,         # 1xx
+        'redis_insight': 1, # 1xx (Redis ecosystem)
+        'minio': 2,         # 2xx
+        'minio_console': 2, # 2xx (MinIO ecosystem)
     }
 
-    # Port increment step when conflicts occur
-    PORT_INCREMENT = 100
+    # Component offsets (ZZ position)
+    COMPONENT_OFFSETS = {
+        'postgres': 0,       # x00
+        'adminer': 1,        # x01
+        'redis': 0,          # x00
+        'redis_insight': 1,  # x01
+        'minio': 0,          # x00
+        'minio_console': 1,  # x01
+    }
+
+    # Default ports for project 0
+    DEFAULT_PORTS = {
+        'postgres': 50000,
+        'adminer': 50001,
+        'redis': 50100,
+        'redis_insight': 50101,
+        'minio': 50200,
+        'minio_console': 50201,
+    }
+
+    # Port increment for next project
+    PROJECT_INCREMENT = 1000
     MAX_RETRIES = 10
 
     @staticmethod
@@ -78,23 +108,79 @@ class PortManager:
         return available_ports
 
     @classmethod
-    def get_port_offset(cls, project_name: Optional[str] = None) -> int:
-        """Get a port offset based on project name.
-
-        Simple hash-based offset to reduce conflicts between projects.
+    def hash_project_name(cls, project_name: str) -> int:
+        """Hash project name to a project ID (0-9).
 
         Args:
-            project_name: Optional project name to generate offset from
+            project_name: Project name to hash
 
         Returns:
-            Port offset (0-900 in increments of 100)
+            Project ID between 0 and 9
         """
         if not project_name:
             return 0
 
-        # Simple hash to get a number 0-9
-        hash_value = sum(ord(c) for c in project_name) % 10
-        return hash_value * cls.PORT_INCREMENT
+        # Simple hash: sum of character codes modulo 10
+        # This gives consistent mapping for the same project name
+        hash_value = sum(ord(c) for c in project_name)
+        return hash_value % 10
+
+    @classmethod
+    def calculate_port(cls, service: str, project_id: int = 0) -> int:
+        """Calculate the port for a service based on project ID.
+
+        Args:
+            service: Service name (e.g., 'postgres', 'redis')
+            project_id: Project ID (0-9)
+
+        Returns:
+            Calculated port number
+
+        Raises:
+            ValueError: If service is unknown or project_id is invalid
+        """
+        if project_id < 0 or project_id > 9:
+            raise ValueError(f"Project ID must be between 0 and 9, got {project_id}")
+
+        if service not in cls.SERVICE_CATEGORIES:
+            raise ValueError(f"Unknown service: {service}")
+
+        # Formula: 50000 + (project * 1000) + (category * 100) + component
+        port = cls.BASE_PORT
+        port += project_id * cls.PROJECT_INCREMENT
+        port += cls.SERVICE_CATEGORIES[service] * 100
+        port += cls.COMPONENT_OFFSETS[service]
+
+        return port
+
+    @classmethod
+    def get_ports_for_project(cls, project: Optional[str | int] = None) -> Dict[str, int]:
+        """Get all service ports for a project.
+
+        Args:
+            project: Either a project ID (0-9) or project name (will be hashed)
+
+        Returns:
+            Dictionary of service names to port numbers
+        """
+        # Determine project ID
+        if project is None:
+            project_id = 0
+        elif isinstance(project, str):
+            project_id = cls.hash_project_name(project)
+        elif isinstance(project, int):
+            if project < 0 or project > 9:
+                raise ValueError(f"Project ID must be between 0 and 9, got {project}")
+            project_id = project
+        else:
+            raise ValueError(f"Project must be string, int, or None, got {type(project)}")
+
+        # Calculate all ports
+        ports = {}
+        for service in cls.DEFAULT_PORTS.keys():
+            ports[service] = cls.calculate_port(service, project_id)
+
+        return ports
 
     @classmethod
     def check_and_suggest_ports(cls, current_ports: Dict[str, int]) -> tuple[bool, Dict[str, int]]:
