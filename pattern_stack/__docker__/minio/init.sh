@@ -47,8 +47,10 @@ EOF
 mc anonymous set download local/uploads/public
 
 # Create some test files
-echo "Hello from Pattern Stack!" | mc pipe local/pattern-stack/welcome.txt
-echo '{"service": "minio", "status": "initialized"}' | mc pipe local/pattern-stack/status.json
+echo "Creating test files..."
+echo "Hello from Pattern Stack!" | mc pipe local/pattern-stack/welcome.txt >/dev/null 2>&1
+echo '{"service": "minio", "status": "initialized"}' | mc pipe local/pattern-stack/status.json >/dev/null 2>&1
+echo "✅ Test files created"
 
 # Set up lifecycle rules (optional - delete old files in test bucket)
 cat > /tmp/lifecycle.json <<EOF
@@ -69,7 +71,9 @@ EOF
 # Note: Lifecycle rules can be set up later if needed
 
 # List all buckets
-echo "Buckets created:"
+echo ""
+echo "📦 Buckets created:"
 mc ls local/
 
-echo "MinIO initialization complete!"
+echo ""
+echo "✨ MinIO initialization complete!"
