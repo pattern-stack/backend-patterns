@@ -7,7 +7,6 @@ from typing import Optional
 
 class RedisUI(str, Enum):
     """Available Redis UI options."""
-    COMMANDER = "commander"
     INSIGHT = "insight"
     NONE = "none"
 
@@ -15,11 +14,8 @@ class RedisUI(str, Enum):
 class ServiceProfile(str, Enum):
     """Service profiles for different configurations."""
     CORE = "core"  # Just postgres, redis, minio
-    UI = "ui"  # Core + Adminer + Redis Commander
-    UI_NATIVE = "ui-native"  # Core + Adminer + RedisInsight
+    UI = "ui"  # Core + Adminer + RedisInsight
     FULL = "full"  # All services
-    REDIS_COMMANDER = "redis-commander"
-    REDIS_INSIGHT = "redis-insight"
 
 
 @dataclass
@@ -30,7 +26,6 @@ class ServicePorts:
     minio: int = 9000
     minio_console: int = 9001
     adminer: int = 8080
-    redis_commander: int = 8081
     redis_insight: int = 8001
 
 
@@ -42,8 +37,6 @@ class ServiceCredentials:
     postgres_db: str = "pattern_stack"
     minio_user: str = "minioadmin"
     minio_password: str = "minioadmin"
-    redis_commander_user: Optional[str] = None
-    redis_commander_password: Optional[str] = None
 
 
 @dataclass

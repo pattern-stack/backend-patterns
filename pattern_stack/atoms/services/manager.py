@@ -102,7 +102,7 @@ class ServiceManager:
                 print("⚠️  Services may not be fully ready yet")
 
         # Display UI URLs if UI services are included
-        if profile in [ServiceProfile.UI, ServiceProfile.UI_NATIVE, ServiceProfile.FULL]:
+        if profile in [ServiceProfile.UI, ServiceProfile.FULL]:
             self.show_urls(redis_ui or self._default_redis_ui(profile))
 
     def stop(self, remove_volumes: bool = False) -> None:
@@ -225,21 +225,10 @@ class ServiceManager:
             return []  # No profiles needed for core services
 
         if profile == ServiceProfile.UI:
-            if redis_ui == RedisUI.INSIGHT:
-                return ["ui-native", "redis-insight"]
-            return ["ui", "redis-commander"]
-
-        if profile == ServiceProfile.UI_NATIVE:
-            return ["ui-native", "redis-insight"]
+            return ["ui"]
 
         if profile == ServiceProfile.FULL:
             return ["full"]
-
-        if profile == ServiceProfile.REDIS_COMMANDER:
-            return ["redis-commander", "ui"]
-
-        if profile == ServiceProfile.REDIS_INSIGHT:
-            return ["redis-insight", "ui-native"]
 
         return []
 
@@ -252,12 +241,6 @@ class ServiceManager:
         Returns:
             Default Redis UI
         """
-        if profile == ServiceProfile.UI:
-            return RedisUI.COMMANDER
-        if profile == ServiceProfile.UI_NATIVE:
-            return RedisUI.INSIGHT
-        if profile == ServiceProfile.REDIS_COMMANDER:
-            return RedisUI.COMMANDER
-        if profile == ServiceProfile.REDIS_INSIGHT:
+        if profile in [ServiceProfile.UI, ServiceProfile.FULL]:
             return RedisUI.INSIGHT
         return RedisUI.NONE

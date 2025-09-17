@@ -63,17 +63,7 @@ class UIInfoProvider:
         ))
 
         # Redis UI
-        if redis_ui == RedisUI.COMMANDER:
-            ui_info.append(ServiceUIInfo(
-                name="Redis Commander:",
-                url=f"http://localhost:{self.config.ports.redis_commander}",
-                username=self.config.credentials.redis_commander_user or "(none by default)",
-                password=self.config.credentials.redis_commander_password or "(none by default)",
-                additional_info={
-                    "Note": "Set REDIS_COMMANDER_USER/PASSWORD in .env for auth"
-                } if not self.config.credentials.redis_commander_user else None
-            ))
-        elif redis_ui == RedisUI.INSIGHT:
+        if redis_ui == RedisUI.INSIGHT:
             ui_info.append(ServiceUIInfo(
                 name="RedisInsight:",
                 url=f"http://localhost:{self.config.ports.redis_insight}",
@@ -119,7 +109,6 @@ class UIInfoProvider:
             "redis": f"redis://localhost:{self.config.ports.redis}/0",
             "minio": f"http://localhost:{self.config.ports.minio}",
             "adminer": f"http://localhost:{self.config.ports.adminer}",
-            "redis_commander": f"http://localhost:{self.config.ports.redis_commander}",
             "redis_insight": f"http://localhost:{self.config.ports.redis_insight}",
             "minio_console": f"http://localhost:{self.config.ports.minio_console}"
         }

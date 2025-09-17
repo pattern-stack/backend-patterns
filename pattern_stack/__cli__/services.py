@@ -70,7 +70,6 @@ DB_PASSWORD=password
 DB_NAME=pattern_stack
 
 # Service Ports
-REDIS_COMMANDER_PORT=8081
 REDIS_INSIGHT_PORT=8001
 
 # MinIO Configuration
@@ -146,12 +145,6 @@ def create_parser() -> argparse.ArgumentParser:
         help="Service profile to use"
     )
     up_parser.add_argument(
-        "--redis-ui",
-        type=str,
-        choices=[r.value for r in RedisUI],
-        help="Redis UI to use (overrides profile)"
-    )
-    up_parser.add_argument(
         "--no-wait",
         action="store_true",
         help="Don't wait for services to be healthy"
@@ -198,13 +191,6 @@ def create_parser() -> argparse.ArgumentParser:
 
     # URLs command
     urls_parser = subparsers.add_parser("urls", help="Show UI URLs")
-    urls_parser.add_argument(
-        "--redis-ui",
-        type=str,
-        choices=[r.value for r in RedisUI],
-        default=RedisUI.NONE.value,
-        help="Which Redis UI is active"
-    )
 
     # Check command
     subparsers.add_parser("check", help="Check service health")
@@ -271,10 +257,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             if args.with_ui:
                 profile = ServiceProfile.UI
 
-            redis_ui = RedisUI(args.redis_ui) if args.redis_ui else None
             manager.start(
                 profile=profile,
-                redis_ui=redis_ui,
                 wait=not args.no_wait
             )
 
@@ -292,8 +276,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             manager.logs(service=args.service, follow=args.follow)
 
         elif args.command == "urls":
-            redis_ui = RedisUI(args.redis_ui)
-            manager.show_urls(redis_ui=redis_ui)
+            manager.show_urls(redis_ui=RedisUI.INSIGHT)
 
         elif args.command == "check":
             if not manager.check_health():
