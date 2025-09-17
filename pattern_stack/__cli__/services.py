@@ -61,12 +61,19 @@ services:
     env_example = target_dir / ".env.example"
     if not env_example.exists() or force:
         env_content = """# Pattern Stack Services Configuration
-PROJECT_PREFIX=
+COMPOSE_PROJECT_NAME=pattern-stack  # Docker Compose project name
+PROJECT_NAME=myapp  # Your project name (changes container names to myapp-postgres, etc.)
+
+# Database Configuration
 DB_USER=pattern_stack
 DB_PASSWORD=password
 DB_NAME=pattern_stack
+
+# Service Ports
 REDIS_COMMANDER_PORT=8081
 REDIS_INSIGHT_PORT=8001
+
+# MinIO Configuration
 MINIO_ROOT_USER=minioadmin
 MINIO_ROOT_PASSWORD=minioadmin
 """

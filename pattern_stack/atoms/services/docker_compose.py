@@ -50,7 +50,10 @@ class DockerComposeWrapper:
         cmd.extend(args)
 
         env = os.environ.copy()
+        # Pass project name for container naming
         if self.config.project_prefix:
+            env["PROJECT_NAME"] = self.config.project_prefix
+            # Keep PROJECT_PREFIX for backwards compatibility
             env["PROJECT_PREFIX"] = self.config.project_prefix
 
         # Build compose command with file discovery
@@ -93,7 +96,19 @@ class DockerComposeWrapper:
         if detach:
             args.append("-d")
 
-        self._run_command(args, profiles=profiles)
+        try:
+            self._run_command(args, profiles=profiles)
+        except subprocess.CalledProcessError as e:
+            # Capture and enhance error message for common issues
+            if e.stderr and "already in use" in e.stderr:
+                error_msg = (
+                    "Container name conflict detected. "
+                    "Try 'pts services down' first or set a different PROJECT_NAME."
+                )
+                raise subprocess.CalledProcessError(
+                    e.returncode, e.cmd, e.output, stderr=error_msg
+                ) from e
+            raise
 
     def down(self, volumes: bool = False) -> None:
         """Stop services.

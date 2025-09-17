@@ -52,7 +52,10 @@ class ServiceManager:
                 load_dotenv(env_path)
 
                 # Update config with env values
-                if "PROJECT_PREFIX" in os.environ:
+                # PROJECT_NAME is the new standard, but support PROJECT_PREFIX for backwards compat
+                if "PROJECT_NAME" in os.environ:
+                    self.config.project_prefix = os.environ["PROJECT_NAME"]
+                elif "PROJECT_PREFIX" in os.environ:
                     self.config.project_prefix = os.environ["PROJECT_PREFIX"]
             else:
                 # If .env doesn't exist, set env_file to None to avoid docker-compose error
@@ -77,7 +80,19 @@ class ServiceManager:
         if redis_ui:
             print(f"   Using Redis UI: {redis_ui.value}")
 
-        self.docker.up(profiles=profiles)
+        try:
+            self.docker.up(profiles=profiles)
+        except subprocess.CalledProcessError as e:
+            if "container name" in str(e) and "already in use" in str(e):
+                print("\n⚠️  Container name conflict detected!")
+                print("This happens when switching between projects or after unclean shutdowns.")
+                print("\nOptions to fix:")
+                print("1. Stop existing containers: pts services down")
+                print("2. Remove all containers: docker rm -f $(docker ps -aq)")
+                print("3. Use a different PROJECT_NAME in .env")
+                raise
+            else:
+                raise
 
         if wait:
             print("⏳ Waiting for services to be healthy...")
