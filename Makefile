@@ -1,7 +1,7 @@
 # Use uv run for all Python commands
 PYTHON := uv run
 
-.PHONY: help test test-unit test-integration test-benchmark test-watch test-fast test-parallel test-failed-first coverage-report coverage-html lint format typecheck atomic-lint type-check type-check-strict validate pre-commit-install pre-commit-run install-dev clean quality-check ci ci-docker ci-docker-build ci-docker-run ci-docker-shell ci-docker-clean docker-build docker-up docker-down docker-test docker-shell services-up services-up-with-ui services-down services-restart services-status services-check services-wait services-logs services-clean services-init services-ui-urls db-up db-down db-reset migrate migration db-shell redis-cli minio-console adminer pgadmin loc loc-tests loc-prod
+.PHONY: help test test-unit test-integration test-benchmark test-watch test-fast test-parallel test-failed-first coverage-report coverage-html lint format typecheck atomic-lint type-check type-check-strict validate pre-commit-install pre-commit-run install-dev clean quality-check ci ci-docker ci-docker-build ci-docker-run ci-docker-shell ci-docker-clean docker-build docker-up docker-down docker-test docker-shell services-up services-up-with-ui services-down services-restart services-status services-check services-wait services-logs services-clean services-init services-ui-urls db-up db-down db-reset migrate migration db-shell redis-cli minio-console adminer loc loc-tests loc-prod
 
 help:
 	@echo "Available commands:"
@@ -287,28 +287,10 @@ services-up:
 
 services-up-with-ui:
 	@echo "Starting all services with web UIs..."
-	@echo "Choose Redis UI option:"
-	@echo "  - 'make services-up-redis-commander' for Redis Commander (lightweight, requires Rosetta on ARM64)"
-	@echo "  - 'make services-up-redis-insight' for RedisInsight (native ARM64, more features)"
 	docker-compose --profile ui up -d
 	@echo "Waiting for services to be healthy..."
 	@sleep 7
 	@docker-compose --profile ui ps
-
-services-up-redis-commander:
-	@echo "Starting services with Redis Commander..."
-	docker-compose --profile redis-commander --profile ui up -d
-	@echo "Waiting for services to be healthy..."
-	@sleep 7
-	@docker-compose --profile redis-commander --profile ui ps
-	@$(MAKE) services-ui-urls
-
-services-up-redis-insight:
-	@echo "Starting services with RedisInsight (native ARM64)..."
-	docker-compose --profile redis-insight --profile ui-native up -d
-	@echo "Waiting for services to be healthy..."
-	@sleep 7
-	@docker-compose --profile redis-insight --profile ui-native ps
 	@echo ""
 	@echo ""
 	@echo "🌐 Web UIs available at:"
@@ -354,11 +336,7 @@ services-ui-urls:
 	@echo "    Password: password"
 	@echo "    Database: pattern_stack"
 	@echo ""
-	@echo "  Redis Commander:       http://localhost:8081  (if using redis-commander profile)"
-	@echo "    Username: (none by default, set REDIS_COMMANDER_USER in .env)"
-	@echo "    Password: (none by default, set REDIS_COMMANDER_PASSWORD in .env)"
-	@echo ""
-	@echo "  RedisInsight:          http://localhost:8001  (if using redis-insight profile)"
+	@echo "  RedisInsight:          http://localhost:8001"
 	@echo "    No authentication required"
 	@echo ""
 	@echo "  MinIO Console:         http://localhost:9001"
