@@ -19,7 +19,8 @@ echo "🚀 Initializing Pattern Stack Services..."
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
 # Check if services are running
-if ! docker-compose ps | grep -q "pattern-stack-postgres.*Up"; then
+POSTGRES_CONTAINER="${PROJECT_NAME:+${PROJECT_NAME}-}pattern-stack-postgres"
+if ! docker ps --format "table {{.Names}}\t{{.Status}}" | grep -q "$POSTGRES_CONTAINER.*Up"; then
     echo "❌ Services are not running. Please run 'make services-up' first."
     exit 1
 fi
@@ -87,14 +88,59 @@ else
     echo "⚠️  PostgreSQL check had issues, but continuing..."
 fi
 
-# Check MinIO buckets (if MinIO init container ran)
+# Initialize MinIO buckets and policies
 echo ""
-echo "📦 Checking MinIO buckets..."
-if docker logs pattern-stack-minio-init 2>&1 | grep -q "MinIO initialization complete"; then
-    echo "✅ MinIO buckets created"
+echo "📦 Initializing MinIO buckets..."
+
+# Create a temporary script for MinIO initialization
+cat > /tmp/minio-init.sh << 'EOF'
+#!/bin/sh
+set -e
+
+# Wait for MinIO to be ready
+until mc alias set local http://localhost:9000 ${MINIO_ROOT_USER:-minioadmin} ${MINIO_ROOT_PASSWORD:-minioadmin} 2>/dev/null; do
+    echo "Waiting for MinIO..."
+    sleep 2
+done
+
+# Create default buckets
+mc mb local/pattern-stack --ignore-existing
+mc mb local/uploads --ignore-existing
+mc mb local/backups --ignore-existing
+mc mb local/test-data --ignore-existing
+
+# Set public read policy for uploads/public path
+mc anonymous set download local/uploads/public 2>/dev/null || true
+
+# Create test files
+echo "Hello from Pattern Stack!" | mc pipe local/pattern-stack/welcome.txt
+echo '{"service": "minio", "status": "initialized"}' | mc pipe local/pattern-stack/status.json
+
+# List buckets to verify
+mc ls local/
+
+echo "✨ MinIO initialization complete!"
+EOF
+
+# Make the script executable
+chmod +x /tmp/minio-init.sh
+
+# Run the initialization using docker-compose exec with mc client
+if docker-compose exec -T minio sh -c "
+    apk add --no-cache curl >/dev/null 2>&1 || true
+    curl -fsSL https://dl.min.io/client/mc/release/linux-amd64/mc -o /usr/local/bin/mc 2>/dev/null
+    chmod +x /usr/local/bin/mc 2>/dev/null
+    export MINIO_ROOT_USER='${MINIO_ROOT_USER:-minioadmin}'
+    export MINIO_ROOT_PASSWORD='${MINIO_ROOT_PASSWORD:-minioadmin}'
+    $(cat /tmp/minio-init.sh)
+"; then
+    echo "✅ MinIO buckets created and configured"
 else
-    echo "⚠️  MinIO initialization pending or not configured"
+    echo "⚠️  MinIO initialization had issues, but continuing..."
 fi
+
+# Clean up temp script
+rm -f /tmp/minio-init.sh
 
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
