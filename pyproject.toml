@@ -36,6 +36,7 @@ dependencies = [
     "pytz>=2025.2",
     "make>=0.1.6.post2",
     "pytest-benchmark>=5.1.0",
+    "rich>=14.1.0",
 ]
 
 [tool.setuptools.packages.find]
