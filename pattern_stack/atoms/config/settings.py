@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     """Core application settings with environment variable support."""
 
     # Application
+    PROJECT_NAME: str = Field(
+        default="pattern-stack-project",
+        description="Project name used for service naming and port allocation",
+    )
     APP_NAME: str = "Pattern Stack Application"
     APP_VERSION: str = "1.0.0"
     ENVIRONMENT: Literal["development", "testing", "staging", "production"] = (

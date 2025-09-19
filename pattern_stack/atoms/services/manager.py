@@ -5,13 +5,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Optional
 
-from pattern_stack.atoms.services.config import (
-    RedisUI,
-    ServiceConfig,
-    ServiceProfile
-)
+from pattern_stack.atoms.services.config import RedisUI, ServiceConfig, ServiceProfile
 from pattern_stack.atoms.services.docker_compose import DockerComposeWrapper
 from pattern_stack.atoms.services.port_manager import PortManager
 from pattern_stack.atoms.services.ui_info import UIInfoProvider
@@ -22,9 +17,9 @@ class ServiceManager:
 
     def __init__(
         self,
-        project_prefix: Optional[str] = None,
-        working_dir: Optional[Path] = None,
-        env_file: Optional[str] = ".env"
+        project_prefix: str | None = None,
+        working_dir: Path | None = None,
+        env_file: str | None = ".env",
     ):
         """Initialize service manager.
 
@@ -33,10 +28,7 @@ class ServiceManager:
             working_dir: Working directory for docker-compose
             env_file: Path to environment file
         """
-        self.config = ServiceConfig(
-            project_prefix=project_prefix,
-            env_file=env_file
-        )
+        self.config = ServiceConfig(project_prefix=project_prefix, env_file=env_file)
         self.working_dir = working_dir or Path.cwd()
         self.docker = DockerComposeWrapper(self.config, self.working_dir)
         self.ui_info = UIInfoProvider(self.config)
@@ -50,6 +42,7 @@ class ServiceManager:
             env_path = self.working_dir / self.config.env_file
             if env_path.exists():
                 from dotenv import load_dotenv
+
                 load_dotenv(env_path)
             else:
                 # If .env doesn't exist, set env_file to None to avoid docker-compose error
@@ -68,8 +61,14 @@ class ServiceManager:
     def _apply_project_ports(self) -> None:
         """Apply systematic port numbering based on project name."""
         # Check if user has explicitly set Pattern Stack service ports
-        pattern_stack_ports = ['DB_PORT', 'ADMINER_PORT', 'REDIS_PORT',
-                               'REDIS_INSIGHT_PORT', 'MINIO_PORT', 'MINIO_CONSOLE_PORT']
+        pattern_stack_ports = [
+            "DB_PORT",
+            "ADMINER_PORT",
+            "REDIS_PORT",
+            "REDIS_INSIGHT_PORT",
+            "MINIO_PORT",
+            "MINIO_CONSOLE_PORT",
+        ]
         if any(port in os.environ for port in pattern_stack_ports):
             # User has explicitly set Pattern Stack ports, respect their choices
             print("📌 Using user-defined ports from environment")
@@ -79,35 +78,41 @@ class ServiceManager:
         ports = PortManager.get_ports_for_project(self.config.project_prefix)
 
         # Apply to environment for docker-compose
-        os.environ['DB_PORT'] = str(ports['postgres'])
-        os.environ['ADMINER_PORT'] = str(ports['adminer'])
-        os.environ['REDIS_PORT'] = str(ports['redis'])
-        os.environ['REDIS_INSIGHT_PORT'] = str(ports['redis_insight'])
-        os.environ['MINIO_PORT'] = str(ports['minio'])
-        os.environ['MINIO_CONSOLE_PORT'] = str(ports['minio_console'])
+        os.environ["DB_PORT"] = str(ports["postgres"])
+        os.environ["ADMINER_PORT"] = str(ports["adminer"])
+        os.environ["REDIS_PORT"] = str(ports["redis"])
+        os.environ["REDIS_INSIGHT_PORT"] = str(ports["redis_insight"])
+        os.environ["MINIO_PORT"] = str(ports["minio"])
+        os.environ["MINIO_CONSOLE_PORT"] = str(ports["minio_console"])
 
         # Update config
-        self.config.ports.postgres = ports['postgres']
-        self.config.ports.adminer = ports['adminer']
-        self.config.ports.redis = ports['redis']
-        self.config.ports.redis_insight = ports['redis_insight']
-        self.config.ports.minio = ports['minio']
-        self.config.ports.minio_console = ports['minio_console']
+        self.config.ports.postgres = ports["postgres"]
+        self.config.ports.adminer = ports["adminer"]
+        self.config.ports.redis = ports["redis"]
+        self.config.ports.redis_insight = ports["redis_insight"]
+        self.config.ports.minio = ports["minio"]
+        self.config.ports.minio_console = ports["minio_console"]
 
         # Show which project ID we're using
         if self.config.project_prefix:
             project_id = PortManager.hash_project_name(self.config.project_prefix)
-            print(f"📍 Using port set {project_id} for project '{self.config.project_prefix}'")
-            print(f"   Ports: PostgreSQL={ports['postgres']}, Redis={ports['redis']}, MinIO={ports['minio']}")
+            print(
+                f"📍 Using port set {project_id} for project '{self.config.project_prefix}'"
+            )
+            print(
+                f"   Ports: PostgreSQL={ports['postgres']}, Redis={ports['redis']}, MinIO={ports['minio']}"
+            )
         else:
-            print(f"📍 Using default port set 0 (no PROJECT_NAME set)")
-            print(f"   Ports: PostgreSQL={ports['postgres']}, Redis={ports['redis']}, MinIO={ports['minio']}")
+            print("📍 Using default port set 0 (no PROJECT_NAME set)")
+            print(
+                f"   Ports: PostgreSQL={ports['postgres']}, Redis={ports['redis']}, MinIO={ports['minio']}"
+            )
 
     def start(
         self,
         profile: ServiceProfile = ServiceProfile.CORE,
-        redis_ui: Optional[RedisUI] = None,
-        wait: bool = True
+        redis_ui: RedisUI | None = None,
+        wait: bool = True,
     ) -> None:
         """Start services with specified profile.
 
@@ -125,7 +130,7 @@ class ServiceManager:
         try:
             self.docker.up(profiles=profiles)
         except subprocess.CalledProcessError as e:
-            error_output = str(e.stderr if hasattr(e, 'stderr') else str(e))
+            error_output = str(e.stderr if hasattr(e, "stderr") else str(e))
 
             # Check for port binding errors
             if "bind" in error_output.lower() and "failed" in error_output.lower():
@@ -134,7 +139,8 @@ class ServiceManager:
 
                 # Try to identify which port from the error
                 import re
-                port_match = re.search(r':(\d+).*failed', error_output)
+
+                port_match = re.search(r":(\d+).*failed", error_output)
                 if port_match:
                     port = port_match.group(1)
                     print(f"Conflicting port: {port}")
@@ -145,17 +151,21 @@ class ServiceManager:
                             ["lsof", "-i", f":{port}"],
                             capture_output=True,
                             text=True,
-                            timeout=2
+                            timeout=2,
                         )
                         if result.stdout:
-                            lines = result.stdout.strip().split('\n')[1:]  # Skip header
+                            lines = result.stdout.strip().split("\n")[1:]  # Skip header
                             if lines:
-                                print(f"Port {port} is being used by: {lines[0].split()[0]}")
-                    except:
+                                print(
+                                    f"Port {port} is being used by: {lines[0].split()[0]}"
+                                )
+                    except Exception:
                         pass
 
                 print("\n🔧 Solutions:")
-                print("1. Set a unique PROJECT_NAME in .env (recommended for multiple projects)")
+                print(
+                    "1. Set a unique PROJECT_NAME in .env (recommended for multiple projects)"
+                )
                 print("   Example: PROJECT_NAME=myapp")
                 print("\n2. Stop the conflicting service:")
                 print("   docker ps  # to see running containers")
@@ -165,11 +175,12 @@ class ServiceManager:
                 print("   REDIS_PORT=6380")
                 print("   MINIO_PORT=9100")
                 raise
-            elif "container name" in error_output and "already in use" in error_output:
+            if "container name" in error_output and "already in use" in error_output:
                 print("\n⚠️  Container name conflict detected!")
 
                 # Extract container name from error
                 import re
+
                 name_match = re.search(r'name "([^"]+)".*already in use', error_output)
                 if name_match:
                     container_name = name_match.group(1)
@@ -177,20 +188,28 @@ class ServiceManager:
 
                     # Check if it's from another project
                     if "pattern-stack" in container_name:
-                        other_project = container_name.split("-pattern-stack")[0] if "-pattern-stack" in container_name else None
-                        if other_project and other_project != self.config.project_prefix:
+                        other_project = (
+                            container_name.split("-pattern-stack")[0]
+                            if "-pattern-stack" in container_name
+                            else None
+                        )
+                        if (
+                            other_project
+                            and other_project != self.config.project_prefix
+                        ):
                             print(f"This container belongs to project: {other_project}")
 
                 print("\n🔧 Solutions:")
                 print("1. Stop the existing container:")
-                print(f"   docker stop {container_name if name_match else '<container-name>'}")
+                print(
+                    f"   docker stop {container_name if name_match else '<container-name>'}"
+                )
                 print("\n2. Or use a different PROJECT_NAME in .env:")
                 print("   PROJECT_NAME=myapp2")
                 print("\n3. Or stop all Pattern Stack services:")
                 print("   pts services down")
                 raise
-            else:
-                raise
+            raise
 
         if wait:
             print("⏳ Waiting for services to be healthy...")
@@ -242,7 +261,7 @@ class ServiceManager:
         else:
             print("No services running")
 
-    def logs(self, service: Optional[str] = None, follow: bool = False) -> None:
+    def logs(self, service: str | None = None, follow: bool = False) -> None:
         """Show service logs.
 
         Args:
@@ -306,9 +325,7 @@ class ServiceManager:
             print(result.stderr, file=sys.stderr)
 
     def _get_profiles(
-        self,
-        profile: ServiceProfile,
-        redis_ui: Optional[RedisUI] = None
+        self, profile: ServiceProfile, redis_ui: RedisUI | None = None
     ) -> list[str]:
         """Get Docker Compose profiles for a service profile.
 
@@ -321,14 +338,12 @@ class ServiceManager:
         """
         if profile == ServiceProfile.CORE:
             return []  # No profiles needed for core services
-
         if profile == ServiceProfile.UI:
             return ["ui"]
-
         if profile == ServiceProfile.FULL:
             return ["full"]
-
-        return []
+        # This should never happen if all enum values are handled
+        raise ValueError(f"Unknown profile: {profile}")
 
     def _default_redis_ui(self, profile: ServiceProfile) -> RedisUI:
         """Get default Redis UI for a profile.

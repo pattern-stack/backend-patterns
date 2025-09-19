@@ -1,7 +1,7 @@
 """Port conflict resolution for Pattern Stack services."""
 
 import socket
-from typing import Dict, Optional
+from typing import ClassVar
 
 
 class PortManager:
@@ -18,41 +18,42 @@ class PortManager:
     BASE_PORT = 50000
 
     # Service categories (Y position)
-    SERVICE_CATEGORIES = {
-        'postgres': 0,      # 0xx
-        'adminer': 0,       # 0xx (PostgreSQL ecosystem)
-        'redis': 1,         # 1xx
-        'redis_insight': 1, # 1xx (Redis ecosystem)
-        'minio': 2,         # 2xx
-        'minio_console': 2, # 2xx (MinIO ecosystem)
+    SERVICE_CATEGORIES: ClassVar[dict[str, int]] = {
+        "postgres": 0,  # 0xx
+        "adminer": 0,  # 0xx (PostgreSQL ecosystem)
+        "redis": 1,  # 1xx
+        "redis_insight": 1,  # 1xx (Redis ecosystem)
+        "minio": 2,  # 2xx
+        "minio_console": 2,  # 2xx (MinIO ecosystem)
     }
 
     # Component offsets (ZZ position)
-    COMPONENT_OFFSETS = {
-        'postgres': 0,       # x00
-        'adminer': 1,        # x01
-        'redis': 0,          # x00
-        'redis_insight': 1,  # x01
-        'minio': 0,          # x00
-        'minio_console': 1,  # x01
+    COMPONENT_OFFSETS: ClassVar[dict[str, int]] = {
+        "postgres": 0,  # x00
+        "adminer": 1,  # x01
+        "redis": 0,  # x00
+        "redis_insight": 1,  # x01
+        "minio": 0,  # x00
+        "minio_console": 1,  # x01
     }
 
     # Default ports for project 0
-    DEFAULT_PORTS = {
-        'postgres': 50000,
-        'adminer': 50001,
-        'redis': 50100,
-        'redis_insight': 50101,
-        'minio': 50200,
-        'minio_console': 50201,
+    DEFAULT_PORTS: ClassVar[dict[str, int]] = {
+        "postgres": 50000,
+        "adminer": 50001,
+        "redis": 50100,
+        "redis_insight": 50101,
+        "minio": 50200,
+        "minio_console": 50201,
     }
 
     # Port increment for next project
     PROJECT_INCREMENT = 1000
+    PORT_INCREMENT = 10  # Port increment for finding available ports
     MAX_RETRIES = 10
 
     @staticmethod
-    def is_port_available(port: int, host: str = 'localhost') -> bool:
+    def is_port_available(port: int, host: str = "localhost") -> bool:
         """Check if a port is available.
 
         Args:
@@ -71,7 +72,9 @@ class PortManager:
             return False
 
     @classmethod
-    def find_available_ports(cls, base_ports: Optional[Dict[str, int]] = None) -> Dict[str, int]:
+    def find_available_ports(
+        cls, base_ports: dict[str, int] | None = None
+    ) -> dict[str, int]:
         """Find available ports for all services.
 
         Args:
@@ -92,7 +95,7 @@ class PortManager:
             port = base_port
             found = False
 
-            for attempt in range(cls.MAX_RETRIES):
+            for _attempt in range(cls.MAX_RETRIES):
                 if cls.is_port_available(port):
                     available_ports[service] = port
                     found = True
@@ -154,7 +157,7 @@ class PortManager:
         return port
 
     @classmethod
-    def get_ports_for_project(cls, project: Optional[str | int] = None) -> Dict[str, int]:
+    def get_ports_for_project(cls, project: str | int | None = None) -> dict[str, int]:
         """Get all service ports for a project.
 
         Args:
@@ -173,17 +176,21 @@ class PortManager:
                 raise ValueError(f"Project ID must be between 0 and 9, got {project}")
             project_id = project
         else:
-            raise ValueError(f"Project must be string, int, or None, got {type(project)}")
+            raise ValueError(
+                f"Project must be string, int, or None, got {type(project)}"
+            )
 
         # Calculate all ports
         ports = {}
-        for service in cls.DEFAULT_PORTS.keys():
+        for service in cls.DEFAULT_PORTS:
             ports[service] = cls.calculate_port(service, project_id)
 
         return ports
 
     @classmethod
-    def check_and_suggest_ports(cls, current_ports: Dict[str, int]) -> tuple[bool, Dict[str, int]]:
+    def check_and_suggest_ports(
+        cls, current_ports: dict[str, int]
+    ) -> tuple[bool, dict[str, int]]:
         """Check if current ports are available and suggest alternatives if not.
 
         Args:

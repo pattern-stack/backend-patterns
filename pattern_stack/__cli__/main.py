@@ -1,9 +1,7 @@
-#!/usr/bin/env python3
 """Main CLI entry point for Pattern Stack."""
 
 import argparse
 import sys
-from typing import Optional
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -14,39 +12,32 @@ def create_parser() -> argparse.ArgumentParser:
     """
     parser = argparse.ArgumentParser(
         prog="pattern-stack",
-        description="Pattern Stack CLI - Atomic Architecture Framework"
+        description="Pattern Stack CLI - Atomic Architecture Framework",
     )
 
-    parser.add_argument(
-        "--version",
-        action="version",
-        version="%(prog)s 1.0.0"
-    )
+    parser.add_argument("--version", action="version", version="%(prog)s 1.0.0")
 
     # Subcommands
-    subparsers = parser.add_subparsers(
-        dest="command",
-        help="Available commands"
-    )
+    subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
     # Services command
     subparsers.add_parser(
         "services",
         help="Manage development services",
-        add_help=False  # Let the services CLI handle its own help
+        add_help=False,  # Let the services CLI handle its own help
     )
 
     # Validate command
     subparsers.add_parser(
         "validate",
         help="Validate architecture",
-        add_help=False  # Let the validate CLI handle its own help
+        add_help=False,  # Let the validate CLI handle its own help
     )
 
     return parser
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Main CLI entry point.
 
     Args:
@@ -76,16 +67,17 @@ def main(argv: Optional[list[str]] = None) -> int:
     # Dispatch to appropriate sub-command
     if args.command == "services":
         from pattern_stack.__cli__.services import main as services_main
+
         return services_main(remaining)
 
-    elif args.command == "validate":
+    if args.command == "validate":
         # Validate stays in organisms since it validates app architecture
         from pattern_stack.organisms.cli.validate import main as validate_main
+
         return validate_main()
 
-    else:
-        parser.print_help()
-        return 1
+    parser.print_help()
+    return 1
 
 
 if __name__ == "__main__":

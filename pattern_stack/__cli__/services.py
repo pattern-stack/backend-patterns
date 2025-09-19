@@ -1,18 +1,15 @@
-#!/usr/bin/env python3
 """CLI for Pattern Stack service management."""
 
 import argparse
-import shutil
 import sys
 from pathlib import Path
-from typing import Optional
 
 # Add the project root to the Python path
 project_root = Path(__file__).parent.parent.parent.parent
 sys.path.insert(0, str(project_root))
 
-from pattern_stack.atoms.services import ServiceManager
-from pattern_stack.atoms.services.config import RedisUI, ServiceProfile
+from pattern_stack.atoms.services import ServiceManager  # noqa: E402
+from pattern_stack.atoms.services.config import RedisUI, ServiceProfile  # noqa: E402
 
 
 def init_project(target_dir: Path, force: bool = False) -> None:
@@ -120,29 +117,23 @@ def create_parser() -> argparse.ArgumentParser:
     """
     parser = argparse.ArgumentParser(
         prog="pattern-stack-services",
-        description="Manage Pattern Stack development services"
+        description="Manage Pattern Stack development services",
     )
 
     # Global options
+    parser.add_argument("--project-prefix", help="Project prefix for container names")
     parser.add_argument(
-        "--project-prefix",
-        help="Project prefix for container names"
-    )
-    parser.add_argument(
-        "--env-file",
-        default=".env",
-        help="Environment file path (default: .env)"
+        "--env-file", default=".env", help="Environment file path (default: .env)"
     )
     parser.add_argument(
         "--working-dir",
         type=Path,
-        help="Working directory (default: current directory)"
+        help="Working directory (default: current directory)",
     )
 
     # Subcommands
     subparsers = parser.add_subparsers(
-        dest="command",
-        help="Service management commands"
+        dest="command", help="Service management commands"
     )
 
     # Up command
@@ -152,25 +143,21 @@ def create_parser() -> argparse.ArgumentParser:
         type=str,
         choices=[p.value for p in ServiceProfile],
         default=ServiceProfile.CORE.value,
-        help="Service profile to use"
+        help="Service profile to use",
     )
     up_parser.add_argument(
-        "--no-wait",
-        action="store_true",
-        help="Don't wait for services to be healthy"
+        "--no-wait", action="store_true", help="Don't wait for services to be healthy"
     )
     up_parser.add_argument(
         "--with-ui",
         action="store_true",
-        help="Include UI services (shorthand for --profile=ui)"
+        help="Include UI services (shorthand for --profile=ui)",
     )
 
     # Down command
     down_parser = subparsers.add_parser("down", help="Stop services")
     down_parser.add_argument(
-        "--volumes",
-        action="store_true",
-        help="Also remove data volumes"
+        "--volumes", action="store_true", help="Also remove data volumes"
     )
 
     # Restart command
@@ -180,7 +167,7 @@ def create_parser() -> argparse.ArgumentParser:
         type=str,
         choices=[p.value for p in ServiceProfile],
         default=ServiceProfile.CORE.value,
-        help="Service profile to use"
+        help="Service profile to use",
     )
 
     # Status command
@@ -189,55 +176,45 @@ def create_parser() -> argparse.ArgumentParser:
     # Logs command
     logs_parser = subparsers.add_parser("logs", help="Show service logs")
     logs_parser.add_argument(
-        "service",
-        nargs="?",
-        help="Specific service to show logs for"
+        "service", nargs="?", help="Specific service to show logs for"
     )
     logs_parser.add_argument(
-        "-f", "--follow",
-        action="store_true",
-        help="Follow log output"
+        "-f", "--follow", action="store_true", help="Follow log output"
     )
 
     # URLs command
-    urls_parser = subparsers.add_parser("urls", help="Show UI URLs")
+    subparsers.add_parser("urls", help="Show UI URLs")
 
     # Check command
     subparsers.add_parser("check", help="Check service health")
 
     # Init command
     init_parser = subparsers.add_parser(
-        "init",
-        help="Initialize project with Pattern Stack services"
+        "init", help="Initialize project with Pattern Stack services"
     )
     init_parser.add_argument(
         "path",
         nargs="?",
         default=".",
-        help="Path to initialize (default: current directory)"
+        help="Path to initialize (default: current directory)",
     )
     init_parser.add_argument(
-        "--force",
-        action="store_true",
-        help="Overwrite existing files"
+        "--force", action="store_true", help="Overwrite existing files"
     )
 
     # Exec command
     exec_parser = subparsers.add_parser(
-        "exec",
-        help="Execute command in service container"
+        "exec", help="Execute command in service container"
     )
     exec_parser.add_argument("service", help="Service name")
     exec_parser.add_argument(
-        "command",
-        nargs=argparse.REMAINDER,
-        help="Command to execute"
+        "command", nargs=argparse.REMAINDER, help="Command to execute"
     )
 
     return parser
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Main CLI entry point.
 
     Args:
@@ -257,7 +234,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     manager = ServiceManager(
         project_prefix=args.project_prefix,
         working_dir=args.working_dir,
-        env_file=args.env_file
+        env_file=args.env_file,
     )
 
     try:
@@ -267,10 +244,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             if args.with_ui:
                 profile = ServiceProfile.UI
 
-            manager.start(
-                profile=profile,
-                wait=not args.no_wait
-            )
+            manager.start(profile=profile, wait=not args.no_wait)
 
         elif args.command == "down":
             manager.stop(remove_volumes=args.volumes)

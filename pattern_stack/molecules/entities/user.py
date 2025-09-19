@@ -6,7 +6,7 @@ to provide a complete user domain object with business logic.
 
 import asyncio
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Any, TypedDict, cast
 from uuid import UUID
@@ -14,11 +14,11 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from pattern_stack.atoms.cache import get_cache
 from pattern_stack.atoms.security.hashing import (
     validate_password_strength,
     verify_password,
 )
-from pattern_stack.atoms.cache import get_cache
 from pattern_stack.atoms.validators import validate_email
 from pattern_stack.features.auth.service import AuthService
 from pattern_stack.features.users.models import User
@@ -273,16 +273,18 @@ class UserEntity:
         """
         # Try to get from cache first
         cache_key = f"user_enriched:{user_id}"
+        cache = None
         if use_cache:
-            cache = cache_manager.get_cache(
-                "user_enriched",
-                max_size=500,  # Cache up to 500 users
-                default_ttl=timedelta(minutes=2),  # 2 minute TTL
-            )
-            cached_data = cache.get(cache_key)
-            if cached_data is not None:
-                logger.debug(f"Cache hit for user {user_id}")
-                return cast("UserEnrichedData", cached_data)
+            try:
+                cache = get_cache()
+                cached_data = await cache.get(cache_key, namespace="user_enriched")
+                if cached_data is not None:
+                    logger.debug(f"Cache hit for user {user_id}")
+                    return cast("UserEnrichedData", cached_data)
+            except Exception as e:
+                # Log cache error but continue without cache
+                logger.warning(f"Cache get failed for user {user_id}: {e}")
+                cache = None
 
         # Get base user data first to check if user exists
         user = await self.user_service.get_user(session, user_id)
@@ -327,9 +329,18 @@ class UserEntity:
         )
 
         # Cache the result
-        if use_cache:
-            cache.set(cache_key, enriched_data)
-            logger.debug(f"Cached enriched data for user {user_id}")
+        if use_cache and cache is not None:
+            try:
+                await cache.set(
+                    cache_key,
+                    enriched_data,
+                    ttl=120,  # 2 minutes TTL in seconds
+                    namespace="user_enriched",
+                )
+                logger.debug(f"Cached enriched data for user {user_id}")
+            except Exception as e:
+                # Log cache error but continue
+                logger.warning(f"Cache set failed for user {user_id}: {e}")
 
         return enriched_data
 
@@ -387,8 +398,12 @@ class UserEntity:
         updated_user = await self.user_service.update_user(session, user_id, updates)
 
         # Invalidate cache for this user
-        cache = cache_manager.get_cache("user_enriched")
-        cache.delete(f"user_enriched:{user_id}")
+        try:
+            cache = get_cache()
+            await cache.delete(f"user_enriched:{user_id}", namespace="user_enriched")
+        except Exception as e:
+            # Log cache error but continue
+            logger.warning(f"Cache invalidation failed for user {user_id}: {e}")
 
         logger.info(f"Updated user entity: {user_id}")
         return updated_user
@@ -421,8 +436,16 @@ class UserEntity:
 
         if result:
             # Invalidate cache for this user
-            cache = cache_manager.get_cache("user_enriched")
-            cache.delete(f"user_enriched:{user_id}")
+            try:
+                cache = get_cache()
+                await cache.delete(
+                    f"user_enriched:{user_id}", namespace="user_enriched"
+                )
+            except Exception as e:
+                # Log cache error but continue
+                logger.warning(
+                    f"Cache invalidation failed for deleted user {user_id}: {e}"
+                )
 
             logger.info(f"Deleted user entity: {user_id} (cascade={cascade})")
 

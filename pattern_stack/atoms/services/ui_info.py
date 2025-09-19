@@ -1,19 +1,19 @@
 """UI information for Pattern Stack services."""
 
 from dataclasses import dataclass
-from typing import Optional
 
-from pattern_stack.atoms.services.config import ServiceConfig, RedisUI
+from pattern_stack.atoms.services.config import RedisUI, ServiceConfig
 
 
 @dataclass
 class ServiceUIInfo:
     """Information about a service's UI."""
+
     name: str
     url: str
-    username: Optional[str] = None
-    password: Optional[str] = None
-    additional_info: Optional[dict] = None
+    username: str | None = None
+    password: str | None = None
+    additional_info: dict[str, str] | None = None
 
     def format(self) -> str:
         """Format UI info for display."""
@@ -51,32 +51,38 @@ class UIInfoProvider:
         ui_info = []
 
         # Adminer (PostgreSQL)
-        ui_info.append(ServiceUIInfo(
-            name="Adminer (PostgreSQL):",
-            url=f"http://localhost:{self.config.ports.adminer}",
-            username=self.config.credentials.postgres_user,
-            password=self.config.credentials.postgres_password,
-            additional_info={
-                "Server": "postgres",
-                "Database": self.config.credentials.postgres_db
-            }
-        ))
+        ui_info.append(
+            ServiceUIInfo(
+                name="Adminer (PostgreSQL):",
+                url=f"http://localhost:{self.config.ports.adminer}",
+                username=self.config.credentials.postgres_user,
+                password=self.config.credentials.postgres_password,
+                additional_info={
+                    "Server": "postgres",
+                    "Database": self.config.credentials.postgres_db,
+                },
+            )
+        )
 
         # Redis UI
         if redis_ui == RedisUI.INSIGHT:
-            ui_info.append(ServiceUIInfo(
-                name="RedisInsight:",
-                url=f"http://localhost:{self.config.ports.redis_insight}",
-                additional_info={"Note": "No authentication required"}
-            ))
+            ui_info.append(
+                ServiceUIInfo(
+                    name="RedisInsight:",
+                    url=f"http://localhost:{self.config.ports.redis_insight}",
+                    additional_info={"Note": "No authentication required"},
+                )
+            )
 
         # MinIO Console
-        ui_info.append(ServiceUIInfo(
-            name="MinIO Console:",
-            url=f"http://localhost:{self.config.ports.minio_console}",
-            username=self.config.credentials.minio_user,
-            password=self.config.credentials.minio_password
-        ))
+        ui_info.append(
+            ServiceUIInfo(
+                name="MinIO Console:",
+                url=f"http://localhost:{self.config.ports.minio_console}",
+                username=self.config.credentials.minio_user,
+                password=self.config.credentials.minio_password,
+            )
+        )
 
         return ui_info
 
@@ -103,12 +109,12 @@ class UIInfoProvider:
         """
         return {
             "postgres": f"postgresql://{self.config.credentials.postgres_user}:"
-                       f"{self.config.credentials.postgres_password}@"
-                       f"localhost:{self.config.ports.postgres}/"
-                       f"{self.config.credentials.postgres_db}",
+            f"{self.config.credentials.postgres_password}@"
+            f"localhost:{self.config.ports.postgres}/"
+            f"{self.config.credentials.postgres_db}",
             "redis": f"redis://localhost:{self.config.ports.redis}/0",
             "minio": f"http://localhost:{self.config.ports.minio}",
             "adminer": f"http://localhost:{self.config.ports.adminer}",
             "redis_insight": f"http://localhost:{self.config.ports.redis_insight}",
-            "minio_console": f"http://localhost:{self.config.ports.minio_console}"
+            "minio_console": f"http://localhost:{self.config.ports.minio_console}",
         }

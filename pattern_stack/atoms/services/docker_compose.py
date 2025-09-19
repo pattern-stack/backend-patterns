@@ -4,21 +4,16 @@ import os
 import subprocess
 import sys
 import time
+from importlib import resources
 from pathlib import Path
-from typing import Optional
 
 from pattern_stack.atoms.services.config import ServiceConfig
-
-if sys.version_info >= (3, 9):
-    from importlib import resources
-else:
-    import pkg_resources
 
 
 class DockerComposeWrapper:
     """Wrapper for docker-compose operations."""
 
-    def __init__(self, config: ServiceConfig, working_dir: Optional[Path] = None):
+    def __init__(self, config: ServiceConfig, working_dir: Path | None = None):
         """Initialize wrapper with configuration.
 
         Args:
@@ -31,10 +26,10 @@ class DockerComposeWrapper:
     def _run_command(
         self,
         args: list[str],
-        profiles: list[str] = None,
+        profiles: list[str] | None = None,
         check: bool = True,
-        capture_output: bool = False
-    ) -> subprocess.CompletedProcess:
+        capture_output: bool = False,
+    ) -> subprocess.CompletedProcess[str]:
         """Run a docker-compose command.
 
         Args:
@@ -60,7 +55,9 @@ class DockerComposeWrapper:
         # Match the container naming pattern: PROJECT_NAME-pattern-stack
         if "COMPOSE_PROJECT_NAME" not in env:
             if self.config.project_prefix:
-                env["COMPOSE_PROJECT_NAME"] = f"{self.config.project_prefix}-pattern-stack"
+                env["COMPOSE_PROJECT_NAME"] = (
+                    f"{self.config.project_prefix}-pattern-stack"
+                )
             else:
                 env["COMPOSE_PROJECT_NAME"] = "pattern-stack"
 
@@ -90,15 +87,15 @@ class DockerComposeWrapper:
             check=False,  # Don't raise immediately
             capture_output=True,  # Always capture for error handling
             text=True,
-            env=env
+            env=env,
         )
 
         # If not capturing output, print it
         if not capture_output:
             if result.stdout:
-                print(result.stdout, end='')
+                print(result.stdout, end="")
             if result.stderr:
-                print(result.stderr, end='', file=sys.stderr)
+                print(result.stderr, end="", file=sys.stderr)
 
         # Check for errors and enhance the exception
         if check and result.returncode != 0:
@@ -111,7 +108,7 @@ class DockerComposeWrapper:
 
         return result
 
-    def up(self, profiles: list[str] = None, detach: bool = True) -> None:
+    def up(self, profiles: list[str] | None = None, detach: bool = True) -> None:
         """Start services.
 
         Args:
@@ -148,7 +145,7 @@ class DockerComposeWrapper:
 
         self._run_command(args)
 
-    def ps(self, profiles: list[str] = None) -> str:
+    def ps(self, profiles: list[str] | None = None) -> str:
         """Get service status.
 
         Args:
@@ -158,14 +155,11 @@ class DockerComposeWrapper:
             Status output
         """
         result = self._run_command(
-            ["ps"],
-            profiles=profiles,
-            capture_output=True,
-            check=False
+            ["ps"], profiles=profiles, capture_output=True, check=False
         )
         return result.stdout if result.returncode == 0 else ""
 
-    def logs(self, service: Optional[str] = None, follow: bool = False) -> None:
+    def logs(self, service: str | None = None, follow: bool = False) -> None:
         """Show service logs.
 
         Args:
@@ -180,7 +174,9 @@ class DockerComposeWrapper:
 
         self._run_command(args, check=False)
 
-    def exec(self, service: str, command: list[str]) -> subprocess.CompletedProcess:
+    def exec(
+        self, service: str, command: list[str]
+    ) -> subprocess.CompletedProcess[str]:
         """Execute command in service container.
 
         Args:
@@ -190,7 +186,7 @@ class DockerComposeWrapper:
         Returns:
             Completed process result
         """
-        args = ["exec", service] + command
+        args = ["exec", service, *command]
         return self._run_command(args, capture_output=True)
 
     def wait_for_healthy(self, timeout: int = 30) -> bool:
@@ -207,9 +203,7 @@ class DockerComposeWrapper:
         while time.time() - start_time < timeout:
             try:
                 result = self._run_command(
-                    ["ps", "--format", "json"],
-                    capture_output=True,
-                    check=False
+                    ["ps", "--format", "json"], capture_output=True, check=False
                 )
 
                 # Check if all containers are running
@@ -225,7 +219,7 @@ class DockerComposeWrapper:
 
         return False
 
-    def is_running(self, service: Optional[str] = None) -> bool:
+    def is_running(self, service: str | None = None) -> bool:
         """Check if services are running.
 
         Args:
@@ -267,7 +261,7 @@ class DockerComposeWrapper:
 
         return compose_files
 
-    def _get_packaged_compose(self) -> Optional[Path]:
+    def _get_packaged_compose(self) -> Path | None:
         """Get the packaged docker-compose.yml file.
 
         Returns:
@@ -275,18 +269,10 @@ class DockerComposeWrapper:
         """
         # Try package data first
         try:
-            if sys.version_info >= (3, 9):
-                files = resources.files("pattern_stack")
-                compose_file = files / "__docker__" / "docker-compose.yml"
-                if compose_file.is_file():
-                    return Path(str(compose_file))
-            else:
-                # For older Python
-                resource_path = pkg_resources.resource_filename(
-                    "pattern_stack", "__docker__/docker-compose.yml"
-                )
-                if Path(resource_path).exists():
-                    return Path(resource_path)
+            files = resources.files("pattern_stack")
+            compose_file = files / "__docker__" / "docker-compose.yml"
+            if compose_file.is_file():
+                return Path(str(compose_file))
         except Exception:
             pass
 
@@ -297,7 +283,9 @@ class DockerComposeWrapper:
             return dev_compose
 
         # Try package __docker__ directory
-        package_compose = dev_root / "pattern_stack" / "__docker__" / "docker-compose.yml"
+        package_compose = (
+            dev_root / "pattern_stack" / "__docker__" / "docker-compose.yml"
+        )
         if package_compose.exists():
             return package_compose
 
