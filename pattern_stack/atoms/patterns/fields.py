@@ -10,11 +10,13 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from uuid import UUID
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     Column,
     Date,
     DateTime,
+    ForeignKey,
     Integer,
     Numeric,
     String,
@@ -52,6 +54,8 @@ class Field:
         float: Numeric,
         Decimal: Numeric,
         UUID: PostgresUUID,
+        dict: JSON,
+        list: JSON,
     }
 
     def __init__(
@@ -61,7 +65,11 @@ class Field:
         required: bool = False,
         nullable: bool | None = None,
         unique: bool = False,
+        index: bool = False,
         default: Any = None,
+        server_default: Any = None,
+        onupdate: Any = None,
+        foreign_key: str | None = None,
         min: float | None = None,
         max: float | None = None,
         min_length: int | None = None,
@@ -76,7 +84,11 @@ class Field:
             required: Whether the field is required (sets nullable=False)
             nullable: Explicit nullable setting (overrides required)
             unique: Whether the field must be unique
-            default: Default value for the field
+            index: Whether to create an index on this field
+            default: Default value for the field (Python-side)
+            server_default: Server-side default (SQL expression or text)
+            onupdate: Value to set on update (callable or SQL expression)
+            foreign_key: Foreign key constraint (e.g., "users.id")
             min: Minimum value (for numeric types)
             max: Maximum value (for numeric types)
             min_length: Minimum length (for string types)
@@ -88,7 +100,22 @@ class Field:
         self.required = required
         self.nullable = nullable if nullable is not None else not required
         self.unique = unique
-        self.default = default
+        self.index = index
+
+        # Auto-wrap mutable defaults (list, dict, set) to avoid shared state
+        # Users can write: Field(list, default=[]) and we make it safe
+        if default is not None and not callable(default):
+            if isinstance(default, (list, dict, set)):
+                # Wrap mutable defaults in lambda to create new instance each time
+                self.default = lambda: default.copy()
+            else:
+                self.default = default
+        else:
+            self.default = default
+
+        self.server_default = server_default
+        self.onupdate = onupdate
+        self.foreign_key = foreign_key
         self.min = min
         self.max = max
         self.min_length = min_length
@@ -174,16 +201,35 @@ class Field:
                 )
             )
 
-        # Create the column with constraints as additional args
-        return Column(
-            name,
-            column_type,
-            *constraints,
-            nullable=self.nullable,
-            unique=self.unique,
-            default=self.default,
-            comment=self.description,
-        )
+        # Build the column arguments list
+        column_args = [name, column_type, *constraints]
+
+        # Add ForeignKey if specified
+        if self.foreign_key:
+            column_args.append(ForeignKey(self.foreign_key))
+
+        # Build keyword arguments
+        column_kwargs = {
+            "nullable": self.nullable,
+            "unique": self.unique,
+            "index": self.index,
+            "comment": self.description,
+        }
+
+        # Add default (Python-side)
+        if self.default is not None:
+            column_kwargs["default"] = self.default
+
+        # Add server_default (SQL-side)
+        if self.server_default is not None:
+            column_kwargs["server_default"] = self.server_default
+
+        # Add onupdate
+        if self.onupdate is not None:
+            column_kwargs["onupdate"] = self.onupdate
+
+        # Create and return the column
+        return Column(*column_args, **column_kwargs)
 
     def __set_name__(self, owner: type, name: str) -> None:
         """Store the field name when attached to a class."""
@@ -196,7 +242,11 @@ class Field:
             attrs.append("required=True")
         if self.unique:
             attrs.append("unique=True")
+        if self.index:
+            attrs.append("index=True")
         if self.default is not None:
             attrs.append(f"default={self.default!r}")
+        if self.foreign_key:
+            attrs.append(f"foreign_key={self.foreign_key!r}")
         attrs_str = ", ".join(attrs)
         return f"Field({self.field_type.__name__}, {attrs_str})"
