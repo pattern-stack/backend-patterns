@@ -7,11 +7,10 @@ All models inherit from BaseModel which provides UUID, timestamps, and soft-dele
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Index, Integer, String, Text
-from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import Index
 
 from pattern_stack.atoms.data.models import BaseModel
+from pattern_stack.atoms.patterns.fields import Field
 
 
 class AuthToken(BaseModel):
@@ -24,23 +23,13 @@ class AuthToken(BaseModel):
     __tablename__ = "auth_tokens"
 
     # Token identification
-    token_jti: Mapped[str] = mapped_column(
-        String(255), unique=True, nullable=False, index=True
-    )
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), nullable=False, index=True
-    )
-    token_type: Mapped[str] = mapped_column(
-        String(50), nullable=False
-    )  # "access" or "refresh"
+    token_jti: str = Field(str, max_length=255, unique=True, required=True, index=True)
+    user_id: uuid.UUID = Field(uuid.UUID, required=True, index=True)
+    token_type: str = Field(str, max_length=50, required=True)  # "access" or "refresh"
 
     # Lifecycle
-    expires_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
-    revoked_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    expires_at: datetime = Field(datetime, required=True)
+    revoked_at: datetime | None = Field(datetime, nullable=True)
 
     # Indexes for common queries
     __table_args__ = (
@@ -59,17 +48,15 @@ class LoginAttempt(BaseModel):
     __tablename__ = "login_attempts"
 
     # Attempt details
-    email: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
-    ip_address: Mapped[str] = mapped_column(String(45), nullable=False)  # IPv4 or IPv6
-    success: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    attempted_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, index=True
-    )
+    email: str = Field(str, max_length=255, required=True, index=True)
+    ip_address: str = Field(str, max_length=45, required=True)  # IPv4 or IPv6
+    success: bool = Field(bool, required=True, default=False)
+    attempted_at: datetime = Field(datetime, required=True, index=True)
 
     # Optional details
-    user_agent: Mapped[str | None] = mapped_column(Text, nullable=True)
-    failure_reason: Mapped[str | None] = mapped_column(
-        String(255), nullable=True
+    user_agent: str | None = Field(str, nullable=True)
+    failure_reason: str | None = Field(
+        str, max_length=255, nullable=True
     )  # "invalid_password", "account_locked", etc.
 
     # Indexes for lockout queries
@@ -92,28 +79,20 @@ class Session(BaseModel):
     __tablename__ = "sessions"
 
     # Session identification
-    session_id: Mapped[str] = mapped_column(
-        String(255), unique=True, nullable=False, index=True
-    )
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), nullable=False, index=True
-    )
+    session_id: str = Field(str, max_length=255, unique=True, required=True, index=True)
+    user_id: uuid.UUID = Field(uuid.UUID, required=True, index=True)
 
     # Lifecycle
-    expires_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
-    last_activity: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
+    expires_at: datetime = Field(datetime, required=True)
+    last_activity: datetime = Field(datetime, required=True)
 
     # Client information
-    ip_address: Mapped[str] = mapped_column(String(45), nullable=False)
-    user_agent: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ip_address: str = Field(str, max_length=45, required=True)
+    user_agent: str | None = Field(str, nullable=True)
 
     # Optional metadata
-    device_name: Mapped[str | None] = mapped_column(
-        String(255), nullable=True
+    device_name: str | None = Field(
+        str, max_length=255, nullable=True
     )  # "John's iPhone", "Work Laptop"
 
     # Indexes for session queries
@@ -133,30 +112,22 @@ class RefreshToken(BaseModel):
     __tablename__ = "refresh_tokens"
 
     # Token data
-    token_hash: Mapped[str] = mapped_column(
-        Text, unique=True, nullable=False
+    token_hash: str = Field(
+        str, unique=True, required=True
     )  # SHA-256 hash of the refresh token for security
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), nullable=False, index=True
-    )
+    user_id: uuid.UUID = Field(uuid.UUID, required=True, index=True)
 
     # Lifecycle
-    expires_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
-    used_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )  # For one-time use
-    revoked_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    expires_at: datetime = Field(datetime, required=True)
+    used_at: datetime | None = Field(datetime, nullable=True)  # For one-time use
+    revoked_at: datetime | None = Field(datetime, nullable=True)
 
     # Token family for rotation tracking
-    family_id: Mapped[str | None] = mapped_column(
-        String(255), nullable=True, index=True
+    family_id: str | None = Field(
+        str, max_length=255, nullable=True, index=True
     )  # Track token rotation chains
-    generation: Mapped[int] = mapped_column(
-        Integer, nullable=False, default=0
+    generation: int = Field(
+        int, required=True, default=0
     )  # Generation number within family for security auditing
 
     # Indexes for token queries

@@ -10,17 +10,13 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
-    JSON,
-    Boolean,
-    DateTime,
-    String,
     or_,
     select,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import Mapped, mapped_column
 
 from pattern_stack.atoms.patterns.base import BasePattern
+from pattern_stack.atoms.patterns.fields import Field
 from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
 
 
@@ -72,55 +68,58 @@ class RelationalPattern(ReferenceNumberMixin, BasePattern):
         change_retention = "730d"  # Longer retention for audit trails
 
     # Entity A fields
-    entity_a_type: Mapped[str] = mapped_column(
-        String(MAX_ENTITY_TYPE_LENGTH),
-        nullable=False,
-        comment="Type of entity A (e.g., 'User')",
+    entity_a_type: str = Field(
+        str,
+        max_length=MAX_ENTITY_TYPE_LENGTH,
+        required=True,
+        description="Type of entity A (e.g., 'User')",
     )
 
-    entity_a_id: Mapped[UUID] = mapped_column(nullable=False, comment="ID of entity A")
+    entity_a_id: UUID = Field(UUID, required=True, description="ID of entity A")
 
     # Entity B fields
-    entity_b_type: Mapped[str] = mapped_column(
-        String(MAX_ENTITY_TYPE_LENGTH),
-        nullable=False,
-        comment="Type of entity B (e.g., 'Project')",
+    entity_b_type: str = Field(
+        str,
+        max_length=MAX_ENTITY_TYPE_LENGTH,
+        required=True,
+        description="Type of entity B (e.g., 'Project')",
     )
 
-    entity_b_id: Mapped[UUID] = mapped_column(nullable=False, comment="ID of entity B")
+    entity_b_id: UUID = Field(UUID, required=True, description="ID of entity B")
 
     # Relationship fields
-    relationship_type: Mapped[str] = mapped_column(
-        String(MAX_RELATIONSHIP_TYPE_LENGTH),
-        nullable=False,
-        comment="Type of relationship (e.g., 'member', 'owner', 'follows')",
+    relationship_type: str = Field(
+        str,
+        max_length=MAX_RELATIONSHIP_TYPE_LENGTH,
+        required=True,
+        description="Type of relationship (e.g., 'member', 'owner', 'follows')",
     )
 
-    relationship_metadata: Mapped[dict[str, Any]] = mapped_column(
-        JSON,
+    relationship_metadata: dict = Field(
+        dict,
         default=dict,
-        nullable=False,
-        comment="Relationship-specific metadata (max 10KB)",
+        required=True,
+        description="Relationship-specific metadata (max 10KB)",
     )
 
     # Lifecycle fields
-    is_active: Mapped[bool] = mapped_column(
-        Boolean,
+    is_active: bool = Field(
+        bool,
         default=True,
-        nullable=False,
+        required=True,
         index=True,
-        comment="Whether relationship is active",
+        description="Whether relationship is active",
     )
 
-    started_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
+    started_at: datetime = Field(
+        datetime,
         default=lambda: datetime.now(UTC),
-        nullable=False,
-        comment="When relationship started",
+        required=True,
+        description="When relationship started",
     )
 
-    ended_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True, comment="When relationship ended"
+    ended_at: datetime | None = Field(
+        datetime, nullable=True, description="When relationship ended"
     )
 
     def __init__(self, **kwargs: Any) -> None:

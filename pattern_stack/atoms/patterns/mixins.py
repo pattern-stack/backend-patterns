@@ -7,10 +7,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import String
-from sqlalchemy.ext.declarative import declared_attr
-from sqlalchemy.orm import Mapped, mapped_column
-
+from pattern_stack.atoms.patterns.fields import Field
 from pattern_stack.core.reference_numbers import next_reference_number
 
 if TYPE_CHECKING:
@@ -35,20 +32,14 @@ class ReferenceNumberMixin:
         # Reference numbers will be: ORD-2025-000001, ORD-2025-000002, etc.
     """
 
-    @declared_attr
-    def reference_number(cls) -> Mapped[str | None]:  # noqa: N805
-        """Unique reference number field.
-
-        Made nullable to support test fixtures and direct instantiation.
-        The service layer ensures this is populated before persistence.
-        """
-        return mapped_column(
-            String(50),
-            unique=True,
-            nullable=True,  # Allow NULL for tests and fixtures
-            index=True,
-            comment="Unique reference number",
-        )
+    reference_number: str | None = Field(
+        str,
+        max_length=50,
+        unique=True,
+        nullable=True,  # Allow NULL for tests and fixtures
+        index=True,
+        description="Unique reference number",
+    )
 
     async def ensure_reference_number(self, db: AsyncSession) -> None:
         """Ensure the model has a reference number before persistence.

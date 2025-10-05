@@ -9,11 +9,11 @@ import re
 import unicodedata
 from typing import Any, ClassVar
 
-from sqlalchemy import Boolean, Integer, String, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import Mapped, mapped_column
 
 from pattern_stack.atoms.patterns.base import BasePattern
+from pattern_stack.atoms.patterns.fields import Field
 from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
 
 
@@ -73,46 +73,60 @@ class CategoricalPattern(ReferenceNumberMixin, BasePattern):
         track_changes_exclude: ClassVar[list[str]] = ["updated_at", "sort_order"]
 
     # Core classification fields
-    name: Mapped[str] = mapped_column(
-        String(MAX_NAME_LENGTH), nullable=False, index=True, comment="Category name"
-    )
-
-    slug: Mapped[str] = mapped_column(
-        String(MAX_SLUG_LENGTH),
-        unique=True,
-        nullable=False,
+    name: str = Field(
+        str,
+        max_length=MAX_NAME_LENGTH,
+        required=True,
         index=True,
-        comment="URL-safe identifier",
+        description="Category name",
     )
 
-    description: Mapped[str | None] = mapped_column(
-        String(MAX_DESCRIPTION_LENGTH), nullable=True, comment="Category description"
+    slug: str = Field(
+        str,
+        max_length=MAX_SLUG_LENGTH,
+        unique=True,
+        required=True,
+        index=True,
+        description="URL-safe identifier",
+    )
+
+    description: str | None = Field(
+        str,
+        max_length=MAX_DESCRIPTION_LENGTH,
+        nullable=True,
+        description="Category description",
     )
 
     # Display fields
-    color: Mapped[str | None] = mapped_column(
-        String(MAX_COLOR_LENGTH), nullable=True, comment="Hex color code for UI display"
+    color: str | None = Field(
+        str,
+        max_length=MAX_COLOR_LENGTH,
+        nullable=True,
+        description="Hex color code for UI display",
     )
 
-    icon: Mapped[str | None] = mapped_column(
-        String(MAX_ICON_LENGTH), nullable=True, comment="Icon identifier for UI display"
+    icon: str | None = Field(
+        str,
+        max_length=MAX_ICON_LENGTH,
+        nullable=True,
+        description="Icon identifier for UI display",
     )
 
     # Management fields
-    is_active: Mapped[bool] = mapped_column(
-        Boolean,
+    is_active: bool = Field(
+        bool,
         default=True,
-        nullable=False,
+        required=True,
         index=True,
-        comment="Whether category is active",
+        description="Whether category is active",
     )
 
-    sort_order: Mapped[int] = mapped_column(
-        Integer,
+    sort_order: int = Field(
+        int,
         default=0,
-        nullable=False,
+        required=True,
         index=True,
-        comment="Display order for listing",
+        description="Display order for listing",
     )
 
     def __init__(self, **kwargs: Any) -> None:

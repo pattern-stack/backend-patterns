@@ -90,6 +90,7 @@ class BasePattern(UUIDMixin, Base):
     """
 
     __abstract__ = True
+    __allow_unmapped__ = True  # Allow Field instances without Mapped[] annotations
 
     # Registry of all pattern subclasses with thread safety
     _registry: ClassVar[dict[str, type["BasePattern"]]] = {}
@@ -182,6 +183,36 @@ class BasePattern(UUIDMixin, Base):
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Process Field instances, register pattern, and set up change tracking."""
+        # Transform Field instances to Columns BEFORE calling super()
+        # This ensures columns exist when SQLAlchemy processes __table_args__
+        # Check both class-defined and inherited attributes
+        for attr_name in dir(cls):
+            # Skip private/dunder attributes and methods
+            if attr_name.startswith("_"):
+                continue
+
+            # Skip SQLAlchemy descriptors (id, created_at, updated_at) from base classes
+            # They're already mapped and accessing them triggers warnings
+            if attr_name in ("id", "created_at", "updated_at"):
+                continue
+
+            try:
+                attr_value = getattr(cls, attr_name)
+            except (AttributeError, Exception):
+                # Skip attributes that can't be accessed or are descriptors
+                continue
+
+            if isinstance(attr_value, Field):
+                # Transform Field to Column and set it
+                column = attr_value.to_column(attr_name)
+                setattr(cls, attr_name, column)
+
+                # Remove the type annotation to prevent SQLAlchemy from trying to process it
+                # The Column object contains all the type information we need
+                if hasattr(cls, "__annotations__") and attr_name in cls.__annotations__:
+                    del cls.__annotations__[attr_name]
+
+        # Now call super() which triggers SQLAlchemy's declarative machinery
         super().__init_subclass__(**kwargs)
 
         # Process field defaults even for abstract classes (needed for inheritance)
@@ -190,14 +221,6 @@ class BasePattern(UUIDMixin, Base):
         # Don't process other things for abstract classes
         if cls.__dict__.get("__abstract__", False):
             return
-
-        # Transform Field instances to Columns
-        for attr_name in list(vars(cls).keys()):
-            attr_value = getattr(cls, attr_name)
-            if isinstance(attr_value, Field):
-                # Transform Field to Column and set it
-                column = attr_value.to_column(attr_name)
-                setattr(cls, attr_name, column)
 
         # Register pattern if it has Pattern inner class
         if hasattr(cls, "Pattern"):
