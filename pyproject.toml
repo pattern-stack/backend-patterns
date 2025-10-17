@@ -144,6 +144,20 @@ exclude_lines = [
 target-version = "py311"
 line-length = 88
 fix = true
+exclude = [
+    ".git",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".venv",
+    "venv",
+    "__pycache__",
+    "*.egg-info",
+    "build",
+    "dist",
+    "uv.lock",
+    "*.md",
+]
 
 [tool.ruff.lint]
 select = [
@@ -176,6 +190,7 @@ ignore = [
     "B905",  # zip() without an explicit strict= parameter
     "C901",  # too complex
     "UP038",  # Use X | Y in isinstance - not compatible with ast types
+    "RUF043",  # Pattern passed to match= contains metacharacters - too strict for test code
 ]
 
 [tool.ruff.lint.per-file-ignores]
