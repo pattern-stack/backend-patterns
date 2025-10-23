@@ -137,16 +137,19 @@ jobs:
         with:
           version: ${{ env.UV_VERSION }}
           enable-cache: true
+          cache-dependency-glob: |
+            **/pyproject.toml
+            **/uv.lock
 
-      - name: Install ruff
+      - name: Install dependencies
         run: |
-          uv tool install ruff
+          uv sync --only-group dev
 
       - name: Run ruff linter
-        run: uv tool run ruff check .
+        run: uv run ruff check .
 
       - name: Run ruff formatter
-        run: uv tool run ruff format --check .
+        run: uv run ruff format --check .
 
   type-check:
     name: Type Check

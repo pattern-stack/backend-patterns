@@ -534,7 +534,7 @@ class BasePattern(UUIDMixin, Base):
                     if futures_to_cancel:
                         import concurrent.futures
 
-                        done, not_done = concurrent.futures.wait(
+                        _done, not_done = concurrent.futures.wait(
                             futures_to_cancel,
                             timeout=min(timeout, 1.0),  # Don't wait too long
                             return_when=concurrent.futures.ALL_COMPLETED,

@@ -203,7 +203,7 @@ class TestRedisIntegration:
             _rate_limit_storage["id3"] = [time.time()]
 
             # Next check should trigger cleanup
-            allowed, remaining = _memory_rate_limit_check("id4", 5, 60)
+            allowed, _remaining = _memory_rate_limit_check("id4", 5, 60)
 
             assert allowed is True
             # Old entries should be cleaned up
@@ -247,7 +247,7 @@ class TestRedisIntegration:
                 mock_config.return_value = config
 
                 # Use None to trigger defaults
-                allowed, remaining = rate_limit_check("test-default")
+                allowed, _remaining = rate_limit_check("test-default")
 
                 assert allowed is True
                 # Note: config sets default storage size which affects test
