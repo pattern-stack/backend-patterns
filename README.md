@@ -282,6 +282,8 @@ make validate   # Architecture validation
 ## Documentation
 
 - [Architecture v2.5 Guide](./.claude/ai-docs/architecture-v2.5.md) - Complete architecture reference
+- [Field Abstraction Guide](./docs/FIELD_ABSTRACTION.md) - Clean model field definitions
+- [Field Migration Guide](./docs/FIELD_MIGRATION_GUIDE.md) - Migrating from SQLAlchemy
 - [Local Services Setup](./LOCAL_SERVICES.md) - Docker services configuration
 - [Claude AI Integration](./CLAUDE.md) - AI assistant configuration
 

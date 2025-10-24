@@ -9,12 +9,9 @@ and automatic event emission for state transitions and business events.
 from datetime import UTC, datetime, timedelta
 from typing import Any, TypeVar, cast
 
-from sqlalchemy import DateTime, String
-from sqlalchemy.ext.declarative import declared_attr
-from sqlalchemy.orm import Mapped, mapped_column
-
 from pattern_stack.atoms.patterns.base import BasePattern
 from pattern_stack.atoms.patterns.context import get_current_user_id
+from pattern_stack.atoms.patterns.fields import Field
 from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
 from pattern_stack.atoms.shared.events import (
     EventCategory,
@@ -87,23 +84,20 @@ class EventPattern(ReferenceNumberMixin, BasePattern):
     # EventPattern-specific columns
     # Note: id, created_at, updated_at are inherited from BasePattern
 
-    @declared_attr
-    def state(cls) -> Mapped[str]:  # noqa: N805
-        """Current state in the state machine."""
-        return mapped_column(
-            String(50),
-            nullable=False,
-            index=True,
-        )
+    state: str = Field(
+        str,
+        max_length=50,
+        required=True,
+        index=True,
+        description="Current state in the state machine",
+    )
 
-    @declared_attr
-    def deleted_at(cls) -> Mapped[datetime | None]:  # noqa: N805
-        """Timestamp when the record was soft deleted."""
-        return mapped_column(
-            DateTime(timezone=True),
-            nullable=True,
-            default=None,
-        )
+    deleted_at: datetime | None = Field(
+        datetime,
+        nullable=True,
+        default=None,
+        description="Timestamp when the record was soft deleted",
+    )
 
     def __init__(self, **kwargs: Any) -> None:
         """Initialize an EventPattern instance."""

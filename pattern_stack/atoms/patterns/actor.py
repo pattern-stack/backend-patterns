@@ -13,10 +13,8 @@ import re
 from datetime import UTC, datetime
 from typing import Any, ClassVar
 
-from sqlalchemy import JSON, DateTime, Integer, String
-from sqlalchemy.orm import Mapped, mapped_column
-
 from pattern_stack.atoms.patterns.base import BasePattern
+from pattern_stack.atoms.patterns.fields import Field
 from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
 
 
@@ -86,69 +84,74 @@ class ActorPattern(ReferenceNumberMixin, BasePattern):
         track_changes_exclude: ClassVar[list[str]] = ["updated_at", "last_activity_at"]
 
     # Actor identification fields
-    display_name: Mapped[str] = mapped_column(
-        String(MAX_DISPLAY_NAME_LENGTH),
-        nullable=False,
+    display_name: str = Field(
+        str,
+        max_length=MAX_DISPLAY_NAME_LENGTH,
+        required=True,
         index=True,
-        comment="Display name for the actor",
+        description="Display name for the actor",
     )
 
-    actor_type: Mapped[str] = mapped_column(
-        String(MAX_ACTOR_TYPE_LENGTH),
-        nullable=False,
+    actor_type: str = Field(
+        str,
+        max_length=MAX_ACTOR_TYPE_LENGTH,
+        required=True,
         index=True,
-        comment="Type of actor (user, organization, system, service)",
+        description="Type of actor (user, organization, system, service)",
     )
 
     # Contact fields (optional based on actor_type)
-    email: Mapped[str | None] = mapped_column(
-        String(MAX_EMAIL_LENGTH),
+    email: str | None = Field(
+        str,
+        max_length=MAX_EMAIL_LENGTH,
         nullable=True,
         index=True,
-        comment="Email address for contactable actors",
+        description="Email address for contactable actors",
     )
 
-    phone: Mapped[str | None] = mapped_column(
-        String(MAX_PHONE_LENGTH),
+    phone: str | None = Field(
+        str,
+        max_length=MAX_PHONE_LENGTH,
         nullable=True,
-        comment="Phone number for contactable actors",
+        description="Phone number for contactable actors",
     )
 
     # Profile and metadata fields
-    profile_data: Mapped[dict[str, Any]] = mapped_column(
-        JSON,
+    profile_data: dict = Field(
+        dict,
         default=dict,
-        nullable=False,
-        comment="Flexible profile information",
+        required=True,
+        description="Flexible profile information",
     )
 
     # System integration fields
-    external_id: Mapped[str | None] = mapped_column(
-        String(MAX_EXTERNAL_ID_LENGTH),
+    external_id: str | None = Field(
+        str,
+        max_length=MAX_EXTERNAL_ID_LENGTH,
         nullable=True,
         index=True,
-        comment="Reference to external system",
+        description="Reference to external system",
     )
 
-    integration_metadata: Mapped[dict[str, Any]] = mapped_column(
-        JSON,
+    integration_metadata: dict = Field(
+        dict,
         default=dict,
-        nullable=False,
-        comment="Integration-specific data",
+        required=True,
+        description="Integration-specific data",
     )
 
     # Activity tracking fields
-    last_activity_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True),
+    last_activity_at: datetime | None = Field(
+        datetime,
         nullable=True,
-        comment="Timestamp of last activity",
+        description="Timestamp of last activity",
     )
 
-    activity_count: Mapped[int] = mapped_column(
-        Integer,
+    activity_count: int = Field(
+        int,
         default=0,
-        nullable=False,
-        comment="Number of actions performed",
+        required=True,
+        description="Number of actions performed",
     )
 
     def __init__(self, **kwargs: Any) -> None:

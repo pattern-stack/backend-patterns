@@ -267,7 +267,7 @@ def validate_decimal_places(
         decimal_places = len(str_value.split(".")[1]) if "." in str_value else 0
     else:  # Decimal
         # Get the number of decimal places from Decimal
-        sign, digits, exponent = value.as_tuple()
+        _sign, _digits, exponent = value.as_tuple()
         # Cast exponent to int for comparison (it can be 'n', 'N', or 'F' for special values)
         if isinstance(exponent, int):
             decimal_places = 0 if exponent >= 0 else -exponent
@@ -381,7 +381,7 @@ def validate_precision(
         # Skip validation for non-Decimal types as per test expectations
         return
 
-    sign, digits, exponent = value.as_tuple()
+    _sign, digits, _exponent = value.as_tuple()
     precision = len(digits)
 
     if precision > max_precision:

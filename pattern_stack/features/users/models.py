@@ -3,10 +3,10 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Index, String, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import Index, func
 
 from pattern_stack.atoms.data.models import BaseModel, SoftDeleteMixin, TimestampMixin
+from pattern_stack.atoms.patterns.fields import Field
 
 
 class User(BaseModel, TimestampMixin, SoftDeleteMixin):
@@ -19,42 +19,32 @@ class User(BaseModel, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "users"
 
     # Core Identity
-    email: Mapped[str] = mapped_column(
-        String(255), unique=True, nullable=False, index=True
+    email: str = Field(str, max_length=255, unique=True, required=True, index=True)
+    username: str | None = Field(
+        str, max_length=50, unique=True, nullable=True, index=True
     )
-    username: Mapped[str | None] = mapped_column(
-        String(50), unique=True, nullable=True, index=True
-    )
-    first_name: Mapped[str] = mapped_column(String(100), nullable=False)
-    last_name: Mapped[str] = mapped_column(String(100), nullable=False)
-    display_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    first_name: str = Field(str, max_length=100, required=True)
+    last_name: str = Field(str, max_length=100, required=True)
+    display_name: str | None = Field(str, max_length=200, nullable=True)
 
     # Core Security
-    hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
-    is_active: Mapped[bool] = mapped_column(
-        Boolean, default=True, nullable=False, server_default="true"
-    )
-    is_superuser: Mapped[bool] = mapped_column(
-        Boolean, default=False, nullable=False, server_default="false"
+    hashed_password: str = Field(str, max_length=255, required=True)
+    is_active: bool = Field(bool, default=True, required=True, server_default="true")
+    is_superuser: bool = Field(
+        bool, default=False, required=True, server_default="false"
     )
 
     # Core Account State
-    email_verified_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    locked_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    password_changed_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    email_verified_at: datetime | None = Field(datetime, nullable=True)
+    locked_at: datetime | None = Field(datetime, nullable=True)
+    password_changed_at: datetime | None = Field(datetime, nullable=True)
 
     # Core Preferences
-    timezone: Mapped[str] = mapped_column(
-        String(50), default="UTC", nullable=False, server_default="UTC"
+    timezone: str = Field(
+        str, max_length=50, default="UTC", required=True, server_default="UTC"
     )
-    locale: Mapped[str] = mapped_column(
-        String(10), default="en-US", nullable=False, server_default="en-US"
+    locale: str = Field(
+        str, max_length=10, default="en-US", required=True, server_default="en-US"
     )
 
     # Additional indexes for performance

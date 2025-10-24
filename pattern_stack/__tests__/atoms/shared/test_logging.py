@@ -181,7 +181,7 @@ class TestContextLogger:
         context_logger.exception("exception message")
 
         mock_logger._log.assert_called_once()
-        args, kwargs = mock_logger._log.call_args
+        _args, kwargs = mock_logger._log.call_args
         assert kwargs["exc_info"] is True
 
     def test_context_variables_added(self, mock_logger: Mock) -> None:
@@ -195,7 +195,7 @@ class TestContextLogger:
         try:
             context_logger.info("test message")
 
-            args, kwargs = mock_logger._log.call_args
+            _args, kwargs = mock_logger._log.call_args
             extra = kwargs["extra"]
 
             assert extra["request_id"] == "req-123"

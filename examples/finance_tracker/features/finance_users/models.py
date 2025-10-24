@@ -6,10 +6,8 @@ users who belong to households and manage financial data.
 
 from typing import Any, ClassVar
 
-from sqlalchemy import JSON, Boolean, String
-from sqlalchemy.orm import Mapped, mapped_column
-
 from pattern_stack.atoms.patterns import ActorPattern
+from pattern_stack.atoms.patterns.fields import Field
 
 
 class FinanceUser(ActorPattern):
@@ -35,20 +33,20 @@ class FinanceUser(ActorPattern):
         change_retention = "730d"  # 2 years for user data
 
     # Additional user-specific fields
-    first_name: Mapped[str] = mapped_column(
-        String(100), nullable=False, comment="User's first name"
+    first_name: str = Field(
+        str, max_length=100, required=True, description="User's first name"
     )
-    last_name: Mapped[str] = mapped_column(
-        String(100), nullable=False, comment="User's last name"
+    last_name: str = Field(
+        str, max_length=100, required=True, description="User's last name"
     )
-    is_active: Mapped[bool] = mapped_column(
-        Boolean, default=True, nullable=False, comment="Whether user account is active"
+    is_active: bool = Field(
+        bool, default=True, required=True, description="Whether user account is active"
     )
-    preferences: Mapped[dict[str, Any]] = mapped_column(
-        JSON,
+    preferences: dict[str, Any] = Field(
+        dict,
         default=dict,
-        nullable=False,
-        comment="User preferences and settings (theme, currency, timezone, etc.)",
+        required=True,
+        description="User preferences and settings (theme, currency, timezone, etc.)",
     )
 
     def __init__(self, **kwargs: Any) -> None:

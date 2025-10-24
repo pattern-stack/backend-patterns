@@ -13,11 +13,11 @@ from decimal import Decimal
 from typing import Any, ClassVar
 from uuid import UUID
 
-from sqlalchemy import JSON, Integer, Numeric, String, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import Mapped, mapped_column
 
 from pattern_stack.atoms.patterns.base import BasePattern
+from pattern_stack.atoms.patterns.fields import Field
 from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
 
 
@@ -73,72 +73,78 @@ class CatalogPattern(ReferenceNumberMixin, BasePattern):
         track_changes_exclude: ClassVar[list[str]] = ["updated_at"]
 
     # Catalog identification fields
-    name: Mapped[str] = mapped_column(
-        String(MAX_NAME_LENGTH), nullable=False, index=True, comment="Item name"
-    )
-
-    sku: Mapped[str] = mapped_column(
-        String(MAX_SKU_LENGTH),
-        unique=True,
-        nullable=False,
+    name: str = Field(
+        str,
+        max_length=MAX_NAME_LENGTH,
+        required=True,
         index=True,
-        comment="Stock Keeping Unit",
+        description="Item name",
     )
 
-    description: Mapped[str | None] = mapped_column(
-        String(MAX_DESCRIPTION_LENGTH), nullable=True, comment="Item description"
+    sku: str = Field(
+        str,
+        max_length=MAX_SKU_LENGTH,
+        unique=True,
+        required=True,
+        index=True,
+        description="Stock Keeping Unit",
+    )
+
+    description: str | None = Field(
+        str,
+        max_length=MAX_DESCRIPTION_LENGTH,
+        nullable=True,
+        description="Item description",
     )
 
     # Inventory management fields
-    stock_quantity: Mapped[int] = mapped_column(
-        Integer, default=0, nullable=False, index=True, comment="Current stock level"
+    stock_quantity: int = Field(
+        int, default=0, required=True, index=True, description="Current stock level"
     )
 
-    reserved_quantity: Mapped[int] = mapped_column(
-        Integer, default=0, nullable=False, comment="Items reserved but not sold"
+    reserved_quantity: int = Field(
+        int, default=0, required=True, description="Items reserved but not sold"
     )
 
-    minimum_stock: Mapped[int] = mapped_column(
-        Integer, default=0, nullable=False, comment="Reorder threshold"
+    minimum_stock: int = Field(
+        int, default=0, required=True, description="Reorder threshold"
     )
 
     # Pricing structure fields
-    base_price: Mapped[Decimal | None] = mapped_column(
-        Numeric(10, 2), nullable=True, comment="Base price"
+    base_price: Decimal | None = Field(Decimal, nullable=True, description="Base price")
+
+    sale_price: Decimal | None = Field(
+        Decimal, nullable=True, description="Sale price (if on sale)"
     )
 
-    sale_price: Mapped[Decimal | None] = mapped_column(
-        Numeric(10, 2), nullable=True, comment="Sale price (if on sale)"
-    )
-
-    cost_price: Mapped[Decimal | None] = mapped_column(
-        Numeric(10, 2), nullable=True, comment="Cost price for margin calculation"
+    cost_price: Decimal | None = Field(
+        Decimal, nullable=True, description="Cost price for margin calculation"
     )
 
     # Catalog organization fields
-    category_id: Mapped[UUID | None] = mapped_column(
-        nullable=True, index=True, comment="Reference to CategoricalPattern"
+    category_id: UUID | None = Field(
+        UUID, nullable=True, index=True, description="Reference to CategoricalPattern"
     )
 
-    tags: Mapped[list[str]] = mapped_column(
-        JSON, default=list, nullable=False, comment="Tags for organization"
+    tags: list = Field(
+        list, default=[], required=True, description="Tags for organization"
     )
 
     # Physical properties fields
-    weight: Mapped[Decimal | None] = mapped_column(
-        Numeric(8, 3), nullable=True, comment="Weight in kilograms"
+    weight: Decimal | None = Field(
+        Decimal, nullable=True, description="Weight in kilograms"
     )
 
-    dimensions: Mapped[dict[str, float] | None] = mapped_column(
-        JSON, nullable=True, comment="Dimensions {length, width, height} in cm"
+    dimensions: dict | None = Field(
+        dict, nullable=True, description="Dimensions {length, width, height} in cm"
     )
 
     # Optimistic locking support
-    version: Mapped[int] = mapped_column(
-        Integer,
+    version: int = Field(
+        int,
         default=0,
-        nullable=False,
-        comment="Version for optimistic concurrency control",
+        required=True,
+        description="Version for optimistic concurrency control",
     )
 
     def __init__(self, **kwargs: Any) -> None:

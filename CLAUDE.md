@@ -133,6 +133,48 @@ Tracks all components to enable framework services and dependency injection.
 ### ArchitectureValidator (`pattern_stack/core/validator.py`)
 Enforces Atomic Architecture rules and validates import directions.
 
+### Field Abstraction (`pattern_stack/atoms/patterns/field.py`)
+Clean, intuitive model field definitions without SQLAlchemy boilerplate.
+
+**Key Benefits:**
+- No need to understand `Mapped[]` or `mapped_column()` syntax
+- Progressive enhancement: start simple, add constraints as needed
+- Type-safe with built-in validation
+- Consistent with modern Python frameworks
+
+**Basic Usage:**
+```python
+from pattern_stack.atoms.patterns import BasePattern, Field
+
+class Product(BasePattern):
+    __tablename__ = "products"
+
+    # Simple fields - just type and constraints
+    name = Field(str, required=True, max_length=100)
+    price = Field(Decimal, required=True, min=0.01)
+    stock = Field(int, default=0, min=0)
+    status = Field(str, default="draft", choices=["draft", "published"])
+
+    # Foreign keys made simple
+    category_id = Field(UUID, foreign_key="categories.id", required=True, index=True)
+```
+
+**Common Parameters:**
+- `required=True` - Non-nullable field
+- `nullable=True` - Explicitly nullable
+- `default=value` - Python default value
+- `server_default=text("NOW()")` - SQL default
+- `unique=True` - Unique constraint
+- `index=True` - Create database index
+- `max_length=N` - String max length
+- `min=N`, `max=N` - Numeric bounds
+- `choices=[...]` - Valid values list
+- `foreign_key="table.column"` - Foreign key constraint
+
+**Documentation:**
+- [FIELD_ABSTRACTION.md](docs/FIELD_ABSTRACTION.md) - Complete Field guide
+- [FIELD_MIGRATION_GUIDE.md](docs/FIELD_MIGRATION_GUIDE.md) - Migration from SQLAlchemy
+
 ## Testing Strategy
 
 - Tests mirror the architecture structure in `pattern_stack/__tests__/`

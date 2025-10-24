@@ -7,10 +7,8 @@ categorization for transactions (expenses, income, transfers).
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import ForeignKey, Integer, Numeric, String
-from sqlalchemy.orm import Mapped, mapped_column
-
 from pattern_stack.atoms.patterns import CategoricalPattern
+from pattern_stack.atoms.patterns.fields import Field
 
 
 class Category(CategoricalPattern):
@@ -40,42 +38,45 @@ class Category(CategoricalPattern):
     # Additional fields beyond CategoricalPattern
 
     # Household scoping - categories belong to specific households
-    household_id: Mapped[UUID] = mapped_column(
-        ForeignKey("households.id"),
-        nullable=False,
+    household_id: UUID = Field(
+        UUID,
+        foreign_key="households.id",
+        required=True,
         index=True,
-        comment="Household that owns this category",
+        description="Household that owns this category",
     )
 
     # Self-referencing hierarchy for parent-child relationships
-    parent_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("categories.id"),
+    parent_id: UUID | None = Field(
+        UUID,
+        foreign_key="categories.id",
         nullable=True,
         index=True,
-        comment="Parent category for hierarchical organization",
+        description="Parent category for hierarchical organization",
     )
 
     # Business classification for transaction flow direction
-    category_type: Mapped[str] = mapped_column(
-        String(20),
-        nullable=False,
+    category_type: str = Field(
+        str,
+        max_length=20,
+        required=True,
         index=True,
-        comment="Transaction type: EXPENSE, INCOME, TRANSFER",
+        description="Transaction type: EXPENSE, INCOME, TRANSFER",
     )
 
     # Display ordering within household and parent (overrides CategoricalPattern.sort_order)
-    display_order: Mapped[int] = mapped_column(
-        Integer,
+    display_order: int = Field(
+        int,
         default=0,
-        nullable=False,
-        comment="Sort order for display within parent/household",
+        required=True,
+        description="Sort order for display within parent/household",
     )
 
     # Budget integration (for future budget features)
-    default_budget_amount: Mapped[Decimal | None] = mapped_column(
-        Numeric(10, 2),
+    default_budget_amount: Decimal | None = Field(
+        Decimal,
         nullable=True,
-        comment="Default budget amount for this category",
+        description="Default budget amount for this category",
     )
 
     @property

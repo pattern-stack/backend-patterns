@@ -22,9 +22,8 @@ class TestCatalogPattern(BaseCatalogPattern):
 
     __tablename__ = "test_catalog_items"
 
-    # Add the table constraints that were removed from the abstract pattern
+    # Add composite indexes (unique constraint on sku is already in Field definition)
     __table_args__ = (
-        UniqueConstraint("sku", name="uq_catalog_sku"),
         Index("ix_catalog_low_stock", "stock_quantity", "minimum_stock"),
         Index("ix_catalog_category", "category_id", "stock_quantity"),
     )

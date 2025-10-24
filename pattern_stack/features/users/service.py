@@ -577,7 +577,7 @@ class UserService:
         """
         # Rate limit check for password change attempts
         identifier = f"password_change:{user_id}"
-        allowed, remaining = rate_limit_check(
+        allowed, _remaining = rate_limit_check(
             identifier,
             max_attempts=5,
             window_seconds=3600,  # 5 attempts per hour
@@ -658,7 +658,7 @@ class UserService:
         """
         # Rate limit check for account lock operations
         identifier = f"account_lock:{user_id}"
-        allowed, remaining = rate_limit_check(
+        allowed, _remaining = rate_limit_check(
             identifier,
             max_attempts=3,
             window_seconds=3600,  # 3 lock attempts per hour
@@ -699,7 +699,7 @@ class UserService:
         """
         # Rate limit check for account unlock operations
         identifier = f"account_unlock:{user_id}"
-        allowed, remaining = rate_limit_check(
+        allowed, _remaining = rate_limit_check(
             identifier,
             max_attempts=3,
             window_seconds=3600,  # 3 unlock attempts per hour

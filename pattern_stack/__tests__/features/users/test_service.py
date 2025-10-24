@@ -495,10 +495,10 @@ class TestUserService(BaseServiceTest):
         await db_session.commit()
 
         # Test filtering by active status
-        active_users, active_count = await user_service.list_users(
+        active_users, _active_count = await user_service.list_users(
             db_session, is_active=True
         )
-        inactive_users, inactive_count = await user_service.list_users(
+        inactive_users, _inactive_count = await user_service.list_users(
             db_session, is_active=False
         )
 
@@ -506,10 +506,10 @@ class TestUserService(BaseServiceTest):
         assert all(not user.is_active for user in inactive_users)
 
         # Test filtering by superuser status
-        superusers, super_count = await user_service.list_users(
+        superusers, _super_count = await user_service.list_users(
             db_session, is_superuser=True
         )
-        regular_users, regular_count = await user_service.list_users(
+        regular_users, _regular_count = await user_service.list_users(
             db_session, is_superuser=False
         )
 

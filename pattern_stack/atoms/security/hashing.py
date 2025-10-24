@@ -129,7 +129,7 @@ def validate_password_against_policy(
         Tuple of (is_valid, list_of_errors)
     """
     # Start with basic strength validation
-    is_valid, errors = validate_password_strength(password)
+    _is_valid, errors = validate_password_strength(password)
 
     config = get_cached_auth_config().password
 

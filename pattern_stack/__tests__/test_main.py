@@ -631,17 +631,17 @@ class TestReadyEndpointAdvanced:
 
     def test_ready_with_database_import_error(self, monkeypatch):
         """Test ready endpoint when database module cannot be imported."""
-        # Make the import fail
-        import sys
+        import builtins
 
-        monkeypatch.setattr(
-            "sys.modules",
-            {
-                k: v
-                for k, v in sys.modules.items()
-                if not k.startswith("pattern_stack.atoms.data")
-            },
-        )
+        # Mock the import to raise ImportError for database module
+        original_import = builtins.__import__
+
+        def mock_import(name, *args, **kwargs):
+            if "pattern_stack.atoms.data.database" in name:
+                raise ImportError(f"Mocked import error for {name}")
+            return original_import(name, *args, **kwargs)
+
+        monkeypatch.setattr(builtins, "__import__", mock_import)
 
         app = create_app()
         client = TestClient(app)
@@ -649,7 +649,7 @@ class TestReadyEndpointAdvanced:
         response = client.get("/ready")
         data = response.json()
 
-        # Database check should fail
+        # Database check should fail due to import error
         assert data["checks"]["database"] is False
 
     def test_ready_with_successful_cache(self, monkeypatch):
