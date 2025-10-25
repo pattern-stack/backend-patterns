@@ -23,11 +23,13 @@ Note: The validator has been moved to pattern_stack.core.validator.
 This module now provides backward compatibility imports.
 """
 
-from pattern_stack.core.validator import (
-    ArchitectureValidator as AtomicArchitectureValidator,
-)
-from pattern_stack.core.validator import (
-    assert_follows_atomic_architecture,
+# Import from core to avoid self-referential deprecation warnings
+from pattern_stack.core.validator import assert_follows_atomic_architecture
+
+# Import the backward compatibility wrapper from local validator module
+# This provides the old API (validate_imports) for existing code
+from pattern_stack.testing.architecture.validator import (
+    AtomicArchitectureValidator,
 )
 
 __all__ = [
