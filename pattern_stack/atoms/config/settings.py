@@ -36,10 +36,8 @@ class Settings(BaseSettings):
     # CORS Configuration
     CORS_ALLOW_ORIGINS: str = Field(default="http://localhost:3000")
     CORS_ALLOW_CREDENTIALS: bool = True
-    CORS_ALLOW_METHODS: list[str] = Field(
-        default_factory=lambda: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"]
-    )
-    CORS_ALLOW_HEADERS: list[str] = Field(default_factory=lambda: ["*"])
+    CORS_ALLOW_METHODS: list[str] = Field(default="GET,POST,PUT,DELETE,PATCH,OPTIONS")
+    CORS_ALLOW_HEADERS: list[str] = Field(default="*")
 
     # Rate Limiting
     RATE_LIMIT_ENABLED: bool = True
@@ -302,6 +300,22 @@ class Settings(BaseSettings):
     def validate_environment(cls, v: str) -> str:
         """Set appropriate defaults based on environment."""
         return v.lower()
+
+    @field_validator("CORS_ALLOW_METHODS", mode="before")
+    @classmethod
+    def parse_cors_methods(cls, v: Any) -> list[str]:
+        """Parse CORS methods from comma-separated string or list."""
+        if isinstance(v, str):
+            return [method.strip() for method in v.split(",") if method.strip()]
+        return v if isinstance(v, list) else [str(v)]
+
+    @field_validator("CORS_ALLOW_HEADERS", mode="before")
+    @classmethod
+    def parse_cors_headers(cls, v: Any) -> list[str]:
+        """Parse CORS headers from comma-separated string or list."""
+        if isinstance(v, str):
+            return [header.strip() for header in v.split(",") if header.strip()]
+        return v if isinstance(v, list) else [str(v)]
 
     def get_cors_allow_origins(self) -> list[str]:
         """Get CORS origins as a list."""

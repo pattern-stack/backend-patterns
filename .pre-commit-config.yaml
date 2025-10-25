@@ -50,7 +50,7 @@ repos:
       # Architecture validation (matches CI architecture-check job)
       - id: architecture-check
         name: Check architecture boundaries
-        entry: uv run python -m pattern_stack.organisms.cli.validate
+        entry: bash -c 'unset CORS_ALLOW_METHODS CORS_ALLOW_HEADERS && uv run python -m pattern_stack.organisms.cli.validate'
         language: system
         pass_filenames: false
         always_run: true
