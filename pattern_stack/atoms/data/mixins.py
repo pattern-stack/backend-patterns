@@ -33,6 +33,7 @@ class UUIDMixin:
             UUID(as_uuid=True),
             primary_key=True,
             default=uuid.uuid4,
+            server_default=text("gen_random_uuid()"),
         )
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
