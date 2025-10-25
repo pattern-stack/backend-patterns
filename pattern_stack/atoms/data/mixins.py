@@ -28,11 +28,24 @@ class UUIDMixin:
 
     @declared_attr
     def id(cls) -> Mapped[uuid.UUID]:  # noqa: N805
-        """UUID primary key column."""
+        """UUID primary key column with dual-layer generation.
+
+        Uses both Python-side (default) and database-side (server_default)
+        UUID generation to ensure UUIDs work in all scenarios:
+        - ORM inserts use Python's uuid.uuid4() (default)
+        - Direct SQL inserts use PostgreSQL's gen_random_uuid() (server_default)
+        - Tables created via Base.metadata.create_all() have database defaults
+
+        Note: Requires PostgreSQL 13+ (gen_random_uuid is built-in).
+        For PostgreSQL < 13, enable the pgcrypto extension first.
+        """
         return mapped_column(
             UUID(as_uuid=True),
             primary_key=True,
+            # Python-side default for ORM inserts
             default=uuid.uuid4,
+            # Database-side default for direct SQL inserts and schema consistency
+            server_default=text("gen_random_uuid()"),
         )
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
