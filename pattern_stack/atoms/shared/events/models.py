@@ -42,11 +42,14 @@ class SystemEvent(Base):
     __tablename__ = "system_events"
 
     # Event identification
+    # Note: server_default ensures UUID generation works for both ORM and direct SQL inserts.
+    # This is critical for event persistence in demo apps that use Base.metadata.create_all()
+    # instead of migrations. Requires PostgreSQL 13+ (gen_random_uuid is built-in).
     id = Column(
         PostgresUUID(as_uuid=True),
         primary_key=True,
         nullable=False,
-        server_default=text("gen_random_uuid()"),
+        server_default=text("gen_random_uuid()"),  # Database-side UUID generation
     )
     event_category = Column(
         String(20),
