@@ -5,9 +5,13 @@ FastAPI router for user-account ownership/permissions operations.
 
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
+from examples.finance_tracker.atoms.exceptions import (
+    BusinessRuleError,
+    NotFoundError,
+)
 from examples.finance_tracker.features.user_accounts import (
     UserAccountCreate,
     UserAccountResponse,
@@ -55,7 +59,7 @@ async def get_user_account(
     """Get a user-account link by ID."""
     result = await service.get(db, link_id)
     if not result:
-        raise HTTPException(status_code=404, detail="User-account link not found")
+        raise NotFoundError(message="User-account link not found")
     return result
 
 
@@ -68,7 +72,7 @@ async def update_user_account(
     """Update a user-account link."""
     result = await service.update(db, link_id, data)
     if not result:
-        raise HTTPException(status_code=404, detail="User-account link not found")
+        raise NotFoundError(message="User-account link not found")
     return result
 
 
@@ -80,15 +84,17 @@ async def delete_user_account(
     """Delete a user-account link."""
     success = await service.delete(db, link_id)
     if not success:
-        raise HTTPException(status_code=404, detail="User-account link not found")
+        raise NotFoundError(message="User-account link not found")
     return {"success": True}
 
 
 @router.get("/", response_model=list[UserAccountResponse])
 async def list_user_accounts(
     db: DatabaseSession,
-    offset: int = 0,
-    limit: int = 100,
+    offset: int = Query(default=0, ge=0, description="Pagination offset"),
+    limit: int = Query(
+        default=20, ge=1, le=100, description="Items per page (max 100)"
+    ),
 ) -> list[UserAccountResponse]:
     """List user-account links with pagination."""
     items, _ = await service.list(db, offset=offset, limit=limit)
@@ -123,7 +129,9 @@ async def update_permissions(
             db, link_id, request.can_view, request.can_write
         )
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e)) from e
+        if "not found" in str(e).lower():
+            raise NotFoundError(message=str(e)) from e
+        raise BusinessRuleError(message=str(e)) from e
 
 
 @router.get("/accounts/{account_id}/users", response_model=list[UserAccountResponse])

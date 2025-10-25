@@ -5,8 +5,9 @@ FastAPI router for household management operations.
 
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Query
 
+from examples.finance_tracker.atoms.exceptions import NotFoundError
 from examples.finance_tracker.features.households import (
     HouseholdCreate,
     HouseholdResponse,
@@ -36,7 +37,7 @@ async def get_household(
     """Get a household by ID."""
     result = await service.get(db, household_id)
     if not result:
-        raise HTTPException(status_code=404, detail="Household not found")
+        raise NotFoundError(message="Household not found")
     return result
 
 
@@ -49,7 +50,7 @@ async def update_household(
     """Update a household."""
     result = await service.update(db, household_id, data)
     if not result:
-        raise HTTPException(status_code=404, detail="Household not found")
+        raise NotFoundError(message="Household not found")
     return result
 
 
@@ -61,15 +62,17 @@ async def delete_household(
     """Delete a household."""
     success = await service.delete(db, household_id)
     if not success:
-        raise HTTPException(status_code=404, detail="Household not found")
+        raise NotFoundError(message="Household not found")
     return {"success": True}
 
 
 @router.get("/", response_model=list[HouseholdResponse])
 async def list_households(
     db: DatabaseSession,
-    offset: int = 0,
-    limit: int = 100,
+    offset: int = Query(default=0, ge=0, description="Pagination offset"),
+    limit: int = Query(
+        default=20, ge=1, le=100, description="Items per page (max 100)"
+    ),
 ) -> list[HouseholdResponse]:
     """List households with pagination."""
     items, _ = await service.list(db, offset=offset, limit=limit)

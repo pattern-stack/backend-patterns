@@ -5,8 +5,9 @@ FastAPI router for finance user management operations.
 
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Query
 
+from examples.finance_tracker.atoms.exceptions import NotFoundError
 from examples.finance_tracker.features.finance_users import (
     FinanceUserCreate,
     FinanceUserResponse,
@@ -36,7 +37,7 @@ async def get_finance_user(
     """Get a finance user by ID."""
     result = await service.get(db, user_id)
     if not result:
-        raise HTTPException(status_code=404, detail="Finance user not found")
+        raise NotFoundError(message="Finance user not found")
     return result
 
 
@@ -49,7 +50,7 @@ async def update_finance_user(
     """Update a finance user."""
     result = await service.update(db, user_id, data)
     if not result:
-        raise HTTPException(status_code=404, detail="Finance user not found")
+        raise NotFoundError(message="Finance user not found")
     return result
 
 
@@ -61,15 +62,17 @@ async def delete_finance_user(
     """Delete a finance user."""
     success = await service.delete(db, user_id)
     if not success:
-        raise HTTPException(status_code=404, detail="Finance user not found")
+        raise NotFoundError(message="Finance user not found")
     return {"success": True}
 
 
 @router.get("/", response_model=list[FinanceUserResponse])
 async def list_finance_users(
     db: DatabaseSession,
-    offset: int = 0,
-    limit: int = 100,
+    offset: int = Query(default=0, ge=0, description="Pagination offset"),
+    limit: int = Query(
+        default=20, ge=1, le=100, description="Items per page (max 100)"
+    ),
 ) -> list[FinanceUserResponse]:
     """List finance users with pagination."""
     items, _ = await service.list(db, offset=offset, limit=limit)

@@ -531,7 +531,7 @@ async def accept_household_memberships(user_households: list[UserHousehold]) -> 
     """Accept pending household memberships (state transition demo)."""
     for user_household in user_households:
         if user_household.state == "invited":
-            user_household.state = "active"
+            user_household.transition_to("active")
 
     await session.flush()
 
@@ -540,7 +540,7 @@ async def activate_transactions(transactions: list[Transaction]) -> None:
     """Activate pending transactions (state transition demo)."""
     for transaction in transactions:
         if transaction.is_pending and transaction.subcategory_id:
-            transaction.state = "active"
+            transaction.transition_to("active")
 
     await session.flush()
 

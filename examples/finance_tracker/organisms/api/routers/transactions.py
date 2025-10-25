@@ -7,9 +7,13 @@ business endpoints for categorization and user assignment.
 from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
+from examples.finance_tracker.atoms.exceptions import (
+    BusinessRuleError,
+    NotFoundError,
+)
 from examples.finance_tracker.features.transactions import (
     TransactionCreate,
     TransactionResponse,
@@ -53,7 +57,7 @@ async def get_transaction(
     """Get a transaction by ID."""
     result = await service.get(db, transaction_id)
     if not result:
-        raise HTTPException(status_code=404, detail="Transaction not found")
+        raise NotFoundError(message="Transaction not found")
     return result
 
 
@@ -66,7 +70,7 @@ async def update_transaction(
     """Update a transaction."""
     result = await service.update(db, transaction_id, data)
     if not result:
-        raise HTTPException(status_code=404, detail="Transaction not found")
+        raise NotFoundError(message="Transaction not found")
     return result
 
 
@@ -78,15 +82,17 @@ async def delete_transaction(
     """Delete a transaction."""
     success = await service.delete(db, transaction_id)
     if not success:
-        raise HTTPException(status_code=404, detail="Transaction not found")
+        raise NotFoundError(message="Transaction not found")
     return {"success": True}
 
 
 @router.get("/", response_model=list[TransactionResponse])
 async def list_transactions(
     db: DatabaseSession,
-    offset: int = 0,
-    limit: int = 100,
+    offset: int = Query(default=0, ge=0, description="Pagination offset"),
+    limit: int = Query(
+        default=20, ge=1, le=100, description="Items per page (max 100)"
+    ),
 ) -> list[TransactionResponse]:
     """List transactions with pagination."""
     items, _ = await service.list(db, offset=offset, limit=limit)
@@ -106,7 +112,9 @@ async def assign_category(
             db, transaction_id, request.subcategory_id
         )
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e)) from e
+        if "not found" in str(e).lower():
+            raise NotFoundError(message=str(e)) from e
+        raise BusinessRuleError(message=str(e)) from e
 
 
 @router.post("/{transaction_id}/assign-users", response_model=TransactionResponse)
@@ -119,7 +127,9 @@ async def assign_users(
     try:
         return await service.assign_users(db, transaction_id, request.user_ids)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e)) from e
+        if "not found" in str(e).lower():
+            raise NotFoundError(message=str(e)) from e
+        raise BusinessRuleError(message=str(e)) from e
 
 
 @router.post("/{transaction_id}/activate", response_model=TransactionResponse)
@@ -131,7 +141,9 @@ async def activate_transaction(
     try:
         return await service.activate(db, transaction_id)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
+        if "not found" in str(e).lower():
+            raise NotFoundError(message=str(e)) from e
+        raise BusinessRuleError(message=str(e)) from e
 
 
 @router.get("/pending/", response_model=list[TransactionResponse])

@@ -5,8 +5,9 @@ FastAPI router for category management operations.
 
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Query
 
+from examples.finance_tracker.atoms.exceptions import NotFoundError
 from examples.finance_tracker.features.categories import (
     CategoryCreate,
     CategoryResponse,
@@ -36,7 +37,7 @@ async def get_category(
     """Get a category by ID."""
     result = await service.get(db, category_id)
     if not result:
-        raise HTTPException(status_code=404, detail="Category not found")
+        raise NotFoundError(message="Category not found")
     return result
 
 
@@ -49,7 +50,7 @@ async def update_category(
     """Update a category."""
     result = await service.update(db, category_id, data)
     if not result:
-        raise HTTPException(status_code=404, detail="Category not found")
+        raise NotFoundError(message="Category not found")
     return result
 
 
@@ -61,15 +62,17 @@ async def delete_category(
     """Delete a category."""
     success = await service.delete(db, category_id)
     if not success:
-        raise HTTPException(status_code=404, detail="Category not found")
+        raise NotFoundError(message="Category not found")
     return {"success": True}
 
 
 @router.get("/", response_model=list[CategoryResponse])
 async def list_categories(
     db: DatabaseSession,
-    offset: int = 0,
-    limit: int = 100,
+    offset: int = Query(default=0, ge=0, description="Pagination offset"),
+    limit: int = Query(
+        default=20, ge=1, le=100, description="Items per page (max 100)"
+    ),
 ) -> list[CategoryResponse]:
     """List categories with pagination."""
     items, _ = await service.list(db, offset=offset, limit=limit)

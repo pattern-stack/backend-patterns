@@ -6,9 +6,13 @@ invitation management and state transitions.
 
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
+from examples.finance_tracker.atoms.exceptions import (
+    BusinessRuleError,
+    NotFoundError,
+)
 from examples.finance_tracker.features.user_households import (
     UserHouseholdCreate,
     UserHouseholdResponse,
@@ -55,7 +59,7 @@ async def get_membership(
     """Get a membership by ID."""
     result = await service.get(db, membership_id)
     if not result:
-        raise HTTPException(status_code=404, detail="Membership not found")
+        raise NotFoundError(message="Membership not found")
     return result
 
 
@@ -69,7 +73,9 @@ async def update_membership(
     try:
         return await service.update(db, membership_id, data)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e)) from e
+        if "not found" in str(e).lower():
+            raise NotFoundError(message=str(e)) from e
+        raise BusinessRuleError(message=str(e)) from e
 
 
 @router.delete("/{membership_id}")
@@ -80,15 +86,17 @@ async def delete_membership(
     """Delete a membership."""
     success = await service.delete(db, membership_id)
     if not success:
-        raise HTTPException(status_code=404, detail="Membership not found")
+        raise NotFoundError(message="Membership not found")
     return {"success": True}
 
 
 @router.get("/", response_model=list[UserHouseholdResponse])
 async def list_memberships(
     db: DatabaseSession,
-    offset: int = 0,
-    limit: int = 100,
+    offset: int = Query(default=0, ge=0, description="Pagination offset"),
+    limit: int = Query(
+        default=20, ge=1, le=100, description="Items per page (max 100)"
+    ),
 ) -> list[UserHouseholdResponse]:
     """List memberships with pagination."""
     items, _ = await service.list(db, offset=offset, limit=limit)
@@ -120,7 +128,9 @@ async def accept_invitation(
     try:
         return await service.accept_invitation(db, membership_id)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e)) from e
+        if "not found" in str(e).lower():
+            raise NotFoundError(message=str(e)) from e
+        raise BusinessRuleError(message=str(e)) from e
 
 
 @router.post("/{membership_id}/suspend", response_model=UserHouseholdResponse)
@@ -133,7 +143,9 @@ async def suspend_member(
     try:
         return await service.suspend_member(db, membership_id, request.reason)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e)) from e
+        if "not found" in str(e).lower():
+            raise NotFoundError(message=str(e)) from e
+        raise BusinessRuleError(message=str(e)) from e
 
 
 @router.post("/{membership_id}/remove", response_model=UserHouseholdResponse)
@@ -145,7 +157,9 @@ async def remove_member(
     try:
         return await service.remove_member(db, membership_id)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e)) from e
+        if "not found" in str(e).lower():
+            raise NotFoundError(message=str(e)) from e
+        raise BusinessRuleError(message=str(e)) from e
 
 
 @router.get(
