@@ -25,6 +25,8 @@ class Category(CategoricalPattern):
     sort_order, reference_number with "CAT" prefix.
     """
 
+    __tablename__ = "categories"
+
     class Pattern:
         """Pattern configuration for Category."""
 
