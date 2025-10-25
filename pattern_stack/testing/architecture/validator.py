@@ -6,6 +6,7 @@ The actual implementation has been moved to pattern_stack.core.validator.
 This file will be removed in a future version.
 """
 
+import sys
 import warnings
 from typing import ClassVar
 
@@ -14,12 +15,16 @@ from pattern_stack.core.validator import (
     assert_follows_atomic_architecture,
 )
 
-warnings.warn(
-    "pattern_stack.testing.architecture.validator is deprecated. "
-    "Use pattern_stack.core.validator instead.",
-    DeprecationWarning,
-    stacklevel=2,
-)
+# Only warn if imported from outside the testing.architecture package
+# This prevents self-referential warnings from the __init__.py
+_calling_module = sys._getframe(1).f_globals.get("__name__", "")
+if not _calling_module.startswith("pattern_stack.testing.architecture"):
+    warnings.warn(
+        "pattern_stack.testing.architecture.validator is deprecated. "
+        "Use pattern_stack.core.validator instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
 
 
 class AtomicArchitectureValidator:
