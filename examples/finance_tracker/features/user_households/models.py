@@ -8,15 +8,13 @@ with EventPattern (state machine for invitation → active → suspended → rem
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
+from uuid import UUID
 
 from sqlalchemy import DateTime, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pattern_stack.atoms.patterns import EventPattern, RelationalPattern
-
-if TYPE_CHECKING:
-    from uuid import UUID
 
 
 class UserHousehold(RelationalPattern, EventPattern):
