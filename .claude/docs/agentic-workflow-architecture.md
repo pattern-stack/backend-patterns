@@ -29,10 +29,38 @@ Epic+Subs  Commits  Gates   Agent   + CI
 
 ### Linear (Source of Truth)
 - Task definition & requirements (title, body)
-- Status tracking (backlog → in progress → done)
+- Status tracking (workflow states - see below)
 - Progress comments & discussion
-- Labels & metadata (type:bug, type:feature, tdd:required)
+- Labels & metadata (type, layer, domain, etc)
 - Parent/child relationships (epics)
+
+### Linear Workflow States
+- **Backlog**: Initial state when created (skip "Ideation" - Backlog serves this purpose)
+- **Refinement**: Spec being written, details being added to Linear and specs/
+- **Ready**: Spec complete, ready for `/implement`
+- **In Progress**: `/implement` is actively working on it
+- **In Review**: `/review` happening or PR open
+- **Done**: Merged to main
+
+### Linear Label Requirements
+**Minimum Required Labels** (set during `/plan`):
+- **Issue Type**: One of `type:epic`, `type:feature`, `type:bug`, `type:chore`
+- **Layer** (for code changes): One of `layer:atoms`, `layer:features`, `layer:molecules`, `layer:organisms`
+
+**Additional Labels** (optional but recommended):
+- **Domain**: `domain:tasks`, `domain:teams`, `domain:sync`, `domain:reporting`, etc.
+- **Component**: `component:workflow`, `component:entity`, `component:api-facade`, etc.
+- **Priority**: `priority:high`, `mvp`, `demo`
+- **TDD**: `tdd:required`, `tdd:optional`
+
+**Label Discovery**:
+- Agents should run `tp labels list --team BE` during planning to see all available labels
+- Agents can propose new labels if existing ones don't fit
+
+**Label Application**:
+- Use Linear MCP directly (tp CLI doesn't support labels yet):
+  - `mcp__linear__linear_addIssueLabel` with issue ID and label name
+- Status updates: `tp update BE-XXX --status "Refinement"`
 
 ### Local Specs (Implementation Details)
 - Detailed technical plan from `/plan` command
@@ -99,26 +127,58 @@ fix(features/users): correct cache key generation (BE-105)
 **Arguments**:
 - `$1`: Task description OR Linear issue ID
 - `--auto-accept`: Skip approval, create issues immediately
-- `--separate`: Create separate branches per sub-issue
+- `--shell`: Create shell issues only (Backlog status), skip spec generation
+- `--separate`: Create separate branches per sub-issue (advanced)
 - `--tdd`: Force TDD mode for all issues
 
-**Workflow**:
-1. Analyze input (free text or Linear issue)
-2. Ask clarifying questions interactively
-3. Decompose into atomic issues
-4. Determine issue types (feature/bug/chore)
-5. Propose structure:
-   - Epic + sub-issues
-   - Branch name
+**Planning Modes**:
+
+1. **Detailed Mode (DEFAULT)** - Recommended for demo:
+   - Interactive discussion with `<ultrathink>` for quality reasoning
+   - Creates complete Linear issues with full descriptions
+   - Generates all spec files
+   - Sets appropriate labels (type, layer, etc)
+   - Sets status to "Ready" (ready to /implement)
+   - Commits specs to feature branch
+
+2. **Shell Mode** (`--shell`):
+   - Quick issue creation
+   - Basic titles and 1-2 sentence descriptions
+   - Minimal labels (just type)
+   - Status: "Backlog"
+   - No specs created yet
+   - Can later run `/plan refine BE-XXX` to add specs
+
+**Workflow (Detailed Mode - Default)**:
+1. **Ultrathink Analysis**: Use `<ultrathink>` to deeply analyze requirements
+2. **Interactive Requirements Discovery**:
+   - Ask clarifying questions about scope, approach, constraints
+   - Continue until requirements are crystal clear
+3. **Label Discovery**: Run `tp labels list --team BE` to see available labels
+4. **Decomposition**: Break into epic + atomic sub-issues
+5. **Proposal**: Present structure with:
+   - Epic title & description
+   - Sub-issue titles & descriptions
+   - Proposed labels (type, layer, domain, priority)
+   - Branch naming
    - Spec file names
-   - Labels & metadata
-6. Wait for approval (unless `--auto-accept`)
-7. Create Linear issues via `tp add`
-8. Create/checkout feature branch
-9. Generate spec files
-10. Commit specs: `chore: add implementation plans for BE-XXX`
-11. Comment in Linear with spec paths
-12. Link sub-issues to parent epic
+6. **Approval**: Wait for user confirmation (unless `--auto-accept`)
+7. **Linear Creation**:
+   - Create epic via `tp add` with full description
+   - Create sub-issues via `tp add` with full descriptions
+   - Add labels via `mcp__linear__linear_addIssueLabel`
+   - Set status via `tp update --status "Refinement"`
+   - Link children to parent via `tp link-parent`
+8. **Branch Creation**: Create/checkout feature branch
+9. **Spec Generation**:
+   - Generate detailed specs for epic + each sub-issue
+   - Follow spec template (see Appendix C)
+   - Include: technical approach, acceptance criteria, validation commands
+10. **Commit Specs**: `chore: add implementation plans for BE-XXX (BE-XXX)`
+11. **Linear Integration**:
+    - Comment in each issue with spec path
+    - Update status to "Ready"
+12. **Summary**: Report Linear URLs and next steps
 
 **Output**:
 - Linear epic created
