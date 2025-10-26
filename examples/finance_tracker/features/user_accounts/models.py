@@ -6,15 +6,12 @@ Uses RelationalPattern for relationship tracking. No state machine needed.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from uuid import UUID  # noqa: TC003 - Required at runtime for SQLAlchemy Mapped[]
 
 from sqlalchemy import Boolean
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pattern_stack.atoms.patterns import RelationalPattern
-
-if TYPE_CHECKING:
-    from uuid import UUID
 
 
 class UserAccount(RelationalPattern):

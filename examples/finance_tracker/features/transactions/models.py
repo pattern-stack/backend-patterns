@@ -6,16 +6,14 @@ state machine (pending → active) suitable for MVP import/enrichment.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+from decimal import Decimal  # noqa: TC003 - Required at runtime for SQLAlchemy Mapped[]
+from typing import ClassVar
+from uuid import UUID  # noqa: TC003 - Required at runtime for SQLAlchemy Mapped[]
 
 from sqlalchemy import JSON, Date, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pattern_stack.atoms.patterns import EventPattern
-
-if TYPE_CHECKING:
-    from decimal import Decimal
-    from uuid import UUID
 
 
 class Transaction(EventPattern):
