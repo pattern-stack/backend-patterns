@@ -227,19 +227,23 @@ Repeat for all sub-issues
 
 **Step 13: Link Sub-Issues to Epic**
 
-For each sub-issue:
+Link all sub-issues at once (tp link-parent accepts one child at a time):
 ```bash
+# Must run individually - tp link-parent doesn't batch
 tp link-parent BE-101 BE-100
 tp link-parent BE-102 BE-100
-...
+tp link-parent BE-103 BE-100
+# ... for all sub-issues
 ```
 
 **Step 14: Set Status to Refinement**
 
 ```bash
+# Must run individually - tp update doesn't batch
 tp update BE-100 --status "Refinement"
 tp update BE-101 --status "Refinement"
-...
+tp update BE-102 --status "Refinement"
+# ... for all issues
 ```
 
 **Note**: Status will move to "Ready" after specs are generated
@@ -258,29 +262,34 @@ Example: `git checkout -b feature/BE-100-redis-user-caching`
 
 **Step 16: Generate Specs**
 
-For each sub-issue (including epic):
-
-1. **Prepare Variables**:
-   - `issue_number`: e.g., "BE-101"
-   - `issue_json`: Fetch full issue data via `tp show BE-101`
-
-2. **Determine Issue Type**:
-   - From proposed labels, check type
-   - For now: Focus on `type:feature` (others future work)
-
-3. **Call Atomic Command**:
+1. **Fetch All Issues at Once**:
    ```bash
-   # Using SlashCommand tool
-   /feature BE-101 {issue_json}
+   # tp show supports batching!
+   tp show BE-100 BE-101 BE-102 BE-103 BE-104 BE-105 --team BE
+   ```
+   - Parse output to extract: issue numbers, titles, descriptions, labels
+   - Store issue_json for each
+
+2. **Determine Issue Type for Each**:
+   - From parsed labels, check type
+   - For now: Focus on `type:feature` (others future work)
+   - Epic gets overview spec, subs get detailed specs
+
+3. **Generate Specs** (call atomic command for each):
+   ```bash
+   # For epic
+   /feature BE-100 {issue_json_100}
+
+   # For each sub-issue
+   /feature BE-101 {issue_json_101}
+   /feature BE-102 {issue_json_102}
+   /feature BE-103 {issue_json_103}
+   # ... etc
    ```
 
-4. **Capture Spec Path**:
-   - Atomic command returns: `specs/issue-BE-101-cache-abstraction.md`
-   - Store in array for later
-
-5. **Repeat for All Issues**:
-   - Epic spec (high-level overview)
-   - Each sub-issue spec (detailed implementation)
+4. **Capture Spec Paths**:
+   - Each /feature call returns: `specs/issue-BE-XXX-{description}.md`
+   - Store paths in array for commit message
 
 **Note**: Specs are created on the feature branch
 
@@ -331,8 +340,10 @@ Status: Ready for implementation"
 **Step 19: Update Status to Ready**
 
 ```bash
+# Must run individually - tp update doesn't batch
 tp update BE-100 --status "Ready"
 tp update BE-101 --status "Ready"
+tp update BE-102 --status "Ready"
 # ... for all issues
 ```
 
