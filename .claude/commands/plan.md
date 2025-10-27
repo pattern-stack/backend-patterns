@@ -192,13 +192,16 @@ tp add --team BE "Epic title here"
 
 Capture the issue number (e.g., BE-100)
 
-**Step 10: Add Epic Labels**
+**Step 10: Add Labels to Epic**
 
-For each label in proposed epic labels:
 ```bash
-# NOTE: tp doesn't support --label yet, so note for future:
-# When tp supports labels: tp update BE-100 --label "type:epic"
-# For now: Document that labels need to be added manually or via Linear MCP when available
+# Add all epic labels at once (comma-separated)
+tp update BE-100 --add-labels "type:epic,layer:features,mvp"
+
+# Or add individually if needed
+tp update BE-100 --add-labels "type:epic"
+tp update BE-100 --add-labels "layer:features"
+tp update BE-100 --add-labels "mvp"
 ```
 
 **Step 11: Update Epic Description**
@@ -208,14 +211,19 @@ tp update BE-100 --description "Full epic description here
 Including problem statement, solution approach, success criteria"
 ```
 
-**Step 12: Create Sub-Issues**
+**Step 12: Create Sub-Issues with Labels**
 
 For each sub-issue:
 ```bash
+# Create issue
 tp add --team BE "Sub-issue title"
+# Capture issue number (e.g., BE-101)
+
+# Add labels immediately
+tp update BE-101 --add-labels "type:feature,layer:atoms,tdd:optional"
 ```
 
-Capture issue numbers (BE-101, BE-102, ...)
+Repeat for all sub-issues
 
 **Step 13: Link Sub-Issues to Epic**
 
@@ -457,10 +465,11 @@ Claude:
 
 ## Notes
 
-- **Label Support**: When tp adds `--label` flag, update Step 10
+- **Label Support**: available via `tp update --add-labels`
 - **Issue Types**: Currently handles `type:feature` only. Add /bug, /chore later
 - **Epic Specs**: Epic spec is high-level overview, sub-specs are detailed
 - **Iterative**: Can re-run /plan on same epic to refine specs
+- **Label Format**: Use hierarchical names like `type:feature`, `layer:atoms`
 
 ## Configuration
 

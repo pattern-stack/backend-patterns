@@ -382,9 +382,35 @@ async def get_user(session: AsyncSession, user_id: UUID) -> User:
 ## External References
 
 ### Linear Integration
-- Team: BE (backend-patterns)
-- Labels: `type:*`, `layer:*`, `domain:*`, `tdd:required`
-- Workflow: Backlog → Refinement → Ready → In Progress → In Review → Done
+
+**Team**: BE (backend-patterns)
+
+**Labels**: `type:*`, `layer:*`, `domain:*`, `tdd:required`
+
+**Workflow States**: Backlog → Refinement → Ready → In Progress → In Review → Done
+
+**Label Management** (via tp CLI):
+```bash
+# Discover available labels
+tp labels list --team BE
+tp update BE-XXX --list-labels
+
+# Add labels (appends to existing)
+tp update BE-XXX --add-labels "type:feature,layer:atoms,mvp"
+
+# Replace all labels
+tp update BE-XXX --set-labels "type:feature,layer:atoms"
+
+# Remove labels
+tp update BE-XXX --remove-labels "mvp"
+```
+
+**Status Updates**:
+```bash
+tp update BE-XXX --status "Refinement"
+tp update BE-XXX --status "Ready"
+tp update BE-XXX --status "In Progress"
+```
 
 ### GitHub
 - Branch protection: main (requires PR + CI)
