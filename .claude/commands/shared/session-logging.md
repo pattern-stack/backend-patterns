@@ -29,6 +29,99 @@ agent-logs/
 └── sessions.json                    # Index of all sessions
 ```
 
+## Invocation Modes
+
+**CRITICAL**: Commands can be invoked in three distinct modes with different session behaviors.
+
+### Mode 1: Subagent Invocation
+
+**When**: Command is called BY another command as part of its workflow
+
+**Parameters**: `--parent-session-dir=<path>`
+
+**Behavior**:
+- Writes **into parent's session directory**
+- No new top-level session created
+- Logs to subdirectory: `parent-session/{phase}-{name}/`
+
+**Example**:
+```bash
+# /plan internally calls /create-issues
+/create-issues issue-plan.yaml --parent-session-dir=agent-logs/abc123
+```
+
+**Result**:
+```
+agent-logs/abc123/                    ← Parent session
+├── 04-create-issues/                 ← Subagent logs here
+│   ├── input.yaml
+│   ├── execution.log
+│   └── output.json
+└── session.json                      ← Parent tracks subagent
+```
+
+### Mode 2: Linked Standalone Invocation
+
+**When**: User invokes command manually but wants to link to parent workflow
+
+**Parameters**: `--session-id=<parent-id>`
+
+**Behavior**:
+- Creates **new top-level session directory**
+- Records parent relationship via `parent_session_id` in session.json
+- Full independent session with complete logging
+
+**Example**:
+```bash
+# User calls after /plan completed
+/generate-spec BE-101 --session-id=abc123
+```
+
+**Result**:
+```
+agent-logs/
+├── abc123/                           ← Parent session
+│   └── session.json
+└── def456/                           ← NEW session (linked)
+    ├── session.json
+    │   {"parent_session_id": "abc123"}
+    └── 01-fetch-issue.md
+```
+
+### Mode 3: Pure Standalone Invocation
+
+**When**: User invokes command with no session context
+
+**Parameters**: None
+
+**Behavior**:
+- Creates **new top-level session directory**
+- No parent relationship
+- Completely independent session
+
+**Example**:
+```bash
+# User calls directly
+/generate-spec BE-101
+```
+
+**Result**:
+```
+agent-logs/
+└── def456/                           ← NEW session (no parent)
+    ├── session.json
+    │   {"parent_session_id": null}
+    └── 01-fetch-issue.md
+```
+
+### Summary Table
+
+| Mode | Invoked By | Parameter | Session Directory | Parent Linkage |
+|------|------------|-----------|-------------------|----------------|
+| **Subagent** | Another command | `--parent-session-dir` | Writes to parent | Updates parent's session.json |
+| **Linked** | User | `--session-id` | Creates new | Records in new session.json |
+| **Standalone** | User | None | Creates new | No parent |
+
 ## Session ID Format
 
 ```
@@ -37,12 +130,13 @@ agent-logs/
 
 **Components:**
 - `date`: YYYY-MM-DD format
-- `workflow`: plan | implement | test | review | pr
+- `workflow`: plan | implement | test | review | pr | create-issues | generate-spec
 - `description`: Kebab-case description (max 30 chars)
 - `short-hash`: Random 6-char alphanumeric for uniqueness
 
 **Examples:**
 - `2025-10-27_plan_redis-caching_a7f3b2`
+- `2025-10-27_generate-spec_be-101_def456`
 - `2025-10-27_implement_BE-101_8c9d1e`
 - `2025-10-27_test_all-changes_f2a4c3`
 
@@ -51,7 +145,7 @@ agent-logs/
 # Generate session ID
 WORKFLOW="plan"
 DESCRIPTION="redis-caching"
-HASH=$(echo $RANDOM | md5sum | head -c 6)
+HASH=$(openssl rand -hex 3)  # Generates 6 hex chars
 SESSION_ID="$(date +%Y-%m-%d)_${WORKFLOW}_${DESCRIPTION}_${HASH}"
 ```
 
@@ -130,14 +224,19 @@ SESSION_ID="$(date +%Y-%m-%d)_${WORKFLOW}_${DESCRIPTION}_${HASH}"
 
 ### Step 1: Add Session Parameters
 
-Every workflow command should accept:
+Every workflow command should accept these parameters to support all invocation modes:
 
 ```markdown
 ## Variables
-- `--session-id=<id>`: Continue existing session (optional)
-- `--parent-session=<id>`: Link to parent workflow session (optional)
+- `--parent-session-dir=<path>`: Subagent mode - write to parent's session directory (optional)
+- `--session-id=<id>`: Linked mode - create new session linked to parent (optional)
 - `--no-logging`: Disable session logging (optional)
 ```
+
+**Parameter Logic**:
+- If `--parent-session-dir` provided → **Subagent Mode** (write to parent)
+- Else if `--session-id` provided → **Linked Mode** (new session, record parent)
+- Else → **Standalone Mode** (new session, no parent)
 
 ### Step 2: Initialize Session (Phase 0)
 
@@ -148,40 +247,77 @@ Add to beginning of every workflow:
 
 **If `--no-logging` flag is set, skip all session logging.**
 
-**Step 1: Generate Session ID**
+**Step 1: Determine Invocation Mode**
 
-If `--session-id` provided:
-  - Use existing session ID
-  - Resume existing session directory
-  - Update session.json status to "resumed"
+Check parameters to determine mode:
 
-Otherwise, generate new session ID:
 ```bash
-WORKFLOW="{workflow-name}"
-DESCRIPTION="{extract-from-user-request}"  # Kebab-case, max 30 chars
-HASH=$(echo $RANDOM | md5sum | head -c 6)
-SESSION_ID="$(date +%Y-%m-%d)_${WORKFLOW}_${DESCRIPTION}_${HASH}"
+if [ -n "$PARENT_SESSION_DIR" ]; then
+  # MODE 1: Subagent - write to parent's directory
+  SESSION_MODE="subagent"
+  SESSION_DIR="$PARENT_SESSION_DIR"
+  # Extract parent session ID from path
+  PARENT_SESSION_ID=$(basename "$PARENT_SESSION_DIR")
+
+elif [ -n "$SESSION_ID_PARAM" ]; then
+  # MODE 2: Linked - create new session, link to parent
+  SESSION_MODE="linked"
+  PARENT_SESSION_ID="$SESSION_ID_PARAM"
+  # Generate new session ID (below)
+
+else
+  # MODE 3: Standalone - create new session, no parent
+  SESSION_MODE="standalone"
+  PARENT_SESSION_ID=""
+fi
 ```
 
-**Step 2: Create Session Directory**
+**Step 2: Generate Session ID (if not subagent)**
+
+If **NOT** in subagent mode, generate new session ID:
 
 ```bash
-mkdir -p agent-logs/$SESSION_ID
+if [ "$SESSION_MODE" != "subagent" ]; then
+  WORKFLOW="{workflow-name}"
+  DESCRIPTION="{extract-from-user-request}"  # Kebab-case, max 30 chars
+  HASH=$(openssl rand -hex 3)
+  SESSION_ID="$(date +%Y-%m-%d)_${WORKFLOW}_${DESCRIPTION}_${HASH}"
+  SESSION_DIR="agent-logs/$SESSION_ID"
+fi
 ```
 
-**Step 3: Initialize session.json**
+**Step 3: Create Session Directory**
 
 ```bash
-cat > agent-logs/$SESSION_ID/session.json <<EOF
+if [ "$SESSION_MODE" == "subagent" ]; then
+  # Subagent: create subdirectory in parent
+  SUBAGENT_DIR="{phase-number}-{workflow-name}"
+  mkdir -p $SESSION_DIR/$SUBAGENT_DIR
+  LOG_DIR="$SESSION_DIR/$SUBAGENT_DIR"
+else
+  # Linked or Standalone: create new top-level session
+  mkdir -p $SESSION_DIR
+  LOG_DIR="$SESSION_DIR"
+fi
+```
+
+**Step 4: Initialize session.json**
+
+Only create session.json if **NOT** in subagent mode:
+
+```bash
+if [ "$SESSION_MODE" != "subagent" ]; then
+  cat > $SESSION_DIR/session.json <<EOF
 {
   "session_id": "$SESSION_ID",
   "workflow": "{workflow-name}",
   "started_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
   "status": "in_progress",
   "user_request": "{original-user-request}",
+  "invocation_mode": "$SESSION_MODE",
   "context": {
     "team": "{TEAM}",
-    "parent_session_id": "{--parent-session value or null}"
+    "parent_session_id": "${PARENT_SESSION_ID:-null}"
   },
   "artifacts": {},
   "phases": [],
@@ -189,12 +325,18 @@ cat > agent-logs/$SESSION_ID/session.json <<EOF
   "errors": []
 }
 EOF
+fi
+
+# Subagents don't create session.json - they log to parent's session
 ```
 
-**Step 4: Log User Request**
+**Step 5: Log User Request**
+
+Only create request log if **NOT** in subagent mode:
 
 ```bash
-cat > agent-logs/$SESSION_ID/00-request.md <<EOF
+if [ "$SESSION_MODE" != "subagent" ]; then
+  cat > $LOG_DIR/00-request.md <<EOF
 # User Request
 
 {original-user-request}
@@ -202,14 +344,21 @@ cat > agent-logs/$SESSION_ID/00-request.md <<EOF
 ## Workflow
 {workflow-name}
 
+## Invocation Mode
+$SESSION_MODE
+
 ## Context
 - Team: {TEAM}
 - Started: $(date)
 - Session ID: $SESSION_ID
+- Parent Session: ${PARENT_SESSION_ID:-none}
 
 ## Arguments
 {list all arguments passed to workflow}
 EOF
+fi
+
+# Subagents log input to their subdirectory instead (see subagent logging)
 ```
 
 **Step 5: Update sessions.json Index**

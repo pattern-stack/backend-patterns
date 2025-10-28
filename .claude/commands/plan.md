@@ -253,19 +253,11 @@ Parse the returned JSON:
 
 Store these for spec generation in next phase
 
-### Phase 7: Branch Creation
+### Phase 7: Spec Generation
 
-**Step 12: Create Feature Branch**
+**Step 12: Generate Specs**
 
-```bash
-git checkout -b feature/BE-{epic-number}-{short-description}
-```
-
-Example: `git checkout -b feature/BE-100-redis-user-caching`
-
-### Phase 8: Spec Generation
-
-**Step 13: Generate Specs**
+**Note**: `/plan` does not create a feature branch. Branch creation happens in `/implement` when commits are made. Specs are generated on the current branch (typically main) and can be reviewed before branching.
 
 1. **Fetch All Issues at Once**:
    ```bash
@@ -296,11 +288,13 @@ Example: `git checkout -b feature/BE-100-redis-user-caching`
    - Each /feature call returns: `specs/issue-BE-XXX-{description}.md`
    - Store paths in array for commit message
 
-**Note**: Specs are created on the feature branch
+**Note**: Specs are created on the current branch (typically main) and can be reviewed before branching for implementation.
 
-### Phase 9: Commit Specs
+### Phase 8: Commit Specs
 
-**Step 14: Commit All Specs Together**
+**Step 13: Commit All Specs Together**
+
+**Note**: Specs are typically not committed during `/plan`. They can be reviewed and committed manually, or will be committed as part of `/implement` workflow.
 
 ```bash
 git add specs/
@@ -314,9 +308,9 @@ Branch: feature/BE-{epic}-{name}
 Ready for implementation."
 ```
 
-### Phase 10: Linear Integration
+### Phase 9: Linear Integration
 
-**Step 15: Comment Spec Paths**
+**Step 14: Comment Spec Paths**
 
 For each issue, add comment with spec path:
 
@@ -342,7 +336,7 @@ Status: Ready for implementation"
 # Repeat for each sub-issue
 ```
 
-**Step 16: Update Status to Ready**
+**Step 15: Update Status to Ready**
 
 ```bash
 # Update all issues to Ready status
@@ -352,9 +346,9 @@ for issue in BE-100 BE-101 BE-102 BE-103 BE-104 BE-105; do
 done
 ```
 
-### Phase 11: Summary Report
+### Phase 10: Summary Report
 
-**Step 17: Report Results**
+**Step 16: Report Results**
 
 Provide summary:
 
