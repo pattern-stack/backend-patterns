@@ -1,0 +1,35 @@
+epic:
+  title: "Test Epic: Validate create-issues workflow"
+  description: |
+    This is a test epic to validate the /create-issues command works correctly.
+
+    ## Problem
+    Need to test the new workflow command
+
+    ## Solution
+    Create a simple epic with 2 children
+
+    ## Success Criteria
+    ✅ Epic created
+    ✅ Children created and linked
+    ✅ Labels applied
+    ✅ Status set correctly
+  labels: [Epic]
+  status: Backlog
+
+  children:
+    - title: "Test child 1: First validation"
+      description: |
+        First test child to validate linking works
+
+        This should be linked to the parent epic automatically.
+      labels: [Task]
+      status: Backlog
+
+    - title: "Test child 2: Second validation"
+      description: |
+        Second test child to validate batch operations
+
+        This should also be linked properly.
+      labels: [Task]
+      status: Backlog

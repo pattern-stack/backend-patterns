@@ -182,75 +182,80 @@ Unless `--auto-accept` flag is provided:
 - Allow user to request changes
 - Iterate on the plan until approved
 
-### Phase 5: Linear Creation
+### Phase 5: Generate Issue Definition
 
-**Step 9: Create Epic**
+**Step 9: Create YAML Definition File**
 
-```bash
-tp add --team BE "Epic title here"
+Generate `issue-plan-{epic-description}.yaml` with the approved structure:
+
+```yaml
+epic:
+  title: "Epic: {epic title}"
+  description: |
+    {Full epic description including:
+     - Problem statement
+     - Solution approach
+     - Success criteria
+     - List of sub-issues}
+  labels: [{epic labels}]  # e.g., [Epic, mvp]
+  status: Refinement
+
+  children:
+    - title: "{sub-issue-1 title}"
+      description: |
+        {Detailed description}
+
+        Parent: {Will be set automatically}
+      labels: [{sub-issue labels}]  # e.g., [Enhancement, Task]
+      status: Refinement
+
+    - title: "{sub-issue-2 title}"
+      description: |
+        {Detailed description}
+
+        Parent: {Will be set automatically}
+      labels: [{labels}]
+      status: Refinement
+
+    # ... repeat for all sub-issues
 ```
 
-Capture the issue number (e.g., BE-100)
+**Important:**
+- Use actual label names from `tp labels list` for the team
+- Include full descriptions (not placeholders)
+- Default status is `Refinement` (will change to `Ready` after specs)
 
-**Step 10: Add Labels to Epic**
+### Phase 6: Create Linear Issues
 
-```bash
-# Add all epic labels at once (comma-separated)
-tp update BE-100 --add-labels "type:epic,layer:features,mvp"
-
-# Or add individually if needed
-tp update BE-100 --add-labels "type:epic"
-tp update BE-100 --add-labels "layer:features"
-tp update BE-100 --add-labels "mvp"
-```
-
-**Step 11: Update Epic Description**
+**Step 10: Call /create-issues Command**
 
 ```bash
-tp update BE-100 --description "Full epic description here
-Including problem statement, solution approach, success criteria"
+/create-issues issue-plan-{epic-description}.yaml --team {TEAM}
 ```
 
-**Step 12: Create Sub-Issues with Labels**
+This command will:
+1. Create the epic
+2. Create all sub-issues
+3. Link sub-issues to epic
+4. Apply labels
+5. Set status to Refinement
+6. Return JSON with issue numbers
 
-For each sub-issue:
-```bash
-# Create issue
-tp add --team BE "Sub-issue title"
-# Capture issue number (e.g., BE-101)
+**Step 11: Capture Issue Numbers**
 
-# Add labels immediately
-tp update BE-101 --add-labels "type:feature,layer:atoms,tdd:optional"
+Parse the returned JSON:
+```json
+{
+  "epic": "BE-100",
+  "children": ["BE-101", "BE-102", "BE-103", "BE-104", "BE-105"]
+}
 ```
 
-Repeat for all sub-issues
+Store these for spec generation in next phase
 
-**Step 13: Link Sub-Issues to Epic**
+### Phase 7: Branch Creation
 
-Link all sub-issues at once (tp link-parent accepts one child at a time):
-```bash
-# Must run individually - tp link-parent doesn't batch
-tp link-parent BE-101 BE-100
-tp link-parent BE-102 BE-100
-tp link-parent BE-103 BE-100
-# ... for all sub-issues
-```
-
-**Step 14: Set Status to Refinement**
-
-```bash
-# Must run individually - tp update doesn't batch
-tp update BE-100 --status "Refinement"
-tp update BE-101 --status "Refinement"
-tp update BE-102 --status "Refinement"
-# ... for all issues
-```
-
-**Note**: Status will move to "Ready" after specs are generated
-
-### Phase 6: Branch Creation
-
-**Step 15: Create Feature Branch**
+**Step 12: Create Feature Branch**
 
 ```bash
 git checkout -b feature/BE-{epic-number}-{short-description}
@@ -258,9 +263,9 @@ git checkout -b feature/BE-{epic-number}-{short-description}
 
 Example: `git checkout -b feature/BE-100-redis-user-caching`
 
-### Phase 7: Spec Generation
+### Phase 8: Spec Generation
 
-**Step 16: Generate Specs**
+**Step 13: Generate Specs**
 
 1. **Fetch All Issues at Once**:
    ```bash
@@ -293,9 +298,9 @@ Example: `git checkout -b feature/BE-100-redis-user-caching`
 
 **Note**: Specs are created on the feature branch
 
-### Phase 8: Commit Specs
+### Phase 9: Commit Specs
 
-**Step 17: Commit All Specs Together**
+**Step 14: Commit All Specs Together**
 
 ```bash
 git add specs/
@@ -309,9 +314,9 @@ Branch: feature/BE-{epic}-{name}
 Ready for implementation."
 ```
 
-### Phase 9: Linear Integration
+### Phase 10: Linear Integration
 
-**Step 18: Comment Spec Paths**
+**Step 15: Comment Spec Paths**
 
 For each issue, add comment with spec path:
 
@@ -337,19 +342,19 @@ Status: Ready for implementation"
 # Repeat for each sub-issue
 ```
 
-**Step 19: Update Status to Ready**
+**Step 16: Update Status to Ready**
 
 ```bash
-# Must run individually - tp update doesn't batch
-tp update BE-100 --status "Ready"
-tp update BE-101 --status "Ready"
-tp update BE-102 --status "Ready"
-# ... for all issues
+# Update all issues to Ready status
+# Call /create-issues again with updated status, or use tp update
+for issue in BE-100 BE-101 BE-102 BE-103 BE-104 BE-105; do
+  tp update $issue --status "Ready"
+done
 ```
 
-### Phase 10: Summary Report
+### Phase 11: Summary Report
 
-**Step 20: Report Results**
+**Step 17: Report Results**
 
 Provide summary:
 
