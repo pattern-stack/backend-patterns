@@ -6,22 +6,38 @@
 
 ## 🚀 Quick Start (Most Common Workflows)
 
-### 1. Plan a Feature
+### 1. Plan & Decompose
 ```bash
 /plan "Add Redis caching to user service"
 ```
 **What it does:**
 - Analyzes requirements with interactive Q&A
-- Decomposes into atomic Linear issues with labels
-- Creates epic + sub-issues in Linear
-- Generates implementation specs for each issue
-- Returns issue IDs ready for implementation
+- Decomposes into atomic issues with labels
+- Generates structured YAML definition
+- **Stops here** - doesn't create issues yet
 
-**Output**: Linear issues in Ready status with detailed specs
+**Output**: `issue-plan-redis-caching.yaml` (review before creating issues!)
+
+**Why it stops**: Each phase runs in NEW context window for full session logging
 
 ---
 
-### 2. Generate Detailed Spec
+### 2. Create Linear Issues
+```bash
+/create-issues issue-plan-redis-caching.yaml
+```
+**What it does:**
+- Creates epic + all sub-issues in Linear
+- Links children to epic
+- Applies labels from YAML
+- Sets status to Refinement
+- Returns: `{epic: "BE-100", children: ["BE-101", ...]}`
+
+**Output**: Linear issues in Refinement status (ready for spec generation)
+
+---
+
+### 3. Generate Detailed Spec
 ```bash
 /feature BE-101
 ```
@@ -32,11 +48,11 @@
 - Updates Linear issue to Ready status
 - Creates `specs/issue-BE-101-{description}.md`
 
-**When to use**: After `/plan` creates issues, or for standalone spec generation
+**When to use**: After `/create-issues` creates issues in Linear
 
 ---
 
-### 3. Implement with TDD
+### 4. Implement with TDD
 ```bash
 /implement BE-101
 ```
@@ -51,7 +67,7 @@
 
 ---
 
-### 4. Run Quality Gates
+### 5. Run Quality Gates
 ```bash
 /test
 ```
@@ -63,7 +79,7 @@
 
 ---
 
-### 5. Create Pull Request
+### 6. Create Pull Request
 ```bash
 /pr BE-101
 ```
@@ -104,32 +120,52 @@
 
 ## 🔄 Complete Workflow Example
 
+**IMPORTANT**: Run each step in a NEW context window for full session logging!
+
 ```bash
-# 1. Planning phase (no commits, stays on main)
+# 1. Decompose requirements (NEW context)
 /plan "Add batch update operations to tp CLI"
-# → Creates TASK-23 (epic) + TASK-24..28 (sub-issues)
-# → Generates specs for each issue
-# → All issues in Ready status
+# → Interactive Q&A
+# → Generates: issue-plan-batch-operations.yaml
+# → STOPS here
 
-# 2. Review what was created
-cat specs/issue-TASK-24-batch-update-operations.md
+# 2. Review YAML
+cat issue-plan-batch-operations.yaml
+# → Review epic + sub-issues structure
+# → Edit if needed
 
-# 3. Implement first issue (creates branch, commits)
+# 3. Create Linear issues (NEW context)
+/create-issues issue-plan-batch-operations.yaml
+# → Creates TASK-23 (epic) + TASK-24..28 (children)
+# → Returns: {epic: "TASK-23", children: ["TASK-24", ...]}
+
+# 4. Generate spec for each issue (NEW context for each)
+/feature TASK-24  # Sub-issue 1
+/feature TASK-25  # Sub-issue 2
+# → Each runs deep research
+# → Each creates detailed spec
+# → Each has own session log
+
+# 5. Implement (NEW context)
 /implement TASK-24
 # → Ensures on feature/TASK-23-batch-operations branch
-# → Writes tests first (TDD)
-# → Implements functionality
-# → Runs quality gates
-# → Commits changes
+# → TDD workflow
+# → Quality gates
+# → Commits
 
-# 4. Run comprehensive tests
+# 6. Test (NEW context)
 /test
 
-# 5. Create pull request
+# 7. Create PR (NEW context)
 /pr TASK-24
-# → Creates PR with full context
-# → Links to Linear issue TASK-24
+# → Full traceability across all sessions
 ```
+
+**Why separate contexts?**
+- Complete session logging for each phase
+- Full observability: `agent-logs/` has session for each step
+- Can pause/resume workflow at any point
+- Clear separation of concerns
 
 ---
 
@@ -137,11 +173,12 @@ cat specs/issue-TASK-24-batch-update-operations.md
 
 ### Read-Only Workflows (No Commits)
 These stay on your current branch (typically `main`):
-- **`/plan`** - Creates Linear issues, generates YAML definitions
+- **`/plan`** - Generates YAML definition only (no Linear calls)
+- **`/create-issues`** - Creates Linear issues from YAML (no local files)
 - **`/feature`** - Writes spec files (not committed yet)
 - **`/generate-spec`** - Advanced spec generation (use `/feature` instead)
 
-**Why?** You can review plans and specs before branching
+**Why?** You can review each output before the next step
 
 ### Commit-Making Workflows (Branch Required)
 These ensure you're on a feature branch:

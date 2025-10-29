@@ -1,17 +1,23 @@
-# Plan - Task Decomposition & Linear Integration
+# Plan - Requirements Decomposition
 
-Analyze requirements, decompose into atomic Linear issues with detailed specs, and prepare for implementation.
+Analyze requirements and decompose into structured YAML definition for Linear issues.
 
-**Philosophy**: Quality planning prevents rework. Take time to understand deeply, decompose thoughtfully, and document thoroughly.
+**Philosophy**: Quality planning prevents rework. Take time to understand deeply, decompose thoughtfully, document thoroughly. **This command ONLY generates the plan** - execution happens in separate commands with full session logging.
 
 ## Purpose
 
-Transform user requirements into executable plans:
-- Interactive requirements discovery
-- Thoughtful decomposition into atomic tasks
-- Linear issue creation with proper labels and status
-- Detailed spec generation for each sub-issue
-- Full traceability from requirement to implementation
+Transform user requirements into structured YAML definitions:
+- Interactive requirements discovery with clarifying questions
+- Thoughtful decomposition using `<ultrathink>`
+- YAML definition with epic + sub-issues
+- Labels, descriptions, and structure specified
+- **Stops at YAML** - no Linear issues created
+
+**Next steps after `/plan`:**
+1. Review YAML
+2. Create issues: `/create-issues issue-plan.yaml`
+3. Generate specs: `/feature ISSUE-ID` (for each)
+4. Implement: `/implement ISSUE-ID`
 
 ## Variables
 
@@ -225,268 +231,111 @@ epic:
 - Include full descriptions (not placeholders)
 - Default status is `Refinement` (will change to `Ready` after specs)
 
-### Phase 6: Create Linear Issues
+### Phase 6: Summary & Next Steps
 
-**Step 10: Call /create-issues Command**
+**Step 10: Save YAML File**
 
-```bash
-/create-issues issue-plan-{epic-description}.yaml --team {TEAM}
-```
+Write the YAML to `issue-plan-{epic-description}.yaml` in the current directory.
 
-This command will:
-1. Create the epic
-2. Create all sub-issues
-3. Link sub-issues to epic
-4. Apply labels
-5. Set status to Refinement
-6. Return JSON with issue numbers
-
-**Step 11: Capture Issue Numbers**
-
-Parse the returned JSON:
-```json
-{
-  "epic": "BE-100",
-  "children": ["BE-101", "BE-102", "BE-103", "BE-104", "BE-105"]
-}
-```
-
-Store these for spec generation in next phase
-
-### Phase 7: Spec Generation
-
-**Step 12: Generate Specs**
-
-**Note**: `/plan` does not create a feature branch. Branch creation happens in `/implement` when commits are made. Specs are generated on the current branch (typically main) and can be reviewed before branching.
-
-1. **Fetch All Issues at Once**:
-   ```bash
-   # tp show supports batching!
-   tp show BE-100 BE-101 BE-102 BE-103 BE-104 BE-105 --team BE
-   ```
-   - Parse output to extract: issue numbers, titles, descriptions, labels
-   - Store issue_json for each
-
-2. **Determine Issue Type for Each**:
-   - From parsed labels, check type
-   - For now: Focus on `type:feature` (others future work)
-   - Epic gets overview spec, subs get detailed specs
-
-3. **Generate Specs** (call atomic command for each):
-   ```bash
-   # For epic
-   /feature BE-100 {issue_json_100}
-
-   # For each sub-issue
-   /feature BE-101 {issue_json_101}
-   /feature BE-102 {issue_json_102}
-   /feature BE-103 {issue_json_103}
-   # ... etc
-   ```
-
-4. **Capture Spec Paths**:
-   - Each /feature call returns: `specs/issue-BE-XXX-{description}.md`
-   - Store paths in array for commit message
-
-**Note**: Specs are created on the current branch (typically main) and can be reviewed before branching for implementation.
-
-### Phase 8: Commit Specs
-
-**Step 13: Commit All Specs Together**
-
-**Note**: Specs are typically not committed during `/plan`. They can be reviewed and committed manually, or will be committed as part of `/implement` workflow.
-
-```bash
-git add specs/
-git commit -m "chore: add implementation plans for BE-{epic} (BE-{epic})
-
-Generated detailed specs for:
-- Epic: {epic title}
-- Sub-issues: BE-{n}, BE-{n+1}, ...
-
-Branch: feature/BE-{epic}-{name}
-Ready for implementation."
-```
-
-### Phase 9: Linear Integration
-
-**Step 14: Comment Spec Paths**
-
-For each issue, add comment with spec path:
-
-```bash
-tp comment BE-100 "Epic planning complete!
-
-📄 Spec: specs/issue-BE-100-redis-user-caching-epic.md
-
-## Sub-Issues
-- BE-101: Cache abstraction layer
-- BE-102: Redis adapter
-- BE-103: User service caching
-- BE-104: Cache invalidation
-- BE-105: Integration testing
-
-All specs committed to branch: feature/BE-100-redis-user-caching"
-
-tp comment BE-101 "Implementation spec created: specs/issue-BE-101-cache-abstraction.md
-
-Committed to branch: feature/BE-100-redis-user-caching
-Status: Ready for implementation"
-
-# Repeat for each sub-issue
-```
-
-**Step 15: Update Status to Ready**
-
-```bash
-# Update all issues to Ready status
-# Call /create-issues again with updated status, or use tp update
-for issue in BE-100 BE-101 BE-102 BE-103 BE-104 BE-105; do
-  tp update $issue --status "Ready"
-done
-```
-
-### Phase 10: Summary Report
-
-**Step 16: Report Results**
+**Step 11: Report Results & Next Steps**
 
 Provide summary:
 
 ```
-Planning Complete! 🎯
-===================
+✅ Planning Complete!
 
-Epic Created: BE-100 "Add Redis caching to user service"
-Sub-Issues: BE-101, BE-102, BE-103, BE-104, BE-105
+📄 **Plan File**: issue-plan-{epic-description}.yaml
 
-📋 Linear: https://linear.app/dugsapps/issue/BE-100
-🌿 Branch: feature/BE-100-redis-user-caching
+## Proposed Structure
 
-📄 Specs Generated:
-  ✅ specs/issue-BE-100-redis-user-caching-epic.md
-  ✅ specs/issue-BE-101-cache-abstraction.md
-  ✅ specs/issue-BE-102-redis-adapter.md
-  ✅ specs/issue-BE-103-user-service-caching.md
-  ✅ specs/issue-BE-104-cache-invalidation.md
-  ✅ specs/issue-BE-105-cache-testing.md
+Epic: "{epic title}"
+├── Sub-issue 1: "{sub-1 title}"
+├── Sub-issue 2: "{sub-2 title}"
+├── Sub-issue 3: "{sub-3 title}"
+└── ... ({total} sub-issues)
 
-Status: All issues set to "Ready" ✨
+## Next Steps
 
-Next Steps:
-1. Review specs in specs/ directory
-2. Implement: /implement BE-101 BE-102 BE-103 BE-104 BE-105
-3. Or implement one at a time: /implement BE-101
+**IMPORTANT**: Run each step in a NEW context window for full session logging!
 
-All issues are linked in Linear and ready for development!
+### 1. Create Issues in Linear
+```bash
+/create-issues issue-plan-{epic-description}.yaml
+```
+→ Creates epic + all sub-issues with labels
+→ Returns: {epic: "BE-100", children: ["BE-101", ...]}
+→ New session: 2025-XX-XX_create-issues_...
+
+### 2. Generate Specs (for each issue)
+```bash
+/feature BE-100  # Epic spec
+/feature BE-101  # Sub-issue 1
+/feature BE-102  # Sub-issue 2
+# ... for each issue
+```
+→ Deep research + detailed implementation plan
+→ Each creates: specs/issue-BE-XXX-{name}.md
+→ Each runs in NEW context with session logging
+
+### 3. Implement (when ready)
+```bash
+/implement BE-101
+```
+→ Ensures feature branch
+→ TDD workflow + quality gates
+→ New session with full traceability
+
+### 4. Create PR
+```bash
+/pr BE-101
 ```
 
-## Shell Mode (--shell flag)
+---
 
-If `--shell` flag provided:
+**Why separate contexts?**
+- Complete session logging for each phase
+- Clear separation of concerns
+- Can pause/resume at any point
+- Full traceability from plan → implement → PR
 
-**Simplified Flow**:
-1. Do Phase 1-4 (Analysis, Labels, Decomposition, Approval)
-2. Create Linear issues with basic titles + 1-2 sentence descriptions
-3. Add type labels only
-4. Set status to "Backlog"
-5. DO NOT create branch
-6. DO NOT generate specs
-7. DO NOT update to "Ready"
-
-**Use Case**: Quick capture of ideas for later refinement
-
-**Report**:
+**Plan saved**: issue-plan-{epic-description}.yaml (review before creating issues!)
 ```
-Shell Issues Created
-====================
 
-Epic: BE-100 "Add Redis caching"
-Subs: BE-101, BE-102, BE-103, BE-104, BE-105
+## Workflow Philosophy
 
-Status: Backlog (not ready for implementation)
+**`/plan` is ONLY for decomposition** - it stops at YAML generation.
 
-To refine later:
-  /plan BE-100  (will generate specs and mark Ready)
-```
+- ✅ Interactive requirements discovery
+- ✅ Thoughtful decomposition with ultrathink
+- ✅ Generates structured YAML definition
+- ❌ Does NOT create Linear issues
+- ❌ Does NOT generate specs
+- ❌ Does NOT commit anything
+
+**Why?**
+- User can review YAML before creating issues
+- Each phase runs in NEW context for session logging
+- Complete traceability across workflow
+- Can pause/resume at any point
 
 ## Error Handling
 
-- **If tp commands fail**: Report error, don't continue
-- **If branch exists**: Ask user to use existing or create new name
-- **If spec generation fails**: Report which spec failed, clean up
 - **If unclear requirements**: Keep asking questions, don't guess
-- **If no suitable labels**: Note missing labels, continue with best available
-
-## Integration with Other Commands
-
-- **Before /implement**: Must run /plan first to create specs
-- **Before /pr**: Epic should be created via /plan
-- **Can call on existing issue**: `/plan BE-50` to add specs to existing issue
-
-## Demo Script
-
-**For tomorrow's demo**:
-
-```
-You: /plan "Add Redis caching to user service"
-
-Claude:
-  <ultrathink>
-  Analyzing requirement...
-  - This affects Features layer (UserService)
-  - Needs Atoms layer support (cache abstraction)
-  - Should be TDD for critical paths
-  - ~5 sub-issues needed
-  </ultrathink>
-
-  Let me ask some clarifying questions:
-
-  1. Should this be a general caching layer or specific to users?
-  2. What's the eviction strategy - TTL based or LRU?
-  3. Do you want cache warming on startup?
-  4. Should writes be write-through or write-behind?
-
-You: General layer, TTL-based, no warming, write-through
-
-Claude:
-  Perfect! Here's the proposed plan...
-  [Shows epic + 5 subs with labels]
-
-  Does this decomposition look correct?
-
-You: Yes, proceed
-
-Claude:
-  Creating Linear issues...
-  ✅ Epic BE-100 created
-  ✅ Sub-issues BE-101 through BE-105 created
-  ✅ All linked to epic
-  ✅ Branch created: feature/BE-100-redis-user-caching
-  ✅ Generating specs...
-  ✅ Specs committed
-  ✅ Linear updated with spec paths
-  ✅ All issues set to "Ready"
-
-  Planning Complete! 🎯
-  [Full summary with links]
-
-  Next: /implement BE-101 BE-102 BE-103 BE-104 BE-105
-```
+- **If no suitable labels**: Note missing labels in YAML, user can fix before creating issues
+- **If decomposition unclear**: Use ultrathink, ask for clarification
 
 ## Notes
 
-- **Label Support**: available via `tp update --add-labels`
-- **Issue Types**: Currently handles `type:feature` only. Add /bug, /chore later
-- **Epic Specs**: Epic spec is high-level overview, sub-specs are detailed
-- **Iterative**: Can re-run /plan on same epic to refine specs
+- **Modular Design**: `/plan` only generates YAML, other commands handle execution
+- **Session Logging**: Each subsequent step runs in new context for traceability
 - **Label Format**: Use hierarchical names like `type:feature`, `layer:atoms`
+- **Iterative**: Can re-run on same requirement to refine decomposition
 
 ## Configuration
 
 Read `.claude/config/project-config.md` for:
 - Team name
 - Label conventions
-- Workflow states
 - Architecture rules
 - File structure
 
@@ -494,10 +343,7 @@ Read `.claude/config/project-config.md` for:
 
 ✅ Interactive planning with user
 ✅ Thoughtful decomposition using ultrathink
-✅ Linear issues created with proper hierarchy
-✅ Labels assigned (when tp supports it)
-✅ Detailed specs generated for all issues
-✅ Specs committed to feature branch
-✅ Linear updated with spec links
-✅ All issues marked "Ready"
-✅ Clear summary report with next steps
+✅ YAML definition generated with complete structure
+✅ Labels specified correctly
+✅ Clear next steps provided
+✅ User can review before creating issues
