@@ -53,6 +53,7 @@ from examples.finance_tracker.features.transactions.models import Transaction
 from examples.finance_tracker.features.user_accounts.models import UserAccount
 from examples.finance_tracker.features.user_households.models import UserHousehold
 from pattern_stack.atoms.data.database import Base
+from pattern_stack.atoms.shared.events.models import SystemEvent  # noqa: F401
 
 # Rich console instance
 console = Console()
