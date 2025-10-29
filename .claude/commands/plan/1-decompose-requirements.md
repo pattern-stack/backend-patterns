@@ -1,3 +1,16 @@
+---
+description: Decompose requirements into YAML issue plan
+argument-hint: <task-or-issue-id> [--auto-accept|--shell|--tdd|--team=KEY]
+allowed-tools:
+  - AskUserQuestion
+  - Bash
+  - Read
+  - Write
+  - Grep
+  - Glob
+  - TodoWrite
+---
+
 # Plan - Requirements Decomposition
 
 Analyze requirements and decompose into structured YAML definition for Linear issues.

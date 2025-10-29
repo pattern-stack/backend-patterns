@@ -1,3 +1,13 @@
+---
+description: Create Linear epic + sub-issues from YAML/JSON
+argument-hint: <definition-file> [--team=KEY] [--dry-run]
+allowed-tools:
+  - Bash
+  - Read
+  - Write
+  - TodoWrite
+---
+
 # Create Issues from Definition
 
 Create a Linear epic with sub-issues from a structured YAML/JSON definition. This command executes the mechanical work of issue creation, linking, labeling, and status setting.

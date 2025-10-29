@@ -1,3 +1,16 @@
+---
+description: Generate detailed implementation spec from issue
+argument-hint: <issue-id> [--type=TYPE] [--team=KEY] [--no-logging]
+allowed-tools:
+  - Bash
+  - Read
+  - Write
+  - Grep
+  - Glob
+  - Task
+  - TodoWrite
+---
+
 # Generate Implementation Spec
 
 Research a codebase and create detailed implementation spec for an issue in Refinement status.
