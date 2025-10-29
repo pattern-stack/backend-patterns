@@ -158,6 +158,7 @@ exclude = [
     "dist",
     "uv.lock",
     "*.md",
+    ".claude",
 ]
 
 [tool.ruff.lint]
@@ -245,6 +246,7 @@ exclude = [
     "dist",
     "pattern_stack/__tests__",
     "pattern_stack/testing",
+    ".claude",
 ]
 
 # Plugins for better type checking

@@ -6,6 +6,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Pattern Stack is a Python framework implementing Atomic Architecture v2.1 - a layered architecture pattern for building maintainable CRM-style applications. The project is currently in Phase 1 development (Core Framework).
 
+## Claude Code Workflows
+
+**For AI-assisted development workflows**, see `.claude/commands/README.md` for:
+- `/plan` - Decompose requirements into Linear issues with specs
+- `/feature` - Generate detailed implementation specs
+- `/implement` - TDD implementation with quality gates
+- `/test` - Run comprehensive quality checks
+- `/pr` - Create pull requests with full traceability
+
+Complete workflow system with session logging, branch safety, and Linear integration.
+
 ## Commands
 
 ### Development Setup
