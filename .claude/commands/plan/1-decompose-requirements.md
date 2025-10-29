@@ -15,7 +15,7 @@ Transform user requirements into structured YAML definitions:
 
 **Next steps after `/plan`:**
 1. Review YAML
-2. Create issues: `/create-issues issue-plan.yaml`
+2. Create issues: `/2-create-issues issue-plan.yaml`
 3. Generate specs: `/feature ISSUE-ID` (for each)
 4. Implement: `/implement ISSUE-ID`
 
