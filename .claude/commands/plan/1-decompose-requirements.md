@@ -1,6 +1,6 @@
 ---
 description: Decompose requirements into YAML issue plan
-argument-hint: <task-description> [--auto-accept|--shell|--team=KEY]
+argument-hint: <task-description> [--auto-accept|--team=KEY]
 allowed-tools:
   - AskUserQuestion
   - Bash
@@ -42,8 +42,7 @@ TEAM: BE (backend-patterns)
 ## Arguments
 
 - `$1`: Task description (required) - Free text description of what needs to be built (e.g., "Add Redis caching to user service", "Fix authentication timeout issue")
-- `--auto-accept`: Skip approval step, create issues immediately
-- `--shell`: Quick mode - create shell issues only, no specs (status: Backlog)
+- `--auto-accept`: Skip approval step and generate YAML immediately
 - `--team=<key>`: Override team (default: BE)
 
 ## Instructions
