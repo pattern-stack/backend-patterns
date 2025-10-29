@@ -1,6 +1,6 @@
 ---
 description: Decompose requirements into YAML issue plan
-argument-hint: <task-or-issue-id> [--auto-accept|--shell|--tdd|--team=KEY]
+argument-hint: <task-description> [--auto-accept|--shell|--team=KEY]
 allowed-tools:
   - AskUserQuestion
   - Bash
@@ -41,10 +41,9 @@ TEAM: BE (backend-patterns)
 
 ## Arguments
 
-- `$1`: Task description (free text) OR Linear issue ID (e.g., BE-50)
+- `$1`: Task description (required) - Free text description of what needs to be built (e.g., "Add Redis caching to user service", "Fix authentication timeout issue")
 - `--auto-accept`: Skip approval step, create issues immediately
 - `--shell`: Quick mode - create shell issues only, no specs (status: Backlog)
-- `--tdd`: Force TDD mode for all sub-issues
 - `--team=<key>`: Override team (default: BE)
 
 ## Instructions
@@ -55,13 +54,13 @@ TEAM: BE (backend-patterns)
 
 **Step 1: Understand the Requirement**
 
-1. If `$1` is a Linear issue ID (e.g., BE-50):
-   - Run: `tp show $1 --team BE`
-   - Extract: title, description, labels, current status
-   - Use as base requirement
-2. If `$1` is free text:
-   - This is a new requirement from the user
-   - No existing Linear context
+The user has provided a task description in `$1`. This is a new requirement to decompose - there are no existing Linear issues yet.
+
+Parse the requirement to understand:
+- What is being requested? (feature, fix, improvement, etc.)
+- How detailed is the description? (vague vs. specific)
+- What domain or area does this affect?
+- Are there any explicit constraints or requirements mentioned?
 
 **Step 2: Ultrathink Analysis**
 
