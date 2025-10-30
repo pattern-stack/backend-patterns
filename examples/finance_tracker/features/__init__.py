@@ -12,9 +12,21 @@ Features:
 - transactions: Financial transaction processing with state management
 - user_accounts: User-account relationship management (RelationalPattern)
 - user_households: User-household membership with lifecycle (RelationalPattern + EventPattern)
+
+NOTE: All models are imported here to ensure SQLAlchemy foreign key resolution.
+This is a centralized registry that prevents NoReferencedTableError when using
+models in scripts or services. Just import from this module instead of individual
+feature modules.
 """
 
-# Import only the new relationship features we've implemented
+# Import all models to register with SQLAlchemy metadata (prevents FK resolution errors)
+from examples.finance_tracker.features.accounts.models import Account
+from examples.finance_tracker.features.categories.models import Category
+from examples.finance_tracker.features.finance_users.models import FinanceUser
+from examples.finance_tracker.features.households.models import Household
+from examples.finance_tracker.features.transactions.models import Transaction
+
+# Import relationship features with full exports
 from examples.finance_tracker.features.user_accounts import (
     UserAccount,
     UserAccountCreate,
@@ -31,7 +43,13 @@ from examples.finance_tracker.features.user_households import (
 )
 
 __all__ = [
-    # Relationship features - newly implemented
+    # Core entity models
+    "Account",
+    "Category",
+    "FinanceUser",
+    "Household",
+    "Transaction",
+    # Relationship features - models, schemas, services
     "UserAccount",
     "UserAccountCreate",
     "UserAccountResponse",
