@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 if TYPE_CHECKING:
     from datetime import date, datetime
@@ -14,6 +14,8 @@ if TYPE_CHECKING:
 
 class TransactionResponse(BaseModel):
     """Full transaction response."""
+
+    model_config = ConfigDict(from_attributes=True)
 
     id: UUID
     reference_number: str
@@ -33,6 +35,3 @@ class TransactionResponse(BaseModel):
     is_pending: bool
     is_active: bool
     needs_categorization: bool
-
-    class Config:
-        from_attributes = True
