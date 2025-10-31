@@ -1,11 +1,11 @@
 # Pattern Stack
 
-A Python framework implementing Atomic Architecture v2.5 - a layered architecture pattern for building maintainable applications.
+A Python framework implementing Atomic Architecture v2.1 - a layered architecture pattern for building maintainable applications.
 
 ## Key Features
 
 - **🎯 Field Abstraction**: Clean, intuitive model definitions without SQLAlchemy boilerplate
-- **🧬 Reusable Patterns**: Mix-and-match behavioral patterns (Catalog, Actor, Temporal, Hierarchical)
+- **🧬 Reusable Patterns**: Mix-and-match behavioral patterns (Catalog, Actor, Event, Categorical, Relational)
 - **🏗️ Atomic Architecture**: Clear separation of concerns with unidirectional dependencies
 - **🚀 Progressive Enhancement**: Start simple, add complexity only when needed
 - **🔄 Event System**: Built-in event bus for decoupled communication
@@ -16,19 +16,25 @@ A Python framework implementing Atomic Architecture v2.5 - a layered architectur
 
 ### As a Package Dependency
 
+**Note:** Pattern Stack is not yet published to PyPI. Install from GitHub:
+
 ```bash
 # Using uv (recommended)
-uv add pattern-stack
-
-# Or with pip
-pip install pattern-stack
-
-# Or from git
 uv add git+https://github.com/pattern-stack/backend-patterns.git
 
-# Or for local development (editable)
-uv add -e /path/to/pattern-stack
+# Or with pip
+pip install git+https://github.com/pattern-stack/backend-patterns.git
+
+# For a specific version/tag
+uv add git+https://github.com/pattern-stack/backend-patterns.git@v0.1.0
+
+# For local development (editable install)
+git clone https://github.com/pattern-stack/backend-patterns.git
+cd backend-patterns
+uv add -e .
 ```
+
+**Coming soon:** PyPI package installation with `uv add pattern-stack`
 
 ### For Development
 
@@ -50,7 +56,7 @@ make services-up-with-ui
 ## Quick Start
 
 ```python
-from pattern_stack.atoms.patterns import BasePattern, Field, CatalogPattern, ActorPattern
+from pattern_stack.atoms.patterns import BasePattern, Field, CatalogPattern, EventPattern
 from decimal import Decimal
 
 # Simple model using Field abstraction - no SQLAlchemy knowledge needed!
@@ -63,17 +69,34 @@ class Task(BasePattern):
     priority = Field(int, default=3, min=1, max=5)
 
 # Advanced model combining patterns with Field
-class Product(CatalogPattern, ActorPattern):
+class Product(CatalogPattern, EventPattern):
+    """Product with inventory management and lifecycle states."""
     __tablename__ = "products"
-    __actor_type__ = ActorType.SYSTEM
 
-    # CatalogPattern provides: name, code, description, is_active, display_order
-    # ActorPattern provides: actor_id, actor_type, created_by, updated_by
+    class Pattern:
+        # CatalogPattern config
+        entity = "product"
+        reference_prefix = "PROD"
+
+        # EventPattern config - state machine
+        states = {
+            "draft": ["published", "discontinued"],
+            "published": ["out_of_stock", "discontinued"],
+            "out_of_stock": ["published", "discontinued"],
+            "discontinued": []
+        }
+        initial_state = "draft"
+
+        # Both patterns support change tracking
+        track_changes = True
+        emit_state_transitions = True
+
+    # CatalogPattern provides: name, code, description, is_active, display_order,
+    #                          stock_quantity, reserved_quantity, pricing fields
+    # EventPattern provides: state, state transitions, event emission
 
     # Add domain-specific fields using Field abstraction:
-    price = Field(Decimal, required=True, min=0.01, max=999999.99)
-    stock_quantity = Field(int, default=0, min=0)
-    category = Field(str, required=True, choices=["electronics", "clothing", "food"])
+    warranty_months = Field(int, default=12, min=0, max=120)
 ```
 
 ### Field Abstraction Benefits
@@ -92,7 +115,7 @@ status = Field(str, default="active", choices=["active", "pending", "archived"])
 
 ## Architecture Overview
 
-Pattern Stack follows Atomic Architecture v2.5 with the Pattern/Service/Entity model:
+Pattern Stack follows Atomic Architecture v2.1 with the Pattern/Service/Entity model:
 
 ### Core Principles
 1. **Unidirectional Dependencies**: Dependencies flow downward only (Organisms → Molecules → Features → Atoms)
@@ -104,7 +127,7 @@ Pattern Stack follows Atomic Architecture v2.5 with the Pattern/Service/Entity m
 
 #### 1. **Atoms** - Foundation Building Blocks
 Domain-agnostic utilities and base functionality:
-- `patterns/` - Reusable behavioral patterns (Base, Catalog, Actor, Temporal, Hierarchical)
+- `patterns/` - Reusable behavioral patterns (Base, Catalog, Actor, Event, Categorical, Relational)
 - `shared/` - Core dependencies (events, settings, infrastructure)
 - `data/` - Database layer (SQLAlchemy base, sessions, mixins)
 - `security/` - Authentication, JWT, hashing, permissions
@@ -138,49 +161,155 @@ Protocol-specific interfaces exposing functionality:
 
 ## Pattern System
 
-The Pattern System provides reusable behaviors that can be mixed into models:
+The Pattern System provides reusable behaviors that can be mixed into models.
+
+**All patterns inherit from BasePattern**, which provides foundational functionality (ID, timestamps, change tracking). Higher-level patterns add specialized behaviors on top of this foundation.
+
+### Pattern Hierarchy
+
+```
+BasePattern (id, created_at, updated_at, change tracking)
+    ├── CatalogPattern (inventory, stock, pricing)
+    ├── ActorPattern (identity, contact, activity)
+    ├── EventPattern (state machine, transitions)
+    ├── CategoricalPattern (tags, labels, categories)
+    └── RelationalPattern (many-to-many relationships)
+```
 
 ### Available Patterns
 
 #### **BasePattern**
 Foundation for all patterns with change tracking, IDs, and timestamps:
-- Provides: `id`, `created_at`, `updated_at`, change tracking
-- Use for: All domain models
+- Provides: `id` (UUID), `created_at`, `updated_at`, change tracking via events
+- **All other patterns inherit from BasePattern**
+- Use directly for: Simple models that don't need specialized catalog, actor, or state features
+- Example: Simple entities like notes, comments, or basic records
 
-#### **CatalogPattern**
-For reference/lookup data (categories, types, statuses):
-- Provides: `name`, `code`, `description`, `display_order`, `is_active`, `metadata`
-- Use for: Reference data, configuration items, lookup tables
+#### **CatalogPattern** (extends BasePattern)
+For inventory/catalog items with stock and pricing:
+- **Inherits:** All BasePattern fields (id, timestamps, change tracking)
+- **Adds:** `name`, `code`, `description`, `display_order`, `is_active`, `metadata`
+- **Adds:** `stock_quantity`, `reserved_quantity`, `available_quantity` (calculated)
+- **Adds:** `base_price`, `sale_price`, `cost_price`, `weight`, `dimensions`
+- **Adds:** Stock operations (reserve, release, adjust, bulk updates)
+- Use for: Products, inventory items, rentals, services with pricing
+- Example: E-commerce products, rental equipment, service catalog
 
-#### **ActorPattern**
-For entities with ownership/authorship:
-- Provides: `actor_type`, `actor_id`, `created_by`, `updated_by`
-- Use for: User-owned resources, audit trails
+#### **ActorPattern** (extends BasePattern)
+For entities that perform actions in the system:
+- **Inherits:** All BasePattern fields (id, timestamps, change tracking)
+- **Adds:** `display_name`, `actor_type`, `email`, `phone`, `profile_data`
+- **Adds:** `external_id`, `integration_metadata` for external systems
+- **Adds:** `last_activity_at`, `activity_count`, `record_activity()` method
+- **Adds:** `reference_number` (e.g., "ACT-2024-ABC123")
+- Actor types: `user`, `organization`, `system`, `service`, `account`
+- Use for: User accounts, organizations, system services, API clients
+- Example: User model, Organization model, SystemActor, ServiceAccount
 
-#### **TemporalPattern**
-For time-series and versioned data:
-- Provides: `valid_from`, `valid_to`, `is_current`, `version`
-- Use for: Historical data, versioning, time-based validity
+#### **EventPattern** (extends BasePattern)
+For entities with lifecycle state machines:
+- **Inherits:** All BasePattern fields (id, timestamps, change tracking)
+- **Adds:** `state`, `transition_to()`, state validation, event emission
+- **Adds:** Configurable state machine via `Pattern.states` dict
+- **Adds:** State transition hooks and event emission
+- Use for: Entities with workflows (orders, tickets, approvals, rentals)
+- Example: Transaction (pending → active), Order (draft → confirmed → shipped)
 
-#### **HierarchicalPattern**
-For tree structures and nested entities:
-- Provides: `parent_id`, `path`, `depth`, `position`, parent/children relationships
-- Use for: Organizations, folders, category trees
+#### **CategoricalPattern** (extends BasePattern)
+For flat categorization and tagging:
+- **Inherits:** All BasePattern fields (id, timestamps, change tracking)
+- **Adds:** `name`, `slug`, `color`, `icon`, `is_active`, `metadata`
+- **Adds:** Tag and category management without hierarchy
+- Use for: Tags, labels, types, statuses, simple categories
+- Example: Blog tags, product types, ticket categories
+- **Note:** For hierarchical categories, this pattern can be composed with future HierarchicalPattern
+
+#### **RelationalPattern** (extends BasePattern)
+For many-to-many relationships with metadata:
+- **Inherits:** All BasePattern fields (id, timestamps, change tracking)
+- **Adds:** `entity_a_type`, `entity_a_id`, `entity_b_type`, `entity_b_id`
+- **Adds:** `relationship_type`, `relationship_metadata`, lifecycle fields
+- **Adds:** Bidirectional relationship queries
+- Use for: Memberships, favorites, follows, assignments, connections
+- Example: User-Organization membership, User-Project assignment
 
 ### Pattern Composition
 Patterns can be combined through multiple inheritance:
 
 ```python
-class Document(BasePattern, ActorPattern, TemporalPattern, HierarchicalPattern):
-    """Document with ownership, versioning, and folder structure."""
-    __tablename__ = "documents"
-    __actor_type__ = ActorType.USER
+from pattern_stack.atoms.patterns import ActorPattern, EventPattern
 
-    # All pattern fields are inherited
-    # Only add domain-specific fields using Field abstraction
-    content = Field(str, required=True, description="Document content")
-    mime_type = Field(str, max_length=100, default="text/plain")
-    file_size = Field(int, min=0, description="Size in bytes")
+class User(ActorPattern, EventPattern):
+    """User account with identity and lifecycle states."""
+    __tablename__ = "users"
+
+    class Pattern:
+        # ActorPattern config
+        entity = "user"
+        reference_prefix = "USR"
+        field_defaults = {"actor_type": "user"}
+
+        # EventPattern config
+        states = {
+            "pending": ["active", "rejected"],
+            "active": ["suspended", "archived"],
+            "suspended": ["active", "archived"],
+            "archived": []
+        }
+        initial_state = "pending"
+
+        # Shared config
+        track_changes = True
+        emit_state_transitions = True
+
+    # All pattern fields are inherited automatically
+    # Add domain-specific fields using Field abstraction
+    username = Field(str, required=True, unique=True, max_length=50)
+    bio = Field(str, nullable=True, max_length=500)
+```
+
+### Real-World Pattern Examples
+
+See `examples/pattern_composition.py` for complete working examples including:
+- Simple inventory (CatalogPattern only)
+- Stateful products (CatalogPattern + EventPattern)
+- Categories with states (CategoricalPattern + EventPattern)
+- Memberships (RelationalPattern + EventPattern)
+
+### Ownership and Audit Tracking
+
+**Important:** ActorPattern is NOT for tracking who created/updated records.
+
+For ownership and audit trails, use:
+
+#### **AuditMixin** - For created_by/updated_by tracking
+```python
+from pattern_stack.atoms.data.mixins import AuditMixin
+
+class Transaction(AuditMixin, BasePattern):
+    __tablename__ = "transactions"
+
+    # AuditMixin adds: created_by (UUID), updated_by (UUID)
+    amount = Field(Decimal, required=True)
+    description = Field(str, max_length=500)
+```
+
+#### **Foreign Keys** - For simple ownership
+```python
+class Account(ActorPattern):
+    __tablename__ = "accounts"
+
+    # Direct ownership via foreign key
+    household_id = Field(UUID, foreign_key="households.id", required=True)
+```
+
+#### **RelationalPattern** - For complex relationships
+```python
+class UserHousehold(RelationalPattern):
+    """Many-to-many with role metadata."""
+    __tablename__ = "user_households"
+
+    # Inherits entity_a/b fields, relationship_type, metadata
 ```
 
 ## Services vs Entities: The Key Distinction
@@ -202,7 +331,7 @@ class Document(BasePattern, ActorPattern, TemporalPattern, HierarchicalPattern):
 ```python
 # Service: focused on one model
 class CategoryService:
-    async def create(self, db, data, actor_id) -> Category:
+    async def create(self, db, data) -> Category:
         # Just creates a category
 
 # Entity: orchestrates multiple services
@@ -247,16 +376,22 @@ make services-up-with-ui
 ## Testing
 
 ```bash
-# Run all tests
+# Run all tests with 80% coverage requirement
 make test
 
+# Run tests exactly as in CI
+make test-ci
+
 # Run specific test types
-make test-unit
-make test-integration
-make test-benchmark
+make test-unit         # Unit tests only
+make test-integration  # Integration tests
+make test-benchmark    # Performance benchmarks
 
 # Run with watch mode
 make test-watch
+
+# Run quick tests (skip slow tests)
+make test-fast
 ```
 
 ## Code Quality
@@ -281,11 +416,13 @@ make validate   # Architecture validation
 
 ## Documentation
 
-- [Architecture v2.5 Guide](./.claude/ai-docs/architecture-v2.5.md) - Complete architecture reference
+- [Atomic Architecture Guide](./CLAUDE.md#architecture) - Complete architecture reference
+- [Pattern Stack 2.5 Overview](./.claude/ai-docs/patternstack-2.5.md) - Detailed implementation guide
 - [Field Abstraction Guide](./docs/FIELD_ABSTRACTION.md) - Clean model field definitions
 - [Field Migration Guide](./docs/FIELD_MIGRATION_GUIDE.md) - Migrating from SQLAlchemy
+- [Activity Tracking](./docs/activity_tracking.md) - Automatic activity tracking for ActorPattern
 - [Local Services Setup](./LOCAL_SERVICES.md) - Docker services configuration
-- [Claude AI Integration](./CLAUDE.md) - AI assistant configuration
+- [Pattern Composition Examples](./examples/pattern_composition.py) - Working code examples
 
 ## Current Status
 
@@ -296,7 +433,8 @@ Phase 1 (Core Framework) - In Development:
 - ✅ Unified event system
 - ✅ Testing framework
 - ✅ Local development services
-- 🚧 Additional patterns and features
+- ✅ Pattern system (Base, Catalog, Actor, Event, Categorical, Relational)
+- 🚧 Additional patterns (Temporal, Hierarchical - planned)
 
 ## License
 
