@@ -2,32 +2,17 @@
 
 This module creates the main FastAPI application with all routers
 and necessary configuration for the finance tracker demo.
+
+Demonstrates using Pattern Stack's application factory for a best-practice setup.
 """
 
-from contextlib import asynccontextmanager
-
-from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
+from pattern_stack.atoms.app import create_app
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    """Application lifespan manager.
-
-    Handles startup and shutdown events for the FastAPI application.
-    Currently minimal as database connections are handled per-request.
-    """
-    # Startup
-    yield
-    # Shutdown
-
-
-app = FastAPI(
-    title="Finance Tracker API",
-    description="Pattern Stack Finance Tracker Demo - Showcasing Atomic Architecture",
-    version="1.0.0",
-    lifespan=lifespan,
-)
+# Create pre-configured FastAPI app using Pattern Stack's factory
+# This provides: CORS, logging, health endpoints, exception handlers, etc.
+app = create_app()
 
 
 @app.get("/")
@@ -40,14 +25,9 @@ async def root() -> JSONResponse:
             "description": "Pattern Stack Finance Tracker Demo",
             "docs": "/docs",
             "health": "/health",
+            "ready": "/ready",
         }
     )
-
-
-@app.get("/health")
-async def health_check() -> JSONResponse:
-    """Health check endpoint."""
-    return JSONResponse({"status": "healthy", "service": "finance-tracker-api"})
 
 
 # Import routers after app creation to avoid circular imports

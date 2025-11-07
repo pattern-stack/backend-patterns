@@ -45,7 +45,7 @@ repos:
       # Architecture validation (matches CI architecture-check job)
       - id: architecture-check
         name: Check architecture boundaries
-        entry: uv run python -m pattern_stack.organisms.cli.validate
+        entry: uv run python -m pattern_stack.atoms.cli.validate
         language: system
         pass_filenames: false
         always_run: true

@@ -1,15 +1,6 @@
-"""Main application module for Pattern Stack.
-
-This module provides the FastAPI application factory and configuration
-for the Pattern Stack backend framework.
-"""
+"""FastAPI application factory for Pattern Stack."""
 
 import asyncio
-import importlib.util
-import time
-import uuid
-from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -25,63 +16,12 @@ from pattern_stack.atoms.api.exceptions import (
     handle_pydantic_validation_error,
     handle_unexpected_error,
 )
+from pattern_stack.atoms.app.lifecycle import lifespan
+from pattern_stack.atoms.app.middleware import LoggingMiddleware
 from pattern_stack.atoms.config.settings import Settings, get_settings
 from pattern_stack.atoms.shared.logging import get_logger
 
 logger = get_logger(__name__)
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    """Manage application lifecycle with startup and shutdown events.
-
-    This context manager handles application initialization and cleanup,
-    replacing the deprecated @app.on_event decorators.
-    """
-    # Get settings from app state
-    settings = app.state.settings
-
-    # Startup
-    logger.info(
-        f"Application startup initiated - {settings.APP_NAME} v{settings.APP_VERSION}"
-    )
-
-    # Cache module availability check at startup for performance
-    modules_to_check = [
-        "pattern_stack.atoms",
-        "pattern_stack.atoms.api",
-        "pattern_stack.atoms.config",
-        "pattern_stack.atoms.data",
-        "pattern_stack.atoms.security",
-        "pattern_stack.atoms.validators",
-        "pattern_stack.features",
-        "pattern_stack.molecules",
-        "pattern_stack.organisms",
-    ]
-
-    try:
-        for module_name in modules_to_check:
-            spec = importlib.util.find_spec(module_name)
-            if spec is None:
-                raise ImportError(f"Module {module_name} not found")
-        app.state.modules_available = True
-        logger.info("All Pattern Stack modules verified")
-    except ImportError as e:
-        logger.warning(f"Module verification failed during startup: {e}")
-        app.state.modules_available = False
-
-    logger.info("Application startup complete")
-
-    # Yield control to the application
-    yield
-
-    # Shutdown
-    logger.info("Application shutdown initiated")
-
-    # Perform any cleanup tasks here
-    # For example: close connections, flush caches, etc.
-
-    logger.info("Application shutdown complete")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -91,7 +31,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings: Optional settings instance. If not provided, uses default settings.
 
     Returns:
-        Configured FastAPI application instance
+        Configured FastAPI application instance with:
+        - CORS middleware
+        - Request logging middleware
+        - Exception handlers
+        - Health and readiness endpoints
     """
     if settings is None:
         settings = get_settings()
@@ -118,46 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=settings.CORS_ALLOW_HEADERS,
     )
 
-    # Add custom logging middleware class to avoid issues with exception handling
-    from starlette.middleware.base import BaseHTTPMiddleware
-
-    class LoggingMiddleware(BaseHTTPMiddleware):
-        """Middleware for request/response logging and request ID tracking."""
-
-        async def dispatch(self, request: Request, call_next: Any) -> Any:
-            """Process request and add logging."""
-            # Generate unique request ID
-            request_id = str(uuid.uuid4())
-
-            # Store request ID in request state for use in logs
-            request.state.request_id = request_id
-
-            # Log the request
-            start_time = time.time()
-            logger.info(
-                f"Request started: {request.method} {request.url.path}",
-                extra={"request_id": request_id},
-            )
-
-            # Process the request
-            response = await call_next(request)
-
-            # Calculate request duration
-            duration = time.time() - start_time
-
-            # Add request ID to response headers
-            response.headers["X-Request-ID"] = request_id
-
-            # Log the response
-            logger.info(
-                f"Request completed: {request.method} {request.url.path} - "
-                f"Status: {response.status_code} - Duration: {duration:.3f}s",
-                extra={"request_id": request_id},
-            )
-
-            return response
-
-    # Add the logging middleware
+    # Add logging middleware
     app.add_middleware(LoggingMiddleware)
 
     # Register exception handlers
@@ -315,6 +220,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         # Check cache if available (optional)
         try:
+            import time
+
             from pattern_stack.atoms.cache import get_cache
 
             cache = get_cache()
@@ -351,7 +258,3 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response_data
 
     return app
-
-
-# Create default app instance for development
-app = create_app()

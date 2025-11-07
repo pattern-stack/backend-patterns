@@ -115,7 +115,7 @@ status = Field(str, default="active", choices=["active", "pending", "archived"])
 
 ## Architecture Overview
 
-Pattern Stack follows Atomic Architecture v2.1 with the Pattern/Service/Entity model:
+Pattern Stack is a **framework** implementing Atomic Architecture v2.1 principles. The framework provides building blocks (atoms/) that users integrate into their applications to build features/, molecules/, and organisms/.
 
 ### Core Principles
 1. **Unidirectional Dependencies**: Dependencies flow downward only (Organisms → Molecules → Features → Atoms)
@@ -123,10 +123,11 @@ Pattern Stack follows Atomic Architecture v2.1 with the Pattern/Service/Entity m
 3. **Pattern-Based Development**: Reusable patterns for common behaviors
 4. **Clean Boundaries**: No business logic in models, no permissions in services
 
-### Architecture Layers
+### Framework Structure (atoms/ only)
 
-#### 1. **Atoms** - Foundation Building Blocks
+#### **Atoms** - Foundation Building Blocks
 Domain-agnostic utilities and base functionality:
+- `app/` - Application factory (`create_app()`, lifespan, middleware, health endpoints)
 - `patterns/` - Reusable behavioral patterns (Base, Catalog, Actor, Event, Categorical, Relational)
 - `shared/` - Core dependencies (events, settings, infrastructure)
 - `data/` - Database layer (SQLAlchemy base, sessions, mixins)
@@ -136,7 +137,11 @@ Domain-agnostic utilities and base functionality:
 - `cache/` - Caching infrastructure (memory/Redis backends)
 - `config/` - Application configuration
 
-#### 2. **Features** - Data Services
+### User Application Structure
+
+Users build their own features, molecules, and organisms in their applications:
+
+#### **Features** - Data Services (your app)
 Pure data operations for specific models:
 - Each feature handles ONE model/table
 - Models use patterns for common behaviors
@@ -144,14 +149,14 @@ Pure data operations for specific models:
 - NO cross-feature imports
 - NO permission checks (assumed authorized)
 
-#### 3. **Molecules** - Domain Entities & Orchestration
+#### **Molecules** - Domain Entities & Orchestration (your app)
 Business logic and multi-service coordination:
 - `entities/` - Domain objects composing multiple services
 - `apis/` - Permission facades for entity operations
 - `workflows/` - Multi-entity orchestration
 - `aggregates/` - Complex domain aggregates with invariants
 
-#### 4. **Organisms** - User Interfaces
+#### **Organisms** - User Interfaces (your app)
 Protocol-specific interfaces exposing functionality:
 - `api/` - HTTP APIs (FastAPI routers)
 - `cli/` - Command-line interfaces
