@@ -72,8 +72,9 @@ class CatalogPattern(ReferenceNumberMixin, BasePattern):
         change_retention = "365d"
         track_changes_exclude: ClassVar[list[str]] = ["updated_at"]
 
+    # Type annotations in catalog.pyi stub file
     # Catalog identification fields
-    name: str = Field(
+    name = Field(
         str,
         max_length=MAX_NAME_LENGTH,
         required=True,
@@ -81,7 +82,7 @@ class CatalogPattern(ReferenceNumberMixin, BasePattern):
         description="Item name",
     )
 
-    sku: str = Field(
+    sku = Field(
         str,
         max_length=MAX_SKU_LENGTH,
         unique=True,
@@ -90,7 +91,7 @@ class CatalogPattern(ReferenceNumberMixin, BasePattern):
         description="Stock Keeping Unit",
     )
 
-    description: str | None = Field(
+    description = Field(
         str,
         max_length=MAX_DESCRIPTION_LENGTH,
         nullable=True,
@@ -98,49 +99,43 @@ class CatalogPattern(ReferenceNumberMixin, BasePattern):
     )
 
     # Inventory management fields
-    stock_quantity: int = Field(
+    stock_quantity = Field(
         int, default=0, required=True, index=True, description="Current stock level"
     )
 
-    reserved_quantity: int = Field(
+    reserved_quantity = Field(
         int, default=0, required=True, description="Items reserved but not sold"
     )
 
-    minimum_stock: int = Field(
+    minimum_stock = Field(
         int, default=0, required=True, description="Reorder threshold"
     )
 
     # Pricing structure fields
-    base_price: Decimal | None = Field(Decimal, nullable=True, description="Base price")
+    base_price = Field(Decimal, nullable=True, description="Base price")
 
-    sale_price: Decimal | None = Field(
-        Decimal, nullable=True, description="Sale price (if on sale)"
-    )
+    sale_price = Field(Decimal, nullable=True, description="Sale price (if on sale)")
 
-    cost_price: Decimal | None = Field(
+    cost_price = Field(
         Decimal, nullable=True, description="Cost price for margin calculation"
     )
 
     # Catalog organization fields
-    category_id: UUID | None = Field(
+    category_id = Field(
         UUID, nullable=True, index=True, description="Reference to CategoricalPattern"
     )
 
-    tags: list = Field(
-        list, default=[], required=True, description="Tags for organization"
-    )
+    tags = Field(list, default=[], required=True, description="Tags for organization")
 
     # Physical properties fields
-    weight: Decimal | None = Field(
-        Decimal, nullable=True, description="Weight in kilograms"
-    )
+    weight = Field(Decimal, nullable=True, description="Weight in kilograms")
 
-    dimensions: dict | None = Field(
+    dimensions = Field(
         dict, nullable=True, description="Dimensions {length, width, height} in cm"
     )
 
     # Optimistic locking support
-    version: int = Field(
+    version = Field(
         int,
         default=0,
         required=True,

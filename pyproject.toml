@@ -259,6 +259,7 @@ exclude = [
 # Plugins for better type checking
 plugins = ["pydantic.mypy", "sqlalchemy.ext.mypy.plugin"]
 
+
 # Third-party library settings
 follow_imports = "normal"
 ignore_missing_imports = true
@@ -268,26 +269,8 @@ show_error_codes = true
 module = ["tests.*", "pattern_stack.__tests__.*"]
 disallow_untyped_defs = false
 
-# Temporarily disable type checking for Field abstraction files until proper
-# descriptor protocol typing is implemented (see BE-89 follow-up)
-# The Field class works correctly at runtime but needs either:
-# - A custom mypy plugin to understand Field → Column transformation
-# - Generic typing with descriptor protocol overloads
-[[tool.mypy.overrides]]
-module = [
-    "pattern_stack.atoms.patterns.fields",
-    "pattern_stack.atoms.patterns.mixins",
-    "pattern_stack.atoms.patterns.actor",
-    "pattern_stack.atoms.patterns.relational",
-    "pattern_stack.atoms.patterns.event",
-    "pattern_stack.atoms.patterns.categorical",
-    "pattern_stack.atoms.patterns.catalog",
-    "pattern_stack.features.users.models",
-    "pattern_stack.features.users.service",
-    "pattern_stack.features.auth.models",
-    "pattern_stack.features.auth.service",
-]
-ignore_errors = true
+# Type checking now enabled for pattern files via .pyi type stubs
+# Type stubs implement the descriptor protocol to properly type Field → attribute transformation
 
 [[tool.mypy.overrides]]
 module = "migrations.*"

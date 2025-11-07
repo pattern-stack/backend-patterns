@@ -83,8 +83,9 @@ class ActorPattern(ReferenceNumberMixin, BasePattern):
         change_retention = "1095d"  # 3 years
         track_changes_exclude: ClassVar[list[str]] = ["updated_at", "last_activity_at"]
 
+    # Type annotations in actor.pyi stub file
     # Actor identification fields
-    display_name: str = Field(
+    display_name = Field(
         str,
         max_length=MAX_DISPLAY_NAME_LENGTH,
         required=True,
@@ -92,7 +93,7 @@ class ActorPattern(ReferenceNumberMixin, BasePattern):
         description="Display name for the actor",
     )
 
-    actor_type: str = Field(
+    actor_type = Field(
         str,
         max_length=MAX_ACTOR_TYPE_LENGTH,
         required=True,
@@ -101,7 +102,7 @@ class ActorPattern(ReferenceNumberMixin, BasePattern):
     )
 
     # Contact fields (optional based on actor_type)
-    email: str | None = Field(
+    email = Field(
         str,
         max_length=MAX_EMAIL_LENGTH,
         nullable=True,
@@ -109,7 +110,7 @@ class ActorPattern(ReferenceNumberMixin, BasePattern):
         description="Email address for contactable actors",
     )
 
-    phone: str | None = Field(
+    phone = Field(
         str,
         max_length=MAX_PHONE_LENGTH,
         nullable=True,
@@ -117,7 +118,7 @@ class ActorPattern(ReferenceNumberMixin, BasePattern):
     )
 
     # Profile and metadata fields
-    profile_data: dict = Field(
+    profile_data = Field(
         dict,
         default=dict,
         required=True,
@@ -125,7 +126,7 @@ class ActorPattern(ReferenceNumberMixin, BasePattern):
     )
 
     # System integration fields
-    external_id: str | None = Field(
+    external_id = Field(
         str,
         max_length=MAX_EXTERNAL_ID_LENGTH,
         nullable=True,
@@ -133,7 +134,7 @@ class ActorPattern(ReferenceNumberMixin, BasePattern):
         description="Reference to external system",
     )
 
-    integration_metadata: dict = Field(
+    integration_metadata = Field(
         dict,
         default=dict,
         required=True,
@@ -141,13 +142,13 @@ class ActorPattern(ReferenceNumberMixin, BasePattern):
     )
 
     # Activity tracking fields
-    last_activity_at: datetime | None = Field(
+    last_activity_at = Field(
         datetime,
         nullable=True,
         description="Timestamp of last activity",
     )
 
-    activity_count: int = Field(
+    activity_count = Field(
         int,
         default=0,
         required=True,

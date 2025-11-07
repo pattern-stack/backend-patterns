@@ -81,10 +81,11 @@ class EventPattern(ReferenceNumberMixin, BasePattern):
 
     __abstract__ = True
 
+    # Type annotations in event.pyi stub file
     # EventPattern-specific columns
     # Note: id, created_at, updated_at are inherited from BasePattern
 
-    state: str = Field(
+    state = Field(
         str,
         max_length=50,
         required=True,
@@ -92,7 +93,7 @@ class EventPattern(ReferenceNumberMixin, BasePattern):
         description="Current state in the state machine",
     )
 
-    deleted_at: datetime | None = Field(
+    deleted_at = Field(
         datetime,
         nullable=True,
         default=None,
