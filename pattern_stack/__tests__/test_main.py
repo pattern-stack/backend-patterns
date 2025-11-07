@@ -4,8 +4,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from pattern_stack.atoms.app import create_app
 from pattern_stack.atoms.config.settings import Settings, get_settings
-from pattern_stack.main import create_app
 
 
 class TestAppFactory:
@@ -442,36 +442,6 @@ class TestModuleCaching:
         assert data["checks"]["dependencies"] is False
 
 
-class TestMainEntryPoint:
-    """Test main module entry point."""
-
-    def test_default_app_instance_exists(self):
-        """Test that the default app instance is created."""
-        from pattern_stack.main import app
-
-        assert app is not None
-        assert isinstance(app, FastAPI)
-
-    def test_default_app_has_expected_properties(self):
-        """Test that the default app has expected properties."""
-        from pattern_stack.main import app
-
-        # Should have title and version from default settings
-        assert hasattr(app, "title")
-        assert hasattr(app, "version")
-        assert app.title is not None
-        assert app.version is not None
-
-    def test_can_run_with_uvicorn(self):
-        """Test that the app can be imported for running with uvicorn."""
-        # This tests the standard pattern: uvicorn pattern_stack.main:app
-        from pattern_stack.main import app
-
-        # Should be a valid ASGI application
-        assert callable(app)
-        assert callable(app)
-
-
 class TestExceptionHandling:
     """Test exception handling."""
 
@@ -715,7 +685,8 @@ class TestReadyEndpointAdvanced:
         original_find_spec = importlib.util.find_spec
 
         def mock_find_spec(name):
-            if "molecules" in name:
+            # Simulate failure of an atoms module (framework code)
+            if "atoms.validators" in name:
                 return None
             return original_find_spec(name)
 
