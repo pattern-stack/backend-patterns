@@ -115,7 +115,26 @@ status = Field(str, default="active", choices=["active", "pending", "archived"])
 
 ## Architecture Overview
 
-Pattern Stack follows Atomic Architecture v2.1 with the Pattern/Service/Entity model:
+Pattern Stack is an **atoms-only framework** implementing Atomic Architecture v2.1 principles. The framework provides building blocks in the atoms layer - users build their own features, molecules, and organisms in their applications.
+
+### Framework Scope
+
+**Pattern Stack provides (atoms/ layer):**
+- Pattern base classes (BasePattern, CatalogPattern, ActorPattern, etc.)
+- Application factory (`create_app()` with CORS, middleware, health endpoints)
+- Database layer (SQLAlchemy base, sessions, mixins)
+- Security utilities (authentication, JWT, hashing)
+- API utilities (pagination, responses, exceptions)
+- Cache subsystem (memory/Redis backends)
+- Configuration and settings management
+- Field abstraction for clean model definitions
+
+**You build (in your application):**
+- Features layer - Data services for your models
+- Molecules layer - Domain entities and orchestration
+- Organisms layer - User interfaces (APIs, CLIs)
+
+See `examples/finance_tracker/` for a complete reference implementation.
 
 ### Core Principles
 1. **Unidirectional Dependencies**: Dependencies flow downward only (Organisms → Molecules → Features → Atoms)
@@ -123,41 +142,45 @@ Pattern Stack follows Atomic Architecture v2.1 with the Pattern/Service/Entity m
 3. **Pattern-Based Development**: Reusable patterns for common behaviors
 4. **Clean Boundaries**: No business logic in models, no permissions in services
 
-### Architecture Layers
+### Building Your Application
 
-#### 1. **Atoms** - Foundation Building Blocks
-Domain-agnostic utilities and base functionality:
-- `patterns/` - Reusable behavioral patterns (Base, Catalog, Actor, Event, Categorical, Relational)
-- `shared/` - Core dependencies (events, settings, infrastructure)
-- `data/` - Database layer (SQLAlchemy base, sessions, mixins)
-- `security/` - Authentication, JWT, hashing, permissions
-- `validators/` - Reusable field validators
-- `api/` - API utilities (pagination, responses, exceptions)
-- `cache/` - Caching infrastructure (memory/Redis backends)
-- `config/` - Application configuration
-
-#### 2. **Features** - Data Services
-Pure data operations for specific models:
+#### 1. **Create Your Features** - Data Services
+Pure data operations for specific models (your code):
 - Each feature handles ONE model/table
-- Models use patterns for common behaviors
+- Models use framework patterns for common behaviors
 - Services contain CRUD + data-specific logic
 - NO cross-feature imports
 - NO permission checks (assumed authorized)
 
-#### 3. **Molecules** - Domain Entities & Orchestration
-Business logic and multi-service coordination:
+#### 2. **Create Your Molecules** - Domain Entities & Orchestration
+Business logic and multi-service coordination (your code):
 - `entities/` - Domain objects composing multiple services
 - `apis/` - Permission facades for entity operations
 - `workflows/` - Multi-entity orchestration
 - `aggregates/` - Complex domain aggregates with invariants
 
-#### 4. **Organisms** - User Interfaces
-Protocol-specific interfaces exposing functionality:
+#### 3. **Create Your Organisms** - User Interfaces
+Protocol-specific interfaces exposing functionality (your code):
 - `api/` - HTTP APIs (FastAPI routers)
 - `cli/` - Command-line interfaces
 - `mcp/` - Model Context Protocol interfaces
 - `dependencies/` - Dependency injection
 - `middleware/` - Cross-cutting concerns
+
+### Quick Application Setup
+
+```python
+from pattern_stack.atoms.app import create_app
+from my_app.config import get_settings
+
+# Create pre-configured FastAPI app
+app = create_app(get_settings())
+
+# Add your routes
+from my_app.organisms.api import routers
+app.include_router(routers.users)
+app.include_router(routers.products)
+```
 
 ## Pattern System
 

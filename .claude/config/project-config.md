@@ -130,13 +130,19 @@ make test-benchmark   # Performance benchmarks only
 
 ## Architecture Rules (Atomic Architecture v2.1)
 
+### Framework Scope
+
+**Pattern Stack is an atoms-only framework**. The framework provides building blocks in the `atoms/` layer. Users build their own features, molecules, and organisms in their applications.
+
 ### Layer Dependencies (Unidirectional Flow)
 ```
-Organisms ────→ Molecules ────→ Features ────→ Atoms
+Organisms ────→ Molecules ────→ Features ────→ Atoms (Framework)
    (UI)        (Business Logic)   (CRUD)    (Utilities)
+   ↑                ↑                 ↑
+  YOUR CODE       YOUR CODE        YOUR CODE   FRAMEWORK
 ```
 
-**Rules**:
+**Rules for User Applications**:
 - ✅ Organisms CAN import from: Molecules, Features, Atoms
 - ✅ Molecules CAN import from: Features, Atoms
 - ✅ Features CAN import from: Atoms ONLY (preferably atoms/shared/)
@@ -144,14 +150,22 @@ Organisms ────→ Molecules ────→ Features ────→ Ato
 - ❌ NEVER import backwards (e.g., Atoms importing Features)
 - ❌ NEVER cross-import within same layer (e.g., Feature A importing Feature B)
 
-### Layer Responsibilities
+### Framework Layer (Atoms)
 
-**Atoms** - Foundation building blocks:
-- Domain-agnostic utilities
-- Infrastructure subsystems (cache, rate_limit)
-- Database configuration (sessions, base models)
-- Security primitives (JWT, hashing)
-- Shared patterns (BasePattern, ActorPattern, CatalogPattern, etc)
+**Pattern Stack provides (atoms/ layer)**:
+- Application factory (`atoms/app/`: create_app, lifespan, middleware, health endpoints)
+- Pattern base classes (`atoms/patterns/`: BasePattern, CatalogPattern, ActorPattern, EventPattern, etc.)
+- Infrastructure subsystems (`atoms/cache/`: memory/Redis backends)
+- Database layer (`atoms/data/`: sessions, base models, database manager)
+- Security utilities (`atoms/security/`: JWT, hashing, password verification)
+- API utilities (`atoms/api/`: pagination, exceptions, responses)
+- Configuration (`atoms/config/`: Settings, environment management)
+- Validators (`atoms/validators/`: field validators)
+- Shared utilities (`atoms/shared/`: events, logging, utilities)
+
+### User Application Layers
+
+**You build (in your application)**:
 
 **Features** - Data services:
 - ONE model/table per feature
@@ -159,47 +173,52 @@ Organisms ────→ Molecules ────→ Features ────→ Ato
 - NO business logic
 - NO cross-feature dependencies
 - Service + Repository pattern
+- Import from: Atoms only
 
 **Molecules** - Domain entities:
 - Compose multiple feature services
 - Business logic and orchestration
 - Domain-specific workflows
 - Permission facades (APIs)
+- Import from: Features + Atoms
 
 **Organisms** - User interfaces:
 - HTTP APIs (FastAPI routers)
 - CLI commands
 - MCP servers
 - NO business logic (delegate to Molecules)
+- Import from: Molecules + Features + Atoms
 
 ### Import Examples
 
-**✅ CORRECT**:
+**✅ CORRECT (User Application Code)**:
 ```python
-# In features/users/service.py
-from pattern_stack.atoms.data import AsyncSession  # Atom
-from pattern_stack.atoms.security import hash_password  # Atom
+# In my_app/features/users/service.py
+from pattern_stack.atoms.data import AsyncSession  # Framework atom
+from pattern_stack.atoms.security import hash_password  # Framework atom
+from pattern_stack.atoms.patterns import BasePattern  # Framework atom
 
-# In molecules/entities/user_profile.py
-from pattern_stack.features.users import UserService  # Feature
-from pattern_stack.features.preferences import PreferenceService  # Feature
-from pattern_stack.atoms.cache import cache_get  # Atom
+# In my_app/molecules/entities/user_profile.py
+from my_app.features.users import UserService  # Your feature
+from my_app.features.preferences import PreferenceService  # Your feature
+from pattern_stack.atoms.cache import get_cache  # Framework atom
 
-# In organisms/api/users.py
-from pattern_stack.molecules.entities import UserProfile  # Molecule
-from pattern_stack.features.users import UserResponse  # Feature
+# In my_app/organisms/api/users.py
+from my_app.molecules.entities import UserProfile  # Your molecule
+from my_app.features.users import UserResponse  # Your feature
+from pattern_stack.atoms.app import create_app  # Framework atom
 ```
 
 **❌ INCORRECT**:
 ```python
-# In features/users/service.py
-from pattern_stack.features.preferences import PreferenceService  # ❌ Feature → Feature
+# In my_app/features/users/service.py
+from my_app.features.preferences import PreferenceService  # ❌ Feature → Feature
 
-# In atoms/cache/redis.py
-from pattern_stack.features.users import User  # ❌ Atom → Feature
+# In pattern_stack/atoms/cache/redis.py (framework code)
+from my_app.features.users import User  # ❌ Framework → User code
 
-# In molecules/entities/user.py
-from pattern_stack.molecules.entities import Organization  # ❌ Molecule → Molecule
+# In my_app/molecules/entities/user.py
+from my_app.molecules.entities import Organization  # ❌ Molecule → Molecule
 ```
 
 ## Testing Strategy
