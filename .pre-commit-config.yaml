@@ -45,7 +45,7 @@ repos:
       # Architecture validation (matches CI architecture-check job)
       - id: architecture-check
         name: Check architecture boundaries
-        entry: uv run python -m pattern_stack.organisms.cli.validate
+        entry: python3 -c "from pattern_stack.core.validator import ArchitectureValidator; from pathlib import Path; validator = ArchitectureValidator(); result = validator.validate_project(Path.cwd()); exit(0 if result.is_valid else 1)"
         language: system
         pass_filenames: false
         always_run: true
