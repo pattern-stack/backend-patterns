@@ -1,0 +1,259 @@
+"""FastAPI application factory for Pattern Stack."""
+
+import asyncio
+import time
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+from sqlalchemy import text
+
+from pattern_stack.atoms.api.exceptions import (
+    APIException,
+    handle_api_exception,
+    handle_pydantic_validation_error,
+    handle_unexpected_error,
+)
+from pattern_stack.atoms.app.lifecycle import lifespan
+from pattern_stack.atoms.app.middleware import LoggingMiddleware
+from pattern_stack.atoms.config.settings import Settings, get_settings
+from pattern_stack.atoms.shared.logging import get_logger
+
+logger = get_logger(__name__)
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Create and configure FastAPI application.
+
+    Args:
+        settings: Optional settings instance. If not provided, uses default settings.
+
+    Returns:
+        Configured FastAPI application instance with:
+        - CORS middleware
+        - Request logging middleware
+        - Exception handlers
+        - Health and readiness endpoints
+    """
+    if settings is None:
+        settings = get_settings()
+
+    # Create FastAPI app with configuration from settings
+    app = FastAPI(
+        title=settings.APP_NAME,
+        version=settings.APP_VERSION,
+        debug=settings.DEBUG,
+        docs_url="/docs",
+        redoc_url="/redoc",
+        lifespan=lifespan,
+    )
+
+    # Store settings in app state for access in lifespan and endpoints
+    app.state.settings = settings
+
+    # Configure CORS middleware
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.get_cors_allow_origins(),
+        allow_credentials=settings.CORS_ALLOW_CREDENTIALS,
+        allow_methods=settings.CORS_ALLOW_METHODS,
+        allow_headers=settings.CORS_ALLOW_HEADERS,
+    )
+
+    # Add the logging middleware
+    app.add_middleware(LoggingMiddleware)
+
+    # Register exception handlers
+    @app.exception_handler(APIException)
+    async def api_exception_handler(
+        request: Request, exc: APIException
+    ) -> JSONResponse:
+        """Handle API exceptions."""
+        http_exception = handle_api_exception(exc)
+        return JSONResponse(
+            status_code=http_exception.status_code,
+            content=http_exception.detail,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def request_validation_exception_handler(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        """Handle FastAPI request validation errors."""
+        # RequestValidationError wraps Pydantic validation errors from FastAPI
+        # Convert to our standard error format
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": {
+                    "message": "Validation error",
+                    "code": "VALIDATION_ERROR",
+                    "status_code": 422,
+                    "errors": exc.errors(),
+                }
+            },
+        )
+
+    @app.exception_handler(ValidationError)
+    async def validation_exception_handler(
+        request: Request, exc: ValidationError
+    ) -> JSONResponse:
+        """Handle Pydantic validation errors."""
+        http_exception = handle_pydantic_validation_error(exc)
+        return JSONResponse(
+            status_code=http_exception.status_code,
+            content=http_exception.detail,
+        )
+
+    @app.exception_handler(RuntimeError)
+    async def runtime_exception_handler(
+        request: Request, exc: RuntimeError
+    ) -> JSONResponse:
+        """Handle RuntimeError exceptions."""
+        logger.error(
+            f"RuntimeError handler called: {exc}",
+            exc_info=True,
+            extra={"request_id": getattr(request.state, "request_id", None)},
+        )
+
+        http_exception = handle_unexpected_error(exc, debug=settings.DEBUG)
+        return JSONResponse(
+            status_code=http_exception.status_code,
+            content=http_exception.detail,
+        )
+
+    @app.exception_handler(Exception)
+    async def generic_exception_handler(
+        request: Request, exc: Exception
+    ) -> JSONResponse:
+        """Handle unexpected exceptions."""
+        # Log the unexpected error
+        logger.error(
+            f"Generic exception handler called for: {type(exc).__name__}: {exc}",
+            exc_info=True,
+            extra={"request_id": getattr(request.state, "request_id", None)},
+        )
+
+        http_exception = handle_unexpected_error(exc, debug=settings.DEBUG)
+        return JSONResponse(
+            status_code=http_exception.status_code,
+            content=http_exception.detail,
+        )
+
+    # Register health endpoint
+    @app.get("/health")
+    async def health() -> dict[str, Any]:
+        """Health check endpoint.
+
+        Returns:
+            Dictionary with service health status
+        """
+        return {
+            "status": "healthy",
+            "version": settings.APP_VERSION,
+            "environment": settings.ENVIRONMENT,
+        }
+
+    # Register ready endpoint for readiness checks
+    @app.get("/ready", response_model=None)
+    async def ready() -> dict[str, Any] | JSONResponse:
+        """Readiness check endpoint.
+
+        Checks database connectivity, Pattern Stack module availability,
+        and optional cache connectivity to determine if the service is ready
+        to accept traffic.
+
+        Returns:
+            Dictionary with readiness status and individual check results:
+            - database: Database connectivity status
+            - dependencies: Pattern Stack modules availability
+            - cache: Cache connectivity status (optional, None if not configured)
+
+        Response codes:
+            200: All required checks pass, service is ready
+            503: One or more required checks failed, service is not ready
+        """
+        checks: dict[str, bool | None] = {}
+
+        # Check database connectivity with timeout protection
+        try:
+            # Import database manager for lightweight connectivity check
+            from pattern_stack.atoms.config.settings import get_settings
+            from pattern_stack.atoms.data.database import get_database_manager
+
+            # Get database URL from settings
+            db_settings = get_settings()
+            database_url = db_settings.DATABASE_URL
+
+            # Get database manager and engine for lightweight check
+            manager = get_database_manager(database_url)
+            engine = await manager.get_engine()
+
+            # Execute a simple query with timeout to test connectivity
+            async with engine.connect() as conn:
+                result = await asyncio.wait_for(
+                    conn.scalar(text("SELECT 1")),
+                    timeout=5.0,  # 5 second timeout
+                )
+                checks["database"] = result == 1
+        except TimeoutError:
+            logger.warning("Database health check timed out after 5 seconds")
+            checks["database"] = False
+        except ImportError as e:
+            logger.warning(f"Database module import failed: {e}")
+            checks["database"] = False
+        except ValueError as e:
+            # This happens when DATABASE_URL is not set
+            if "DATABASE_URL" in str(e):
+                logger.warning("Database not configured: DATABASE_URL not set")
+            else:
+                logger.warning(f"Database configuration error: {e}")
+            checks["database"] = False
+        except Exception as e:
+            logger.warning(f"Database connectivity check failed: {e}")
+            checks["database"] = False
+
+        # Check critical dependencies (cached at startup for performance)
+        checks["dependencies"] = getattr(app.state, "modules_available", False)
+
+        # Check cache if available (optional)
+        try:
+            from pattern_stack.atoms.cache import get_cache
+
+            cache = get_cache()
+            # Use unique key with timestamp to prevent conflicts
+            check_key = f"health_check_{int(time.time() * 1000000)}"
+            await cache.set(check_key, "ok", ttl=1)
+            value = await cache.get(check_key)
+            checks["cache"] = value == "ok"
+        except ImportError:
+            # Cache module not available, this is optional
+            checks["cache"] = None
+        except Exception as e:
+            logger.warning(f"Cache check failed: {e}")
+            checks["cache"] = False
+
+        # Determine overall status
+        # Only consider non-None checks (None means optional and not configured)
+        required_checks = {k: v for k, v in checks.items() if v is not None}
+        all_checks_pass = all(required_checks.values()) if required_checks else False
+        status = "ready" if all_checks_pass else "not_ready"
+
+        response_data = {
+            "status": status,
+            "checks": checks,
+        }
+
+        # Return 503 if not ready
+        if status == "not_ready":
+            return JSONResponse(status_code=503, content=response_data)
+
+        # Future: Add metrics/monitoring hooks for health check results here
+        # Example: metrics.record_health_check(checks)
+
+        return response_data
+
+    return app
