@@ -19,7 +19,7 @@ from examples.finance_tracker.features.user_households import (
     UserHouseholdService,
     UserHouseholdUpdate,
 )
-from pattern_stack.organisms.api.dependencies.database import DatabaseSession
+from examples.finance_tracker.organisms.api.dependencies.database import DatabaseSession
 
 router = APIRouter()
 service = UserHouseholdService()

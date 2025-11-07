@@ -18,7 +18,7 @@ from examples.finance_tracker.features.user_accounts import (
     UserAccountService,
     UserAccountUpdate,
 )
-from pattern_stack.organisms.api.dependencies.database import DatabaseSession
+from examples.finance_tracker.organisms.api.dependencies.database import DatabaseSession
 
 router = APIRouter()
 service = UserAccountService()

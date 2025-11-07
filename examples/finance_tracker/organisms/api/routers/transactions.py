@@ -20,7 +20,7 @@ from examples.finance_tracker.features.transactions import (
     TransactionService,
     TransactionUpdate,
 )
-from pattern_stack.organisms.api.dependencies.database import DatabaseSession
+from examples.finance_tracker.organisms.api.dependencies.database import DatabaseSession
 
 router = APIRouter()
 service = TransactionService()
