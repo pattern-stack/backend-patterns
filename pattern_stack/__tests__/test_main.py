@@ -334,7 +334,7 @@ class TestLifecycleEvents:
             app = create_app(settings=test_settings)
 
             # Manually test the lifespan context manager
-            from pattern_stack.main import lifespan
+            from pattern_stack.atoms.app.lifecycle import lifespan
 
             async def test_lifespan():
                 async with lifespan(app):
@@ -411,7 +411,7 @@ class TestModuleCaching:
         app = create_app()
 
         # Manually run lifespan to trigger module caching
-        from pattern_stack.main import lifespan
+        from pattern_stack.atoms.app.lifecycle import lifespan
 
         async def test_lifespan():
             async with lifespan(app):
