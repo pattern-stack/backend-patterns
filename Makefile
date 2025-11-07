@@ -185,7 +185,8 @@ atomic-lint:
 	@echo "This target is reserved for future atomic architecture linting tools"
 
 validate:
-	$(PYTHON) -m pattern_stack.organisms.cli.validate --verbose
+	@echo "Running architecture validation..."
+	@python3 -c "from pattern_stack.core.validator import ArchitectureValidator; from pathlib import Path; validator = ArchitectureValidator(); result = validator.validate_project(Path.cwd()); print(f'✅ Architecture validation PASSED' if result.is_valid else f'❌ Architecture validation FAILED: {result.errors}'); exit(0 if result.is_valid else 1)"
 
 pre-commit-install:
 	$(PYTHON) -m pre_commit install
