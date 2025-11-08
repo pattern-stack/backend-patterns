@@ -1,4 +1,7 @@
+import weakref
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from threading import Lock
 from typing import Any, ClassVar
 from uuid import UUID
 
@@ -13,6 +16,32 @@ class BasePattern(UUIDMixin, Base):
     # Registry of all pattern subclasses
     _registry: ClassVar[dict[str, type[BasePattern]]]
     _services: ClassVar[dict[str, Any]]
+    _registry_lock: ClassVar[Lock]
+
+    # Event emission infrastructure
+    _event_tasks: ClassVar[set[weakref.ReferenceType[Any]]]
+    _executor: ClassVar[ThreadPoolExecutor | None]
+    _executor_lock: ClassVar[Lock]
+    _executor_shutting_down: ClassVar[bool]
+    _test_mode_lock: ClassVar[Lock]
+    _test_mode: ClassVar[bool]
+    _active_futures: ClassVar[set[Any]]
+
+    # Event queues for reliability
+    _pending_events: ClassVar[list[dict[str, Any]]]
+    _dead_letter_events: ClassVar[list[dict[str, Any]]]
+    _pending_events_lock: ClassVar[Lock]
+    _dead_letter_lock: ClassVar[Lock]
+    _max_retry_attempts: ClassVar[int]
+    _retry_delay: ClassVar[float]
+
+    # Circuit breaker state
+    _circuit_breaker_failures: ClassVar[int]
+    _circuit_breaker_open_time: ClassVar[float]
+    _circuit_breaker_lock: ClassVar[Lock]
+
+    # Activity tracking setup
+    _activity_setup_lock: ClassVar[Lock]
 
     # Core timestamp fields
     id: UUID  # Inherited from UUIDMixin
