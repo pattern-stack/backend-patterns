@@ -4,6 +4,9 @@ EventPattern provides a foundation for entities that undergo state transitions
 throughout their lifecycle (orders, rentals, tasks, invoices, etc.). It includes
 automatic state machine validation, reference number generation, audit trails,
 and automatic event emission for state transitions and business events.
+
+Note: Type information for this module is provided in the corresponding
+event.pyi stub file for better type checking support via PEP 681.
 """
 
 from datetime import UTC, datetime, timedelta

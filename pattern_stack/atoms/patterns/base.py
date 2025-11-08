@@ -3,6 +3,9 @@
 BasePattern provides the common foundation that all patterns inherit from,
 including core fields, pattern registration, service generation hooks,
 and automatic change tracking for audit trails.
+
+Note: Type information for this module is provided in the corresponding
+base.pyi stub file for better type checking support via PEP 681.
 """
 
 import asyncio

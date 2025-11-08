@@ -7,6 +7,9 @@ contact information, profile management, and activity tracking.
 This pattern is designed for composition with EventPattern for state management,
 allowing flexible combinations based on requirements. It integrates cleanly
 with auth atoms from the security package without duplicating functionality.
+
+Note: Type information for this module is provided in the corresponding
+actor.pyi stub file for better type checking support via PEP 681.
 """
 
 import re

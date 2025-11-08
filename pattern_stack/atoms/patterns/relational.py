@@ -3,6 +3,9 @@
 RelationalPattern provides base functionality for entities that represent
 relationships between other entities, including user favorites, assignments,
 memberships, and connections with metadata.
+
+Note: Type information for this module is provided in the corresponding
+relational.pyi stub file for better type checking support via PEP 681.
 """
 
 from datetime import UTC, datetime

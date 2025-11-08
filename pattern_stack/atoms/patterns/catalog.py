@@ -7,6 +7,9 @@ equipment, and digital assets with availability tracking.
 This pattern focuses purely on inventory management. It can be composed
 with EventPattern for state management, TemporalPattern for scheduling,
 or used standalone for simple catalogs.
+
+Note: Type information for this module is provided in the corresponding
+catalog.pyi stub file for better type checking support via PEP 681.
 """
 
 from decimal import Decimal

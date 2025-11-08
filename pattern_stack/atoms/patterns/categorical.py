@@ -3,6 +3,9 @@
 CategoricalPattern provides base functionality for flat categorization such as
 tags, labels, and statuses. For hierarchical categorization, use HierarchicalPattern
 or compose both patterns.
+
+Note: Type information for this module is provided in the corresponding
+categorical.pyi stub file for better type checking support via PEP 681.
 """
 
 import re

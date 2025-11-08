@@ -106,6 +106,34 @@ class Product(BasePattern):
     stock = Field(int, default=0, min=0, description="Stock quantity")
 ```
 
+## Type Checking Support (PEP 681)
+
+The Field abstraction uses [PEP 681](https://peps.python.org/pep-0681/) `@dataclass_transform` to provide full type checking support. This means:
+
+- **No type annotations needed**: Just write `name = Field(str, required=True)` 
+- **Full IDE support**: Autocomplete, type hints, and go-to-definition work correctly
+- **Type safety**: MyPy and other type checkers understand Field types
+- **Clean developer experience**: No conflicting annotations or `Field[T]` syntax
+
+### How It Works
+
+1. **BasePattern** is decorated with `@dataclass_transform(field_specifiers=(Field,))`
+2. This tells type checkers to treat Field instances like dataclass fields
+3. Type stub files (`.pyi`) provide the type information separately
+4. At runtime, Fields are transformed to SQLAlchemy Columns via `__init_subclass__`
+
+### Type Stub Files
+
+Each pattern class has a corresponding `.pyi` stub file that provides type information:
+
+- `patterns/fields.pyi` - Field descriptor protocol implementation
+- `patterns/base.pyi` - BasePattern with all infrastructure ClassVars
+- `patterns/actor.pyi` - ActorPattern typed fields
+- `patterns/catalog.pyi` - CatalogPattern typed fields
+- `patterns/event.pyi` - EventPattern typed fields
+
+These stub files ensure type checkers understand the actual types of Field attributes after transformation.
+
 ## Type Support
 
 Field automatically maps Python types to appropriate SQLAlchemy types:
