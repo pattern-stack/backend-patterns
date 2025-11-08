@@ -4,8 +4,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from pattern_stack.atoms.app import create_app
 from pattern_stack.atoms.config.settings import Settings, get_settings
-from pattern_stack.main import create_app
 
 
 class TestAppFactory:
@@ -715,7 +715,7 @@ class TestReadyEndpointAdvanced:
         original_find_spec = importlib.util.find_spec
 
         def mock_find_spec(name):
-            if "molecules" in name:
+            if "pattern_stack.atoms.api" in name:
                 return None
             return original_find_spec(name)
 

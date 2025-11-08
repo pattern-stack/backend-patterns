@@ -81,50 +81,70 @@ make adminer         # Open PostgreSQL web UI
 
 ## Architecture
 
-Pattern Stack follows Atomic Architecture v2.1 with four distinct layers:
+Pattern Stack is a framework implementing Atomic Architecture v2.1 principles. The framework itself is **atoms-only**, providing building blocks for user applications to build their own features, molecules, and organisms.
 
-### 1. Atoms Layer (`pattern_stack/atoms/`)
+### Pattern Stack Framework (atoms/ only)
+
 **Foundation building blocks** - Domain-agnostic utilities and base functionality
-- `shared/`: Core dependencies (settings, events, infra)
-- `data/`: Database layer (SQLAlchemy base, sessions, mixins)
-- `security/`: Authentication, JWT, hashing
-- `config/`: Application configuration
-- `validators/`: Reusable field validators
+- `app/`: Application factory (`create_app()`, lifespan, middleware, health endpoints)
 - `api/`: API utilities (pagination, responses, exceptions)
+- `cache/`: Caching subsystem with memory/Redis backends
+- `config/`: Application configuration and settings
+- `data/`: Database layer (SQLAlchemy base, sessions, mixins)
+- `patterns/`: Pattern base classes (BasePattern, CatalogPattern, etc.)
+- `security/`: Authentication, JWT, hashing
+- `shared/`: Core dependencies (events, logging, config)
+- `validators/`: Reusable field validators
 
 **Infrastructure Subsystems** (atoms with swappable backends):
 - `cache/`: Caching with memory/Redis backends
-- `rate_limit/`: Rate limiting (planned)
 - See `atoms/shared/INFRASTRUCTURE-SUBSYSTEMS.md` for details
 
 **Import Rules**: Atoms can only import from other atoms (preferably `shared/`)
 
-### 2. Features Layer (`pattern_stack/features/`)
-**Data Services** - CRUD operations for specific database models
+### Building User Applications
+
+Users build features, molecules, and organisms in their own applications:
+
+**Features Layer** (your app)
+- **Data Services** - CRUD operations for specific database models
 - Each feature handles ONE model/table only
 - Structure: `models.py`, `schemas/`, `service.py`, `repository.py`
 - Services contain pure data operations, NO cross-feature logic
-- Models are pure data representation with NO behavior methods
+- Import Rules: Can only import from atoms, never from other features
 
-**Import Rules**: Features can only import from atoms, never from other features
-
-### 3. Molecules Layer (`pattern_stack/molecules/`)
-**Domain Entities & Orchestration** - Compose services into business objects
+**Molecules Layer** (your app)
+- **Domain Entities & Orchestration** - Compose services into business objects
 - `entities/`: Domain objects that compose multiple services
 - `apis/`: Permission facades for entities
 - `workflows/`: Multi-entity orchestration
+- Import Rules: Can import from your features and atoms
 
-**Import Rules**: Molecules can import from features and atoms
-
-### 4. Organisms Layer (`pattern_stack/organisms/`)
-**User Interfaces** - Expose functionality through various protocols
+**Organisms Layer** (your app)
+- **User Interfaces** - Expose functionality through various protocols
 - `api/`: HTTP APIs (FastAPI)
 - `cli/`: Command-line interfaces
 - `mcp/`: Model Context Protocol interfaces
+- Import Rules: Can import from all your lower layers and atoms
 
-**Import Rules**: Organisms can import from all lower layers
+### Creating Applications
 
-### Key Principles
+```python
+from pattern_stack.atoms.app import create_app
+from my_app.config import get_settings
+
+# Create pre-configured FastAPI app
+app = create_app(get_settings())
+
+# Add your routes
+from my_app.organisms.api import routers
+app.include_router(routers.users)
+app.include_router(routers.products)
+```
+
+See `examples/finance_tracker/` for a complete reference implementation.
+
+### Atomic Architecture Principles
 
 1. **Unidirectional Dependencies**: Dependencies flow downward only (Organisms → Molecules → Features → Atoms)
 2. **Services vs Entities**:
@@ -188,21 +208,24 @@ class Product(BasePattern):
 
 ## Testing Strategy
 
-- Tests mirror the architecture structure in `pattern_stack/__tests__/`
-- Each layer has dedicated test directories
+- Framework tests in `pattern_stack/__tests__/`
 - Test markers: `unit`, `integration`, `slow`, `postgres`, `architecture`
-- Minimum 80% coverage requirement
+- Minimum 80% coverage requirement on framework code
 - Use `pattern_stack.testing` utilities for test fixtures and factories
+- User application tests follow same structure in their own projects
 
 ## Current Development Status
 
 The framework is in Phase 1 (Core Framework) development:
 - ✅ Core loader, registry, and validator implemented
-- ✅ Built-in atoms (data, security, validators, config, api)
+- ✅ Built-in atoms (app factory, data, security, validators, config, api, cache)
+- ✅ Application factory with health/ready endpoints
 - ✅ Testing framework with fixtures and factories
 - ✅ Architecture validation CLI
-- 🚧 Additional features and molecules being developed
+- ✅ Clear atoms-only framework boundary
 - 📋 Phase 2 (CRM Intelligence with entity base classes) planned for Q2 2025
+
+See `examples/finance_tracker/` for reference implementation showing how users build features, molecules, and organisms in their applications.
 
 ## Important Notes
 
