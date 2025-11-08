@@ -7,9 +7,9 @@ from sqlalchemy import Column
 # during __init_subclass__, but for type checking we treat them as descriptors
 # that return the specified type when accessed.
 
-T = TypeVar("T")
+_T = TypeVar("_T")
 
-class Field(Generic[T]):
+class Field(Generic[_T]):
     TYPE_MAP: ClassVar[dict[type, type]]
     field_type: type[Any]
     required: bool
@@ -28,16 +28,15 @@ class Field(Generic[T]):
     description: str | None
     name: str
 
-    @overload
     def __init__(
-        self: Field[T],
-        field_type: type[T],
+        self: Field[_T],
+        field_type: type[_T],
         *,
         required: bool = False,
         nullable: bool | None = None,
         unique: bool = False,
         index: bool = False,
-        default: T | None = None,
+        default: _T | None = None,
         server_default: Any = None,
         onupdate: Any = None,
         foreign_key: str | None = None,
@@ -45,18 +44,16 @@ class Field(Generic[T]):
         max: float | None = None,
         min_length: int | None = None,
         max_length: int | None = None,
-        choices: list[T] | None = None,
+        choices: list[_T] | None = None,
         description: str | None = None,
     ) -> None: ...
-    
     def to_column(self, name: str) -> Column[Any]: ...
     def __set_name__(self, owner: type, name: str) -> None: ...
-    
+
     # Descriptor protocol implementation
     @overload
-    def __get__(self, obj: None, objtype: type) -> Field[T]: ...
+    def __get__(self, obj: None, objtype: type) -> Field[_T]: ...
     @overload
-    def __get__(self, obj: object, objtype: type) -> T: ...
-    
-    def __set__(self, obj: object, value: T) -> None: ...
+    def __get__(self, obj: object, objtype: type) -> _T: ...
+    def __set__(self, obj: object, value: _T) -> None: ...
     def __delete__(self, obj: object) -> None: ...
