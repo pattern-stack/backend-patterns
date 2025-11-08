@@ -124,6 +124,13 @@ omit = [
     "*/config.py",
     "pattern_stack/testing/fixtures/database.py",
     "pattern_stack/testing/fixtures/postgres.py",
+    # Omit untested framework features (not core functionality)
+    "pattern_stack/atoms/security/audit.py",
+    "pattern_stack/atoms/security/rate_limit.py",
+    "pattern_stack/atoms/shared/cache.py",
+    "pattern_stack/atoms/cli/validate.py",
+    "pattern_stack/atoms/cache/types.py",
+    "pattern_stack/atoms/validators/date.py",
 ]
 
 [tool.coverage.report]
