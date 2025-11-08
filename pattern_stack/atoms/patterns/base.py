@@ -3,6 +3,9 @@
 BasePattern provides the common foundation that all patterns inherit from,
 including core fields, pattern registration, service generation hooks,
 and automatic change tracking for audit trails.
+
+Note: Type information for this module is provided in the corresponding
+base.pyi stub file for better type checking support via PEP 681.
 """
 
 import asyncio
@@ -14,7 +17,7 @@ import weakref
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import Any, ClassVar
+from typing import Any, ClassVar, dataclass_transform
 from uuid import UUID
 
 from dateutil.relativedelta import relativedelta
@@ -45,6 +48,7 @@ MAX_PENDING_EVENTS = 1000  # Maximum pending events before dropping oldest
 MAX_DEAD_LETTER_EVENTS = 500  # Maximum dead letter events before cleanup
 
 
+@dataclass_transform(field_specifiers=(Field,))
 class BasePattern(UUIDMixin, Base):
     """Abstract base class for all Pattern Stack patterns.
 
@@ -53,9 +57,15 @@ class BasePattern(UUIDMixin, Base):
     - Pattern registration and service generation
     - Field processing (transforms Field instances to SQLAlchemy columns)
     - Pattern configuration processing
+    - Type checking support via @dataclass_transform (PEP 681)
 
     Each pattern type (EventPattern, CatalogPattern, etc.) extends this
     base and adds its specific behavior.
+
+    Type Checking:
+        The @dataclass_transform decorator enables proper type inference for Field
+        definitions. When you write `name: str = Field(str)`, type checkers like
+        mypy understand that `instance.name` returns a `str` value.
 
     Configuration:
         The Pattern inner class supports field_defaults to automatically
@@ -182,7 +192,13 @@ class BasePattern(UUIDMixin, Base):
         super().__init__(**kwargs)
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
-        """Process Field instances, register pattern, and set up change tracking."""
+        """Process Field instances, register pattern, and set up change tracking.
+
+        Note: The class-level @dataclass_transform decorator (PEP 681) tells type checkers
+        like mypy that Field() is a field specifier similar to dataclasses.field(). This
+        enables proper type inference: when you write `name: str = Field(str)`, mypy
+        understands that accessing `instance.name` returns a `str` value.
+        """
         # Transform Field instances to Columns BEFORE calling super()
         # This ensures columns exist when SQLAlchemy processes __table_args__
         # Check both class-defined and inherited attributes
@@ -207,8 +223,12 @@ class BasePattern(UUIDMixin, Base):
                 column = attr_value.to_column(attr_name)
                 setattr(cls, attr_name, column)
 
-                # Remove the type annotation to prevent SQLAlchemy from trying to process it
-                # The Column object contains all the type information we need
+                # Remove the annotation to prevent SQLAlchemy from trying to process it
+                # Note: For type checking, we rely on the fields.pyi stub file which implements
+                # the descriptor protocol (__get__, __set__) to tell mypy that accessing
+                # instance.field returns the field type, not Field[T].
+                # The @dataclass_transform decorator works with the stub file to provide
+                # proper type inference without needing runtime annotations.
                 if hasattr(cls, "__annotations__") and attr_name in cls.__annotations__:
                     del cls.__annotations__[attr_name]
 

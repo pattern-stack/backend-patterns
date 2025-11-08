@@ -3,6 +3,9 @@
 Provides a high-level Field API that transforms into SQLAlchemy columns
 during model class creation, enabling progressive enhancement from simple
 to complex field definitions.
+
+Note: Type information for this module is provided in the corresponding
+fields.pyi stub file for better type checking support via PEP 681.
 """
 
 from decimal import Decimal

@@ -1,4 +1,8 @@
-"""Shared mixins for pattern models."""
+"""Shared mixins for pattern models.
+
+Note: Type information for this module is provided in the corresponding
+mixins.pyi stub file for better type checking support via PEP 681.
+"""
 
 from __future__ import annotations
 
