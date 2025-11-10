@@ -19,6 +19,7 @@ class EventCategory(str, Enum):
         STATE: State machine transitions between states
         BUSINESS: Domain-specific business events
         ACTIVITY: Actor activity tracking events
+        LIFECYCLE: CRUD operation tracking (create/update/delete)
         UI: User interface events (ephemeral, broadcast-only)
     """
 
@@ -26,6 +27,7 @@ class EventCategory(str, Enum):
     STATE = "state"
     BUSINESS = "business"
     ACTIVITY = "activity"
+    LIFECYCLE = "lifecycle"
     UI = "ui"
 
 
