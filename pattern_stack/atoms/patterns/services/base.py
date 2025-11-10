@@ -5,7 +5,7 @@ CRUD operations for any Pattern Stack model. It uses generics to provide
 type safety and works with Pydantic schemas for validation.
 """
 
-from typing import Any, Generic, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, TypeVar
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -14,6 +14,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pattern_stack.atoms.data.database import Base
+
+if TYPE_CHECKING:
+    from pattern_stack.atoms.shared.events.types import EventData
 
 # Type variables for generic model and schema types
 ModelT = TypeVar("ModelT", bound=Base)
@@ -466,3 +469,82 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
 
         result = await db.execute(query)
         return result.scalar() or 0
+
+    # ============================================================================
+    # Lifecycle Event Tracking
+    # ============================================================================
+
+    def _should_emit_lifecycle_events(self, obj: ModelT) -> bool:
+        """Check if lifecycle events should be emitted for this entity.
+
+        Checks the Pattern.emit_lifecycle_events configuration.
+        Defaults to True if not specified.
+
+        Args:
+            obj: The model instance
+
+        Returns:
+            True if lifecycle events should be emitted
+        """
+        if not hasattr(obj, "Pattern"):
+            return True  # Default: enabled
+
+        pattern_config = obj.Pattern
+        return getattr(pattern_config, "emit_lifecycle_events", True)
+
+    async def _emit_lifecycle_event(
+        self,
+        event_data: "EventData",
+    ) -> None:
+        """Emit a lifecycle event to the event store.
+
+        Args:
+            event_data: The event data to emit
+        """
+        from pattern_stack.atoms.shared.events import get_event_store
+        from pattern_stack.atoms.shared.logging import get_logger
+
+        event_store = get_event_store()
+        logger = get_logger(__name__)
+
+        try:
+            await event_store.emit(event_data)
+        except Exception as e:
+            # Log but don't fail the CRUD operation
+            logger.warning(f"Failed to emit lifecycle event: {e}")
+
+    def _get_entity_snapshot(self, obj: ModelT) -> dict[str, Any]:
+        """Get a snapshot of entity field values for event metadata.
+
+        Excludes system fields (id, created_at, updated_at, deleted_at).
+
+        Args:
+            obj: The model instance
+
+        Returns:
+            Dictionary of field names to values
+        """
+        from pattern_stack.atoms.patterns.base import BasePattern
+
+        snapshot = {}
+
+        # Get all columns from the model's table
+        if hasattr(obj.__class__, "__table__"):
+            for column in obj.__class__.__table__.columns:
+                # Skip system fields
+                if column.key in ("id", "created_at", "updated_at", "deleted_at"):
+                    continue
+
+                value = getattr(obj, column.key, None)
+                if value is not None:
+                    # Use BasePattern's serialization if available
+                    if isinstance(obj, BasePattern):
+                        snapshot[column.key] = BasePattern._serialize_value(value)
+                    else:
+                        # Simple JSON-compatible types
+                        if isinstance(value, (str, int, float, bool)):
+                            snapshot[column.key] = value
+                        else:
+                            snapshot[column.key] = str(value)
+
+        return snapshot

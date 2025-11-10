@@ -190,9 +190,11 @@ Thumbs.db
 # Logs
 *.log
 logs/
+agent-logs/
 
 # Database
 *.db
 *.sqlite
 *.sqlite3
 worktrees/
+trees/
