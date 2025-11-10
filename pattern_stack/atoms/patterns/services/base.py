@@ -116,7 +116,7 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
                 event_category=EventCategory.LIFECYCLE,
                 event_type=f"{entity}.created",
                 entity_type=self.model.__name__,
-                entity_id=obj.id,
+                entity_id=obj.id,  # type: ignore[attr-defined]
                 user_id=get_current_user_id(),
                 metadata={"snapshot": self._get_entity_snapshot(obj)},
                 timestamp=datetime.now(UTC),
@@ -195,7 +195,7 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
                         event_category=EventCategory.LIFECYCLE,
                         event_type=f"{entity}.created",
                         entity_type=self.model.__name__,
-                        entity_id=obj.id,
+                        entity_id=obj.id,  # type: ignore[attr-defined]
                         user_id=get_current_user_id(),
                         metadata={"snapshot": self._get_entity_snapshot(obj)},
                         timestamp=datetime.now(UTC),
@@ -321,7 +321,7 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
                 event_category=EventCategory.LIFECYCLE,
                 event_type=f"{entity}.updated",
                 entity_type=self.model.__name__,
-                entity_id=obj.id,
+                entity_id=obj.id,  # type: ignore[attr-defined]
                 user_id=get_current_user_id(),
                 metadata={"fields_changed": fields_changed},
                 timestamp=datetime.now(UTC),
@@ -409,7 +409,7 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
                         event_category=EventCategory.LIFECYCLE,
                         event_type=f"{entity}.updated",
                         entity_type=self.model.__name__,
-                        entity_id=obj.id,
+                        entity_id=obj.id,  # type: ignore[attr-defined]
                         user_id=get_current_user_id(),
                         metadata={"fields_changed": fields_changed},
                         timestamp=datetime.now(UTC),
@@ -444,7 +444,7 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
             return False
 
         # Store entity_id before deletion
-        entity_id = obj.id
+        entity_id = obj.id  # type: ignore[attr-defined]
 
         if soft:
             if hasattr(obj, "deleted_at"):
