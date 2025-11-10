@@ -1,0 +1,106 @@
+---
+# Single Issue: CRUD Lifecycle Event Tracking
+# This is a focused feature, not an epic with sub-issues
+
+issue:
+  title: "Add CRUD lifecycle event tracking to BaseService"
+  description: |
+    ## Problem
+
+    Pattern Stack currently tracks:
+    - State transitions (EventPattern models only)
+    - Field changes (when track_changes = True)
+    - Manual business events
+
+    **Gap**: No automatic tracking of CRUD operations (create/update/delete) in BaseService.
+    This means no audit trail for "who created what and when" or records of deletions.
+
+    ## Solution
+
+    Add lifecycle event tracking to BaseService CRUD operations with:
+    - New EventCategory.LIFECYCLE for CRUD operations
+    - Automatic event emission on create(), update(), delete()
+    - Default ON (opt-out) via Pattern.emit_lifecycle_events = False
+    - Bulk operation control (suppress_events parameter)
+    - Different event types for soft vs hard deletes
+
+    ## Implementation Steps
+
+    1. **Add LIFECYCLE category**: Update EventCategory enum
+    2. **Helper methods**: _should_emit_lifecycle_events(), _emit_lifecycle_event(), _get_entity_snapshot()
+    3. **CRUD event emission**:
+       - create() → emit 'entity.created'
+       - update() → emit 'entity.updated' (+ existing field CHANGE events)
+       - delete() → emit 'entity.soft_deleted' or 'entity.deleted'
+    4. **Bulk operation control**: Add suppress_events param to bulk_create/update/delete
+    5. **Pattern config**: Add emit_lifecycle_events (default True)
+    6. **Tests**: Unit tests, integration tests, performance benchmarks
+    7. **Documentation**: Update CLAUDE.md, add examples
+
+    ## Event Examples
+
+    ```python
+    # Create
+    EventData(
+        event_category=EventCategory.LIFECYCLE,
+        event_type="user.created",
+        entity_type="User",
+        entity_id=user.id,
+        user_id=current_user_id,
+        metadata={"email": "user@example.com", "status": "active"}
+    )
+
+    # Update (lifecycle + field changes)
+    EventData(
+        event_category=EventCategory.LIFECYCLE,
+        event_type="user.updated",
+        entity_type="User",
+        entity_id=user.id,
+        user_id=current_user_id,
+        metadata={"fields_changed": ["email", "status"]}
+    )
+
+    # Soft Delete
+    EventData(
+        event_category=EventCategory.LIFECYCLE,
+        event_type="user.soft_deleted",
+        entity_type="User",
+        entity_id=user.id,
+        user_id=current_user_id,
+        metadata={"deleted_at": "2025-11-09T12:00:00Z"}
+    )
+
+    # Hard Delete
+    EventData(
+        event_category=EventCategory.LIFECYCLE,
+        event_type="user.deleted",
+        entity_type="User",
+        entity_id=user.id,
+        user_id=current_user_id,
+        metadata={"permanent": true}
+    )
+    ```
+
+    ## Success Criteria
+
+    - ✅ All CRUD operations emit lifecycle events by default
+    - ✅ Pattern.emit_lifecycle_events = False disables tracking
+    - ✅ Bulk operations can suppress individual events
+    - ✅ Events stored in system_events table via DatabaseEventStore
+    - ✅ Minimal performance overhead (<5% for CRUD operations)
+    - ✅ 90%+ test coverage
+    - ✅ Documentation and examples complete
+
+    ## Files to Modify
+
+    - `pattern_stack/atoms/shared/events/types.py` - Add LIFECYCLE category
+    - `pattern_stack/atoms/patterns/services/base.py` - Add event emission
+    - `pattern_stack/__tests__/atoms/patterns/services/test_base_service_lifecycle_events.py` - Tests
+
+  labels:
+    - Feature Dev
+    - Backend
+    - atoms
+    - enhancement
+
+  status: Refinement

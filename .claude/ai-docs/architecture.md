@@ -49,13 +49,18 @@ Every architectural decision should answer:
 4. **Who can use it?** (Consumer rules)
 5. **How is it tested?** (Testing strategy)
 
-### The Service/Entity/Pattern Trinity
+### The Service/Entity/Workflow Trinity
 
 - **Patterns (Atoms)**: Reusable behaviors and capabilities
-- **Services (Features)**: Handle data operations for specific tables/models
-- **Domain Entities (Molecules)**: Compose multiple services into cohesive business objects
-- **Workflows (Molecules)**: Orchestrate operations across multiple entities
+- **Services (Features)**: Handle data operations for ONE model/table
+- **Domain Entities (Molecules)**: Aggregate RELATED services within a SINGLE domain concept
+- **Workflows (Molecules)**: Orchestrate operations across DIFFERENT domain concepts
 - **APIs (Organisms)**: Expose functionality through various interfaces
+
+**Critical Distinction**:
+- **Entity** = User + UserProfile + UserPreferences (different aspects of "User") ✅
+- **Workflow** = User + Product + Order (different domain concepts) ✅
+- **Entity** ≠ User + Product (different concepts - use Workflow!) ❌
 
 ---
 
@@ -432,10 +437,10 @@ class CategoryService:
 app/molecules/
 ├── entities/                # Single-domain business logic
 │   ├── __init__.py
-│   ├── user.py             # User entity (owns UserService only)
-│   ├── household.py        # Household entity (owns HouseholdService only)
-│   ├── account.py          # Account entity (owns AccountService only)
-│   └── transaction.py      # Transaction entity (owns TransactionService only)
+│   ├── user.py             # User entity (aggregates User + UserProfile + UserPreferences services)
+│   ├── household.py        # Household entity (aggregates Household + HouseholdMember services)
+│   ├── product.py          # Product entity (aggregates Product + ProductImage + ProductVariant services)
+│   └── account.py          # Account entity (aggregates Account + AccountBalance + AccountLimit services)
 ├── workflows/               # Multi-domain orchestration
 │   ├── __init__.py
 │   ├── onboarding.py       # User + Household + Account creation
@@ -456,130 +461,310 @@ app/molecules/
 #### Critical Design Rule: Single-Domain vs Multi-Domain
 
 **The Core Rule**:
-- **Entities**: ALL logic for a SINGLE domain (owns exactly ONE service)
-- **Workflows**: EXCLUSIVELY multi-domain orchestration (uses multiple services/entities)
+- **Entities**: ALL logic for a SINGLE domain concept (aggregates RELATED services)
+- **Workflows**: EXCLUSIVELY multi-domain orchestration (orchestrates across DIFFERENT domain concepts)
+
+**The "Related Services" Test**:
+Services are "related" if they describe different aspects of the **SAME business concept**:
+- ✅ User + UserProfile + UserPreferences → All about "User" → **UserEntity**
+- ✅ Product + ProductImage + ProductVariant → All about "Product" → **ProductEntity**
+- ✅ Account + AccountBalance + AccountLimit → All about "Account" → **AccountEntity**
+- ❌ User + Product + Order → Different concepts → **CheckoutWorkflow**
+- ❌ User + Household + Categories → Different concepts → **OnboardingWorkflow**
 
 **Decision Tree**:
 ```
-Does this operation touch multiple domains?
-├─ NO → Entity (single domain logic)
+Does this involve multiple BUSINESS CONCEPTS (not just multiple tables)?
+├─ NO → Entity (single domain with related services)
 │   └─ Examples:
-│       • Validate user email format → UserEntity
-│       • Calculate account balance → AccountEntity
-│       • Mark transaction as reconciled → TransactionEntity
+│       • Manage user data (User + UserProfile + UserPreferences) → UserEntity
+│       • Product catalog (Product + ProductImage + ProductVariant + Inventory) → ProductEntity
+│       • Account operations (Account + AccountBalance + AccountHistory + Limits) → AccountEntity
+│       • Household management (Household + HouseholdMember + HouseholdSettings) → HouseholdEntity
 └─ YES → Workflow (multi-domain orchestration)
     └─ Examples:
-        • Create user with household → OnboardingWorkflow
-        • Process transaction with budget check → BudgetWorkflow
-        • Generate financial report → ReportingWorkflow
+        • Onboarding (User + Household + DefaultCategories) → OnboardingWorkflow
+        • Checkout (User + Cart + Product + Order + Payment) → CheckoutWorkflow
+        • Budget tracking (Budget + Category + Transaction + Account) → BudgetWorkflow
+        • Financial reporting (Transaction + Budget + Account + Category) → ReportingWorkflow
 ```
 
 **Key Principles**:
 - **Entities**:
-  - Own exactly ONE service
-  - Contain ALL single-domain business logic
-  - Validate, calculate, transform within their domain
-  - NO orchestration of other domains
+  - Aggregate RELATED services within a SINGLE domain concept
+  - "Related" = different aspects of the SAME business entity
+  - Each service can only be aggregated by ONE entity (exclusive ownership)
+  - Contain ALL business logic for that domain concept
+  - Coordinate related services (User + UserProfile + UserPreferences)
+  - NO orchestration across different domain concepts (User ❌ Product)
+  - Think: "Does this describe different facets of ONE thing?"
+
 - **Workflows**:
-  - Orchestrate multiple services AND/OR entities
-  - NO single-domain business logic
-  - Handle multi-step processes
-  - Coordinate cross-domain operations
+  - Orchestrate across DIFFERENT domain concepts/entities
+  - Handle multi-entity, multi-step business processes
+  - Use multiple entities and/or services from different domains
+  - NO single-domain business logic (delegate to entities)
+  - Think: "Does this require coordinating DIFFERENT things?"
+
 - **API Facades**:
   - Combine entities AND workflows
   - Add permission checks
-  - Decide whether to call entity or workflow
-- **Business Logic**: Lives in entities (single-domain) or workflows (multi-domain)
+  - Decide whether to call entity or workflow based on scope
+
+- **Business Logic Placement**:
+  - Single-domain logic → Entity
+  - Multi-domain orchestration → Workflow
+  - Domain boundaries determined by business concepts, not database tables
 
 **Import Rules**:
 - Import from features and atoms
 - Can import from other molecules (carefully, avoid circular deps)
 - No imports from organisms
 
-#### Example Single-Domain Entities
+#### Example Single-Domain Entities (Aggregating Related Services)
 
 ```python
-# molecules/entities/account.py
-from app.features.account.service import AccountService
-from decimal import Decimal
+# molecules/entities/user.py
+from app.features.user.service import UserService
+from app.features.user_profile.service import UserProfileService
+from app.features.user_preferences.service import UserPreferencesService
+from app.features.auth.service import AuthService
 
-class AccountEntity:
-    """Single-domain entity for account business logic.
+class UserEntity:
+    """User domain entity aggregating all user-related services.
 
-    Owns AccountService exclusively - no other entity can use AccountService.
+    Aggregates: User, UserProfile, UserPreferences, Auth
+    These are all different aspects of the SAME business concept: a User.
     """
 
     def __init__(self):
-        self.service = AccountService()
+        # All services related to the "User" domain concept
+        self.user_service = UserService()
+        self.profile_service = UserProfileService()
+        self.preferences_service = UserPreferencesService()
+        self.auth_service = AuthService()
 
-    async def calculate_balance(
+    async def get_complete_profile(
+        self,
+        db: AsyncSession,
+        user_id: UUID
+    ) -> CompleteUserProfile:
+        """Get user with all related data (single-domain aggregation)."""
+        # Coordinate related services within the User domain
+        user = await self.user_service.get(db, user_id)
+        if not user:
+            raise ValueError(f"User {user_id} not found")
+
+        profile = await self.profile_service.get_by_user(db, user_id)
+        preferences = await self.preferences_service.get_by_user(db, user_id)
+
+        return CompleteUserProfile(
+            user=user,
+            profile=profile,
+            preferences=preferences,
+            profile_completeness=self._calculate_completeness(user, profile)
+        )
+
+    async def update_preferences(
+        self,
+        db: AsyncSession,
+        user_id: UUID,
+        preferences: UserPreferencesUpdate
+    ) -> UserPreferences:
+        """Update user preferences (single-domain logic)."""
+        # Validate user exists
+        user = await self.user_service.get(db, user_id)
+        if not user:
+            raise ValueError(f"User {user_id} not found")
+
+        # Update preferences
+        return await self.preferences_service.update(db, user_id, preferences)
+
+    def _calculate_completeness(self, user: User, profile: UserProfile) -> int:
+        """Calculate profile completeness percentage (business logic)."""
+        total_fields = 10
+        filled_fields = 0
+
+        if user.email: filled_fields += 1
+        if user.phone: filled_fields += 1
+        if profile.bio: filled_fields += 1
+        if profile.avatar_url: filled_fields += 1
+        # ... more checks
+
+        return int((filled_fields / total_fields) * 100)
+
+# molecules/entities/product.py
+from app.features.product.service import ProductService
+from app.features.product_image.service import ProductImageService
+from app.features.product_variant.service import ProductVariantService
+from app.features.inventory.service import InventoryService
+
+class ProductEntity:
+    """Product domain entity aggregating all product-related services.
+
+    Aggregates: Product, ProductImage, ProductVariant, Inventory
+    These are all different aspects of the SAME business concept: a Product.
+    """
+
+    def __init__(self):
+        # All services related to the "Product" domain concept
+        self.product_service = ProductService()
+        self.image_service = ProductImageService()
+        self.variant_service = ProductVariantService()
+        self.inventory_service = InventoryService()
+
+    async def get_product_catalog_entry(
+        self,
+        db: AsyncSession,
+        product_id: UUID
+    ) -> ProductCatalogEntry:
+        """Get product with all related data (single-domain aggregation)."""
+        # Coordinate related services within the Product domain
+        product = await self.product_service.get(db, product_id)
+        if not product:
+            raise ValueError(f"Product {product_id} not found")
+
+        images = await self.image_service.get_by_product(db, product_id)
+        variants = await self.variant_service.get_by_product(db, product_id)
+
+        # Enrich variants with inventory levels
+        for variant in variants:
+            variant.stock_level = await self.inventory_service.get_stock(db, variant.id)
+            variant.availability = self._calculate_availability(variant)
+
+        return ProductCatalogEntry(
+            product=product,
+            images=images,
+            variants=variants,
+            has_stock=any(v.stock_level > 0 for v in variants)
+        )
+
+    async def update_variant_inventory(
+        self,
+        db: AsyncSession,
+        variant_id: UUID,
+        quantity_change: int,
+        reason: str
+    ) -> InventoryUpdate:
+        """Update inventory for a product variant (single-domain logic)."""
+        # Validate variant exists
+        variant = await self.variant_service.get(db, variant_id)
+        if not variant:
+            raise ValueError(f"Variant {variant_id} not found")
+
+        # Update inventory
+        return await self.inventory_service.adjust_stock(
+            db,
+            variant_id,
+            quantity_change,
+            reason
+        )
+
+    def _calculate_availability(self, variant: ProductVariant) -> str:
+        """Calculate availability status (business logic)."""
+        if variant.stock_level == 0:
+            return "out_of_stock"
+        elif variant.stock_level < variant.low_stock_threshold:
+            return "low_stock"
+        else:
+            return "in_stock"
+
+# molecules/entities/account.py
+from app.features.account.service import AccountService
+from app.features.account_balance.service import AccountBalanceService
+from app.features.account_limit.service import AccountLimitService
+from app.features.account_history.service import AccountHistoryService
+from decimal import Decimal
+
+class AccountEntity:
+    """Account domain entity aggregating all account-related services.
+
+    Aggregates: Account, AccountBalance, AccountLimit, AccountHistory
+    These are all different aspects of the SAME business concept: a Financial Account.
+    """
+
+    def __init__(self):
+        # All services related to the "Account" domain concept
+        self.account_service = AccountService()
+        self.balance_service = AccountBalanceService()
+        self.limit_service = AccountLimitService()
+        self.history_service = AccountHistoryService()
+
+    async def get_account_status(
         self,
         db: AsyncSession,
         account_id: UUID
-    ) -> Decimal:
-        """Calculate current account balance (single-domain logic)."""
-        account = await self.service.get(db, account_id)
+    ) -> AccountStatus:
+        """Get complete account status (single-domain aggregation)."""
+        # Coordinate related services within the Account domain
+        account = await self.account_service.get(db, account_id)
         if not account:
             raise ValueError(f"Account {account_id} not found")
 
-        # Business logic for balance calculation
-        return account.current_balance + account.pending_credits - account.pending_debits
+        balance = await self.balance_service.get_current(db, account_id)
+        limits = await self.limit_service.get_by_account(db, account_id)
+        recent_history = await self.history_service.get_recent(db, account_id, limit=10)
+
+        return AccountStatus(
+            account=account,
+            current_balance=balance.amount,
+            available_balance=self._calculate_available(balance, limits),
+            limits=limits,
+            recent_activity=recent_history,
+            health_score=self._calculate_health_score(balance, limits)
+        )
 
     async def validate_withdrawal(
         self,
         db: AsyncSession,
         account_id: UUID,
         amount: Decimal
-    ) -> bool:
+    ) -> WithdrawalValidation:
         """Validate if withdrawal is allowed (single-domain logic)."""
-        balance = await self.calculate_balance(db, account_id)
-        account = await self.service.get(db, account_id)
-
-        # Business rules
+        # Check account status
+        account = await self.account_service.get(db, account_id)
         if account.is_frozen:
-            raise ValueError("Account is frozen")
-        if amount > balance:
-            return False
-        if amount > account.daily_limit:
-            return False
+            return WithdrawalValidation(allowed=False, reason="Account is frozen")
 
-        return True
+        # Check balance
+        balance = await self.balance_service.get_current(db, account_id)
+        if balance.amount < amount:
+            return WithdrawalValidation(allowed=False, reason="Insufficient funds")
 
-# molecules/entities/transaction.py
-from app.features.transaction.service import TransactionService
+        # Check limits
+        limits = await self.limit_service.get_by_account(db, account_id)
+        daily_withdrawn = await self.history_service.get_daily_total(db, account_id)
 
-class TransactionEntity:
-    """Single-domain entity for transaction business logic.
+        if daily_withdrawn + amount > limits.daily_withdrawal_limit:
+            return WithdrawalValidation(allowed=False, reason="Exceeds daily limit")
 
-    Owns TransactionService exclusively.
-    """
+        return WithdrawalValidation(allowed=True)
 
-    def __init__(self):
-        self.service = TransactionService()
-
-    async def mark_as_reconciled(
+    def _calculate_available(
         self,
-        db: AsyncSession,
-        transaction_id: UUID,
-        reconciliation_date: datetime
-    ) -> Transaction:
-        """Mark transaction as reconciled (single-domain logic)."""
-        transaction = await self.service.get(db, transaction_id)
-        if not transaction:
-            raise ValueError(f"Transaction {transaction_id} not found")
-
-        # Business rules
-        if transaction.is_reconciled:
-            raise ValueError("Transaction already reconciled")
-        if reconciliation_date < transaction.transaction_date:
-            raise ValueError("Cannot reconcile before transaction date")
-
-        return await self.service.update(
-            db,
-            transaction_id,
-            is_reconciled=True,
-            reconciliation_date=reconciliation_date
+        balance: AccountBalance,
+        limits: AccountLimits
+    ) -> Decimal:
+        """Calculate available balance considering holds and limits."""
+        return min(
+            balance.amount - balance.holds,
+            limits.daily_withdrawal_limit
         )
+
+    def _calculate_health_score(
+        self,
+        balance: AccountBalance,
+        limits: AccountLimits
+    ) -> int:
+        """Calculate account health score 0-100."""
+        if balance.amount >= limits.minimum_balance * 2:
+            return 100
+        elif balance.amount >= limits.minimum_balance:
+            return 75
+        elif balance.amount > 0:
+            return 50
+        else:
+            return 0
 ```
 
 #### Example Multi-Domain Workflows
@@ -1209,55 +1394,104 @@ class DocumentService:
 - Pattern-aware operations
 
 **Domain Entities (Molecules Layer)**:
-- Compose multiple services
-- Provide intuitive API
-- Handle composite operations
-- Implement business rules
-- Orchestrate complex workflows
+- Aggregate RELATED services within a SINGLE domain concept
+- "Related" = different aspects of the SAME business entity
+- Provide rich, cohesive domain API
+- Implement single-domain business rules
+- Coordinate related data (User + UserProfile + UserPreferences)
+- NO orchestration across different domains (that's for Workflows)
+
+**Workflows (Molecules Layer)**:
+- Orchestrate across DIFFERENT domain concepts
+- Multi-entity, multi-step business processes
+- Coordinate User + Product + Order (different concepts)
+- Delegate domain logic to entities
 
 ### Visual Representation
 
+**Entity (Single Domain Aggregation)**:
 ```
-User Request
-    ↓
-API Facade (permissions)
-    ↓
-Domain Entity (business logic)
-    ├── ServiceA (data for ModelA)
-    ├── ServiceB (data for ModelB)
-    └── ServiceC (data for ModelC)
+UserEntity (single domain concept)
+    ├── UserService (core user data)
+    ├── UserProfileService (profile data)
+    ├── UserPreferencesService (settings)
+    └── AuthService (authentication)
          ↓
     Database
 ```
 
-### Service vs Entity Examples
+**Workflow (Multi-Domain Orchestration)**:
+```
+CheckoutWorkflow (multiple domain concepts)
+    ├── UserEntity (User domain)
+    ├── CartEntity (Cart domain)
+    ├── ProductEntity (Product domain)
+    ├── OrderEntity (Order domain)
+    └── PaymentEntity (Payment domain)
+         ↓
+    Database
+```
+
+### Service vs Entity vs Workflow Examples
 
 ```python
-# ❌ BAD: Service with cross-domain logic
-class TransactionService:
-    async def create_with_budget_check(self, ...):  # ❌ Knows about budgets
-        # Check budget limits
-        # Create transaction
+# ❌ BAD: Service with cross-feature logic
+class UserService:
+    async def create_with_profile(self, ...):  # ❌ Knows about UserProfile
+        # This should be in UserEntity, not UserService
         pass
 
-# ✅ GOOD: Service focused on its domain
-class TransactionService:
-    async def create(self, db, data, user_id):  # ✅ Just transaction data
-        transaction = Transaction(**data.model_dump(), actor_id=user_id)
-        db.add(transaction)
+# ✅ GOOD: Service focused on its single model
+class UserService:
+    async def create(self, db, data):  # ✅ Just User model operations
+        user = User(**data.model_dump())
+        db.add(user)
         await db.commit()
-        return transaction
+        return user
 
-# ✅ GOOD: Entity orchestrating multiple services
-class FinancialEntity:
-    async def create_transaction_with_budget_check(self, ...):
-        # Use budget service to check limits
-        budget = await self._budget_service.get_current(...)
-        if not budget.has_room_for(amount):
-            raise BudgetExceededError()
+# ✅ GOOD: Entity aggregating related services (single domain)
+class UserEntity:
+    """Aggregates all User-related services (User + UserProfile + UserPreferences)"""
 
-        # Use transaction service to create
-        return await self._transaction_service.create(...)
+    def __init__(self):
+        self.user_service = UserService()
+        self.profile_service = UserProfileService()
+        self.preferences_service = UserPreferencesService()
+
+    async def create_complete_user(self, db, user_data, profile_data):
+        """Single-domain aggregation: all aspects of 'User'"""
+        # Create user
+        user = await self.user_service.create(db, user_data)
+
+        # Create related profile
+        profile = await self.profile_service.create(db, user.id, profile_data)
+
+        # Create default preferences
+        prefs = await self.preferences_service.create_defaults(db, user.id)
+
+        return CompleteUser(user=user, profile=profile, preferences=prefs)
+
+# ✅ GOOD: Workflow orchestrating multiple domains
+class OnboardingWorkflow:
+    """Orchestrates User + Household + Categories (different domain concepts)"""
+
+    def __init__(self):
+        self.user_entity = UserEntity()
+        self.household_entity = HouseholdEntity()
+        self.category_service = CategoryService()
+
+    async def onboard_new_user(self, db, user_data, household_data):
+        """Multi-domain orchestration: User + Household + Categories"""
+        # Create user (User domain)
+        user = await self.user_entity.create_complete_user(db, user_data, ...)
+
+        # Create household (Household domain)
+        household = await self.household_entity.create(db, household_data, user.id)
+
+        # Create default categories (Category domain)
+        categories = await self.category_service.create_defaults(db, household.id)
+
+        return OnboardingResult(user=user, household=household, categories=categories)
 ```
 
 ---
@@ -1287,31 +1521,35 @@ Models (with patterns)
 Database
 ```
 
-### 2. Entity Composition Pattern
+### 2. Entity Aggregation Pattern (Single Domain)
 ```
-FinancialEntity
-    ├── AccountService (account data)
-    ├── TransactionService (transaction data)
-    ├── CategoryService (category data)
-    ├── BudgetService (budget data)
-    └── ReportingService (analytics)
+UserEntity (User domain concept)
+    ├── UserService (core user data)
+    ├── UserProfileService (profile data)
+    ├── UserPreferencesService (user settings)
+    └── AuthService (user authentication)
+
+ProductEntity (Product domain concept)
+    ├── ProductService (core product data)
+    ├── ProductImageService (product images)
+    ├── ProductVariantService (SKUs/variants)
+    └── InventoryService (stock levels)
 ```
 
-### 3. Workflow Orchestration Pattern
+### 3. Workflow Orchestration Pattern (Multi-Domain)
 ```
-MonthEndWorkflow
-    ├── FinancialEntity
-    │   ├── Close period transactions
-    │   ├── Calculate totals
-    │   └── Update account balances
-    ├── BudgetEntity
-    │   ├── Finalize budget actuals
-    │   └── Generate variance report
-    ├── ReportEntity
-    │   ├── Generate monthly report
-    │   └── Create visualizations
-    └── NotificationEntity
-        └── Send summary email
+CheckoutWorkflow
+    ├── UserEntity (User domain)
+    ├── CartEntity (Cart domain)
+    ├── ProductEntity (Product domain)
+    ├── OrderEntity (Order domain)
+    └── PaymentEntity (Payment domain)
+
+FinancialReportWorkflow
+    ├── AccountEntity (Account domain)
+    ├── TransactionEntity (Transaction domain)
+    ├── BudgetEntity (Budget domain)
+    └── CategoryEntity (Category domain)
 ```
 
 ---
@@ -1872,30 +2110,57 @@ class AccountService:
 ### ❌ DON'T: Mix Concerns in Services
 
 ```python
-# BAD: Service knows about multiple domains
-class AccountService:
-    async def get_with_transactions(self, db, account_id):
-        """Get account with transactions."""
-        account = await self.get(db, account_id)
-        # ❌ Service shouldn't know about transactions
-        transactions = await db.execute(
-            select(Transaction).where(Transaction.account_id == account_id)
-        )
+# BAD: Service knows about other features
+class UserService:
+    async def create_with_profile(self, db, user_data, profile_data):
+        """Create user with profile."""
+        # ❌ Service shouldn't know about UserProfile feature
+        user = await self.create(db, user_data)
+        profile = UserProfile(user_id=user.id, **profile_data)
+        db.add(profile)
 ```
 
-### ✅ DO: Compose in Entities
+### ✅ DO: Aggregate Related Services in Entities
 
 ```python
-# GOOD: Entity coordinates multiple services
-class AccountEntity:
-    async def get_with_transactions(self, account_id):
-        """Get account with transactions."""
-        account = await self._account_service.get(self.db, account_id)
-        transactions = await self._transaction_service.get_by_account(
-            self.db,
-            account_id
+# GOOD: Entity aggregates related services (different aspects of User)
+class UserEntity:
+    def __init__(self):
+        self.user_service = UserService()
+        self.profile_service = UserProfileService()
+        self.preferences_service = UserPreferencesService()
+
+    async def create_complete_user(self, db, user_data, profile_data):
+        """Create user with all related data."""
+        # Coordinate User + UserProfile + UserPreferences (all User domain)
+        user = await self.user_service.create(db, user_data)
+        profile = await self.profile_service.create(db, user.id, profile_data)
+        prefs = await self.preferences_service.create_defaults(db, user.id)
+        return CompleteUser(user=user, profile=profile, preferences=prefs)
+```
+
+### ✅ DO: Use Workflows for Cross-Domain Operations
+
+```python
+# GOOD: Workflow orchestrates different domain concepts
+class AccountStatementWorkflow:
+    def __init__(self):
+        self.account_entity = AccountEntity()
+        self.transaction_entity = TransactionEntity()
+
+    async def generate_statement(self, db, account_id, period):
+        """Generate account statement (Account + Transaction domains)."""
+        # Get account data (Account domain)
+        account = await self.account_entity.get_with_balance(db, account_id)
+
+        # Get transactions (Transaction domain)
+        transactions = await self.transaction_entity.get_by_period(
+            db,
+            account_id,
+            period
         )
-        return AccountWithTransactions(account=account, transactions=transactions)
+
+        return AccountStatement(account=account, transactions=transactions)
 ```
 
 ### ❌ DON'T: Put Business Logic in Models

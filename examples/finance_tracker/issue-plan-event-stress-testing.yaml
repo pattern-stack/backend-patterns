@@ -1,0 +1,356 @@
+epic:
+  title: "Event System Stress Testing for Finance Tracker"
+  description: |
+    ## Overview
+
+    Create comprehensive stress testing infrastructure to validate event system performance under load. This will test the EventPattern implementation across multiple entity types (Transactions, UserHouseholds) and measure key performance metrics.
+
+    ## Problem Statement
+
+    Currently, the finance_tracker example has:
+    - ✅ Event system (EventPattern with state transitions, change tracking)
+    - ✅ Demo scripts that create 12 transactions
+    - ✅ Interactive testing with manual operations
+    - ❌ NO stress testing or performance benchmarking
+    - ❌ NO bulk operations testing
+    - ❌ NO event volume validation
+
+    We need to validate that the event system can handle production-scale loads and measure performance characteristics.
+
+    ## Solution Approach
+
+    Build a comprehensive stress testing script that:
+    1. Resets database to clean state
+    2. Generates bulk test data (households, accounts, transactions)
+    3. Performs high-volume operations (state transitions, category assignments)
+    4. Tests multiple entity types (Transactions + UserHouseholds)
+    5. Collects performance metrics (throughput, timing, persistence)
+    6. Reports results with Rich console output
+
+    ## Technical Details
+
+    - **Script**: `scripts/stress_test_events.py`
+    - **Scale**: Configurable (default: medium = 1,000-5,000 transactions)
+    - **Metrics**: Transaction throughput (ops/sec), Event emission timing, Event persistence verification
+    - **Entity Types**: Transaction (EventPattern), UserHousehold (RelationalPattern + EventPattern)
+    - **Integration**: Makefile commands (`make stress-test`, `make stress-test-small`, `make stress-test-large`)
+
+    ## Success Criteria
+
+    ✅ Can generate and process 1,000-5,000 transactions with full metrics
+    ✅ Tests both Transaction and UserHousehold event emission
+    ✅ Measures and reports throughput, timing, and persistence
+    ✅ Verifies all events are persisted to SystemEvent table
+    ✅ Runs via Makefile with configurable scale
+    ✅ Rich console output with progress bars and summary tables
+    ✅ Documentation updated in QUICKSTART.md
+
+    ## Sub-Issues
+
+    1. Implement bulk data generator for stress testing
+    2. Implement metrics collection and reporting system
+    3. Implement stress test for Transaction events
+    4. Implement stress test for UserHousehold events
+    5. Add CLI interface, Makefile commands, and documentation
+
+    ## Future Enhancements
+
+    - Convert to pytest benchmarks (`@pytest.mark.benchmark`)
+    - Add baseline comparison and regression detection
+    - Extend to other EventPattern entities
+    - Add visualization of results (graphs, charts)
+  labels:
+    - type: epic
+    - finance-tracker
+    - demo
+    - example
+  status: Refinement
+
+  children:
+    - title: "Implement bulk data generator for stress testing"
+      description: |
+        Create efficient bulk data generation utilities to support stress testing at scale (1,000-5,000+ transactions).
+
+        ## Tasks
+
+        - Create `scripts/utils/bulk_generator.py` module
+        - Implement `create_bulk_households(count)` function
+        - Implement `create_bulk_accounts(household_ids, accounts_per_household)` function
+        - Implement `create_bulk_transactions(account_ids, transactions_per_account)` function
+        - Implement `create_bulk_user_households(user_ids, household_ids)` function
+        - Optimize database operations (batch commits vs. individual)
+        - Add progress tracking (Rich progress bars)
+        - Follow patterns from demo_rich.py but optimized for scale
+
+        ## Technical Approach
+
+        - Use SQLAlchemy batch operations for efficiency
+        - Commit in batches (e.g., every 100 entities) to balance memory and performance
+        - Reuse schemas from features (TransactionCreate, AccountCreate, etc.)
+        - Generate realistic test data (varied amounts, dates, descriptions)
+        - Return entity IDs for use in stress tests
+
+        ## Acceptance Criteria
+
+        ✅ Can create 100+ households efficiently
+        ✅ Can create 1,000+ accounts efficiently
+        ✅ Can create 10,000+ transactions efficiently
+        ✅ Progress bars show generation status
+        ✅ Returns entity IDs for downstream testing
+        ✅ Memory efficient (doesn't load all entities at once)
+
+        Parent: (Will be set automatically)
+      labels:
+        - finance-tracker
+        - demo
+        - example
+        - backend
+      status: Refinement
+
+    - title: "Implement metrics collection and reporting system"
+      description: |
+        Build performance measurement infrastructure to track throughput, timing, and event persistence during stress testing.
+
+        ## Tasks
+
+        - Create `scripts/utils/metrics.py` module
+        - Implement `MetricsCollector` class with context managers for timing
+        - Add transaction throughput measurement (operations per second)
+        - Add event emission timing (time per state transition)
+        - Implement event persistence verification (query SystemEvent table)
+        - Add statistical analysis (min/max/avg/p95/p99)
+        - Create Rich console reporting (tables, panels, progress bars)
+        - Add summary statistics output
+
+        ## Technical Approach
+
+        - Use `time.perf_counter()` for high-resolution timing
+        - Context managers for automatic timing: `with metrics.track("operation"):`
+        - Query `system_events` table to verify event counts
+        - Use Rich library for formatted output (tables, trees, panels)
+        - Calculate percentiles for latency distribution
+
+        ## Metrics to Track
+
+        1. **Transaction Throughput**
+           - Total transactions created
+           - Time to create all transactions
+           - Operations per second
+
+        2. **Event Emission Timing**
+           - Time per state transition
+           - Time per category assignment
+           - Average emission time
+
+        3. **Event Persistence Verification**
+           - Expected event count (based on operations)
+           - Actual event count (from SystemEvent table)
+           - Persistence lag (time for async events to persist)
+
+        ## Acceptance Criteria
+
+        ✅ Timing decorators/context managers work correctly
+        ✅ Throughput calculated accurately (ops/second)
+        ✅ Event persistence verification queries work
+        ✅ Rich console output displays formatted results
+        ✅ Summary statistics include min/max/avg/percentiles
+        ✅ Reusable for different entity types
+
+        Parent: (Will be set automatically)
+      labels:
+        - finance-tracker
+        - demo
+        - example
+        - backend
+      status: Refinement
+
+    - title: "Implement stress test for Transaction events"
+      description: |
+        Core stress test implementation for Transaction entity event system, testing state transitions and change events at scale.
+
+        ## Tasks
+
+        - Create main stress test logic in `scripts/stress_test_events.py`
+        - Implement bulk transaction creation (configurable scale: 1K-5K default)
+        - Implement bulk state transitions (pending → active)
+        - Implement bulk category assignments (triggers change events)
+        - Add event persistence verification for transactions
+        - Measure and report performance metrics
+        - Test edge cases (transactions without categories, rapid transitions)
+
+        ## Test Scenarios
+
+        1. **Bulk Transaction Creation**
+           - Create N transactions in pending state
+           - Measure creation throughput
+           - Verify reference numbers generated correctly
+
+        2. **Bulk State Transitions**
+           - Transition N transactions from pending → active
+           - Measure state transition throughput
+           - Verify state events emitted (event_category = 'state')
+
+        3. **Bulk Category Assignments**
+           - Assign categories to N transactions
+           - Measure assignment throughput
+           - Verify change events emitted (event_category = 'change')
+
+        4. **Event Persistence Verification**
+           - Wait for async event persistence (fire-and-forget)
+           - Query SystemEvent table for transaction events
+           - Verify event count matches operation count
+           - Report any missing events
+
+        ## Technical Approach
+
+        - Use TransactionService for consistency
+        - Use bulk_generator utilities from Issue #1
+        - Use MetricsCollector from Issue #2
+        - Follow demo_rich.py patterns for database operations
+        - Add configurable sleep/wait for event persistence
+
+        ## Acceptance Criteria
+
+        ✅ Can create 1,000-5,000 transactions efficiently
+        ✅ Can transition all transactions to active state
+        ✅ Can assign categories to all transactions
+        ✅ All events verified in SystemEvent table
+        ✅ Metrics reported (throughput, timing, persistence)
+        ✅ No errors or exceptions during stress test
+
+        Parent: (Will be set automatically)
+      labels:
+        - finance-tracker
+        - demo
+        - example
+        - backend
+      status: Refinement
+
+    - title: "Implement stress test for UserHousehold events"
+      description: |
+        Extend stress testing to cover UserHousehold entity (RelationalPattern + EventPattern) to validate event system across multiple entity types.
+
+        ## Tasks
+
+        - Implement bulk user-household relationship creation
+        - Test UserHousehold event emission at scale
+        - Measure UserHousehold event performance
+        - Compare performance with Transaction events
+        - Verify event persistence for UserHousehold events
+        - Test multi-entity event coordination
+
+        ## Test Scenarios
+
+        1. **Bulk UserHousehold Creation**
+           - Create N user-household relationships
+           - Measure creation throughput
+           - Verify reference numbers generated correctly
+
+        2. **UserHousehold Event Emission**
+           - Trigger state transitions (if applicable)
+           - Trigger change events
+           - Measure event emission timing
+
+        3. **Multi-Entity Event Validation**
+           - Create transactions AND user-households concurrently
+           - Verify events from both entity types
+           - Test event system under mixed load
+
+        ## Technical Approach
+
+        - Use UserHouseholdService for consistency
+        - Reuse bulk_generator and MetricsCollector utilities
+        - Query SystemEvent table filtered by entity_type
+        - Compare performance characteristics with transactions
+
+        ## Acceptance Criteria
+
+        ✅ Can create 1,000+ user-household relationships efficiently
+        ✅ Events emitted correctly for UserHousehold operations
+        ✅ Event persistence verified in SystemEvent table
+        ✅ Performance metrics reported and compared with transactions
+        ✅ Multi-entity stress test works correctly
+        ✅ No interference between entity types
+
+        Parent: (Will be set automatically)
+      labels:
+        - finance-tracker
+        - demo
+        - example
+      status: Refinement
+
+    - title: "Add CLI interface, Makefile commands, and documentation"
+      description: |
+        Create user-friendly CLI interface, Makefile integration, and comprehensive documentation for the stress testing system.
+
+        ## Tasks
+
+        ### CLI Interface
+        - Add CLI argument parsing (argparse or click)
+        - Add `--scale` parameter (small/medium/large/custom number)
+        - Add `--entities` parameter (transactions/user-households/all)
+        - Add `--reset` flag (reset database before test)
+        - Add `--verbose` flag (detailed output)
+        - Add `--help` documentation
+
+        ### Makefile Commands
+        - Add `make stress-test` (medium scale, default)
+        - Add `make stress-test-small` (100-500 transactions)
+        - Add `make stress-test-large` (10,000-50,000 transactions)
+        - Add `make stress-test-all` (all entity types)
+        - Integrate with existing database reset workflow
+
+        ### Documentation
+        - Update QUICKSTART.md with stress testing section
+        - Document CLI usage and parameters
+        - Document metrics interpretation (what's good/bad performance)
+        - Add example outputs
+        - Document how to extend for new entity types
+
+        ## CLI Usage Examples
+
+        ```bash
+        # Default (medium scale, all entities)
+        make stress-test
+
+        # Small scale test
+        make stress-test-small
+
+        # Large scale test
+        make stress-test-large
+
+        # Custom scale
+        uv run python scripts/stress_test_events.py --scale 2500
+
+        # Transactions only
+        uv run python scripts/stress_test_events.py --entities transactions
+
+        # With database reset
+        uv run python scripts/stress_test_events.py --reset --scale medium
+        ```
+
+        ## Documentation Sections
+
+        1. **Overview**: What the stress test does
+        2. **Quick Start**: Running with Makefile
+        3. **CLI Options**: All parameters explained
+        4. **Metrics Guide**: Understanding the output
+        5. **Performance Baselines**: Expected performance ranges
+        6. **Troubleshooting**: Common issues and solutions
+        7. **Extension Guide**: Adding new entity types
+
+        ## Acceptance Criteria
+
+        ✅ CLI accepts all documented parameters
+        ✅ `--help` shows comprehensive usage information
+        ✅ Makefile commands work correctly
+        ✅ QUICKSTART.md updated with stress test section
+        ✅ Documentation includes examples and metrics interpretation
+        ✅ User can run stress test without reading code
+
+        Parent: (Will be set automatically)
+      labels:
+        - finance-tracker
+        - documentation
+        - example
+      status: Refinement

@@ -5,7 +5,7 @@ CRUD operations for any Pattern Stack model. It uses generics to provide
 type safety and works with Pydantic schemas for validation.
 """
 
-from typing import Any, Generic, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, TypeVar
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -14,6 +14,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pattern_stack.atoms.data.database import Base
+
+if TYPE_CHECKING:
+    from pattern_stack.atoms.shared.events.types import EventData
 
 # Type variables for generic model and schema types
 ModelT = TypeVar("ModelT", bound=Base)
@@ -50,6 +53,9 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
         data: CreateSchemaT,
     ) -> ModelT:
         """Create a new entity.
+
+        Emits a lifecycle event ({entity}.created) after successful creation
+        if Pattern.emit_lifecycle_events is True (default).
 
         Args:
             db: Database session
@@ -92,18 +98,46 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
                 ) from e
             raise
 
+        # Emit lifecycle event
+        if self._should_emit_lifecycle_events(obj):
+            from datetime import UTC, datetime
+
+            from pattern_stack.atoms.patterns.context import get_current_user_id
+            from pattern_stack.atoms.shared.events import EventCategory, EventData
+
+            # Get entity name for event type
+            entity = (
+                getattr(obj.Pattern, "entity", self.model.__name__.lower())
+                if hasattr(obj, "Pattern")
+                else self.model.__name__.lower()
+            )
+
+            event_data = EventData(
+                event_category=EventCategory.LIFECYCLE,
+                event_type=f"{entity}.created",
+                entity_type=self.model.__name__,
+                entity_id=obj.id,  # type: ignore[attr-defined]
+                user_id=get_current_user_id(),
+                metadata={"snapshot": self._get_entity_snapshot(obj)},
+                timestamp=datetime.now(UTC),
+            )
+
+            await self._emit_lifecycle_event(event_data)
+
         return obj
 
     async def bulk_create(
         self,
         db: AsyncSession,
         items: list[CreateSchemaT],
+        suppress_events: bool = False,
     ) -> list[ModelT]:
         """Create multiple entities in a single transaction.
 
         Args:
             db: Database session
             items: List of creation schemas
+            suppress_events: If True, skip lifecycle event emissions (default False)
 
         Returns:
             List of created entities
@@ -138,6 +172,36 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
                     f"A {self.model.__name__} with these values already exists."
                 ) from e
             raise
+
+        # Emit lifecycle events for each created entity (unless suppressed)
+        if not suppress_events:
+            for obj in objects:
+                if self._should_emit_lifecycle_events(obj):
+                    from datetime import UTC, datetime
+
+                    from pattern_stack.atoms.patterns.context import get_current_user_id
+                    from pattern_stack.atoms.shared.events import (
+                        EventCategory,
+                        EventData,
+                    )
+
+                    entity = (
+                        getattr(obj.Pattern, "entity", self.model.__name__.lower())
+                        if hasattr(obj, "Pattern")
+                        else self.model.__name__.lower()
+                    )
+
+                    event_data = EventData(
+                        event_category=EventCategory.LIFECYCLE,
+                        event_type=f"{entity}.created",
+                        entity_type=self.model.__name__,
+                        entity_id=obj.id,  # type: ignore[attr-defined]
+                        user_id=get_current_user_id(),
+                        metadata={"snapshot": self._get_entity_snapshot(obj)},
+                        timestamp=datetime.now(UTC),
+                    )
+
+                    await self._emit_lifecycle_event(event_data)
 
         return objects
 
@@ -198,6 +262,9 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
     ) -> ModelT:
         """Update entity.
 
+        Emits a lifecycle event ({entity}.updated) after successful update
+        if Pattern.emit_lifecycle_events is True (default) and fields changed.
+
         Args:
             db: Database session
             id: Entity UUID
@@ -214,11 +281,16 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
         if not obj:
             raise ValueError(f"{self.model.__name__} not found")
 
-        # Update fields from schema
+        # Track which fields are changing (before/after comparison)
         update_dict = data.model_dump(exclude_unset=True)
-        for field, value in update_dict.items():
+        fields_changed: list[str] = []
+
+        for field, new_value in update_dict.items():
             if hasattr(obj, field):
-                setattr(obj, field, value)
+                old_value = getattr(obj, field)
+                if old_value != new_value:
+                    fields_changed.append(field)
+                setattr(obj, field, new_value)
 
         # Update timestamp if model has it
         if hasattr(obj, "updated_at"):
@@ -231,18 +303,46 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
             await db.rollback()
             raise ValueError(f"Update failed: {e!s}") from e
 
+        # Emit lifecycle event only if fields actually changed
+        if fields_changed and self._should_emit_lifecycle_events(obj):
+            from datetime import UTC, datetime
+
+            from pattern_stack.atoms.patterns.context import get_current_user_id
+            from pattern_stack.atoms.shared.events import EventCategory, EventData
+
+            # Get entity name for event type
+            entity = (
+                getattr(obj.Pattern, "entity", self.model.__name__.lower())
+                if hasattr(obj, "Pattern")
+                else self.model.__name__.lower()
+            )
+
+            event_data = EventData(
+                event_category=EventCategory.LIFECYCLE,
+                event_type=f"{entity}.updated",
+                entity_type=self.model.__name__,
+                entity_id=obj.id,  # type: ignore[attr-defined]
+                user_id=get_current_user_id(),
+                metadata={"fields_changed": fields_changed},
+                timestamp=datetime.now(UTC),
+            )
+
+            await self._emit_lifecycle_event(event_data)
+
         return obj
 
     async def bulk_update(
         self,
         db: AsyncSession,
         updates: list[tuple[UUID, UpdateSchemaT]],
+        suppress_events: bool = False,
     ) -> list[ModelT]:
         """Update multiple entities in a single transaction.
 
         Args:
             db: Database session
             updates: List of (id, update schema) tuples
+            suppress_events: If True, skip lifecycle event emissions (default False)
 
         Returns:
             List of updated entities
@@ -254,17 +354,29 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
             return []
 
         objects: list[ModelT] = []
+        changes_per_object: list[list[str]] = []
+
         for obj_id, data in updates:
             obj = await self.get(db, obj_id)
             if not obj:
                 raise ValueError(f"{self.model.__name__} not found")
+
+            # Track which fields are changing
             update_dict = data.model_dump(exclude_unset=True)
-            for field, value in update_dict.items():
+            fields_changed: list[str] = []
+
+            for field, new_value in update_dict.items():
                 if hasattr(obj, field):
-                    setattr(obj, field, value)
+                    old_value = getattr(obj, field)
+                    if old_value != new_value:
+                        fields_changed.append(field)
+                    setattr(obj, field, new_value)
+
             if hasattr(obj, "updated_at"):
                 obj.updated_at = func.now()
+
             objects.append(obj)
+            changes_per_object.append(fields_changed)
 
         try:
             await db.commit()
@@ -273,6 +385,37 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
         except IntegrityError as e:
             await db.rollback()
             raise ValueError(f"Bulk update failed: {e!s}") from e
+
+        # Emit lifecycle events for each updated entity (unless suppressed)
+        if not suppress_events:
+            for obj, fields_changed in zip(objects, changes_per_object):
+                # Only emit if fields actually changed
+                if fields_changed and self._should_emit_lifecycle_events(obj):
+                    from datetime import UTC, datetime
+
+                    from pattern_stack.atoms.patterns.context import get_current_user_id
+                    from pattern_stack.atoms.shared.events import (
+                        EventCategory,
+                        EventData,
+                    )
+
+                    entity = (
+                        getattr(obj.Pattern, "entity", self.model.__name__.lower())
+                        if hasattr(obj, "Pattern")
+                        else self.model.__name__.lower()
+                    )
+
+                    event_data = EventData(
+                        event_category=EventCategory.LIFECYCLE,
+                        event_type=f"{entity}.updated",
+                        entity_type=self.model.__name__,
+                        entity_id=obj.id,  # type: ignore[attr-defined]
+                        user_id=get_current_user_id(),
+                        metadata={"fields_changed": fields_changed},
+                        timestamp=datetime.now(UTC),
+                    )
+
+                    await self._emit_lifecycle_event(event_data)
 
         return objects
 
@@ -283,6 +426,10 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
         soft: bool = True,
     ) -> bool:
         """Delete entity.
+
+        Emits different lifecycle events based on delete type:
+        - Soft delete: {entity}.soft_deleted with metadata {"soft_delete": True, "deleted_at": <timestamp>}
+        - Hard delete: {entity}.deleted with metadata {"soft_delete": False, "permanent": True}
 
         Args:
             db: Database session
@@ -296,10 +443,15 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
         if not obj:
             return False
 
+        # Store entity_id before deletion
+        entity_id = obj.id  # type: ignore[attr-defined]
+
         if soft:
             if hasattr(obj, "deleted_at"):
-                # Perform soft delete
-                obj.deleted_at = func.now()
+                # Perform soft delete - use Python datetime instead of func.now()
+                from datetime import UTC, datetime
+
+                obj.deleted_at = datetime.now(UTC)
             else:
                 # Model doesn't support soft delete - raise an error
                 # TODO: Implement proper soft delete (BE-61)
@@ -312,6 +464,52 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
             await db.delete(obj)
 
         await db.commit()
+
+        # Refresh object after commit to get actual values (for soft delete)
+        if soft:
+            await db.refresh(obj)
+
+        # Emit lifecycle event
+        if self._should_emit_lifecycle_events(obj):
+            from datetime import UTC, datetime
+
+            from pattern_stack.atoms.patterns.context import get_current_user_id
+            from pattern_stack.atoms.shared.events import EventCategory, EventData
+
+            # Get entity name for event type
+            entity = (
+                getattr(obj.Pattern, "entity", self.model.__name__.lower())
+                if hasattr(obj, "Pattern")
+                else self.model.__name__.lower()
+            )
+
+            if soft:
+                # Soft delete event
+                event_type = f"{entity}.soft_deleted"
+                metadata = {
+                    "soft_delete": True,
+                    "deleted_at": datetime.now(UTC).isoformat(),
+                }
+            else:
+                # Hard delete event
+                event_type = f"{entity}.deleted"
+                metadata = {
+                    "soft_delete": False,
+                    "permanent": True,
+                }
+
+            event_data = EventData(
+                event_category=EventCategory.LIFECYCLE,
+                event_type=event_type,
+                entity_type=self.model.__name__,
+                entity_id=entity_id,
+                user_id=get_current_user_id(),
+                metadata=metadata,
+                timestamp=datetime.now(UTC),
+            )
+
+            await self._emit_lifecycle_event(event_data)
+
         return True
 
     async def bulk_delete(
@@ -319,6 +517,7 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
         db: AsyncSession,
         ids: list[UUID],
         soft: bool = True,
+        suppress_events: bool = False,
     ) -> int:
         """Delete multiple entities.
 
@@ -326,6 +525,7 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
             db: Database session
             ids: List of entity UUIDs
             soft: If True, perform soft delete; otherwise hard delete
+            suppress_events: If True, skip lifecycle event emissions (default False)
 
         Returns:
             Number of entities deleted
@@ -342,18 +542,73 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
                 f"Either add a 'deleted_at' field to the model or use hard delete (soft=False)."
             )
 
+        deleted_objects: list[tuple[UUID, ModelT]] = []
         deleted = 0
+
         for obj_id in ids:
             obj = await self.get(db, obj_id)
             if not obj:
                 continue
+
+            # Store object before deletion
+            deleted_objects.append((obj_id, obj))
+
             if soft:
-                obj.deleted_at = func.now()  # type: ignore[attr-defined]
+                # Perform soft delete - use Python datetime instead of func.now()
+                from datetime import UTC, datetime
+
+                obj.deleted_at = datetime.now(UTC)  # type: ignore[attr-defined]
             else:
                 await db.delete(obj)
             deleted += 1
 
         await db.commit()
+
+        # Emit lifecycle events for each deleted entity (unless suppressed)
+        if not suppress_events:
+            for entity_id, obj in deleted_objects:
+                if self._should_emit_lifecycle_events(obj):
+                    from datetime import UTC, datetime
+
+                    from pattern_stack.atoms.patterns.context import get_current_user_id
+                    from pattern_stack.atoms.shared.events import (
+                        EventCategory,
+                        EventData,
+                    )
+
+                    entity = (
+                        getattr(obj.Pattern, "entity", self.model.__name__.lower())
+                        if hasattr(obj, "Pattern")
+                        else self.model.__name__.lower()
+                    )
+
+                    if soft:
+                        # Soft delete event
+                        event_type = f"{entity}.soft_deleted"
+                        metadata = {
+                            "soft_delete": True,
+                            "deleted_at": datetime.now(UTC).isoformat(),
+                        }
+                    else:
+                        # Hard delete event
+                        event_type = f"{entity}.deleted"
+                        metadata = {
+                            "soft_delete": False,
+                            "permanent": True,
+                        }
+
+                    event_data = EventData(
+                        event_category=EventCategory.LIFECYCLE,
+                        event_type=event_type,
+                        entity_type=self.model.__name__,
+                        entity_id=entity_id,
+                        user_id=get_current_user_id(),
+                        metadata=metadata,
+                        timestamp=datetime.now(UTC),
+                    )
+
+                    await self._emit_lifecycle_event(event_data)
+
         return deleted
 
     async def list(
@@ -466,3 +721,82 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
 
         result = await db.execute(query)
         return result.scalar() or 0
+
+    # ============================================================================
+    # Lifecycle Event Tracking
+    # ============================================================================
+
+    def _should_emit_lifecycle_events(self, obj: ModelT) -> bool:
+        """Check if lifecycle events should be emitted for this entity.
+
+        Checks the Pattern.emit_lifecycle_events configuration.
+        Defaults to True if not specified.
+
+        Args:
+            obj: The model instance
+
+        Returns:
+            True if lifecycle events should be emitted
+        """
+        if not hasattr(obj, "Pattern"):
+            return True  # Default: enabled
+
+        pattern_config = obj.Pattern
+        return getattr(pattern_config, "emit_lifecycle_events", True)
+
+    async def _emit_lifecycle_event(
+        self,
+        event_data: "EventData",
+    ) -> None:
+        """Emit a lifecycle event to the event store.
+
+        Args:
+            event_data: The event data to emit
+        """
+        from pattern_stack.atoms.shared.events import get_event_store
+        from pattern_stack.atoms.shared.logging import get_logger
+
+        event_store = get_event_store()
+        logger = get_logger(__name__)
+
+        try:
+            await event_store.emit(event_data)
+        except Exception as e:
+            # Log but don't fail the CRUD operation
+            logger.warning(f"Failed to emit lifecycle event: {e}")
+
+    def _get_entity_snapshot(self, obj: ModelT) -> dict[str, Any]:
+        """Get a snapshot of entity field values for event metadata.
+
+        Excludes system fields (id, created_at, updated_at, deleted_at).
+
+        Args:
+            obj: The model instance
+
+        Returns:
+            Dictionary of field names to values
+        """
+        from pattern_stack.atoms.patterns.base import BasePattern
+
+        snapshot = {}
+
+        # Get all columns from the model's table
+        if hasattr(obj.__class__, "__table__"):
+            for column in obj.__class__.__table__.columns:
+                # Skip system fields
+                if column.key in ("id", "created_at", "updated_at", "deleted_at"):
+                    continue
+
+                value = getattr(obj, column.key, None)
+                if value is not None:
+                    # Use BasePattern's serialization if available
+                    if isinstance(obj, BasePattern):
+                        snapshot[column.key] = BasePattern._serialize_value(value)
+                    else:
+                        # Simple JSON-compatible types
+                        if isinstance(value, (str, int, float, bool)):
+                            snapshot[column.key] = value
+                        else:
+                            snapshot[column.key] = str(value)
+
+        return snapshot
