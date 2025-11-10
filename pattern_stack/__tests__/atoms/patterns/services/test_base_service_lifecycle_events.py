@@ -4,6 +4,7 @@ This module tests the automatic emission of lifecycle events (create/update/dele
 from BaseService CRUD operations.
 """
 
+from datetime import datetime
 from uuid import uuid4
 
 import pytest
@@ -16,7 +17,6 @@ from pattern_stack.atoms.shared.events import (
     EventCategory,
     EventData,
     EventFilters,
-    get_event_store,
 )
 
 
@@ -33,6 +33,21 @@ def user_context(test_user_id):
         yield test_user_id
 
 
+@pytest.fixture
+def memory_event_store():
+    """Set up memory event store for testing."""
+    from pattern_stack.atoms.shared.events import factory
+    from pattern_stack.atoms.shared.events.backends.memory import MemoryEventStore
+
+    # Reset factory to use memory backend
+    factory.reset_event_store()
+    factory._event_store = MemoryEventStore()
+    yield factory._event_store
+
+    # Cleanup
+    factory.reset_event_store()
+
+
 # ============================================================================
 # Test Models and Schemas
 # ============================================================================
@@ -46,6 +61,7 @@ class TestProduct(BasePattern):
     name = Field(str, required=True, max_length=100)
     price = Field(float, required=True)
     stock = Field(int, default=0)
+    deleted_at = Field(datetime, nullable=True)
 
     class Pattern:
         entity = "product"
@@ -59,6 +75,7 @@ class TestProductDisabled(BasePattern):
 
     name = Field(str, required=True, max_length=100)
     price = Field(float, required=True)
+    deleted_at = Field(datetime, nullable=True)
 
     class Pattern:
         entity = "product_disabled"
@@ -145,7 +162,9 @@ class TestLifecycleHelperMethods:
 
     @pytest.mark.unit
     @pytest.mark.asyncio
-    async def test_emit_lifecycle_event_handles_failures_gracefully(self, monkeypatch):
+    async def test_emit_lifecycle_event_handles_failures_gracefully(
+        self, memory_event_store, monkeypatch
+    ):
         """Test that event emission failures don't crash the service."""
         service = ProductService()
 
@@ -153,9 +172,7 @@ class TestLifecycleHelperMethods:
         async def mock_emit(event_data):
             raise Exception("Event store unavailable")
 
-        from pattern_stack.atoms.shared.events import get_event_store
-
-        event_store = get_event_store()
+        event_store = memory_event_store
         monkeypatch.setattr(event_store, "emit", mock_emit)
 
         event_data = EventData(
@@ -177,13 +194,14 @@ class TestLifecycleHelperMethods:
 class TestCreateLifecycleEvents:
     """Test lifecycle events emitted on create operations."""
 
-    @pytest.mark.integration
-    @pytest.mark.postgres
+    @pytest.mark.unit
     @pytest.mark.asyncio
-    async def test_create_emits_lifecycle_event(self, async_session, user_context):
+    async def test_create_emits_lifecycle_event(
+        self, async_session, user_context, memory_event_store
+    ):
         """Test that create() emits product.created event."""
         service = ProductService()
-        event_store = get_event_store()
+        event_store = memory_event_store
 
         # Create product
         product_data = ProductCreate(name="Widget", price=19.99, stock=100)
@@ -216,13 +234,14 @@ class TestCreateLifecycleEvents:
         assert snapshot["price"] == 19.99
         assert snapshot["stock"] == 100
 
-    @pytest.mark.integration
-    @pytest.mark.postgres
+    @pytest.mark.unit
     @pytest.mark.asyncio
-    async def test_create_no_event_when_disabled(self, async_session):
+    async def test_create_no_event_when_disabled(
+        self, async_session, memory_event_store
+    ):
         """Test that create() does not emit event when Pattern.emit_lifecycle_events = False."""
         service = ProductDisabledService()
-        event_store = get_event_store()
+        event_store = memory_event_store
 
         # Create product
         product_data = ProductCreate(name="Widget", price=19.99)
@@ -243,13 +262,14 @@ class TestCreateLifecycleEvents:
 class TestUpdateLifecycleEvents:
     """Test lifecycle events emitted on update operations."""
 
-    @pytest.mark.integration
-    @pytest.mark.postgres
+    @pytest.mark.unit
     @pytest.mark.asyncio
-    async def test_update_emits_lifecycle_event(self, async_session, user_context):
+    async def test_update_emits_lifecycle_event(
+        self, async_session, user_context, memory_event_store
+    ):
         """Test that update() emits product.updated event."""
         service = ProductService()
-        event_store = get_event_store()
+        event_store = memory_event_store
 
         # Create product first
         product_data = ProductCreate(name="Widget", price=19.99, stock=100)
@@ -286,13 +306,14 @@ class TestUpdateLifecycleEvents:
         assert "price" in fields_changed
         assert "stock" not in fields_changed  # Not changed
 
-    @pytest.mark.integration
-    @pytest.mark.postgres
+    @pytest.mark.unit
     @pytest.mark.asyncio
-    async def test_update_no_event_when_no_changes(self, async_session, user_context):
+    async def test_update_no_event_when_no_changes(
+        self, async_session, user_context, memory_event_store
+    ):
         """Test that update() does not emit event when no fields changed."""
         service = ProductService()
-        event_store = get_event_store()
+        event_store = memory_event_store
 
         # Create product first
         product_data = ProductCreate(name="Widget", price=19.99, stock=100)
@@ -321,13 +342,14 @@ class TestUpdateLifecycleEvents:
 class TestDeleteLifecycleEvents:
     """Test lifecycle events emitted on delete operations."""
 
-    @pytest.mark.integration
-    @pytest.mark.postgres
+    @pytest.mark.unit
     @pytest.mark.asyncio
-    async def test_soft_delete_emits_lifecycle_event(self, async_session, user_context):
+    async def test_soft_delete_emits_lifecycle_event(
+        self, async_session, user_context, memory_event_store
+    ):
         """Test that soft delete emits product.soft_deleted event."""
         service = ProductService()
-        event_store = get_event_store()
+        event_store = memory_event_store
 
         # Create product first
         product_data = ProductCreate(name="Widget", price=19.99, stock=100)
@@ -362,13 +384,14 @@ class TestDeleteLifecycleEvents:
         assert "soft_delete" in event.metadata
         assert event.metadata["soft_delete"] is True
 
-    @pytest.mark.integration
-    @pytest.mark.postgres
+    @pytest.mark.unit
     @pytest.mark.asyncio
-    async def test_hard_delete_emits_lifecycle_event(self, async_session, user_context):
+    async def test_hard_delete_emits_lifecycle_event(
+        self, async_session, user_context, memory_event_store
+    ):
         """Test that hard delete emits product.deleted event."""
         service = ProductService()
-        event_store = get_event_store()
+        event_store = memory_event_store
 
         # Create product first
         product_data = ProductCreate(name="Widget", price=19.99, stock=100)
@@ -414,13 +437,14 @@ class TestDeleteLifecycleEvents:
 class TestBulkOperationsEventControl:
     """Test suppress_events parameter in bulk operations."""
 
-    @pytest.mark.integration
-    @pytest.mark.postgres
+    @pytest.mark.unit
     @pytest.mark.asyncio
-    async def test_bulk_create_default_emits_events(self, async_session, user_context):
+    async def test_bulk_create_default_emits_events(
+        self, async_session, user_context, memory_event_store
+    ):
         """Test bulk_create emits events by default."""
         service = ProductService()
-        event_store = get_event_store()
+        event_store = memory_event_store
 
         # Bulk create 3 products
         items = [
@@ -445,13 +469,14 @@ class TestBulkOperationsEventControl:
         # Should have 3 create events (one per product)
         assert len(all_events) == 3
 
-    @pytest.mark.integration
-    @pytest.mark.postgres
+    @pytest.mark.unit
     @pytest.mark.asyncio
-    async def test_bulk_create_suppress_events_skips_events(self, async_session):
+    async def test_bulk_create_suppress_events_skips_events(
+        self, async_session, memory_event_store
+    ):
         """Test bulk_create with suppress_events=True skips events."""
         service = ProductService()
-        event_store = get_event_store()
+        event_store = memory_event_store
 
         # Bulk create with suppress_events=True
         items = [
@@ -476,13 +501,14 @@ class TestBulkOperationsEventControl:
         # Should have 0 events
         assert len(all_events) == 0
 
-    @pytest.mark.integration
-    @pytest.mark.postgres
+    @pytest.mark.unit
     @pytest.mark.asyncio
-    async def test_bulk_update_suppress_events(self, async_session, user_context):
+    async def test_bulk_update_suppress_events(
+        self, async_session, user_context, memory_event_store
+    ):
         """Test bulk_update with suppress_events parameter."""
         service = ProductService()
-        event_store = get_event_store()
+        event_store = memory_event_store
 
         # Create products first
         items = [
@@ -492,7 +518,7 @@ class TestBulkOperationsEventControl:
         products = await service.bulk_create(async_session, items, suppress_events=True)
 
         # Bulk update with suppress_events=True
-        updates = [(p.id, ProductUpdate(price=p.price + 5.0)) for p in products]
+        updates = [(p.id, ProductUpdate(price=float(p.price) + 5.0)) for p in products]
         updated = await service.bulk_update(
             async_session, updates, suppress_events=True
         )
@@ -512,13 +538,14 @@ class TestBulkOperationsEventControl:
         # Should have 0 events
         assert len(all_events) == 0
 
-    @pytest.mark.integration
-    @pytest.mark.postgres
+    @pytest.mark.unit
     @pytest.mark.asyncio
-    async def test_bulk_delete_suppress_events(self, async_session, user_context):
+    async def test_bulk_delete_suppress_events(
+        self, async_session, user_context, memory_event_store
+    ):
         """Test bulk_delete with suppress_events parameter."""
         service = ProductService()
-        event_store = get_event_store()
+        event_store = memory_event_store
 
         # Create products first
         items = [
