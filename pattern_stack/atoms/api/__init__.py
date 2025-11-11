@@ -24,6 +24,15 @@ from pattern_stack.atoms.api.pagination import (
     PaginationResult,
     paginate_query,
 )
+from pattern_stack.atoms.api.permissions import (
+    FieldVisibility,
+    admin_field,
+    agent_field,
+    internal_field,
+    owner_field,
+    public_field,
+    visible_to,
+)
 from pattern_stack.atoms.api.responses import (
     APIResponse,
     ErrorResponse,
@@ -40,6 +49,7 @@ __all__ = [
     "BadRequestException",
     "ConflictException",
     "ErrorResponse",
+    "FieldVisibility",
     "ForbiddenException",
     "InternalServerErrorException",
     "NotFoundException",
@@ -50,8 +60,14 @@ __all__ = [
     "UnauthorizedException",
     "UnprocessableEntityException",
     "ValidationException",
+    "admin_field",
+    "agent_field",
     "create_error_response",
     "create_success_response",
     "get_api_version",
+    "internal_field",
+    "owner_field",
     "paginate_query",
+    "public_field",
+    "visible_to",
 ]
