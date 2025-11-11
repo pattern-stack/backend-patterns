@@ -5,9 +5,10 @@ business endpoints for categorization and user assignment.
 """
 
 from datetime import date
+from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from examples.finance_tracker.atoms.exceptions import (
@@ -20,10 +21,15 @@ from examples.finance_tracker.features.transactions import (
     TransactionService,
     TransactionUpdate,
 )
+from examples.finance_tracker.molecules.apis import TransactionAPI
+from pattern_stack.organisms.api.dependencies import create_api_dependency
 from pattern_stack.organisms.api.dependencies.database import DatabaseSession
 
 router = APIRouter()
 service = TransactionService()
+
+# Create API facade dependency for permission-based field filtering
+get_transaction_api = create_api_dependency(TransactionAPI)
 
 
 # Request models for business operations
@@ -164,3 +170,50 @@ async def get_account_transactions(
 ) -> list[TransactionResponse]:
     """Get transactions for a specific account with optional date filtering."""
     return await service.get_by_account(db, account_id, start_date, end_date)
+
+
+# API Facade Pattern Demonstration
+@router.get("/{transaction_id}/with-permissions", response_model=dict[str, Any])
+async def get_transaction_with_permissions(
+    transaction_id: UUID,
+    db: DatabaseSession,
+    transaction_api: TransactionAPI = Depends(get_transaction_api),
+) -> dict[str, Any]:
+    """Get transaction with permission-based field filtering.
+
+    **Demonstrates API Facade Pattern**
+
+    This endpoint shows how the API facade pattern automatically filters
+    response fields based on viewer permissions:
+
+    - Public users: See basic transaction info only (id, amount, date, description)
+    - Account owners: See account context and categorization
+    - Admins: See full audit trail (created_at, updated_at)
+
+    For demonstration purposes, this endpoint uses a stub user. In production:
+    - Add authentication (current_user dependency)
+    - Implement proper ownership checking in TransactionAPI._is_owner()
+    - Use real permission roles
+
+    Returns:
+        dict: Transaction data with fields filtered by permission level
+    """
+    transaction = await service.get(db, transaction_id)
+
+    if not transaction:
+        raise NotFoundError(message="Transaction not found")
+
+    # TODO: Replace with real current_user from authentication
+    # For demonstration, create stub users with different permission levels
+
+    class StubUser:
+        """Stub user for API facade demonstration."""
+
+        id: UUID | None = None
+        is_superuser: bool = False
+
+    # By default, demonstrate public view
+    # Change is_superuser to True to see admin view
+    stub_user = StubUser()
+
+    return transaction_api.serialize_with_permissions(transaction, stub_user)
