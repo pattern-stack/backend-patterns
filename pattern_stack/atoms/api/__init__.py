@@ -22,6 +22,7 @@ from pattern_stack.atoms.api.exceptions import (
 from pattern_stack.atoms.api.pagination import (
     PaginationParams,
     PaginationResult,
+    create_paginated_response,
     paginate_query,
 )
 from pattern_stack.atoms.api.permissions import (
@@ -63,6 +64,7 @@ __all__ = [
     "admin_field",
     "agent_field",
     "create_error_response",
+    "create_paginated_response",
     "create_success_response",
     "get_api_version",
     "internal_field",
