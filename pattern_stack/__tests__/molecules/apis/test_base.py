@@ -46,6 +46,18 @@ class MockUserOwner(BaseModel):
         from_attributes = True
 
 
+class MockUserAgent(BaseModel):
+    """Agent schema - business context without private data."""
+
+    id: UUID = Field(..., description="User ID")
+    username: str = Field(..., description="Username")
+    email: str = Field(..., description="Email for agent context")
+    # No is_superuser - that's admin-only
+
+    class Config:
+        from_attributes = True
+
+
 class MockUserAdmin(BaseModel):
     """Admin schema - all fields."""
 
@@ -56,6 +68,56 @@ class MockUserAdmin(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+# Module-level fixtures for shared use across test classes
+@pytest.fixture
+def mock_user_api():
+    """Create a mock user API for testing (3-level, no agent schema)."""
+    from pattern_stack.molecules.apis import SchemaBasedAPIBase
+
+    class MockUserAPI(
+        SchemaBasedAPIBase[
+            MockUser,
+            MockUserPublic,
+            MockUserPublic,  # TAgent - use MockUserPublic as placeholder, agent_schema=None
+            MockUserOwner,
+            MockUserAdmin,
+        ]
+    ):
+        public_schema = MockUserPublic
+        # agent_schema = None  # Not set - backward compatibility test
+        owner_schema = MockUserOwner
+        admin_schema = MockUserAdmin
+
+        def _is_owner(self, viewer: Any, resource: MockUser) -> bool:
+            if viewer is None:
+                return False
+            return resource.id == viewer.id
+
+    return MockUserAPI()
+
+
+@pytest.fixture
+def mock_users():
+    """Create mock users for testing."""
+    user_id = uuid4()
+    admin_id = uuid4()
+
+    return {
+        "regular": MockUser(
+            id=user_id,
+            username="alice",
+            email="alice@example.com",
+            is_superuser=False,
+        ),
+        "admin": MockUser(
+            id=admin_id,
+            username="admin",
+            email="admin@example.com",
+            is_superuser=True,
+        ),
+    }
 
 
 @pytest.mark.unit
@@ -85,51 +147,6 @@ class TestEntityAPIBase:
 @pytest.mark.unit
 class TestSchemaBasedAPIBase:
     """Test SchemaBasedAPIBase generic implementation."""
-
-    @pytest.fixture
-    def mock_user_api(self):
-        """Create a mock user API for testing."""
-        from pattern_stack.molecules.apis import SchemaBasedAPIBase
-
-        class MockUserAPI(
-            SchemaBasedAPIBase[
-                MockUser,
-                MockUserPublic,
-                MockUserOwner,
-                MockUserAdmin,
-            ]
-        ):
-            public_schema = MockUserPublic
-            owner_schema = MockUserOwner
-            admin_schema = MockUserAdmin
-
-            def _is_owner(self, viewer: Any, resource: MockUser) -> bool:
-                if viewer is None:
-                    return False
-                return resource.id == viewer.id
-
-        return MockUserAPI()
-
-    @pytest.fixture
-    def mock_users(self):
-        """Create mock users for testing."""
-        user_id = uuid4()
-        admin_id = uuid4()
-
-        return {
-            "regular": MockUser(
-                id=user_id,
-                username="alice",
-                email="alice@example.com",
-                is_superuser=False,
-            ),
-            "admin": MockUser(
-                id=admin_id,
-                username="admin",
-                email="admin@example.com",
-                is_superuser=True,
-            ),
-        }
 
     def test_schema_classes_defined(self, mock_user_api):
         """API has schema classes defined."""
@@ -200,6 +217,7 @@ class TestSchemaBasedAPIBase:
             SchemaBasedAPIBase[
                 MockUser,
                 MockUserPublic,
+                MockUserPublic,  # TAgent placeholder
                 MockUserOwner,
                 MockUserAdmin,
             ]
@@ -289,3 +307,160 @@ class TestSchemaBasedAPIBase:
             items=[], viewer=mock_users["admin"]
         )
         assert results == []
+
+
+@pytest.mark.unit
+class TestAgentSchemaSupport:
+    """Test agent-level permission support in SchemaBasedAPIBase."""
+
+    @pytest.fixture
+    def mock_user_api_with_agent(self):
+        """Create API with 4-level permission hierarchy."""
+        from pattern_stack.molecules.apis import SchemaBasedAPIBase
+
+        class MockUserAPI(
+            SchemaBasedAPIBase[
+                MockUser,
+                MockUserPublic,
+                MockUserAgent,  # Agent level
+                MockUserOwner,
+                MockUserAdmin,
+            ]
+        ):
+            public_schema = MockUserPublic
+            agent_schema = MockUserAgent  # Set explicitly
+            owner_schema = MockUserOwner
+            admin_schema = MockUserAdmin
+
+            def _is_owner(self, viewer: Any, resource: MockUser) -> bool:
+                if viewer is None:
+                    return False
+                return resource.id == viewer.id
+
+        return MockUserAPI()
+
+    @pytest.fixture
+    def mock_agent(self):
+        """Create mock agent viewer."""
+        agent_id = uuid4()
+        agent = MockUser(
+            id=agent_id,
+            username="ai_agent",
+            email="agent@example.com",
+            is_superuser=False,
+        )
+        agent.is_agent = True  # Mark as agent
+        return agent
+
+    def test_agent_schema_attribute_exists(self, mock_user_api_with_agent):
+        """API with agent support has agent_schema attribute."""
+        assert mock_user_api_with_agent.agent_schema == MockUserAgent
+
+    def test_agent_viewer_gets_agent_schema(
+        self, mock_user_api_with_agent, mock_agent, mock_users
+    ):
+        """Agent viewer with agent_schema set gets agent schema."""
+        schema = mock_user_api_with_agent.get_response_schema(
+            viewer=mock_agent, resource=mock_users["regular"]
+        )
+        assert schema == MockUserAgent
+
+    def test_agent_without_agent_schema_gets_public(
+        self, mock_user_api, mock_agent, mock_users
+    ):
+        """Agent viewer without agent_schema set gets public schema."""
+        # mock_user_api has no agent_schema (3-level API)
+        schema = mock_user_api.get_response_schema(
+            viewer=mock_agent, resource=mock_users["regular"]
+        )
+        assert schema == MockUserPublic
+
+    def test_is_agent_detects_is_agent_flag(self, mock_user_api_with_agent):
+        """_is_agent() detects viewer.is_agent=True."""
+        viewer = type("obj", (object,), {"is_agent": True})()
+        assert mock_user_api_with_agent._is_agent(viewer) is True
+
+    def test_is_agent_detects_user_type(self, mock_user_api_with_agent):
+        """_is_agent() detects viewer.user_type='agent'."""
+        viewer = type("obj", (object,), {"user_type": "agent"})()
+        assert mock_user_api_with_agent._is_agent(viewer) is True
+
+    def test_is_agent_detects_agent_scope(self, mock_user_api_with_agent):
+        """_is_agent() detects hasattr(viewer, 'agent_scope')."""
+        viewer = type("obj", (object,), {"agent_scope": "read:deals"})()
+        assert mock_user_api_with_agent._is_agent(viewer) is True
+
+    def test_is_agent_returns_false_for_regular_user(
+        self, mock_user_api_with_agent, mock_users
+    ):
+        """_is_agent() returns False for regular user."""
+        assert mock_user_api_with_agent._is_agent(mock_users["regular"]) is False
+
+    def test_is_agent_returns_false_for_none(self, mock_user_api_with_agent):
+        """_is_agent() returns False for None viewer."""
+        assert mock_user_api_with_agent._is_agent(None) is False
+
+    def test_permission_hierarchy_with_agent(
+        self, mock_user_api_with_agent, mock_agent, mock_users
+    ):
+        """Permission hierarchy: admin > owner > agent > public."""
+        user = mock_users["regular"]
+        admin = mock_users["admin"]
+
+        # Admin gets admin schema
+        assert (
+            mock_user_api_with_agent.get_response_schema(admin, user) == MockUserAdmin
+        )
+
+        # Owner gets owner schema (even if agent)
+        mock_agent.id = user.id  # Make agent the owner
+        assert (
+            mock_user_api_with_agent.get_response_schema(mock_agent, user)
+            == MockUserOwner
+        )
+
+        # Agent (non-owner) gets agent schema
+        mock_agent.id = uuid4()  # Different ID
+        assert (
+            mock_user_api_with_agent.get_response_schema(mock_agent, user)
+            == MockUserAgent
+        )
+
+        # Public gets public schema
+        assert (
+            mock_user_api_with_agent.get_response_schema(None, user) == MockUserPublic
+        )
+
+    def test_backward_compatibility_three_level(
+        self, mock_user_api, mock_agent, mock_users
+    ):
+        """3-level API without agent_schema still works."""
+        # mock_user_api has no agent_schema (backward compat test)
+        user = mock_users["regular"]
+
+        # Agent treated as public viewer
+        schema = mock_user_api.get_response_schema(mock_agent, user)
+        assert schema == MockUserPublic
+
+        # Admin still works
+        schema = mock_user_api.get_response_schema(mock_users["admin"], user)
+        assert schema == MockUserAdmin
+
+        # Owner still works
+        schema = mock_user_api.get_response_schema(user, user)
+        assert schema == MockUserOwner
+
+    def test_serialize_with_agent_permissions(
+        self, mock_user_api_with_agent, mock_agent, mock_users
+    ):
+        """Serialization with agent permissions filters correctly."""
+        user = mock_users["regular"]
+        result = mock_user_api_with_agent.serialize_with_permissions(
+            user, viewer=mock_agent
+        )
+
+        # Agent schema includes email but not is_superuser
+        assert "id" in result
+        assert "username" in result
+        assert "email" in result
+        assert "is_superuser" not in result
