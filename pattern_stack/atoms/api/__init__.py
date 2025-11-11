@@ -22,6 +22,7 @@ from pattern_stack.atoms.api.exceptions import (
 from pattern_stack.atoms.api.pagination import (
     PaginationParams,
     PaginationResult,
+    create_paginated_response,
     paginate_query,
 )
 from pattern_stack.atoms.api.responses import (
@@ -51,6 +52,7 @@ __all__ = [
     "UnprocessableEntityException",
     "ValidationException",
     "create_error_response",
+    "create_paginated_response",
     "create_success_response",
     "get_api_version",
     "paginate_query",

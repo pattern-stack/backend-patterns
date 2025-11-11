@@ -9,6 +9,7 @@ from pattern_stack.atoms.api.pagination import (
     PaginationMeta,
     PaginationParams,
     PaginationResult,
+    create_paginated_response,
     create_pagination_links,
     get_pagination_info,
     paginate_query,
@@ -389,3 +390,152 @@ class TestPaginationIntegration:
         new_params = PaginationParams(page=2, size=10)
         assert params.page == 1
         assert new_params.page == 2
+
+
+class TestApplyToQuery:
+    """Test PaginationParams.apply_to_query() method."""
+
+    def test_apply_to_query_basic(self) -> None:
+        """Test basic query pagination with apply_to_query."""
+        # Create pagination params
+        params = PaginationParams(page=2, size=10)
+
+        # Mock SQLAlchemy Select statement
+        mock_query = Mock()
+        mock_query.offset.return_value = mock_query
+        mock_query.limit.return_value = mock_query
+
+        # Apply pagination
+        result = params.apply_to_query(mock_query)
+
+        # Verify offset and limit were called correctly
+        mock_query.offset.assert_called_once_with(10)  # (2-1) * 10
+        mock_query.limit.assert_called_once_with(10)
+
+        # Verify result is the modified query
+        assert result is mock_query
+
+    def test_apply_to_query_first_page(self) -> None:
+        """Test apply_to_query for first page (offset should be 0)."""
+        params = PaginationParams(page=1, size=20)
+        mock_query = Mock()
+        mock_query.offset.return_value = mock_query
+        mock_query.limit.return_value = mock_query
+
+        params.apply_to_query(mock_query)
+
+        mock_query.offset.assert_called_once_with(0)
+        mock_query.limit.assert_called_once_with(20)
+
+    def test_apply_to_query_large_page(self) -> None:
+        """Test apply_to_query with large page numbers."""
+        params = PaginationParams(page=10, size=50)
+        mock_query = Mock()
+        mock_query.offset.return_value = mock_query
+        mock_query.limit.return_value = mock_query
+
+        params.apply_to_query(mock_query)
+
+        mock_query.offset.assert_called_once_with(450)  # (10-1) * 50
+        mock_query.limit.assert_called_once_with(50)
+
+    def test_apply_to_query_chainable(self) -> None:
+        """Test that apply_to_query returns the query for chaining."""
+        params = PaginationParams(page=1, size=10)
+        mock_query = Mock()
+        mock_query.offset.return_value = mock_query
+        mock_query.limit.return_value = mock_query
+
+        result = params.apply_to_query(mock_query)
+
+        # Should return the same query object for chaining
+        assert result is mock_query
+
+
+class TestCreatePaginatedResponse:
+    """Test create_paginated_response() function."""
+
+    def test_create_paginated_response_basic(self) -> None:
+        """Test basic paginated response creation."""
+        items = [{"id": 1}, {"id": 2}, {"id": 3}]
+        total = 50
+        params = PaginationParams(page=2, size=10)
+
+        response = create_paginated_response(items, total, params)
+
+        # Check structure
+        assert "data" in response
+        assert "pagination" in response
+
+        # Check data
+        assert response["data"] == items
+
+        # Check pagination metadata
+        pagination = response["pagination"]
+        assert pagination["page"] == 2
+        assert pagination["size"] == 10
+        assert pagination["total"] == 50
+        assert pagination["pages"] == 5  # ceil(50/10)
+
+    def test_create_paginated_response_empty(self) -> None:
+        """Test paginated response with no items."""
+        items: list[Any] = []
+        total = 0
+        params = PaginationParams(page=1, size=10)
+
+        response = create_paginated_response(items, total, params)
+
+        assert response["data"] == []
+        assert response["pagination"]["total"] == 0
+        assert response["pagination"]["pages"] == 0
+
+    def test_create_paginated_response_partial_page(self) -> None:
+        """Test paginated response with partial last page."""
+        items = [{"id": 1}, {"id": 2}]
+        total = 22  # 3 pages: 10 + 10 + 2
+        params = PaginationParams(page=3, size=10)
+
+        response = create_paginated_response(items, total, params)
+
+        assert len(response["data"]) == 2
+        assert response["pagination"]["pages"] == 3  # ceil(22/10)
+
+    def test_create_paginated_response_single_page(self) -> None:
+        """Test paginated response with single page."""
+        items = [{"id": 1}, {"id": 2}, {"id": 3}]
+        total = 3
+        params = PaginationParams(page=1, size=10)
+
+        response = create_paginated_response(items, total, params)
+
+        assert response["pagination"]["pages"] == 1
+
+    def test_create_paginated_response_exact_page_boundary(self) -> None:
+        """Test paginated response where total is exact multiple of size."""
+        items = [{"id": 1}] * 10
+        total = 100
+        params = PaginationParams(page=5, size=10)
+
+        response = create_paginated_response(items, total, params)
+
+        # 100 / 10 = exactly 10 pages
+        assert response["pagination"]["pages"] == 10
+
+    def test_create_paginated_response_structure(self) -> None:
+        """Test that response structure matches specification."""
+        items = [{"id": 1}]
+        total = 1
+        params = PaginationParams(page=1, size=20)
+
+        response = create_paginated_response(items, total, params)
+
+        # Verify exact structure from issue spec
+        assert set(response.keys()) == {"data", "pagination"}
+        assert set(response["pagination"].keys()) == {"page", "size", "total", "pages"}
+
+        # Verify types
+        assert isinstance(response["data"], list)
+        assert isinstance(response["pagination"]["page"], int)
+        assert isinstance(response["pagination"]["size"], int)
+        assert isinstance(response["pagination"]["total"], int)
+        assert isinstance(response["pagination"]["pages"], int)
