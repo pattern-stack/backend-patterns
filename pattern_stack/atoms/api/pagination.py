@@ -38,6 +38,26 @@ class PaginationParams(BaseModel):
         """Get the limit for database queries."""
         return self.size
 
+    def apply_to_query(self, query: Select[Any]) -> Select[Any]:
+        """Apply pagination to SQLAlchemy query.
+
+        This method applies offset and limit to a SQLAlchemy Select statement,
+        making it easy to paginate query results without manual offset/limit calls.
+
+        Args:
+            query: SQLAlchemy Select statement to paginate
+
+        Returns:
+            Modified query with offset and limit applied
+
+        Example:
+            >>> params = PaginationParams(page=2, size=20)
+            >>> query = select(User).where(User.is_active == True)
+            >>> paginated_query = params.apply_to_query(query)
+            >>> results = await db.execute(paginated_query)
+        """
+        return query.offset(self.offset).limit(self.limit)
+
 
 class PaginationMeta(BaseModel):
     """Pagination metadata model."""
@@ -262,6 +282,53 @@ def get_pagination_info(params: PaginationParams, total_items: int) -> dict[str,
         "has_next": params.page < total_pages,
         "start_item": start_item,
         "end_item": end_item,
+    }
+
+
+def create_paginated_response(
+    items: list[Any],
+    total: int,
+    pagination: PaginationParams,
+) -> dict[str, Any]:
+    """Create standardized paginated response dictionary.
+
+    This function creates a consistent pagination response format with
+    automatic metadata calculation from PaginationParams and total count.
+
+    Args:
+        items: List of items for the current page
+        total: Total number of items across all pages
+        pagination: Pagination parameters used for the query
+
+    Returns:
+        Dictionary with standardized structure:
+        {
+            "data": [...],
+            "pagination": {
+                "page": 1,
+                "size": 20,
+                "total": 100,
+                "pages": 5
+            }
+        }
+
+    Example:
+        >>> params = PaginationParams(page=1, size=20)
+        >>> items = await db.execute(params.apply_to_query(query))
+        >>> total = await db.execute(count_query)
+        >>> response = create_paginated_response(items, total, params)
+        >>> return response
+    """
+    pages = math.ceil(total / pagination.size) if total > 0 else 0
+
+    return {
+        "data": items,
+        "pagination": {
+            "page": pagination.page,
+            "size": pagination.size,
+            "total": total,
+            "pages": pages,
+        },
     }
 
 
