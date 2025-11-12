@@ -1,0 +1,372 @@
+epic:
+  title: "Add Agent-Level Permissions to API Facade Pattern"
+  description: |
+    ## Problem
+
+    Pattern Stack v0.1.0 provides `agent_field()` helper for defining agent-visible fields in Pydantic schemas, but SchemaBasedAPIBase has no way to actually USE those schemas. The current 3-level permission hierarchy (admin/owner/public) forces applications to choose between:
+
+    1. **AccountOwner schema** → Privacy violation (agents see private notes/strategy)
+    2. **AccountPublic schema** → Unusable (agents lack business context)
+
+    AI agents need business context (deal value, contacts, stage history) for good suggestions, but should NOT see private owner data (notes, strategy, internal discussions).
+
+    ## Solution
+
+    Add 4-level permission hierarchy to SchemaBasedAPIBase:
+
+    ```
+    admin > owner > agent > public
+    ```
+
+    Implementation approach:
+    - Add `TAgent` type parameter to `SchemaBasedAPIBase` Generic
+    - Add `agent_schema` class attribute (defaults to None for backward compat)
+    - Implement `_is_agent()` method with default detection logic
+    - Update `get_response_schema()` to check agent level in hierarchy
+    - Maintain 100% backward compatibility with existing 3-level APIs
+
+    ## Success Criteria
+
+    - ✅ SchemaBasedAPIBase supports optional TAgent type parameter
+    - ✅ agent_schema attribute can be set on API classes
+    - ✅ _is_agent() method detects agent viewers (is_agent flag, user_type, agent_scope)
+    - ✅ get_response_schema() returns agent_schema when viewer is agent
+    - ✅ Existing 3-level APIs work unchanged (backward compatible)
+    - ✅ ~15 unit tests validate all scenarios
+    - ✅ Comprehensive docstrings with 4-level examples
+
+    ## Blocks
+
+    - **HIGH PRIORITY**: sales-patterns DEAL-80 (API Facade implementation)
+
+    ## Sub-Issues
+
+    1. **Core Implementation** - Add TAgent parameter, agent_schema, _is_agent(), update get_response_schema()
+    2. **Test Suite** - ~15 unit tests for schema selection, agent detection, backward compat, edge cases
+    3. **Documentation** - Update class/method docstrings with 4-level examples and patterns
+
+    ## Estimated Effort
+
+    6-9 hours total (3-4h core + 2-3h tests + 1-2h docs)
+
+  labels:
+    - Epic
+    - atoms
+    - Backend
+    - Feature Dev
+    - ai
+  status: Refinement
+
+  children:
+    - title: "Core Implementation - Agent Schema Support"
+      description: |
+        Implement the core framework changes to support agent-level permissions in SchemaBasedAPIBase.
+
+        ## Tasks
+
+        1. **Add TAgent Type Parameter**
+           - Update Generic signature: `SchemaBasedAPIBase(Generic[TModel, TPublic, TAgent, TOwner, TAdmin])`
+           - TAgent defaults to None for backward compatibility
+           - Update all type hints and annotations
+
+        2. **Add agent_schema Attribute**
+           - Add class attribute: `agent_schema: type[TAgent] | None = None`
+           - Document that this must be explicitly set to enable agent level
+
+        3. **Implement _is_agent() Method**
+           - Default detection logic:
+             ```python
+             def _is_agent(self, viewer: Any) -> bool:
+                 """Detect if viewer is an AI agent."""
+                 if getattr(viewer, "is_agent", False): return True
+                 if getattr(viewer, "user_type", None) == "agent": return True
+                 if hasattr(viewer, "agent_scope"): return True
+                 return False
+             ```
+           - Easy to override in subclasses
+           - Follows pattern of existing _is_admin() and _is_owner()
+
+        4. **Update get_response_schema()**
+           - Add agent check in permission hierarchy:
+             ```python
+             if self._is_admin(viewer):
+                 return self.admin_schema
+             if self._is_owner(viewer, resource):
+                 return self.owner_schema
+             if self.agent_schema and self._is_agent(viewer):  # ← NEW
+                 return self.agent_schema
+             return self.public_schema
+             ```
+           - Maintain exact order: admin > owner > agent > public
+
+        5. **Smoke Tests**
+           - Basic unit test for each new method/attribute
+           - Verify backward compatibility (3-level APIs still work)
+
+        ## Files to Modify
+
+        - `pattern_stack/atoms/api/schema_based.py` (primary changes)
+        - `pattern_stack/atoms/api/__init__.py` (if needed for exports)
+
+        ## Acceptance Criteria
+
+        - ✅ TAgent type parameter added to Generic
+        - ✅ agent_schema attribute exists and defaults to None
+        - ✅ _is_agent() method implemented with default detection
+        - ✅ get_response_schema() checks agent level correctly
+        - ✅ Existing 3-level APIs work unchanged
+        - ✅ Basic smoke tests pass
+
+        ## Estimated Effort
+
+        3-4 hours
+
+        Parent: Will be set automatically
+
+      labels:
+        - Task
+        - atoms
+        - Backend
+        - Feature Dev
+      status: Refinement
+
+    - title: "Comprehensive Test Suite for Agent Permissions"
+      description: |
+        Write ~15 unit tests covering all scenarios for agent-level permissions.
+
+        ## Test Categories
+
+        ### 1. Schema Selection Tests (4-5 tests)
+        - Agent viewer with agent_schema set → returns agent_schema
+        - Agent viewer with agent_schema=None → returns public_schema
+        - Non-agent viewer with agent_schema set → returns public_schema
+        - Permission hierarchy: admin > owner > agent > public
+        - Multiple viewers with different roles
+
+        ### 2. Agent Detection Tests (3-4 tests)
+        - Viewer with is_agent=True → detected
+        - Viewer with user_type="agent" → detected
+        - Viewer with agent_scope attribute → detected
+        - Viewer with none of above → not detected
+        - Custom _is_agent() override works
+
+        ### 3. Backward Compatibility Tests (3-4 tests)
+        - 3-level API (no TAgent) works unchanged
+        - 3-level API with agent_schema=None works
+        - Old code pattern still valid
+        - No breaking changes to existing behavior
+
+        ### 4. Edge Cases (3-4 tests)
+        - None viewer
+        - Viewer missing expected attributes
+        - agent_schema set but _is_agent() returns False
+        - Multiple detection criteria match
+        - Override _is_agent() with custom logic
+
+        ## Test Fixtures
+
+        Create reusable fixtures:
+        - Mock schemas (Public, Agent, Owner, Admin)
+        - Mock models
+        - Mock viewers (agent, owner, admin, public)
+        - Sample API class with 4-level hierarchy
+
+        ## Test Structure
+
+        ```python
+        # pattern_stack/atoms/api/__tests__/test_agent_schema.py
+
+        class TestAgentSchemaSelection:
+            """Test schema selection with agent level."""
+
+        class TestAgentDetection:
+            """Test _is_agent() method."""
+
+        class TestBackwardCompatibility:
+            """Test 3-level APIs still work."""
+
+        class TestEdgeCases:
+            """Test edge cases and error conditions."""
+        ```
+
+        ## Coverage Target
+
+        - 100% coverage on new code (agent_schema, _is_agent, get_response_schema agent logic)
+        - Maintain >80% overall atoms/api coverage
+
+        ## Acceptance Criteria
+
+        - ✅ ~15 unit tests written
+        - ✅ All test categories covered
+        - ✅ Test fixtures created
+        - ✅ All tests pass
+        - ✅ 100% coverage on new code
+        - ✅ No regressions in existing tests
+
+        ## Estimated Effort
+
+        2-3 hours
+
+        Parent: Will be set automatically
+
+      labels:
+        - Task
+        - atoms
+        - Backend
+        - Feature Dev
+      status: Refinement
+
+    - title: "Documentation - Agent Schema Examples"
+      description: |
+        Update SchemaBasedAPIBase documentation with 4-level permission examples and agent detection patterns.
+
+        ## Documentation Updates
+
+        ### 1. SchemaBasedAPIBase Class Docstring
+
+        Add comprehensive example showing 4-level hierarchy:
+
+        ```python
+        class SchemaBasedAPIBase(Generic[TModel, TPublic, TAgent, TOwner, TAdmin]):
+            """
+            Schema-based API with support for 4-level permission hierarchy.
+
+            Permission Levels (highest to lowest):
+            - Admin: Full access + audit fields
+            - Owner: Full access to owned resources
+            - Agent: Business context without private data (AI agents)
+            - Public: Minimal information
+
+            Example with 4 levels:
+
+                class AccountPublic(BaseModel):
+                    id: UUID
+                    name: str
+
+                class AccountAgent(BaseModel):
+                    # Inherits Public fields
+                    value: Decimal = agent_field()
+                    stage: str = agent_field()
+                    contacts: list[str] = agent_field()
+
+                class AccountOwner(BaseModel):
+                    # Inherits Agent fields
+                    internal_notes: str = owner_field()
+                    strategy: str = owner_field()
+
+                class AccountAdmin(BaseModel):
+                    # Inherits Owner fields
+                    created_by: UUID = admin_field()
+                    audit_log: list[dict] = admin_field()
+
+                class AccountAPI(SchemaBasedAPIBase[
+                    Account,         # TModel
+                    AccountPublic,   # TPublic
+                    AccountAgent,    # TAgent
+                    AccountOwner,    # TOwner
+                    AccountAdmin     # TAdmin
+                ]):
+                    public_schema = AccountPublic
+                    agent_schema = AccountAgent  # Must set explicitly
+                    owner_schema = AccountOwner
+                    admin_schema = AccountAdmin
+
+            Example with 3 levels (backward compatible):
+
+                class UserAPI(SchemaBasedAPIBase[
+                    User,
+                    UserPublic,
+                    None,         # No agent level
+                    UserOwner,
+                    UserAdmin
+                ]):
+                    # agent_schema not set - agents get public_schema
+            """
+        ```
+
+        ### 2. _is_agent() Method Docstring
+
+        Document default detection and override patterns:
+
+        ```python
+        def _is_agent(self, viewer: Any) -> bool:
+            """
+            Detect if viewer is an AI agent.
+
+            Default detection checks (in order):
+            1. viewer.is_agent == True
+            2. viewer.user_type == "agent"
+            3. hasattr(viewer, "agent_scope")
+
+            Override for custom detection:
+
+                class MyAPI(SchemaBasedAPIBase):
+                    def _is_agent(self, viewer):
+                        return isinstance(viewer, AgentCredential)
+
+            Args:
+                viewer: The viewing context (user, credential, etc.)
+
+            Returns:
+                True if viewer is an agent, False otherwise
+            """
+        ```
+
+        ### 3. get_response_schema() Method Docstring
+
+        Document permission hierarchy with agent level:
+
+        ```python
+        def get_response_schema(self, viewer: Any, resource: TModel) -> type[BaseModel]:
+            """
+            Select appropriate response schema based on viewer permissions.
+
+            Permission hierarchy (highest to lowest):
+            1. Admin: Returns admin_schema if _is_admin(viewer)
+            2. Owner: Returns owner_schema if _is_owner(viewer, resource)
+            3. Agent: Returns agent_schema if agent_schema set AND _is_agent(viewer)
+            4. Public: Returns public_schema (fallback)
+
+            Note: Agent level is optional. If agent_schema=None, agents get public_schema.
+
+            Args:
+                viewer: The viewing context
+                resource: The resource being viewed
+
+            Returns:
+                The appropriate Pydantic schema class
+            """
+        ```
+
+        ### 4. Inline Comments
+
+        Add comments for complex logic:
+        - Type parameter explanation
+        - agent_schema default behavior
+        - Permission hierarchy flow in get_response_schema()
+
+        ## Files to Update
+
+        - `pattern_stack/atoms/api/schema_based.py` (all docstrings)
+
+        ## Acceptance Criteria
+
+        - ✅ SchemaBasedAPIBase class docstring updated with 4-level example
+        - ✅ _is_agent() docstring includes default detection + override pattern
+        - ✅ get_response_schema() docstring shows agent precedence
+        - ✅ Inline comments added for complex logic
+        - ✅ Examples are copy-paste ready
+        - ✅ Documentation builds without warnings
+
+        ## Estimated Effort
+
+        1-2 hours
+
+        Parent: Will be set automatically
+
+      labels:
+        - Task
+        - atoms
+        - Backend
+        - Documentation
+      status: Refinement

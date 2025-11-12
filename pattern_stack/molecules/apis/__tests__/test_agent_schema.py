@@ -574,3 +574,65 @@ class TestSerializationIntegration:
         response = api.serialize_with_permissions(resource, viewer=admin)
         assert "audit_log" in response
         assert "created_by" in response
+
+
+class TestPerformance:
+    """Performance tests for permission filtering with large datasets."""
+
+    def test_serialize_large_list_performance(self) -> None:
+        """Ensure permission filtering scales well with large lists (import use case).
+
+        This test validates that the permission system can handle bulk operations
+        efficiently, which is critical for data imports where hundreds or thousands
+        of items need to be serialized with proper permission filtering.
+        """
+        api = MockAPI4Level()
+        agent = MockAgentViewer()
+        owner_id = uuid4()
+        owner = MockOwnerViewer()
+        owner.id = owner_id  # Set owner ID to match owned resources
+
+        # Create a large list simulating bulk import scenario
+        large_list = [
+            MockModel(
+                id=uuid4(),
+                name=f"Resource {i}",
+                description=f"Description {i}",
+                status=f"status_{i % 5}",  # Varying statuses
+                owner_id=owner_id if i % 10 == 0 else uuid4(),  # Owner owns 10%
+            )
+            for i in range(1000)
+        ]
+
+        # Test 1: Agent serialization of large list
+        agent_results = api.serialize_list_with_permissions(large_list, viewer=agent)
+        assert len(agent_results) == 1000
+        # Verify agent gets correct fields (sampling)
+        assert "status" in agent_results[0]  # Agent field
+        assert "private_notes" not in agent_results[0]  # Owner field filtered
+
+        # Test 2: Owner serialization of large list (mixed ownership)
+        owner_results = api.serialize_list_with_permissions(large_list, viewer=owner)
+        assert len(owner_results) == 1000
+
+        # Verify mixed permissions: owner sees private data for owned items
+        # Owner sees private_notes for items they own
+        owned_count = sum(1 for item in large_list if item.owner_id == owner_id)
+        items_with_private = [
+            r for r in owner_results if r.get("private_notes") is not None
+        ]
+        assert len(items_with_private) == owned_count  # Should match ownership count
+
+        # Test 3: Performance characteristics - should complete quickly
+        # If this test becomes slow (>1s), it indicates performance regression
+        import time
+
+        start = time.time()
+        _ = api.serialize_list_with_permissions(large_list, viewer=agent)
+        elapsed = time.time() - start
+
+        # Generous threshold: 1000 items should serialize in under 1 second
+        # On modern hardware this typically takes <100ms
+        assert elapsed < 1.0, (
+            f"Large list serialization took {elapsed:.2f}s (threshold: 1.0s)"
+        )
