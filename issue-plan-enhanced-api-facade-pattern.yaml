@@ -1,0 +1,666 @@
+epic:
+  title: "Epic: Enhanced API Facade Pattern with Permission Filtering"
+  description: |
+    Add schema-based field filtering and permission patterns to Pattern Stack framework,
+    providing standardized infrastructure for field-level visibility control across all applications.
+
+    ## Problem Statement
+
+    Applications need to filter API response fields based on viewer permissions (public/owner/admin),
+    but currently must implement this manually with repetitive field lists and conditional logic.
+    This leads to:
+    - Code duplication across API endpoints
+    - Error-prone manual field management
+    - No type-safe permission abstractions
+    - Boilerplate in dependency injection
+
+    ## Solution Approach
+
+    Implement reusable, type-safe permission filtering infrastructure across architectural layers:
+
+    **Atoms Layer (Foundation)**
+    - Field visibility abstractions (PUBLIC/OWNER/ADMIN/INTERNAL)
+    - Enhanced pagination response helpers
+
+    **Molecules Layer (Business Logic)**
+    - EntityAPIBase - Base API facade pattern
+    - SchemaBasedAPIBase - Automatic permission-based field filtering
+
+    **Organisms Layer (Interface)**
+    - FastAPI dependency injection helpers
+
+    **Validation**
+    - Comprehensive test suite with integration tests
+    - Example implementation in finance_tracker
+
+    ## Architecture
+
+    Follows Atomic Architecture v2.1 unidirectional dependencies:
+    ```
+    Organisms (FastAPI deps) → Molecules (API facades) → Atoms (permissions, pagination)
+    ```
+
+    ## Success Criteria
+
+    - ✅ FieldVisibility enum with helper functions (atoms/api/permissions.py)
+    - ✅ Pagination response helpers (atoms/api/pagination.py enhanced)
+    - ✅ EntityAPIBase + SchemaBasedAPIBase classes (molecules/apis/base.py)
+    - ✅ FastAPI dependency helpers (organisms/api/dependencies/apis.py)
+    - ✅ Finance tracker example demonstrating usage
+    - ✅ 80%+ test coverage with integration tests
+    - ✅ All quality gates pass (make ci)
+    - ✅ No breaking changes to existing code
+
+    ## Benefits
+
+    - **Eliminates boilerplate**: Declarative visibility metadata replaces manual field lists
+    - **Type-safe**: Generic types ensure compile-time correctness
+    - **Reusable**: Framework-level patterns work across all Pattern Stack apps
+    - **Developer experience**: Intuitive API reduces cognitive load
+
+    ## Sub-Issues
+
+    1. Create Field Visibility Abstraction (atoms/api/permissions.py)
+    2. Enhance Pagination Utilities (atoms/api/pagination.py)
+    3. Create Base API Facade Classes (molecules/apis/base.py)
+    4. Create FastAPI Dependency Helpers (organisms/api/dependencies/apis.py)
+    5. Update Finance Tracker Example (examples/finance_tracker)
+    6. Comprehensive Test Suite (pattern_stack/__tests__)
+
+  labels: [epic, Backend, architecture]
+  status: Refinement
+
+  children:
+    - title: "Create Field Visibility Abstraction"
+      description: |
+        Implement field visibility enum and helper functions for declarative permission metadata.
+
+        ## Scope
+
+        Create `pattern_stack/atoms/api/permissions.py` with:
+        - `FieldVisibility` enum (PUBLIC/OWNER/ADMIN/INTERNAL)
+        - `visible_to()` - Pydantic Field helper with visibility metadata
+        - Convenience helpers: `public_field()`, `owner_field()`, `admin_field()`
+
+        ## Implementation Details
+
+        ```python
+        from enum import Enum
+        from pydantic import Field
+
+        class FieldVisibility(str, Enum):
+            """Field visibility levels for response filtering."""
+            PUBLIC = "public"      # All authenticated users
+            OWNER = "owner"        # Resource owner
+            ADMIN = "admin"        # Administrators only
+            INTERNAL = "internal"  # Never exposed via API
+
+        def visible_to(level: FieldVisibility, **kwargs):
+            """Pydantic Field helper for visibility metadata."""
+            return Field(json_schema_extra={"visibility": level}, **kwargs)
+
+        def public_field(**kwargs):
+            """Shorthand for public visibility."""
+            return visible_to(FieldVisibility.PUBLIC, **kwargs)
+        ```
+
+        ## Why Atoms Layer
+
+        - Domain-agnostic abstraction
+        - Reusable across all applications
+        - No business logic dependencies
+        - Pure utility functions
+
+        ## Testing Requirements
+
+        - Test enum values and string coercion
+        - Test visibility metadata attachment to Pydantic fields
+        - Test helper functions create correct metadata
+        - Verify json_schema_extra propagation
+
+        ## Architecture Impact
+
+        - **Layer**: Atoms (foundation utilities)
+        - **Import Rules**: Can only import from other atoms
+        - **Dependencies**: pydantic (already in atoms/api/)
+        - **Breaking Changes**: None (new file)
+
+        ## Acceptance Criteria
+
+        - ✅ FieldVisibility enum with 4 levels
+        - ✅ visible_to() function with type hints
+        - ✅ Convenience helpers (public_field, owner_field, admin_field)
+        - ✅ Exported from atoms/api/__init__.py
+        - ✅ Unit tests with 90%+ coverage
+        - ✅ Type checking passes (mypy --strict)
+        - ✅ Docstrings with usage examples
+
+        Parent: (Will be set automatically)
+
+      labels: [enhancement, atoms, Backend]
+      status: Refinement
+
+    - title: "Enhance Pagination Utilities"
+      description: |
+        Add helper methods to existing pagination utilities for better developer experience.
+
+        ## Scope
+
+        Enhance `pattern_stack/atoms/api/pagination.py`:
+        - Add `apply_to_query()` method to PaginationParams
+        - Add `create_paginated_response()` standalone function
+        - Maintain backward compatibility
+
+        ## Implementation Details
+
+        **Add to PaginationParams class:**
+        ```python
+        def apply_to_query(self, query: Select[Any]) -> Select[Any]:
+            """Apply pagination to SQLAlchemy query.
+
+            Usage:
+                query = select(User)
+                paginated = pagination.apply_to_query(query)
+            """
+            return query.offset(self.offset).limit(self.limit)
+        ```
+
+        **Add standalone helper:**
+        ```python
+        def create_paginated_response(
+            items: list[Any],
+            total: int,
+            pagination: PaginationParams,
+        ) -> dict[str, Any]:
+            """Create standardized paginated response.
+
+            Returns:
+                {
+                    "data": [...],
+                    "pagination": {
+                        "page": 1,
+                        "size": 20,
+                        "total": 100,
+                        "pages": 5
+                    }
+                }
+            """
+            return {
+                "data": items,
+                "pagination": {
+                    "page": pagination.page,
+                    "size": pagination.size,
+                    "total": total,
+                    "pages": (total + pagination.size - 1) // pagination.size,
+                },
+            }
+        ```
+
+        ## Why This Enhancement
+
+        - Reduces boilerplate in application code
+        - Standardizes pagination response format
+        - Improves consistency across all APIs
+
+        ## Testing Requirements
+
+        - Test apply_to_query() with SQLAlchemy select statements
+        - Test create_paginated_response() with various inputs
+        - Test edge cases (empty results, single page)
+        - Verify backward compatibility with existing tests
+        - Add to existing test_pagination.py
+
+        ## Architecture Impact
+
+        - **Layer**: Atoms (existing file enhancement)
+        - **Breaking Changes**: None (additive only)
+        - **Dependencies**: SQLAlchemy (already used)
+        - **Export**: Add to atoms/api/__init__.py
+
+        ## Acceptance Criteria
+
+        - ✅ apply_to_query() method on PaginationParams
+        - ✅ create_paginated_response() function
+        - ✅ Exported from atoms/api/__init__.py
+        - ✅ Unit tests for new functionality
+        - ✅ All existing tests still pass
+        - ✅ Type hints with strict mypy compliance
+        - ✅ Docstrings with examples
+
+        Parent: (Will be set automatically)
+
+      labels: [enhancement, atoms, Backend]
+      status: Refinement
+
+    - title: "Create Base API Facade Classes"
+      description: |
+        Implement EntityAPIBase and SchemaBasedAPIBase for permission-based field filtering.
+
+        ## Scope
+
+        Create `pattern_stack/molecules/apis/base.py` with:
+        - `EntityAPIBase` - Abstract base for API facades
+        - `SchemaBasedAPIBase` - Generic class with schema-based permission filtering
+
+        ## Implementation Details
+
+        ```python
+        from typing import TypeVar, Generic, Type, Any
+        from abc import ABC, abstractmethod
+        from pydantic import BaseModel
+
+        TModel = TypeVar("TModel")
+        TPublic = TypeVar("TPublic", bound=BaseModel)
+        TOwner = TypeVar("TOwner", bound=BaseModel)
+        TAdmin = TypeVar("TAdmin", bound=BaseModel)
+
+        class EntityAPIBase(ABC):
+            """Base class for entity API facades.
+
+            API facades provide permission-aware interfaces to domain entities,
+            handling authorization and response shaping.
+            """
+            pass
+
+        class SchemaBasedAPIBase(
+            Generic[TModel, TPublic, TOwner, TAdmin],
+            EntityAPIBase
+        ):
+            """Enhanced API base with schema-based field filtering.
+
+            Automatically selects appropriate Pydantic schema based on viewer
+            permissions, enabling declarative field-level access control.
+
+            Usage:
+                class UserAPI(SchemaBasedAPIBase[User, UserPublic, UserOwner, UserAdmin]):
+                    public_schema = UserPublic
+                    owner_schema = UserOwner
+                    admin_schema = UserAdmin
+
+                    def _is_owner(self, viewer, resource):
+                        return resource.id == viewer.id
+            """
+
+            public_schema: Type[TPublic]
+            owner_schema: Type[TOwner]
+            admin_schema: Type[TAdmin]
+
+            def get_response_schema(
+                self, viewer: Any, resource: TModel
+            ) -> Type[BaseModel]:
+                """Get appropriate schema based on viewer permissions."""
+                if self._is_admin(viewer):
+                    return self.admin_schema
+                if self._is_owner(viewer, resource):
+                    return self.owner_schema
+                return self.public_schema
+
+            def _is_admin(self, viewer: Any) -> bool:
+                """Check if viewer is admin (default: check is_superuser)."""
+                return getattr(viewer, "is_superuser", False)
+
+            @abstractmethod
+            def _is_owner(self, viewer: Any, resource: TModel) -> bool:
+                """Check if viewer owns the resource (must implement)."""
+                pass
+
+            def serialize_with_permissions(
+                self, data: TModel, viewer: Any
+            ) -> dict[str, Any]:
+                """Serialize data with automatic field filtering."""
+                schema_class = self.get_response_schema(viewer, data)
+                instance = schema_class.model_validate(data)
+                return instance.model_dump()
+
+            def serialize_list_with_permissions(
+                self, items: list[TModel], viewer: Any
+            ) -> list[dict[str, Any]]:
+                """Serialize list with permissions."""
+                return [
+                    self.serialize_with_permissions(item, viewer)
+                    for item in items
+                ]
+        ```
+
+        ## Why Molecules Layer
+
+        - Composes atom utilities (permissions, validation)
+        - Provides business logic abstraction (permission checks)
+        - Generic pattern applicable across entities
+        - No specific UI dependencies
+
+        ## Testing Requirements
+
+        - Create mock entity and schemas for testing
+        - Test schema selection logic (public/owner/admin)
+        - Test serialization with different viewer permissions
+        - Test list serialization
+        - Test abstract method enforcement
+        - Verify type safety with mypy
+
+        ## Architecture Impact
+
+        - **Layer**: Molecules (business logic)
+        - **Import Rules**: Can import from atoms (BaseModel, typing)
+        - **Dependencies**: pydantic
+        - **Breaking Changes**: None (new file, empty directory)
+
+        ## Acceptance Criteria
+
+        - ✅ EntityAPIBase abstract base class
+        - ✅ SchemaBasedAPIBase with full generic typing
+        - ✅ get_response_schema() method
+        - ✅ serialize_with_permissions() and serialize_list_with_permissions()
+        - ✅ Exported from molecules/apis/__init__.py
+        - ✅ Unit tests with mock entities
+        - ✅ Type checking passes (mypy --strict)
+        - ✅ Comprehensive docstrings with usage examples
+
+        Parent: (Will be set automatically)
+
+      labels: [enhancement, molecules, Backend]
+      status: Refinement
+
+    - title: "Create FastAPI Dependency Helpers"
+      description: |
+        Implement FastAPI dependency injection helpers for API facades.
+
+        ## Scope
+
+        Create `pattern_stack/organisms/api/dependencies/apis.py` with:
+        - `create_api_dependency()` - Factory for type-safe API dependencies
+
+        ## Implementation Details
+
+        ```python
+        from typing import Callable, TypeVar
+        from fastapi import Depends
+
+        TApi = TypeVar("TApi")
+
+        def create_api_dependency(api_class: type[TApi]) -> Callable[[], TApi]:
+            """Create FastAPI dependency for API facade.
+
+            Generates a dependency function that can be used with FastAPI's
+            Depends() for type-safe API facade injection.
+
+            Usage:
+                # In dependencies.py
+                get_account_api = create_api_dependency(AccountAPI)
+
+                # In router
+                @router.get("/accounts")
+                async def list_accounts(
+                    account_api: AccountAPI = Depends(get_account_api)
+                ):
+                    return await account_api.list_for_viewer(current_user)
+
+            Args:
+                api_class: The API facade class to instantiate
+
+            Returns:
+                Dependency function for FastAPI
+            """
+            async def get_api() -> TApi:
+                return api_class()
+
+            return get_api
+        ```
+
+        ## Why Organisms Layer
+
+        - FastAPI-specific integration
+        - User interface dependency injection
+        - No business logic, pure wiring
+        - Follows organisms pattern (UI adapters)
+
+        ## Testing Requirements
+
+        - Test dependency function creation
+        - Test with FastAPI's Depends()
+        - Test type safety and inference
+        - Verify async/await behavior
+        - Integration test with actual FastAPI app
+
+        ## Architecture Impact
+
+        - **Layer**: Organisms (UI/interface layer)
+        - **Import Rules**: Can import from all lower layers
+        - **Dependencies**: fastapi, typing
+        - **Breaking Changes**: None (new file)
+
+        ## Acceptance Criteria
+
+        - ✅ create_api_dependency() function with full typing
+        - ✅ Works with FastAPI Depends()
+        - ✅ Type inference works correctly
+        - ✅ Exported from organisms/api/dependencies/__init__.py
+        - ✅ Unit and integration tests
+        - ✅ Type checking passes (mypy --strict)
+        - ✅ Docstrings with complete usage examples
+
+        Parent: (Will be set automatically)
+
+      labels: [enhancement, organisms, Backend]
+      status: Refinement
+
+    - title: "Update Finance Tracker Example"
+      description: |
+        Demonstrate new API facade pattern in the finance_tracker example application.
+
+        ## Scope
+
+        Add example usage to `examples/finance_tracker/`:
+        - Create example entity with three schemas (Public/Owner/Admin)
+        - Implement API facade using SchemaBasedAPIBase
+        - Add FastAPI router demonstrating dependency injection
+        - Show permission-based field filtering in action
+
+        ## Implementation Details
+
+        **1. Create Example Schemas:**
+        ```python
+        # examples/finance_tracker/molecules/apis/transaction_schemas.py
+        from pydantic import BaseModel
+        from decimal import Decimal
+        from datetime import datetime
+
+        class TransactionPublic(BaseModel):
+            """Public view - minimal info."""
+            id: UUID
+            amount: Decimal
+            date: datetime
+            category: str
+
+        class TransactionOwner(TransactionPublic):
+            """Owner view - includes account info."""
+            account_id: UUID
+            account_name: str
+            notes: str | None
+
+        class TransactionAdmin(TransactionOwner):
+            """Admin view - includes audit fields."""
+            created_at: datetime
+            updated_at: datetime
+            created_by_id: UUID
+        ```
+
+        **2. Create API Facade:**
+        ```python
+        # examples/finance_tracker/molecules/apis/transaction.py
+        from pattern_stack.molecules.apis import SchemaBasedAPIBase
+
+        class TransactionAPI(
+            SchemaBasedAPIBase[
+                Transaction,
+                TransactionPublic,
+                TransactionOwner,
+                TransactionAdmin
+            ]
+        ):
+            public_schema = TransactionPublic
+            owner_schema = TransactionOwner
+            admin_schema = TransactionAdmin
+
+            def _is_owner(self, viewer, resource):
+                return resource.account.user_id == viewer.id
+        ```
+
+        **3. Add FastAPI Router:**
+        ```python
+        # examples/finance_tracker/organisms/api/routers/transactions.py
+        from pattern_stack.organisms.api.dependencies import create_api_dependency
+
+        get_transaction_api = create_api_dependency(TransactionAPI)
+
+        @router.get("/{transaction_id}")
+        async def get_transaction(
+            transaction_id: UUID,
+            current_user: User = Depends(get_current_user),
+            transaction_api: TransactionAPI = Depends(get_transaction_api),
+            db: AsyncSession = Depends(get_db)
+        ):
+            transaction = await get_transaction_by_id(db, transaction_id)
+            return transaction_api.serialize_with_permissions(
+                transaction, current_user
+            )
+        ```
+
+        ## Why This Matters
+
+        - Validates the pattern works in real application
+        - Provides reference implementation for users
+        - Demonstrates architectural layer integration
+        - Shows idiomatic usage
+
+        ## Testing Requirements
+
+        - Add tests for example schemas
+        - Test API facade permission logic
+        - Integration test of full router endpoint
+        - Verify different users see different fields
+
+        ## Architecture Impact
+
+        - **Layer**: Examples (application code)
+        - **Import Rules**: Uses framework patterns correctly
+        - **Dependencies**: None new
+        - **Breaking Changes**: None (additive to examples)
+
+        ## Acceptance Criteria
+
+        - ✅ Example schemas (Public/Owner/Admin)
+        - ✅ Example API facade implementation
+        - ✅ FastAPI router using dependency injection
+        - ✅ Demonstrates permission-based filtering
+        - ✅ Tests showing different permission levels
+        - ✅ README or docstring explaining the pattern
+        - ✅ Follows finance_tracker architecture
+
+        Parent: (Will be set automatically)
+
+      labels: [documentation, Backend]
+      status: Refinement
+
+    - title: "Comprehensive Test Suite"
+      description: |
+        Create comprehensive test suite validating all components and their integration.
+
+        ## Scope
+
+        Add tests to `pattern_stack/__tests__/`:
+        - Unit tests for each component (atoms/molecules/organisms)
+        - Integration tests showing cross-layer collaboration
+        - Type checking validation
+        - Architecture validation (import rules)
+
+        ## Test Structure
+
+        **Unit Tests:**
+        ```
+        pattern_stack/__tests__/atoms/api/
+        ├── test_permissions.py           # Field visibility tests
+        └── test_pagination_enhanced.py   # New pagination helpers
+
+        pattern_stack/__tests__/molecules/apis/
+        └── test_base.py                  # API facade base classes
+
+        pattern_stack/__tests__/organisms/api/dependencies/
+        └── test_apis.py                  # Dependency helpers
+        ```
+
+        **Integration Tests:**
+        ```
+        pattern_stack/__tests__/integration/
+        └── test_api_facade_integration.py  # Full stack test
+        ```
+
+        ## Test Coverage Requirements
+
+        **test_permissions.py:**
+        - FieldVisibility enum values
+        - visible_to() metadata attachment
+        - Helper functions (public_field, owner_field, admin_field)
+        - Edge cases and validation
+
+        **test_pagination_enhanced.py:**
+        - apply_to_query() with various queries
+        - create_paginated_response() formatting
+        - Edge cases (empty, single page)
+        - Backward compatibility
+
+        **test_base.py:**
+        - EntityAPIBase abstract enforcement
+        - SchemaBasedAPIBase schema selection
+        - serialize_with_permissions() for each role
+        - serialize_list_with_permissions()
+        - Type safety
+
+        **test_apis.py:**
+        - create_api_dependency() factory
+        - FastAPI Depends() integration
+        - Type inference
+        - Async behavior
+
+        **test_api_facade_integration.py:**
+        - Full request → response flow
+        - Permission filtering in practice
+        - Multiple entities and viewers
+        - Performance benchmarks
+
+        ## Testing Strategy
+
+        - **TDD Approach**: Write tests alongside implementation
+        - **Coverage Target**: 90%+ for new code
+        - **Markers**: Use `@pytest.mark.unit`, `@pytest.mark.integration`
+        - **Fixtures**: Create reusable test entities and users
+        - **Factories**: Use pattern_stack.testing utilities
+
+        ## Architecture Validation
+
+        - Verify import directions (atoms ← molecules ← organisms)
+        - Run `make validate` to check architectural rules
+        - Ensure no cross-layer violations
+
+        ## Performance Considerations
+
+        - Benchmark serialization overhead
+        - Test with large lists (1000+ items)
+        - Measure schema selection performance
+
+        ## Acceptance Criteria
+
+        - ✅ Unit tests for all components (90%+ coverage)
+        - ✅ Integration tests showing full workflow
+        - ✅ All tests pass: `make test-ci`
+        - ✅ Type checking passes: `make typecheck`
+        - ✅ Architecture validation passes: `make validate`
+        - ✅ Lint passes: `make lint`
+        - ✅ Overall coverage ≥ 80% maintained
+        - ✅ Performance benchmarks documented
+        - ✅ Test fixtures properly organized
+
+        Parent: (Will be set automatically)
+
+      labels: [enhancement, Backend]
+      status: Refinement

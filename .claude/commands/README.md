@@ -2,6 +2,11 @@
 
 **Complete workflow system for AI-assisted development with Linear integration, session logging, and quality gates.**
 
+**📚 Workflow Documentation**: See `docs/workflows/` for detailed guides:
+- `PARALLEL-EPIC-IMPLEMENTATION.md` - Complete parallel epic workflow guide (validated: BE-128, 80-90x speedup)
+- `PARALLEL-EPIC-QUICK-REFERENCE.md` - Quick reference for parallel implementation
+- `WHY-BE-128-WAS-SO-SMOOTH.md` - Process analysis: what's replicable vs. luck
+
 ---
 
 ## 🚀 Quick Start (Most Common Workflows)

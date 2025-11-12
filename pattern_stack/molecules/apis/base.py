@@ -128,6 +128,9 @@ class SchemaBasedAPIBase(
             >>> from pydantic import BaseModel
             >>> from decimal import Decimal
             >>> from uuid import UUID
+            >>> # Field helpers: agent_field(), owner_field(), admin_field()
+            >>> # These are documentation helpers that mark fields by permission level
+            >>> # They're optional but improve code clarity and enable tooling
             >>> from pattern_stack.atoms.api.permissions import agent_field, owner_field, admin_field
             >>>
             >>> # Public schema - minimal info for unauthenticated viewers
@@ -202,6 +205,8 @@ class SchemaBasedAPIBase(
             ... )
             >>>
             >>> # AI agent gets business context without private data
+            >>> # Note: AgentCredential is application-defined - create your own
+            >>> # credential class that implements agent detection (is_agent, user_type, etc.)
             >>> agent = AgentCredential(is_agent=True)
             >>> api.serialize_with_permissions(account, viewer=agent)
             >>> # {'id': '...', 'name': 'ACME Corp', 'value': 50000,
@@ -218,12 +223,28 @@ class SchemaBasedAPIBase(
             >>> api.serialize_with_permissions(account, viewer=admin)
             >>> # Includes all fields including created_by and audit_log
 
+    Security Note:
+        When defining agent schemas, be careful not to expose sensitive data that could
+        be leaked to external AI systems. Agent schemas should provide business context
+        (deal values, stages, contact names) but NEVER include:
+        - Private notes or internal strategy discussions
+        - Personally identifiable information (PII) beyond what's necessary
+        - Authentication credentials or tokens
+        - Internal system details or vulnerabilities
+
     Note:
         - Subclasses MUST implement _is_owner() to define resource ownership logic
         - Default _is_admin() checks for is_superuser attribute but can be overridden
         - Default _is_agent() checks for is_agent, user_type=="agent", or agent_scope
         - Agent-level schema is optional - if agent_schema=None, agents get public schema
         - Permission hierarchy is strict: admin > owner > agent > public
+
+    Migration from 3-level to 4-level:
+        To add agent support to existing 3-level APIs:
+        1. Change Generic signature: Add TAgent between TPublic and TOwner
+        2. Create agent schema class with business context fields
+        3. Set agent_schema = YourAgentSchema on the API class
+        4. Test that agents see intended fields and not private data
     """
 
     # Schema classes - must be set by subclasses
@@ -425,8 +446,9 @@ class SchemaBasedAPIBase(
             permission hierarchy. Admins and owners get their respective
             schemas even if they're also marked as agents.
 
-            If agent_schema is None, this method is not called during
-            permission evaluation (optimization).
+            Performance: This method is NOT called at all when agent_schema is None,
+            avoiding unnecessary detection overhead for 3-level APIs. The check
+            `self.agent_schema is not None` short-circuits before calling _is_agent().
         """
         # Strategy 1: Check explicit agent flag
         if getattr(viewer, "is_agent", False):
