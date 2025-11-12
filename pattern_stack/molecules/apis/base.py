@@ -184,7 +184,7 @@ class SchemaBasedAPIBase(
             ...     public_schema = AccountPublic
             ...     agent_schema = AccountAgent  # Must set explicitly for agent support
             ...     owner_schema = AccountOwner
-            ...     admin_schema = AdminOwner
+            ...     admin_schema = AccountAdmin
             ...
             ...     def _is_owner(self, viewer, resource):
             ...         return viewer and resource.user_id == viewer.id
