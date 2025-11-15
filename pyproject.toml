@@ -206,6 +206,11 @@ ignore = [
     "S101",  # asserts allowed in tests
     "S105",  # hardcoded password allowed in tests
     "S106",  # hardcoded password allowed in tests
+    "SIM117",  # nested with statements are clearer in test code
+]
+"pattern_stack/__tests__/*" = [
+    "S101",  # asserts allowed in tests
+    "SIM117",  # nested with statements are clearer in test code
 ]
 "migrations/*" = [
     "E501",  # line too long allowed in migrations
