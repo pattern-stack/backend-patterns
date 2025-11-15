@@ -10,6 +10,12 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import and_, delete, func, select
+from sqlalchemy.exc import (
+    DBAPIError,
+    IntegrityError,
+    OperationalError,
+    SQLAlchemyError,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pattern_stack.atoms.shared.events.bus import get_event_bus
@@ -64,76 +70,23 @@ class DatabaseEventStore(EventStore):
 
         Returns:
             The stored SystemEvent with generated ID
+
+        Raises:
+            RuntimeError: If database connection or operation fails
         """
-        async with self.session_factory() as session:
-            # Convert EventData to SystemEvent model
-            db_event = SystemEvent(**event.to_dict())
-
-            session.add(db_event)
-            await session.commit()
-            await session.refresh(db_event)
-
-            # Publish to EventBus for real-time subscribers
-            if self._event_bus and self.publish_to_bus:
-                try:
-                    # Create a simple event for the bus
-                    from dataclasses import dataclass, field
-
-                    from pattern_stack.atoms.shared.events import Event
-
-                    @dataclass(frozen=True)
-                    class EventEmitted(Event):
-                        event_data: dict[str, Any] = field(default_factory=dict)
-
-                        @property
-                        def event_type(self) -> str:
-                            # Publish with the domain event type directly for consistency
-                            # with MemoryEventStore (e.g., "rental.state_changed").
-                            return str(self.event_data.get("event_type", "unknown"))
-
-                    bus_event = EventEmitted(event_data=db_event.to_dict())
-                    await self._event_bus.publish(bus_event)
-                except Exception as e:
-                    # Log but don't fail the emission
-                    logger.warning(f"Failed to publish event to bus: {e}")
-
-            logger.debug(
-                f"Emitted event: {db_event.event_type} for "
-                f"{db_event.entity_type}:{db_event.entity_id}"
-            )
-
-            return db_event
-
-    async def emit_batch(self, events: list[EventData]) -> list[SystemEvent]:
-        """Store multiple events in a batch.
-
-        Args:
-            events: List of events to store
-
-        Returns:
-            List of stored SystemEvents
-        """
-        if not events:
-            return []
-
-        async with self.session_factory() as session:
-            db_events = []
-
-            for event in events:
+        try:
+            async with self.session_factory() as session:
+                # Convert EventData to SystemEvent model
                 db_event = SystemEvent(**event.to_dict())
+
                 session.add(db_event)
-                db_events.append(db_event)
-
-            await session.commit()
-
-            # Refresh all events to get generated IDs
-            for db_event in db_events:
+                await session.commit()
                 await session.refresh(db_event)
 
-            # Publish all to EventBus
-            if self._event_bus and self.publish_to_bus:
-                for db_event in db_events:
+                # Publish to EventBus for real-time subscribers
+                if self._event_bus and self.publish_to_bus:
                     try:
+                        # Create a simple event for the bus
                         from dataclasses import dataclass, field
 
                         from pattern_stack.atoms.shared.events import Event
@@ -144,16 +97,179 @@ class DatabaseEventStore(EventStore):
 
                             @property
                             def event_type(self) -> str:
+                                # Publish with the domain event type directly for consistency
+                                # with MemoryEventStore (e.g., "rental.state_changed").
                                 return str(self.event_data.get("event_type", "unknown"))
 
                         bus_event = EventEmitted(event_data=db_event.to_dict())
                         await self._event_bus.publish(bus_event)
                     except Exception as e:
-                        logger.warning(f"Failed to publish batch event to bus: {e}")
+                        # Log but don't fail the emission
+                        logger.warning(f"Failed to publish event to bus: {e}")
 
-            logger.debug(f"Emitted batch of {len(db_events)} events")
+                logger.info(
+                    f"Event persisted: {db_event.event_type}",
+                    extra={
+                        "event_id": str(db_event.id),
+                        "event_type": db_event.event_type,
+                        "entity_type": db_event.entity_type,
+                        "entity_id": str(db_event.entity_id)
+                        if db_event.entity_id
+                        else None,
+                    },
+                )
 
-            return db_events
+                return db_event
+
+        except OperationalError as e:
+            error_msg = (
+                f"Database connection error while emitting event '{event.event_type}': {e}. "
+                f"Troubleshooting: Check DATABASE_URL setting, verify database is running, "
+                f"and ensure network connectivity."
+            )
+            logger.error(error_msg, exc_info=True)
+            raise RuntimeError(error_msg) from e
+
+        except IntegrityError as e:
+            error_msg = (
+                f"Database constraint violation while emitting event '{event.event_type}': {e}. "
+                f"Troubleshooting: Check for duplicate event IDs, foreign key violations, "
+                f"or missing referenced entities."
+            )
+            logger.error(error_msg, exc_info=True)
+            raise RuntimeError(error_msg) from e
+
+        except DBAPIError as e:
+            error_msg = (
+                f"Database API error while emitting event '{event.event_type}': {e}. "
+                f"Troubleshooting: Check event data types, ensure schema matches models, "
+                f"and verify database permissions."
+            )
+            logger.error(error_msg, exc_info=True)
+            raise RuntimeError(error_msg) from e
+
+        except SQLAlchemyError as e:
+            error_msg = (
+                f"Database error while emitting event '{event.event_type}': {e}. "
+                f"Troubleshooting: Check database logs, verify session configuration, "
+                f"and ensure transaction support is enabled."
+            )
+            logger.error(error_msg, exc_info=True)
+            raise RuntimeError(error_msg) from e
+
+        except Exception as e:
+            error_msg = (
+                f"Unexpected error while emitting event '{event.event_type}': {e}. "
+                f"Troubleshooting: Check application logs for stack trace, "
+                f"verify event data is valid, and ensure all dependencies are available."
+            )
+            logger.error(error_msg, exc_info=True)
+            raise RuntimeError(error_msg) from e
+
+    async def emit_batch(self, events: list[EventData]) -> list[SystemEvent]:
+        """Store multiple events in a batch.
+
+        Args:
+            events: List of events to store
+
+        Returns:
+            List of stored SystemEvents
+
+        Raises:
+            RuntimeError: If database connection or batch operation fails
+        """
+        if not events:
+            return []
+
+        try:
+            async with self.session_factory() as session:
+                db_events = []
+
+                for event in events:
+                    db_event = SystemEvent(**event.to_dict())
+                    session.add(db_event)
+                    db_events.append(db_event)
+
+                await session.commit()
+
+                # Refresh all events to get generated IDs
+                for db_event in db_events:
+                    await session.refresh(db_event)
+
+                # Publish all to EventBus
+                if self._event_bus and self.publish_to_bus:
+                    for db_event in db_events:
+                        try:
+                            from dataclasses import dataclass, field
+
+                            from pattern_stack.atoms.shared.events import Event
+
+                            @dataclass(frozen=True)
+                            class EventEmitted(Event):
+                                event_data: dict[str, Any] = field(default_factory=dict)
+
+                                @property
+                                def event_type(self) -> str:
+                                    return str(
+                                        self.event_data.get("event_type", "unknown")
+                                    )
+
+                            bus_event = EventEmitted(event_data=db_event.to_dict())
+                            await self._event_bus.publish(bus_event)
+                        except Exception as e:
+                            logger.warning(f"Failed to publish batch event to bus: {e}")
+
+                logger.info(
+                    f"Batch of {len(db_events)} events persisted successfully",
+                    extra={"event_count": len(db_events)},
+                )
+
+                return db_events
+
+        except OperationalError as e:
+            error_msg = (
+                f"Database connection error while emitting batch of {len(events)} events: {e}. "
+                f"Troubleshooting: Check DATABASE_URL setting, verify database is running, "
+                f"and ensure network connectivity. Consider reducing batch size if timeouts occur."
+            )
+            logger.error(error_msg, exc_info=True)
+            raise RuntimeError(error_msg) from e
+
+        except IntegrityError as e:
+            error_msg = (
+                f"Database constraint violation while emitting batch of {len(events)} events: {e}. "
+                f"Troubleshooting: Check for duplicate event IDs in batch, foreign key violations, "
+                f"or missing referenced entities. Review event data before retry."
+            )
+            logger.error(error_msg, exc_info=True)
+            raise RuntimeError(error_msg) from e
+
+        except DBAPIError as e:
+            error_msg = (
+                f"Database API error while emitting batch of {len(events)} events: {e}. "
+                f"Troubleshooting: Check event data types in batch, ensure schema matches models, "
+                f"verify database permissions, and consider reducing batch size."
+            )
+            logger.error(error_msg, exc_info=True)
+            raise RuntimeError(error_msg) from e
+
+        except SQLAlchemyError as e:
+            error_msg = (
+                f"Database error while emitting batch of {len(events)} events: {e}. "
+                f"Troubleshooting: Check database logs, verify session configuration, "
+                f"ensure transaction support is enabled, and consider processing events individually."
+            )
+            logger.error(error_msg, exc_info=True)
+            raise RuntimeError(error_msg) from e
+
+        except Exception as e:
+            error_msg = (
+                f"Unexpected error while emitting batch of {len(events)} events: {e}. "
+                f"Troubleshooting: Check application logs for stack trace, "
+                f"verify all event data is valid, and ensure all dependencies are available."
+            )
+            logger.error(error_msg, exc_info=True)
+            raise RuntimeError(error_msg) from e
 
     async def query(self, filters: EventFilters) -> list[SystemEvent]:
         """Query events with filtering.

@@ -345,6 +345,82 @@ class TestRequestContext:
         clear_request_context()
 
 
+class TestMaskSensitiveUrl:
+    """Test mask_sensitive_url function."""
+
+    def test_mask_postgresql_url(self) -> None:
+        """Test masking password in PostgreSQL URL."""
+        from pattern_stack.atoms.shared.logging import mask_sensitive_url
+
+        url = "postgresql://user:secret123@localhost:5432/mydb"
+        masked = mask_sensitive_url(url)
+        assert masked == "postgresql://user:***@localhost:5432/mydb"
+
+    def test_mask_postgresql_async_url(self) -> None:
+        """Test masking password in PostgreSQL async URL."""
+        from pattern_stack.atoms.shared.logging import mask_sensitive_url
+
+        url = "postgresql+asyncpg://admin:p@ssw0rd@db.example.com/production"
+        masked = mask_sensitive_url(url)
+        assert masked == "postgresql+asyncpg://admin:***@db.example.com/production"
+
+    def test_mask_complex_password(self) -> None:
+        """Test masking complex password with special characters."""
+        from pattern_stack.atoms.shared.logging import mask_sensitive_url
+
+        url = "postgresql://user:p@ss:w0rd!@#$@localhost/db"
+        masked = mask_sensitive_url(url)
+        assert masked == "postgresql://user:***@localhost/db"
+
+    def test_url_without_password(self) -> None:
+        """Test URL without password remains unchanged."""
+        from pattern_stack.atoms.shared.logging import mask_sensitive_url
+
+        url = "postgresql://localhost:5432/mydb"
+        masked = mask_sensitive_url(url)
+        assert masked == "postgresql://localhost:5432/mydb"
+
+    def test_url_with_username_no_password(self) -> None:
+        """Test URL with username but no password."""
+        from pattern_stack.atoms.shared.logging import mask_sensitive_url
+
+        url = "postgresql://user@localhost:5432/mydb"
+        masked = mask_sensitive_url(url)
+        assert masked == "postgresql://user@localhost:5432/mydb"
+
+    def test_empty_password(self) -> None:
+        """Test URL with empty password."""
+        from pattern_stack.atoms.shared.logging import mask_sensitive_url
+
+        url = "postgresql://user:@localhost:5432/mydb"
+        masked = mask_sensitive_url(url)
+        assert masked == "postgresql://user:***@localhost:5432/mydb"
+
+    def test_redis_url(self) -> None:
+        """Test masking password in Redis URL."""
+        from pattern_stack.atoms.shared.logging import mask_sensitive_url
+
+        url = "redis://:mypassword@localhost:6379/0"
+        masked = mask_sensitive_url(url)
+        assert masked == "redis://:***@localhost:6379/0"
+
+    def test_mysql_url(self) -> None:
+        """Test masking password in MySQL URL."""
+        from pattern_stack.atoms.shared.logging import mask_sensitive_url
+
+        url = "mysql://root:rootpass@localhost/mydb"
+        masked = mask_sensitive_url(url)
+        assert masked == "mysql://root:***@localhost/mydb"
+
+    def test_non_url_string(self) -> None:
+        """Test that non-URL strings are returned unchanged."""
+        from pattern_stack.atoms.shared.logging import mask_sensitive_url
+
+        text = "This is not a URL"
+        masked = mask_sensitive_url(text)
+        assert masked == text
+
+
 class TestLoggingContext:
     """Test LoggingContext context manager."""
 
