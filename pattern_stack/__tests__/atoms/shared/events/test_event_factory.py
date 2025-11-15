@@ -29,6 +29,7 @@ class TestEventStoreAutoConfiguration:
         """Test auto-configuration creates DatabaseEventStore when DATABASE_URL exists."""
         # Create mock settings with DATABASE_URL
         mock_settings = MagicMock()
+        mock_settings.EVENT_BACKEND = None  # Use auto-detection
         mock_settings.DATABASE_URL = "postgresql+asyncpg://user:pass@localhost/test_db"
         mock_settings.EVENT_PUBLISH_TO_BUS = True
 
@@ -77,6 +78,7 @@ class TestEventStoreAutoConfiguration:
         """Test auto-configuration falls back when DATABASE_URL is None."""
         # Create mock settings with DATABASE_URL = None
         mock_settings = MagicMock()
+        mock_settings.EVENT_BACKEND = None  # Use auto-detection
         mock_settings.DATABASE_URL = None
         mock_settings.EVENT_PUBLISH_TO_BUS = True
 
@@ -98,6 +100,7 @@ class TestEventStoreAutoConfiguration:
         """Test auto-configuration falls back when DATABASE_URL is empty string."""
         # Create mock settings with empty DATABASE_URL
         mock_settings = MagicMock()
+        mock_settings.EVENT_BACKEND = None  # Use auto-detection
         mock_settings.DATABASE_URL = ""
         mock_settings.EVENT_PUBLISH_TO_BUS = True
 
@@ -132,6 +135,7 @@ class TestEventStoreAutoConfiguration:
         """Test that exceptions during auto-config are handled gracefully."""
         # Create mock settings that raises exception during database initialization
         mock_settings = MagicMock()
+        mock_settings.EVENT_BACKEND = None  # Use auto-detection
         mock_settings.DATABASE_URL = "postgresql+asyncpg://user:pass@localhost/test_db"
         mock_settings.EVENT_PUBLISH_TO_BUS = True
 
@@ -161,6 +165,7 @@ class TestEventStoreAutoConfiguration:
     def test_singleton_pattern_preserved(self):
         """Test that get_event_store returns same instance on multiple calls."""
         mock_settings = MagicMock()
+        mock_settings.EVENT_BACKEND = None  # Use auto-detection
         mock_settings.DATABASE_URL = "postgresql+asyncpg://user:pass@localhost/test_db"
         mock_settings.EVENT_PUBLISH_TO_BUS = True
 
@@ -177,6 +182,7 @@ class TestEventStoreAutoConfiguration:
     def test_reset_event_store_clears_singleton(self):
         """Test that reset_event_store clears the singleton instance."""
         mock_settings = MagicMock()
+        mock_settings.EVENT_BACKEND = None  # Use auto-detection
         mock_settings.DATABASE_URL = "postgresql+asyncpg://user:pass@localhost/test_db"
         mock_settings.EVENT_PUBLISH_TO_BUS = True
 

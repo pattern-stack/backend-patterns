@@ -735,8 +735,14 @@ class TestReadyEndpointAdvanced:
         """Test ready endpoint when all checks pass."""
         from unittest.mock import AsyncMock, MagicMock
 
-        # Set DATABASE_URL
+        # Set DATABASE_URL and use memory backend for events (to avoid event store health check issues)
         monkeypatch.setenv("DATABASE_URL", "postgresql://test:test@localhost/test")
+        monkeypatch.setenv("EVENT_BACKEND", "memory")
+
+        # Reset settings cache to pick up environment variables
+        from pattern_stack.atoms.config import settings as settings_module
+
+        settings_module._settings = None
 
         import pattern_stack.atoms.data.database as database_module
 

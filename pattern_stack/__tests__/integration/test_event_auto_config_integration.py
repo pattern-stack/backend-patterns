@@ -88,7 +88,9 @@ class TestDatabaseAutoConfiguration:
         event_id = event.id
 
         # Query it back
-        filters = {"event_type": "test.integration"}
+        from pattern_stack.atoms.shared.events.types import EventFilters
+
+        filters = EventFilters(event_type="test.integration")
         events = await store.query(filters=filters)
 
         # Should find our event
@@ -125,7 +127,7 @@ class TestMemoryFallback:
         mock_settings.EVENT_MEMORY_MAX_EVENTS = 1000
 
         with patch(
-            "pattern_stack.atoms.shared.events.factory.get_settings",
+            "pattern_stack.atoms.config.settings.get_settings",
             return_value=mock_settings,
         ):
             store = get_event_store()
@@ -149,7 +151,7 @@ class TestMemoryFallback:
         mock_settings.EVENT_MEMORY_MAX_EVENTS = 1000
 
         with patch(
-            "pattern_stack.atoms.shared.events.factory.get_settings",
+            "pattern_stack.atoms.config.settings.get_settings",
             return_value=mock_settings,
         ):
             # Create and emit event
@@ -158,7 +160,9 @@ class TestMemoryFallback:
             event_id = event.id
 
             # Query to verify it exists
-            filters = {"event_type": "test.integration"}
+            from pattern_stack.atoms.shared.events.types import EventFilters
+
+            filters = EventFilters(event_type="test.integration")
             events = await store1.query(filters=filters)
             assert len(events) > 0
             assert any(e.id == event_id for e in events)
@@ -182,7 +186,7 @@ class TestMemoryFallback:
         mock_settings.EVENT_MEMORY_MAX_EVENTS = 1000
 
         with patch(
-            "pattern_stack.atoms.shared.events.factory.get_settings",
+            "pattern_stack.atoms.config.settings.get_settings",
             return_value=mock_settings,
         ):
             store = get_event_store()
@@ -232,7 +236,9 @@ class TestDatabaseToMemorySwitch:
         assert isinstance(mem_store, MemoryEventStore)
 
         # Database event should not be in memory store
-        filters = {"event_type": "test.integration"}
+        from pattern_stack.atoms.shared.events.types import EventFilters
+
+        filters = EventFilters(event_type="test.integration")
         events = await mem_store.query(filters=filters)
         assert not any(e.id == db_event_id for e in events)
 
@@ -268,7 +274,9 @@ class TestDatabaseToMemorySwitch:
         assert isinstance(db_store, DatabaseEventStore)
 
         # Memory event should not be in database
-        filters = {"event_type": "test.integration"}
+        from pattern_stack.atoms.shared.events.types import EventFilters
+
+        filters = EventFilters(event_type="test.integration")
         events = await db_store.query(filters=filters)
         assert not any(e.id == mem_event_id for e in events)
 
@@ -333,7 +341,9 @@ class TestConcurrentDatabaseAccess:
 
         # Query concurrently
         async def query_events():
-            filters = {"event_type": "test.integration"}
+            from pattern_stack.atoms.shared.events.types import EventFilters
+
+            filters = EventFilters(event_type="test.integration")
             return await store.query(filters=filters)
 
         tasks = [query_events() for _ in range(10)]
@@ -361,7 +371,9 @@ class TestEventStoreConfigHelpers:
         event = await store.emit(sample_event_data)
         assert event is not None
 
-        filters = {"event_type": "test.integration"}
+        from pattern_stack.atoms.shared.events.types import EventFilters
+
+        filters = EventFilters(event_type="test.integration")
         events = await store.query(filters=filters)
         assert len(events) > 0
 
@@ -381,7 +393,9 @@ class TestEventStoreConfigHelpers:
         event = await store.emit(sample_event_data)
         assert event is not None
 
-        filters = {"event_type": "test.integration"}
+        from pattern_stack.atoms.shared.events.types import EventFilters
+
+        filters = EventFilters(event_type="test.integration")
         events = await store.query(filters=filters)
         assert len(events) > 0
 

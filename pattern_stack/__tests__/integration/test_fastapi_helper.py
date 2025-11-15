@@ -21,7 +21,11 @@ from pattern_stack.atoms.shared.events.factory import (
     get_event_store,
     reset_event_store,
 )
-from pattern_stack.atoms.shared.events.types import EventCategory, EventData
+from pattern_stack.atoms.shared.events.types import (
+    EventCategory,
+    EventData,
+    EventFilters,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -216,7 +220,7 @@ class TestEventStoreLifecycle:
         @app.get("/test/count")
         async def count_events():
             store = get_event_store()
-            filters = {"event_type": "test.fastapi"}
+            filters = EventFilters(event_type="test.fastapi")
             events = await store.query(filters=filters)
             return {"count": len(events)}
 
@@ -357,7 +361,7 @@ class TestFastAPIWithDatabaseBackend:
         @app.get("/test/query")
         async def query_events():
             store = get_event_store()
-            filters = {"event_type": "test.fastapi"}
+            filters = EventFilters(event_type="test.fastapi")
             events = await store.query(filters=filters)
             return {"count": len(events), "events": [str(e.id) for e in events]}
 

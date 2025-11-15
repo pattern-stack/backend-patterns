@@ -134,20 +134,25 @@ class TestMissingSettings:
                 EventStoreConfig.configure_for_production()
 
     def test_settings_with_none_backend(self, monkeypatch):
-        """Test handling when EVENT_BACKEND is None."""
+        """Test handling when EVENT_BACKEND is None - should auto-detect."""
         mock_settings = MagicMock()
         mock_settings.EVENT_BACKEND = None
+        mock_settings.DATABASE_URL = "postgresql://test:test@localhost/test"
 
         with patch(
             "pattern_stack.atoms.config.settings.get_settings",
             return_value=mock_settings,
         ):
-            # None should be treated as unknown backend
-            with pytest.raises(ValueError, match="Unknown event backend: None"):
-                get_event_store()
+            # None should trigger auto-detection, not an error
+            store = get_event_store()
+            from pattern_stack.atoms.shared.events.backends.database import (
+                DatabaseEventStore,
+            )
+
+            assert isinstance(store, DatabaseEventStore)
 
     def test_settings_with_empty_string_backend(self, monkeypatch):
-        """Test handling when EVENT_BACKEND is empty string."""
+        """Test handling when EVENT_BACKEND is empty string - should raise error."""
         mock_settings = MagicMock()
         mock_settings.EVENT_BACKEND = ""
 

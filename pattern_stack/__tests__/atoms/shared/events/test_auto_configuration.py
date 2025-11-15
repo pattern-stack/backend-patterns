@@ -137,35 +137,25 @@ class TestBackendSelection:
     def test_default_backend_is_database(self, monkeypatch, caplog):
         """Test that database is the default backend if not specified."""
         mock_settings = MagicMock()
-        # Don't set EVENT_BACKEND - should default to database
+        # Explicitly set EVENT_BACKEND to None (not set) - should auto-detect based on DATABASE_URL
+        mock_settings.EVENT_BACKEND = None
         mock_settings.EVENT_PUBLISH_TO_BUS = True
+        mock_settings.DATABASE_URL = "postgresql://test:test@localhost/test"
 
         with patch(
             "pattern_stack.atoms.config.settings.get_settings",
             return_value=mock_settings,
         ):
-            # Mock getattr to return default
-            with patch(
-                "pattern_stack.atoms.shared.events.factory.getattr"
-            ) as mock_getattr:
-                # Make getattr return "database" when EVENT_BACKEND is not found
-                def getattr_side_effect(obj, attr, default=None):
-                    if attr == "EVENT_BACKEND":
-                        return default
-                    if attr == "EVENT_PUBLISH_TO_BUS":
-                        return True
-                    return getattr(obj, attr) if hasattr(obj, attr) else default
+            store = get_event_store()
 
-                mock_getattr.side_effect = getattr_side_effect
+            from pattern_stack.atoms.shared.events.backends.database import (
+                DatabaseEventStore,
+            )
 
-                store = get_event_store()
-
-                from pattern_stack.atoms.shared.events.backends.database import (
-                    DatabaseEventStore,
-                )
-
-                assert isinstance(store, DatabaseEventStore)
-                assert "Initializing event store with backend: database" in caplog.text
+            assert isinstance(store, DatabaseEventStore)
+            # When EVENT_BACKEND is not set, should auto-detect and log accordingly
+            assert "EVENT_BACKEND not set, auto-detecting based on DATABASE_URL" in caplog.text
+            assert "Event store auto-configured with database backend" in caplog.text
 
 
 class TestBackendConfiguration:
