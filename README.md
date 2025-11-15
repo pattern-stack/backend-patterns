@@ -55,6 +55,26 @@ make services-up-with-ui
 
 ## Quick Start
 
+### Zero-Config FastAPI Application
+
+Get started with a fully configured application in seconds:
+
+```python
+from pattern_stack.atoms.app import create_app
+from pattern_stack.atoms.config.settings import get_settings
+
+# Create app with automatic event system, database, and API setup
+app = create_app(get_settings())
+
+# That's it! You now have:
+# - Event system with auto-configured backend (database/memory)
+# - Health and readiness endpoints (/health, /ready)
+# - CORS and logging middleware
+# - Exception handling
+```
+
+### Simple Models with Field Abstraction
+
 ```python
 from pattern_stack.atoms.patterns import BasePattern, Field, CatalogPattern, EventPattern
 from decimal import Decimal
@@ -355,11 +375,15 @@ Pluggable caching with swappable backends:
 - Automatic serialization/deserialization
 
 ### Event System
-Unified event handling:
-- Event bus for pub/sub
-- Async and sync event handlers
-- Event persistence options
-- Integration with patterns for automatic events
+Zero-configuration event system with auto-configured backend:
+- **Auto-Configuration**: Database backend in production, memory in testing
+- **Event Bus**: Pub/sub for real-time notifications
+- **Event Store**: Persistent audit trail with queryable history
+- **Pattern Integration**: Automatic events for state changes and field updates
+- **Intent Methods**: `notify()`, `audit()`, `broadcast()` for clear semantics
+- **Hierarchical Control**: Configure behavior globally, per-pattern, or per-event
+
+See [Event System Quick Start](./docs/events/quickstart.md) for zero-config usage
 
 ### Rate Limiting (Planned)
 Request throttling and quota management
