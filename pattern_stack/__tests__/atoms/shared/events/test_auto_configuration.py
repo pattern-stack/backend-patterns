@@ -154,7 +154,10 @@ class TestBackendSelection:
 
             assert isinstance(store, DatabaseEventStore)
             # When EVENT_BACKEND is not set, should auto-detect and log accordingly
-            assert "EVENT_BACKEND not set, auto-detecting based on DATABASE_URL" in caplog.text
+            assert (
+                "EVENT_BACKEND not set, auto-detecting based on DATABASE_URL"
+                in caplog.text
+            )
             assert "Event store auto-configured with database backend" in caplog.text
 
 
@@ -187,12 +190,13 @@ class TestBackendConfiguration:
         mock_settings.EVENT_BACKEND = "memory"
         # Don't set EVENT_MEMORY_MAX_EVENTS
 
-        with patch(
-            "pattern_stack.atoms.config.settings.get_settings",
-            return_value=mock_settings,
-        ), patch(
-            "pattern_stack.atoms.shared.events.factory.getattr"
-        ) as mock_getattr:
+        with (
+            patch(
+                "pattern_stack.atoms.config.settings.get_settings",
+                return_value=mock_settings,
+            ),
+            patch("pattern_stack.atoms.shared.events.factory.getattr") as mock_getattr,
+        ):
 
             def getattr_side_effect(obj, attr, default=None):
                 if attr == "EVENT_BACKEND":
@@ -237,12 +241,13 @@ class TestBackendConfiguration:
         mock_settings.EVENT_BACKEND = "database"
         # Don't set EVENT_PUBLISH_TO_BUS
 
-        with patch(
-            "pattern_stack.atoms.config.settings.get_settings",
-            return_value=mock_settings,
-        ), patch(
-            "pattern_stack.atoms.shared.events.factory.getattr"
-        ) as mock_getattr:
+        with (
+            patch(
+                "pattern_stack.atoms.config.settings.get_settings",
+                return_value=mock_settings,
+            ),
+            patch("pattern_stack.atoms.shared.events.factory.getattr") as mock_getattr,
+        ):
 
             def getattr_side_effect(obj, attr, default=None):
                 if attr == "EVENT_BACKEND":
@@ -271,11 +276,12 @@ class TestInvalidBackend:
         mock_settings = MagicMock()
         mock_settings.EVENT_BACKEND = "invalid_backend"
 
-        with patch(
-            "pattern_stack.atoms.config.settings.get_settings",
-            return_value=mock_settings,
-        ), pytest.raises(
-            ValueError, match="Unknown event backend: invalid_backend"
+        with (
+            patch(
+                "pattern_stack.atoms.config.settings.get_settings",
+                return_value=mock_settings,
+            ),
+            pytest.raises(ValueError, match="Unknown event backend: invalid_backend"),
         ):
             get_event_store()
 
@@ -284,11 +290,14 @@ class TestInvalidBackend:
         mock_settings = MagicMock()
         mock_settings.EVENT_BACKEND = "redis"
 
-        with patch(
-            "pattern_stack.atoms.config.settings.get_settings",
-            return_value=mock_settings,
-        ), pytest.raises(
-            NotImplementedError, match="Redis backend is not yet implemented"
+        with (
+            patch(
+                "pattern_stack.atoms.config.settings.get_settings",
+                return_value=mock_settings,
+            ),
+            pytest.raises(
+                NotImplementedError, match="Redis backend is not yet implemented"
+            ),
         ):
             get_event_store()
 
@@ -436,13 +445,16 @@ class TestExplicitConfiguration:
         mock_session_manager = MagicMock()
         mock_session_manager.get_session = MagicMock()
 
-        with patch(
-            "pattern_stack.atoms.config.settings.get_settings",
-            return_value=mock_settings,
-        ), patch(
-            "pattern_stack.atoms.data.session.get_session_manager",
-            return_value=mock_session_manager,
-        ) as mock_get_sm:
+        with (
+            patch(
+                "pattern_stack.atoms.config.settings.get_settings",
+                return_value=mock_settings,
+            ),
+            patch(
+                "pattern_stack.atoms.data.session.get_session_manager",
+                return_value=mock_session_manager,
+            ) as mock_get_sm,
+        ):
             # Call without database_url
             EventStoreConfig.configure_for_production(publish_to_bus=True)
 

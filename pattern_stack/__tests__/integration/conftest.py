@@ -4,7 +4,6 @@ This module provides database and event store fixtures for integration tests
 that require real database instances (PostgreSQL via testcontainers).
 """
 
-
 # Import fixtures from the testing module to make them available to integration tests
 from pattern_stack.testing.fixtures.database import (
     async_engine,  # Function-scoped async engine (required by db fixture)

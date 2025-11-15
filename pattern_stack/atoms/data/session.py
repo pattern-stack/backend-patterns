@@ -241,12 +241,12 @@ def get_session_manager(
                         current_loop_id = None
 
                     # Recreate engine if loop changed or engine doesn't exist
-                    if (
-                        self._engine is None
-                        or self._loop_id != current_loop_id
-                    ):
+                    if self._engine is None or self._loop_id != current_loop_id:
                         # Dispose old engine if it exists and loop changed
-                        if self._engine is not None and self._loop_id != current_loop_id:
+                        if (
+                            self._engine is not None
+                            and self._loop_id != current_loop_id
+                        ):
                             await self._engine.dispose()
 
                         self._engine = await self._db_manager.get_engine()

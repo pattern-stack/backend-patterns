@@ -48,7 +48,9 @@ def get_event_store() -> EventStore:
 
         if backend is not None:
             # Explicit configuration takes precedence
-            logger.info(f"Initializing event store with backend: {backend} (explicit configuration)")
+            logger.info(
+                f"Initializing event store with backend: {backend} (explicit configuration)"
+            )
             _event_store = _create_backend(backend, settings)
         else:
             # Auto-detect backend based on DATABASE_URL availability
@@ -64,7 +66,9 @@ def get_event_store() -> EventStore:
                 if has_database_url:
                     # Try to configure database backend
                     try:
-                        logger.info("DATABASE_URL detected, attempting database backend")
+                        logger.info(
+                            "DATABASE_URL detected, attempting database backend"
+                        )
                         _event_store = _create_backend("database", settings)
                         logger.info(
                             "Event store auto-configured with database backend "
@@ -91,7 +95,9 @@ def get_event_store() -> EventStore:
 
             except Exception as e:
                 # Critical failure during auto-configuration
-                logger.error(f"Critical error during event store auto-configuration: {e}")
+                logger.error(
+                    f"Critical error during event store auto-configuration: {e}"
+                )
                 # Fall back to memory as last resort
                 _event_store = _create_backend("memory", settings)
                 logger.warning(
@@ -167,8 +173,7 @@ def _create_backend(backend: str, settings: Any) -> EventStore:
         )
 
     raise ValueError(
-        f"Unknown event backend: {backend}. "
-        f"Valid options are: 'database', 'memory'"
+        f"Unknown event backend: {backend}. Valid options are: 'database', 'memory'"
     )
 
 
@@ -255,7 +260,9 @@ class EventStoreConfig:
                     logger.info("Database backend validated successfully")
                     return True
                 # If loop completes without yielding, database is not configured
-                raise RuntimeError("Database session generator did not yield any sessions")
+                raise RuntimeError(
+                    "Database session generator did not yield any sessions"
+                )
             except Exception as e:
                 error_msg = (
                     f"Database backend validation failed: {e}. "

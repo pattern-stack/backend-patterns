@@ -33,10 +33,13 @@ class TestEventStoreAutoConfiguration:
         mock_settings.DATABASE_URL = "postgresql+asyncpg://user:pass@localhost/test_db"
         mock_settings.EVENT_PUBLISH_TO_BUS = True
 
-        with patch(
-            "pattern_stack.atoms.config.settings.get_settings",
-            return_value=mock_settings,
-        ), caplog.at_level(logging.INFO):
+        with (
+            patch(
+                "pattern_stack.atoms.config.settings.get_settings",
+                return_value=mock_settings,
+            ),
+            caplog.at_level(logging.INFO),
+        ):
             store = get_event_store()
 
             # Verify correct backend was created
@@ -57,10 +60,13 @@ class TestEventStoreAutoConfiguration:
             mock_settings, "DATABASE_URL"
         ) else None
 
-        with patch(
-            "pattern_stack.atoms.config.settings.get_settings",
-            return_value=mock_settings,
-        ), caplog.at_level(logging.WARNING):
+        with (
+            patch(
+                "pattern_stack.atoms.config.settings.get_settings",
+                return_value=mock_settings,
+            ),
+            caplog.at_level(logging.WARNING),
+        ):
             store = get_event_store()
 
             # Verify memory backend was created
@@ -82,19 +88,22 @@ class TestEventStoreAutoConfiguration:
         mock_settings.DATABASE_URL = None
         mock_settings.EVENT_PUBLISH_TO_BUS = True
 
-        with patch(
-            "pattern_stack.atoms.config.settings.get_settings",
-            return_value=mock_settings,
-        ), caplog.at_level(logging.WARNING):
+        with (
+            patch(
+                "pattern_stack.atoms.config.settings.get_settings",
+                return_value=mock_settings,
+            ),
+            caplog.at_level(logging.WARNING),
+        ):
             store = get_event_store()
 
             # Verify memory backend was created
             assert isinstance(store, MemoryEventStore)
 
             # Verify WARNING logging
-            assert any(
-                record.levelname == "WARNING" for record in caplog.records
-            ), "Should log WARNING for fallback to memory"
+            assert any(record.levelname == "WARNING" for record in caplog.records), (
+                "Should log WARNING for fallback to memory"
+            )
 
     def test_auto_config_with_empty_database_url_falls_back_to_memory(self, caplog):
         """Test auto-configuration falls back when DATABASE_URL is empty string."""
@@ -104,10 +113,13 @@ class TestEventStoreAutoConfiguration:
         mock_settings.DATABASE_URL = ""
         mock_settings.EVENT_PUBLISH_TO_BUS = True
 
-        with patch(
-            "pattern_stack.atoms.config.settings.get_settings",
-            return_value=mock_settings,
-        ), caplog.at_level(logging.WARNING):
+        with (
+            patch(
+                "pattern_stack.atoms.config.settings.get_settings",
+                return_value=mock_settings,
+            ),
+            caplog.at_level(logging.WARNING),
+        ):
             store = get_event_store()
 
             # Verify memory backend was created
@@ -140,13 +152,17 @@ class TestEventStoreAutoConfiguration:
         mock_settings.EVENT_PUBLISH_TO_BUS = True
 
         # Mock DatabaseEventStore to raise an exception during init
-        with patch(
-            "pattern_stack.atoms.config.settings.get_settings",
-            return_value=mock_settings,
-        ), patch(
-            "pattern_stack.atoms.shared.events.backends.database.DatabaseEventStore",
-            side_effect=RuntimeError("Database connection failed"),
-        ), caplog.at_level(logging.WARNING):
+        with (
+            patch(
+                "pattern_stack.atoms.config.settings.get_settings",
+                return_value=mock_settings,
+            ),
+            patch(
+                "pattern_stack.atoms.shared.events.backends.database.DatabaseEventStore",
+                side_effect=RuntimeError("Database connection failed"),
+            ),
+            caplog.at_level(logging.WARNING),
+        ):
             store = get_event_store()
 
             # Verify fallback to memory backend on exception
