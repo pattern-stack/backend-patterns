@@ -744,6 +744,15 @@ class TestReadyEndpointAdvanced:
 
         settings_module._settings = None
 
+        # Configure event store before creating app to ensure clean state
+        from pattern_stack.atoms.shared.events.factory import (
+            EventStoreConfig,
+            reset_event_store,
+        )
+
+        reset_event_store()
+        EventStoreConfig.configure_for_testing(publish_to_bus=False)
+
         import pattern_stack.atoms.data.database as database_module
 
         # Create mock manager and engine

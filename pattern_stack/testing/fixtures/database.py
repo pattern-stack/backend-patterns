@@ -230,14 +230,17 @@ def reset_singletons() -> Generator[None, None, None]:
     """Reset any singleton instances between tests."""
     # Reset the database engine singleton if it exists
     from pattern_stack.atoms.data.database import _db_engine
+    from pattern_stack.atoms.data.session import reset_session_managers
 
-    # Clear the engine if it exists
+    # Clear the engine and session managers if they exist
     _db_engine.reset()
+    reset_session_managers()
 
     yield
 
     # Cleanup after test - reset to None to avoid test pollution
     _db_engine.reset()
+    reset_session_managers()
 
 
 @pytest.fixture

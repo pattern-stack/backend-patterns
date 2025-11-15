@@ -176,6 +176,24 @@ _session_managers: dict[str, AsyncSessionManager] = {}
 _session_manager_lock = threading.Lock()
 
 
+def reset_session_managers() -> None:
+    """Reset the session manager cache.
+
+    This function clears the global session manager cache, forcing fresh
+    session manager instances to be created. This is primarily useful for
+    testing to ensure proper isolation between tests and avoid event loop
+    binding issues.
+
+    Warning:
+        This should only be called in test scenarios. Calling this in
+        production code may lead to connection pool exhaustion and
+        performance degradation.
+    """
+    global _session_managers
+    with _session_manager_lock:
+        _session_managers.clear()
+
+
 def get_session_manager(
     database_url: str, config: DatabaseConfig | None = None
 ) -> AsyncSessionManager:
@@ -209,15 +227,36 @@ def get_session_manager(
                     self._config = config or SessionConfig()
                     self._engine: AsyncEngine | None = None
                     self._session_maker: Any = None
+                    self._loop_id: int | None = None
 
                 async def _ensure_engine(self) -> AsyncEngine:
-                    if self._engine is None:
+                    import asyncio
+
+                    # Get current event loop ID
+                    try:
+                        current_loop = asyncio.get_running_loop()
+                        current_loop_id = id(current_loop)
+                    except RuntimeError:
+                        # No running loop, create engine normally
+                        current_loop_id = None
+
+                    # Recreate engine if loop changed or engine doesn't exist
+                    if (
+                        self._engine is None
+                        or self._loop_id != current_loop_id
+                    ):
+                        # Dispose old engine if it exists and loop changed
+                        if self._engine is not None and self._loop_id != current_loop_id:
+                            await self._engine.dispose()
+
                         self._engine = await self._db_manager.get_engine()
                         self._session_maker = async_sessionmaker(
                             bind=self._engine,
                             class_=AsyncSession,
                             **self._config.to_sessionmaker_kwargs(),
                         )
+                        self._loop_id = current_loop_id
+
                     return self._engine
 
                 @asynccontextmanager
