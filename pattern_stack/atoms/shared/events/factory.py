@@ -195,7 +195,7 @@ class EventStoreConfig:
             logger.info("Memory backend validated successfully")
             return True
 
-        elif backend == "database":
+        if backend == "database":
             # Validate database configuration
             try:
                 from pattern_stack.atoms.data.session import get_db

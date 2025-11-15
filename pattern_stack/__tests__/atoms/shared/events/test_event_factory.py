@@ -1,13 +1,15 @@
-"""Tests for event factory configuration and health checks."""
+"""Tests for event store factory auto-configuration."""
 
-from unittest.mock import AsyncMock, MagicMock, patch
+import logging
+from unittest.mock import MagicMock, patch
 
 import pytest
 
+from pattern_stack.atoms.shared.events.backends.database import DatabaseEventStore
+from pattern_stack.atoms.shared.events.backends.memory import MemoryEventStore
 from pattern_stack.atoms.shared.events.factory import (
     EventStoreConfig,
     get_event_store,
-    get_event_store_health,
     reset_event_store,
 )
 
@@ -20,187 +22,247 @@ def reset_store():
     reset_event_store()
 
 
-class TestEventStoreConfigValidation:
-    """Test EventStoreConfig.validate() method."""
+class TestEventStoreAutoConfiguration:
+    """Test auto-configuration of event store based on DATABASE_URL."""
 
-    @pytest.mark.asyncio
-    async def test_validate_memory_backend_success(self):
-        """Test successful validation of memory backend."""
-        with patch("pattern_stack.atoms.config.settings.get_settings") as mock_settings:
-            settings = MagicMock()
-            settings.EVENT_BACKEND = "memory"
-            settings.EVENT_MEMORY_MAX_EVENTS = 10000
-            mock_settings.return_value = settings
+    def test_auto_config_with_database_url_present(self, caplog):
+        """Test auto-configuration creates DatabaseEventStore when DATABASE_URL exists."""
+        # Create mock settings with DATABASE_URL
+        mock_settings = MagicMock()
+        mock_settings.DATABASE_URL = "postgresql+asyncpg://user:pass@localhost/test_db"
+        mock_settings.EVENT_PUBLISH_TO_BUS = True
 
-            # Should not raise any exceptions
-            result = await EventStoreConfig.validate()
+        with patch(
+            "pattern_stack.atoms.config.settings.get_settings",
+            return_value=mock_settings,
+        ), caplog.at_level(logging.INFO):
+            store = get_event_store()
 
-            assert result is True
+            # Verify correct backend was created
+            assert isinstance(store, DatabaseEventStore)
 
-    @pytest.mark.asyncio
-    async def test_validate_database_backend_success(self):
-        """Test successful validation of database backend."""
-        with (
-            patch("pattern_stack.atoms.config.settings.get_settings") as mock_settings,
-            patch("pattern_stack.atoms.data.session.get_db") as mock_get_db,
-        ):
-            settings = MagicMock()
-            settings.EVENT_BACKEND = "database"
-            settings.EVENT_PUBLISH_TO_BUS = True
-            settings.DATABASE_URL = "postgresql://test:test@localhost/testdb"
-            mock_settings.return_value = settings
-
-            # Mock successful database connection
-            async def mock_db_gen():
-                yield AsyncMock()
-
-            mock_get_db.return_value = mock_db_gen()
-
-            # Should not raise any exceptions
-            result = await EventStoreConfig.validate()
-
-            assert result is True
-
-    @pytest.mark.asyncio
-    async def test_validate_unknown_backend_error(self):
-        """Test validation fails for unknown backend."""
-        with patch("pattern_stack.atoms.config.settings.get_settings") as mock_settings:
-            settings = MagicMock()
-            settings.EVENT_BACKEND = "invalid_backend"
-            mock_settings.return_value = settings
-
-            with pytest.raises(ValueError, match="Unknown event backend"):
-                await EventStoreConfig.validate()
-
-    @pytest.mark.asyncio
-    async def test_validate_redis_not_implemented_error(self):
-        """Test validation fails for Redis backend (not yet implemented)."""
-        with patch("pattern_stack.atoms.config.settings.get_settings") as mock_settings:
-            settings = MagicMock()
-            settings.EVENT_BACKEND = "redis"
-            mock_settings.return_value = settings
-
-            with pytest.raises(NotImplementedError, match="Redis backend is not yet"):
-                await EventStoreConfig.validate()
-
-
-class TestFactoryLogging:
-    """Test enhanced logging in factory methods."""
-
-    def test_get_event_store_logs_backend_initialization(self, caplog):
-        """Test that get_event_store logs backend initialization."""
-        with (
-            patch("pattern_stack.atoms.config.settings.get_settings") as mock_settings,
-            patch("pattern_stack.atoms.data.session.get_db"),
-        ):
-            settings = MagicMock()
-            settings.EVENT_BACKEND = "database"
-            settings.EVENT_PUBLISH_TO_BUS = True
-            settings.DATABASE_URL = "postgresql://test:test@localhost/testdb"
-            mock_settings.return_value = settings
-
-            reset_event_store()
-            get_event_store()  # Initialize the store to trigger logging
-
-            # Check that initialization was logged
+            # Verify INFO logging for database configuration
             assert any(
-                "Initializing event store" in record.message
+                "database" in record.message.lower() and record.levelname == "INFO"
                 for record in caplog.records
-            )
-            assert any("database" in record.message for record in caplog.records)
+            ), "Should log INFO message about database backend"
 
-    def test_get_event_store_warns_on_unknown_backend(self, caplog):
-        """Test that get_event_store raises error with clear message for unknown backend."""
-        with patch("pattern_stack.atoms.config.settings.get_settings") as mock_settings:
-            settings = MagicMock()
-            settings.EVENT_BACKEND = "unknown_backend"
-            mock_settings.return_value = settings
+    def test_auto_config_without_database_url_falls_back_to_memory(self, caplog):
+        """Test auto-configuration falls back to MemoryEventStore when DATABASE_URL is missing."""
+        # Create mock settings without DATABASE_URL attribute
+        mock_settings = MagicMock(spec=[])  # Empty spec means no attributes
+        # Ensure hasattr returns False
+        delattr(mock_settings, "DATABASE_URL") if hasattr(
+            mock_settings, "DATABASE_URL"
+        ) else None
 
-            reset_event_store()
+        with patch(
+            "pattern_stack.atoms.config.settings.get_settings",
+            return_value=mock_settings,
+        ), caplog.at_level(logging.WARNING):
+            store = get_event_store()
 
-            with pytest.raises(ValueError) as exc_info:
-                get_event_store()
+            # Verify memory backend was created
+            assert isinstance(store, MemoryEventStore)
 
-            # Check error message is informative
-            assert "Unknown event backend: unknown_backend" in str(exc_info.value)
-            assert "Valid options are" in str(exc_info.value)
+            # Verify WARNING logging for memory fallback
+            assert any(
+                "memory" in record.message.lower()
+                and "auto-configured" in record.message.lower()
+                and record.levelname == "WARNING"
+                for record in caplog.records
+            ), "Should log WARNING message about memory backend auto-configuration"
 
+    def test_auto_config_with_none_database_url_falls_back_to_memory(self, caplog):
+        """Test auto-configuration falls back when DATABASE_URL is None."""
+        # Create mock settings with DATABASE_URL = None
+        mock_settings = MagicMock()
+        mock_settings.DATABASE_URL = None
+        mock_settings.EVENT_PUBLISH_TO_BUS = True
 
-class TestEventStoreHealth:
-    """Test event store health check functionality."""
+        with patch(
+            "pattern_stack.atoms.config.settings.get_settings",
+            return_value=mock_settings,
+        ), caplog.at_level(logging.WARNING):
+            store = get_event_store()
 
-    @pytest.mark.asyncio
-    async def test_get_event_store_health_memory_backend(self):
-        """Test health check for memory backend."""
-        with patch("pattern_stack.atoms.config.settings.get_settings") as mock_settings:
-            settings = MagicMock()
-            settings.EVENT_BACKEND = "memory"
-            settings.EVENT_MEMORY_MAX_EVENTS = 10000
-            mock_settings.return_value = settings
+            # Verify memory backend was created
+            assert isinstance(store, MemoryEventStore)
 
-            reset_event_store()
-            health = await get_event_store_health()
+            # Verify WARNING logging
+            assert any(
+                record.levelname == "WARNING" for record in caplog.records
+            ), "Should log WARNING for fallback to memory"
 
-            assert health["status"] == "healthy"
-            assert health["backend"] == "memory"
-            assert "event_count" in health
+    def test_auto_config_with_empty_database_url_falls_back_to_memory(self, caplog):
+        """Test auto-configuration falls back when DATABASE_URL is empty string."""
+        # Create mock settings with empty DATABASE_URL
+        mock_settings = MagicMock()
+        mock_settings.DATABASE_URL = ""
+        mock_settings.EVENT_PUBLISH_TO_BUS = True
 
-    @pytest.mark.asyncio
-    async def test_get_event_store_health_database_backend(self):
-        """Test health check for database backend."""
-        with (
-            patch("pattern_stack.atoms.config.settings.get_settings") as mock_settings,
-            patch("pattern_stack.atoms.data.session.get_db") as mock_get_db,
+        with patch(
+            "pattern_stack.atoms.config.settings.get_settings",
+            return_value=mock_settings,
+        ), caplog.at_level(logging.WARNING):
+            store = get_event_store()
+
+            # Verify memory backend was created
+            assert isinstance(store, MemoryEventStore)
+
+    def test_explicit_config_takes_precedence_over_auto_config(self):
+        """Test that EventStoreConfig methods override auto-configuration."""
+        # Create mock settings with DATABASE_URL
+        mock_settings = MagicMock()
+        mock_settings.DATABASE_URL = "postgresql+asyncpg://user:pass@localhost/test_db"
+
+        with patch(
+            "pattern_stack.atoms.config.settings.get_settings",
+            return_value=mock_settings,
         ):
-            settings = MagicMock()
-            settings.EVENT_BACKEND = "database"
-            settings.EVENT_PUBLISH_TO_BUS = True
-            settings.DATABASE_URL = "postgresql://test:test@localhost/testdb"
-            mock_settings.return_value = settings
+            # Explicitly configure for testing (memory backend)
+            EventStoreConfig.configure_for_testing(publish_to_bus=False)
 
-            # Mock database session
-            mock_session = AsyncMock()
-            mock_result = MagicMock()
-            mock_result.scalar_one.return_value = 42
-            mock_session.execute = AsyncMock(return_value=mock_result)
+            store = get_event_store()
 
-            async def mock_db_gen():
-                yield mock_session
+            # Verify explicit config takes precedence - should be memory not database
+            assert isinstance(store, MemoryEventStore)
 
-            mock_get_db.return_value = mock_db_gen()
+    def test_auto_config_exception_handling_falls_back_gracefully(self, caplog):
+        """Test that exceptions during auto-config are handled gracefully."""
+        # Create mock settings that raises exception during database initialization
+        mock_settings = MagicMock()
+        mock_settings.DATABASE_URL = "postgresql+asyncpg://user:pass@localhost/test_db"
+        mock_settings.EVENT_PUBLISH_TO_BUS = True
 
-            reset_event_store()
-            health = await get_event_store_health()
+        # Mock DatabaseEventStore to raise an exception during init
+        with patch(
+            "pattern_stack.atoms.config.settings.get_settings",
+            return_value=mock_settings,
+        ), patch(
+            "pattern_stack.atoms.shared.events.backends.database.DatabaseEventStore",
+            side_effect=RuntimeError("Database connection failed"),
+        ), caplog.at_level(logging.WARNING):
+            store = get_event_store()
 
-            assert health["status"] == "healthy"
-            assert health["backend"] == "database"
-            assert health["event_count"] == 42
-            assert health["connected"] is True
+            # Verify fallback to memory backend on exception
+            assert isinstance(store, MemoryEventStore)
 
-    @pytest.mark.asyncio
-    async def test_get_event_store_health_database_connection_failure(self):
-        """Test health check handles database connection failures gracefully."""
-        with (
-            patch("pattern_stack.atoms.config.settings.get_settings") as mock_settings,
-            patch("pattern_stack.atoms.data.session.get_db") as mock_get_db,
+            # Verify WARNING logging about fallback
+            assert any(
+                (
+                    "failed" in record.message.lower()
+                    or "fallback" in record.message.lower()
+                )
+                and record.levelname == "WARNING"
+                for record in caplog.records
+            ), "Should log warning about failure and fallback"
+
+    def test_singleton_pattern_preserved(self):
+        """Test that get_event_store returns same instance on multiple calls."""
+        mock_settings = MagicMock()
+        mock_settings.DATABASE_URL = "postgresql+asyncpg://user:pass@localhost/test_db"
+        mock_settings.EVENT_PUBLISH_TO_BUS = True
+
+        with patch(
+            "pattern_stack.atoms.config.settings.get_settings",
+            return_value=mock_settings,
         ):
-            settings = MagicMock()
-            settings.EVENT_BACKEND = "database"
-            settings.EVENT_PUBLISH_TO_BUS = True
-            settings.DATABASE_URL = "postgresql://test:test@localhost/testdb"
-            mock_settings.return_value = settings
+            store1 = get_event_store()
+            store2 = get_event_store()
 
-            # Mock database connection failure
-            async def mock_db_gen():
-                raise ConnectionError("Database connection failed")
-                yield  # pragma: no cover
+            # Verify singleton behavior
+            assert store1 is store2
 
-            mock_get_db.return_value = mock_db_gen()
+    def test_reset_event_store_clears_singleton(self):
+        """Test that reset_event_store clears the singleton instance."""
+        mock_settings = MagicMock()
+        mock_settings.DATABASE_URL = "postgresql+asyncpg://user:pass@localhost/test_db"
+        mock_settings.EVENT_PUBLISH_TO_BUS = True
 
+        with patch(
+            "pattern_stack.atoms.config.settings.get_settings",
+            return_value=mock_settings,
+        ):
+            store1 = get_event_store()
             reset_event_store()
-            health = await get_event_store_health()
+            store2 = get_event_store()
 
-            assert health["status"] == "unhealthy"
-            assert health["backend"] == "database"
-            assert "error" in health
-            assert health["connected"] is False
+            # Verify different instances after reset
+            assert store1 is not store2
+
+
+class TestEventStoreConfigMethods:
+    """Test EventStoreConfig static methods still work correctly."""
+
+    def test_configure_for_testing_creates_memory_backend(self):
+        """Test configure_for_testing explicitly creates MemoryEventStore."""
+        EventStoreConfig.configure_for_testing(publish_to_bus=True)
+
+        store = get_event_store()
+        assert isinstance(store, MemoryEventStore)
+
+    def test_configure_for_production_creates_database_backend(self):
+        """Test configure_for_production explicitly creates DatabaseEventStore."""
+        database_url = "postgresql+asyncpg://user:pass@localhost/prod_db"
+
+        EventStoreConfig.configure_for_production(
+            database_url=database_url, publish_to_bus=True
+        )
+
+        store = get_event_store()
+        assert isinstance(store, DatabaseEventStore)
+
+
+@pytest.mark.integration
+class TestEventStoreIntegration:
+    """Integration tests with real Settings object."""
+
+    def test_integration_with_real_settings(self):
+        """Test auto-configuration works with actual Settings instance."""
+        from pattern_stack.atoms.config.settings import get_settings
+
+        # Clear the settings cache to get fresh instance
+        get_settings.cache_clear()
+
+        try:
+            # Reset store first
+            reset_event_store()
+
+            # Get actual settings (will have DATABASE_URL by default)
+            settings = get_settings()
+
+            # Verify DATABASE_URL exists in settings
+            assert hasattr(settings, "DATABASE_URL")
+            assert settings.DATABASE_URL is not None
+
+            # Get event store - should auto-configure to database
+            store = get_event_store()
+
+            # Verify correct backend
+            assert isinstance(store, DatabaseEventStore)
+
+        finally:
+            # Clean up
+            reset_event_store()
+            get_settings.cache_clear()
+
+    def test_integration_respects_event_memory_max_events_setting(self):
+        """Test that EVENT_MEMORY_MAX_EVENTS setting is respected for memory backend."""
+        mock_settings = MagicMock(spec=[])
+        # Remove DATABASE_URL to trigger memory backend
+        if hasattr(mock_settings, "DATABASE_URL"):
+            delattr(mock_settings, "DATABASE_URL")
+
+        mock_settings.EVENT_MEMORY_MAX_EVENTS = 5000
+
+        with patch(
+            "pattern_stack.atoms.config.settings.get_settings",
+            return_value=mock_settings,
+        ):
+            reset_event_store()
+            store = get_event_store()
+
+            assert isinstance(store, MemoryEventStore)
+            # Verify max_events was set correctly
+            assert store.max_events == 5000

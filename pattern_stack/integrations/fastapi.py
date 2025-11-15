@@ -11,7 +11,7 @@ from fastapi import FastAPI
 
 from pattern_stack.atoms.app import create_app
 from pattern_stack.atoms.config.settings import Settings
-from pattern_stack.atoms.shared.events import EventStoreConfig, reset_event_store
+from pattern_stack.atoms.shared.events import EventStoreConfig
 
 
 def create_pattern_stack_app(
