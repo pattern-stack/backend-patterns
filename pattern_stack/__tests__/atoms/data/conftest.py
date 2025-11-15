@@ -31,15 +31,6 @@ def database_url(request: pytest.FixtureRequest) -> str:
     if USE_SQLITE:
         # Use in-memory SQLite for fast testing
         return "sqlite+aiosqlite:///:memory:"
-    # Check if TEST_DATABASE_URL is set (for pre-installed PostgreSQL)
-    env_url = os.getenv("TEST_DATABASE_URL")
-    if env_url:
-        # For parallel tests, use worker-specific database
-        worker_id = os.getenv("PYTEST_XDIST_WORKER", "master")
-        if worker_id != "master":
-            # Replace database name with worker-specific one for isolation
-            env_url = env_url.rsplit("/", 1)[0] + f"/pattern_stack_{worker_id}"
-        return env_url
     # Use PostgreSQL from testcontainers
     container = request.getfixturevalue("postgres_container")
     url: str = container.get_connection_url()
