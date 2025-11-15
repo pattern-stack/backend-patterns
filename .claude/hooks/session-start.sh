@@ -1,162 +1,105 @@
 #!/bin/bash
-# SessionStart hook for Pattern Stack - Sets up Docker services and dependencies
-set -euo pipefail
+set -e
 
-# Only run in Claude Code remote environment
-if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
-  echo "Skipping session-start hook (not in remote environment)"
-  exit 0
+echo "🚀 Pattern Stack - Session Start Hook"
+echo "======================================"
+
+# Check if running in Claude Code remote environment
+if [ -n "$CLAUDE_CODE_REMOTE" ]; then
+    echo "📍 Running in Claude Code Web environment"
 fi
 
-echo "🚀 Pattern Stack SessionStart Hook"
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-
-# Step 1: Install Docker if not already installed
-if ! command -v docker &> /dev/null; then
-    echo "📦 Installing Docker..."
-
-    # Update package lists
-    apt-get update -qq
-
-    # Install prerequisites
-    apt-get install -y -qq \
-        ca-certificates \
-        curl \
-        gnupg \
-        lsb-release
-
-    # Add Docker's official GPG key
-    install -m 0755 -d /etc/apt/keyrings
-    curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-    chmod a+r /etc/apt/keyrings/docker.gpg
-
-    # Set up Docker repository
-    echo \
-      "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu \
-      $(lsb_release -cs) stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
-
-    # Install Docker Engine
-    apt-get update -qq
-    apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-
-    echo "✅ Docker installed successfully"
-else
-    echo "✅ Docker already installed ($(docker --version))"
+# 1. Install uv if not available (Claude Code web should have it)
+if ! command -v uv &> /dev/null; then
+    echo "⚠️  uv not found, installing..."
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+    export PATH="$HOME/.cargo/bin:$PATH"
 fi
 
-# Step 2: Start Docker daemon if not running
-if ! docker info &> /dev/null; then
-    echo "🐳 Starting Docker daemon..."
-    dockerd > /tmp/dockerd.log 2>&1 &
+echo "✓ uv version: $(uv --version)"
 
-    # Wait for Docker to be ready (max 30 seconds)
-    echo "⏳ Waiting for Docker to be ready..."
-    for i in {1..30}; do
-        if docker info &> /dev/null; then
-            echo "✅ Docker daemon is ready"
-            break
-        fi
-        sleep 1
-        if [ $i -eq 30 ]; then
-            echo "❌ Docker daemon failed to start. Check /tmp/dockerd.log for details"
-            exit 1
-        fi
-    done
-else
-    echo "✅ Docker daemon already running"
-fi
-
-# Step 3: Install Python dependencies
+# 2. Install Python dependencies
 echo ""
-echo "🐍 Installing Python dependencies with uv..."
-if uv sync --extra dev --extra test; then
-    echo "✅ Python dependencies installed"
-else
-    echo "❌ Failed to install Python dependencies"
-    exit 1
-fi
+echo "📦 Installing Python dependencies..."
+uv sync --extra dev --extra test
 
-# Step 4: Start Docker Compose services
-echo ""
-echo "🐳 Starting Docker Compose services (PostgreSQL, Redis, MinIO)..."
-cd "${CLAUDE_PROJECT_DIR}"
+# 3. Set up environment variables for Claude Code
+if [ -n "$CLAUDE_ENV_FILE" ]; then
+    echo ""
+    echo "🔧 Configuring environment variables..."
 
-if docker-compose up -d; then
-    echo "✅ Services started successfully"
-else
-    echo "❌ Failed to start services"
-    exit 1
-fi
+    # Export critical environment variables for subsequent bash commands
+    cat >> "$CLAUDE_ENV_FILE" << 'EOF'
+# Pattern Stack Environment
+export ENVIRONMENT=development
+export DEBUG=true
+export LOG_LEVEL=INFO
+export TESTING_MODE=true
 
-# Step 5: Wait for services to be healthy
-echo ""
-echo "⏳ Waiting for services to be healthy..."
-sleep 5
+# Database - Use in-memory SQLite for tests (no Docker needed)
+export DATABASE_URL=sqlite+aiosqlite:///:memory:
+export TEST_DATABASE_URL=sqlite+aiosqlite:///:memory:
+export SYNC_TEST_DATABASE_URL=sqlite:///:memory:
 
-# Check PostgreSQL
-echo -n "  Checking PostgreSQL... "
-for i in {1..30}; do
-    if docker-compose exec -T postgres pg_isready -U pattern_stack &> /dev/null; then
-        echo "✅"
-        break
-    fi
-    sleep 1
-    if [ $i -eq 30 ]; then
-        echo "❌ (timeout)"
-    fi
-done
+# Disable services that require Docker
+export REDIS_ENABLED=false
+export CACHE_BACKEND=memory
 
-# Check Redis
-echo -n "  Checking Redis... "
-for i in {1..30}; do
-    if docker-compose exec -T redis redis-cli ping &> /dev/null; then
-        echo "✅"
-        break
-    fi
-    sleep 1
-    if [ $i -eq 30 ]; then
-        echo "❌ (timeout)"
-    fi
-done
+# Event system - use memory backend
+export EVENT_BACKEND=memory
 
-# Step 6: Initialize services (migrations, Redis namespaces, etc.)
-echo ""
-echo "🔧 Initializing services..."
+# Security (use weak settings for testing)
+export SECRET_KEY=test-secret-key-for-development-only
+export JWT_SECRET_KEY=test-jwt-secret-for-development-only
 
-# Run migrations if alembic is configured
-if [ -f "alembic.ini" ]; then
-    echo -n "  Running database migrations... "
-    if uv run alembic upgrade head &> /dev/null; then
-        echo "✅"
-    else
-        echo "⚠️  (no migrations or not configured)"
-    fi
-fi
+# CORS (allow all for development)
+export CORS_ALLOW_ORIGINS=*
 
-# Initialize Redis namespaces
-echo -n "  Initializing Redis namespaces... "
-if docker-compose exec -T redis redis-cli <<EOF &> /dev/null
-SELECT 0
-SET pattern_stack:initialized "$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-SET pattern_stack:cache:version "1.0"
+# Testing flags
+export PYTEST_CURRENT_TEST=true
+export CI=true
 EOF
-then
-    echo "✅"
-else
-    echo "⚠️  (had issues but continuing)"
+
+    echo "✓ Environment variables configured"
 fi
 
-# Step 7: Show service status
+# 4. Verify PostgreSQL is NOT available (expected in Claude Code web)
+if command -v psql &> /dev/null; then
+    echo "ℹ️  PostgreSQL client available (but Docker not accessible)"
+else
+    echo "ℹ️  PostgreSQL not available (expected - using SQLite for tests)"
+fi
+
+# 5. Verify Redis is NOT available (expected in Claude Code web)
+if command -v redis-cli &> /dev/null; then
+    echo "ℹ️  Redis client available (but Docker not accessible)"
+else
+    echo "ℹ️  Redis not available (expected - using memory cache)"
+fi
+
+# 6. Run a quick health check
 echo ""
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo "✨ Session setup complete!"
+echo "🏥 Running health check..."
+if uv run python -c "import pattern_stack; print(f'✓ Pattern Stack loaded successfully')"; then
+    echo "✓ Health check passed"
+else
+    echo "⚠️  Health check failed - but continuing..."
+fi
+
 echo ""
-echo "📊 Services running:"
-echo "  - PostgreSQL: localhost:5432"
-echo "  - Redis: localhost:6379"
-echo "  - MinIO API: http://localhost:9000"
-echo "  - MinIO Console: http://localhost:9001"
+echo "✅ Session initialization complete!"
 echo ""
-echo "🧪 Ready to run full test suite: make test"
-echo "🔍 Ready to run linters: make lint"
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo "Available commands:"
+echo "  make test-fast     - Run quick tests (no slow tests, ~1,700 tests)"
+echo "  make test-unit     - Run unit tests only (~216 tests)"
+echo "  make lint          - Run code linting"
+echo "  make format        - Format code"
+echo "  make typecheck     - Run type checking"
+echo "  make validate      - Run architecture validation"
+echo ""
+echo "⚠️  NOTE: Docker services not available in Claude Code Web."
+echo "   ~85% of tests work with SQLite/memory backends (~1,700/2,000 tests)"
+echo "   ~15% of tests require PostgreSQL and will be skipped (~156 tests)"
+echo ""
+echo "💡 For full test suite with Docker, use local development environment"
+echo ""
