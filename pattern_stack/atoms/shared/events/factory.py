@@ -139,6 +139,66 @@ class EventStoreConfig:
     """
 
     @staticmethod
+    async def validate() -> bool:
+        """Validate event store configuration and connectivity.
+
+        This method performs startup health checks to ensure the event
+        system is properly configured and can connect to its backend.
+
+        Returns:
+            True if validation passes
+
+        Raises:
+            ValueError: If backend configuration is invalid
+            NotImplementedError: If backend is not yet implemented
+            RuntimeError: If backend connectivity fails
+        """
+        from pattern_stack.atoms.config.settings import get_settings
+
+        settings = get_settings()
+        backend = getattr(settings, "EVENT_BACKEND", "database")
+
+        logger.info(f"Validating event store configuration for backend: {backend}")
+
+        if backend == "memory":
+            # Memory backend is always available
+            logger.info("Memory backend validated successfully")
+            return True
+
+        elif backend == "database":
+            # Validate database configuration
+            try:
+                from pattern_stack.atoms.data.session import get_db
+
+                # Test that we can create a database session
+                async for _session in get_db():
+                    # If we can get a session, configuration is valid
+                    logger.info("Database backend validated successfully")
+                    return True
+                # If loop completes without yielding, database is not configured
+                raise RuntimeError("Database session generator did not yield any sessions")
+            except Exception as e:
+                error_msg = (
+                    f"Database backend validation failed: {e}. "
+                    f"Please check DATABASE_URL setting and database connectivity."
+                )
+                logger.error(error_msg)
+                raise RuntimeError(error_msg) from e
+
+        elif backend == "redis":
+            # Future implementation
+            raise NotImplementedError(
+                "Redis backend is not yet implemented. "
+                "Please use 'database' or 'memory' backend."
+            )
+
+        else:
+            raise ValueError(
+                f"Unknown event backend: {backend}. "
+                f"Valid options are: 'database', 'memory'"
+            )
+
+    @staticmethod
     def configure_for_testing(publish_to_bus: bool = True) -> None:
         """Configure event store for testing with memory backend.
 

@@ -237,6 +237,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             logger.warning(f"Cache check failed: {e}")
             checks["cache"] = False
 
+        # Check event system if available (optional)
+        try:
+            from pattern_stack.atoms.shared.events.factory import get_event_store_health
+
+            event_health = await get_event_store_health()
+            checks["events"] = event_health["status"] == "healthy"
+        except ImportError:
+            # Event system not available, this is optional
+            checks["events"] = None
+        except Exception as e:
+            logger.warning(f"Event system check failed: {e}")
+            checks["events"] = False
+
         # Determine overall status
         # Only consider non-None checks (None means optional and not configured)
         required_checks = {k: v for k, v in checks.items() if v is not None}
