@@ -7,6 +7,7 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
+from pattern_stack.atoms.app.helpers import create_pattern_stack_app
 from pattern_stack.atoms.config.settings import Settings
 from pattern_stack.atoms.shared.events import (
     DatabaseEventStore,
@@ -14,7 +15,6 @@ from pattern_stack.atoms.shared.events import (
     get_event_store,
     reset_event_store,
 )
-from pattern_stack.integrations.fastapi import create_pattern_stack_app
 
 
 @pytest.fixture(autouse=True)

@@ -264,7 +264,6 @@ class ArchitectureValidator:
                     "testing",
                     "core",
                     "cli",
-                    "integrations",
                 ]:
                     violations.append(
                         f"{file_path} - File not in recognized layer structure"
