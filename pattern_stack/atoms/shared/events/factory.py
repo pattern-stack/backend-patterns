@@ -18,16 +18,17 @@ _event_store: EventStore | None = None
 def get_event_store() -> EventStore:
     """Get the configured event store instance (singleton).
 
-    This function returns the appropriate event store backend based on
-    the EVENT_BACKEND setting. It uses a singleton pattern to ensure
-    only one instance exists per backend configuration.
+    This function auto-detects the appropriate event store backend based on
+    the presence of DATABASE_URL in settings. If DATABASE_URL is available,
+    it uses DatabaseEventStore; otherwise, it falls back to MemoryEventStore.
+
+    The auto-detection can be overridden using EventStoreConfig methods.
 
     Returns:
         The configured EventStore instance
 
     Raises:
-        ValueError: If the configured backend is unknown
-        RuntimeError: If backend initialization fails
+        RuntimeError: If backend initialization fails critically
     """
     global _event_store
 
@@ -36,37 +37,74 @@ def get_event_store() -> EventStore:
 
         settings = get_settings()
 
-        # Get backend configuration
-        backend = getattr(settings, "EVENT_BACKEND", "database")
-
-        logger.info(f"Initializing event store with backend: {backend}")
-
-        if backend == "database":
-            # Create async session factory that wraps get_db
-            from contextlib import asynccontextmanager
-
-            from pattern_stack.atoms.data.session import get_db
-            from pattern_stack.atoms.shared.events.backends.database import (
-                DatabaseEventStore,
+        # Auto-detect backend based on DATABASE_URL availability
+        try:
+            # Check if DATABASE_URL exists and is valid
+            has_database_url = (
+                hasattr(settings, "DATABASE_URL")
+                and settings.DATABASE_URL is not None
+                and settings.DATABASE_URL != ""
             )
 
-            def session_factory() -> Any:
-                """Create an async database session context manager."""
+            if has_database_url:
+                # Try to configure database backend
+                try:
+                    from contextlib import asynccontextmanager
 
-                @asynccontextmanager
-                async def _wrapper() -> Any:
-                    async for session in get_db():
-                        yield session
-                        break
+                    from pattern_stack.atoms.data.session import get_db
+                    from pattern_stack.atoms.shared.events.backends.database import (
+                        DatabaseEventStore,
+                    )
 
-                return _wrapper()
+                    def session_factory() -> Any:
+                        """Create an async database session context manager."""
 
-            _event_store = DatabaseEventStore(
-                session_factory=session_factory,
-                publish_to_bus=getattr(settings, "EVENT_PUBLISH_TO_BUS", True),
-            )
+                        @asynccontextmanager
+                        async def _wrapper() -> Any:
+                            async for session in get_db():
+                                yield session
+                                break
 
-        elif backend == "memory":
+                        return _wrapper()
+
+                    _event_store = DatabaseEventStore(
+                        session_factory=session_factory,
+                        publish_to_bus=getattr(settings, "EVENT_PUBLISH_TO_BUS", True),
+                    )
+
+                    logger.info(
+                        "Event store auto-configured with database backend "
+                        "(DATABASE_URL detected)"
+                    )
+
+                except Exception as e:
+                    # Database initialization failed, fall back to memory
+                    logger.warning(
+                        f"Failed to initialize database event store: {e}. "
+                        f"Falling back to memory backend."
+                    )
+                    has_database_url = False  # Trigger fallback
+
+            if not has_database_url:
+                # Fall back to memory backend
+                from pattern_stack.atoms.shared.events.backends.memory import (
+                    MemoryEventStore,
+                )
+
+                _event_store = MemoryEventStore(
+                    max_events=getattr(settings, "EVENT_MEMORY_MAX_EVENTS", 10000)
+                )
+
+                logger.warning(
+                    "Event store auto-configured with memory backend "
+                    "(DATABASE_URL not available or database initialization failed). "
+                    "Events will not be persisted across restarts."
+                )
+
+        except Exception as e:
+            # Critical failure during auto-configuration
+            logger.error(f"Critical error during event store auto-configuration: {e}")
+            # Fall back to memory as last resort
             from pattern_stack.atoms.shared.events.backends.memory import (
                 MemoryEventStore,
             )
@@ -75,21 +113,13 @@ def get_event_store() -> EventStore:
                 max_events=getattr(settings, "EVENT_MEMORY_MAX_EVENTS", 10000)
             )
 
-        elif backend == "redis":
-            # Future implementation
-            raise NotImplementedError(
-                "Redis backend is not yet implemented. "
-                "Please use 'database' or 'memory' backend."
+            logger.warning(
+                "Event store fallback to memory backend after critical error. "
+                "Events will not be persisted."
             )
 
-        else:
-            raise ValueError(
-                f"Unknown event backend: {backend}. "
-                f"Valid options are: 'database', 'memory'"
-            )
-
-        logger.info(f"Event store initialized with {backend} backend")
-
+    # Ensure we always return a valid EventStore
+    assert _event_store is not None, "Event store initialization failed"
     return _event_store
 
 
