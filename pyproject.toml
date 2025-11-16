@@ -37,6 +37,7 @@ dependencies = [
     "make>=0.1.6.post2",
     "pytest-benchmark>=5.1.0",
     "rich>=14.1.0",
+    "aioboto3>=13.0.0",
 ]
 
 [tool.setuptools.packages.find]
@@ -105,6 +106,7 @@ markers = [
     "benchmark: Performance benchmark tests (pytest-benchmark)",
     "postgres: Tests that require PostgreSQL database",
     "redis: Tests that require Redis (or Testcontainers for Redis)",
+    "minio: Tests that require MinIO object storage",
     "critical: Critical path tests that must always pass",
     "architecture: Architecture validation tests",
 ]

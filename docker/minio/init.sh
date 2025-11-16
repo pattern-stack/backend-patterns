@@ -26,6 +26,7 @@ mc mb local/pattern-stack --ignore-existing
 mc mb local/uploads --ignore-existing
 mc mb local/backups --ignore-existing
 mc mb local/test-data --ignore-existing
+mc mb local/sales-patterns --ignore-existing
 
 # Set bucket policies
 # Public read for uploads bucket (example)
