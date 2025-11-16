@@ -67,7 +67,7 @@ class StorageBase(ABC):
         Raises:
             BucketNotFoundError: If bucket does not exist.
             UploadError: If upload fails.
-            ConnectionError: If connection to storage backend fails.
+            StorageConnectionError: If connection to storage backend fails.
         """
         ...
 
@@ -86,7 +86,7 @@ class StorageBase(ABC):
             BucketNotFoundError: If bucket does not exist.
             ObjectNotFoundError: If object does not exist.
             DownloadError: If download fails.
-            ConnectionError: If connection to storage backend fails.
+            StorageConnectionError: If connection to storage backend fails.
         """
         ...
 
@@ -103,6 +103,6 @@ class StorageBase(ABC):
 
         Raises:
             BucketNotFoundError: If bucket does not exist.
-            ConnectionError: If connection to storage backend fails.
+            StorageConnectionError: If connection to storage backend fails.
         """
         ...

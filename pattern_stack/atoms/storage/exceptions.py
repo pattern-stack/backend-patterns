@@ -32,5 +32,5 @@ class DownloadError(StorageError):
     """Raised when file download fails."""
 
 
-class ConnectionError(StorageError):
-    """Raised when connection to S3 fails."""
+class StorageConnectionError(StorageError):
+    """Raised when connection to storage backend fails."""

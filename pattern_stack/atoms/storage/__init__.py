@@ -1,12 +1,25 @@
 """Storage subsystem - provides object storage with swappable backends.
 
-This is a foundational module that will be populated in future tasks.
-For now, it defines the structure only.
-
-Public API (to be implemented):
-- StorageBase: abstract contract for storage backends
-- get_storage(): obtain configured storage instance (future)
-- Storage operations (future)
+Public API:
+- get_storage(): Factory function to obtain configured storage instance
+- reset_storage(): Reset singleton storage instance (primarily for testing)
+- resolve_bucket(): Map storage categories to bucket names
+- generate_key(): Generate S3 keys with optional UUID and filename sanitization
+- BucketRouter: Utility class for bucket and key operations
+- StorageBase: Abstract contract for storage backends
 """
 
-__all__: list[str] = []
+from pattern_stack.atoms.storage.factory import get_storage, reset_storage
+from pattern_stack.atoms.storage.routing import (
+    BucketRouter,
+    generate_key,
+    resolve_bucket,
+)
+
+__all__ = [
+    "get_storage",
+    "reset_storage",
+    "resolve_bucket",
+    "generate_key",
+    "BucketRouter",
+]

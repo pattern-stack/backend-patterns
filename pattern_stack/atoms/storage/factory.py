@@ -3,11 +3,13 @@
 Follows the infrastructure subsystem pattern:
 - Lazy, settings-driven backend selection
 - Singleton instance with reset() helper for tests
+- Thread-safe initialization with lock
 - Mirrors pattern_stack.atoms.cache.factory
 """
 
 from __future__ import annotations
 
+import threading
 from typing import TYPE_CHECKING
 
 from pattern_stack.atoms.config.settings import get_settings
@@ -19,10 +21,14 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 _storage_instance: StorageBase | None = None
+_lock = threading.Lock()
 
 
 def get_storage() -> StorageBase:
     """Get the configured storage instance (singleton).
+
+    Thread-safe singleton pattern ensures only one instance is created
+    even under concurrent access.
 
     Returns:
         StorageBase: Configured storage backend instance
@@ -33,20 +39,23 @@ def get_storage() -> StorageBase:
     global _storage_instance
 
     if _storage_instance is None:
-        settings = get_settings()
-        backend = getattr(settings, "STORAGE_BACKEND", "s3")
-        logger.info(f"Initializing storage backend: {backend}")
+        with _lock:
+            # Double-checked locking pattern
+            if _storage_instance is None:
+                settings = get_settings()
+                backend = getattr(settings, "STORAGE_BACKEND", "s3")
+                logger.info(f"Initializing storage backend: {backend}")
 
-        if backend == "s3":
-            from pattern_stack.atoms.storage.backends.s3 import S3Storage
+                if backend == "s3":
+                    from pattern_stack.atoms.storage.backends.s3 import S3Storage
 
-            _storage_instance = S3Storage(settings)
-        else:
-            raise RuntimeError(
-                f"Unknown storage backend: {backend}. Currently supported: 's3'"
-            )
+                    _storage_instance = S3Storage(settings)
+                else:
+                    raise RuntimeError(
+                        f"Unknown storage backend: {backend}. Currently supported: 's3'"
+                    )
 
-        logger.info("Storage backend initialized")
+                logger.info("Storage backend initialized")
 
     return _storage_instance
 
