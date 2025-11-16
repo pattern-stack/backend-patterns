@@ -248,6 +248,7 @@ class Settings(BaseSettings):
     AWS_REGION: str = "us-east-1"
     AWS_S3_BUCKET: str | None = None
     AWS_S3_ENDPOINT_URL: AnyHttpUrl | None = None
+    S3_ENDPOINT_URL: str | None = None  # Alias for MinIO/S3-compatible storage
 
     # Google Cloud Storage Configuration (Optional)
     GCS_BUCKET: str | None = None
