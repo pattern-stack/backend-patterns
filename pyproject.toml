@@ -66,6 +66,7 @@ dev = [
     "testcontainers[postgres]>=4.0.0",
     "testcontainers[redis]>=4.0.0",
     "types-PyYAML>=6.0.0",
+    "types-aioboto3[s3]>=13.0.0",
 ]
 test = [
     "pytest>=7.4.0",
