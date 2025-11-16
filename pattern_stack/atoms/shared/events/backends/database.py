@@ -5,6 +5,7 @@ using the application's main database with full transaction support.
 """
 
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -30,6 +31,34 @@ from pattern_stack.atoms.shared.events.types import (
 from pattern_stack.atoms.shared.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+def _create_bus_event(event_data: dict[str, Any]) -> Any:
+    """Create an event for EventBus publication.
+
+    This helper function lazily imports Event to avoid circular import issues,
+    and creates an internal _EventEmitted event wrapping database event data.
+
+    Args:
+        event_data: Dictionary of event data from a SystemEvent
+
+    Returns:
+        An Event instance ready for EventBus publication
+    """
+    from pattern_stack.atoms.shared.events import Event
+
+    @dataclass(frozen=True)
+    class _EventEmitted(Event):
+        """Internal event for publishing database events to the EventBus."""
+
+        event_data: dict[str, Any] = field(default_factory=dict)
+
+        @property
+        def event_type(self) -> str:
+            """Extract event type from wrapped event data."""
+            return str(self.event_data.get("event_type", "unknown"))
+
+    return _EventEmitted(event_data=event_data)
 
 
 class DatabaseEventStore(EventStore):
@@ -86,22 +115,7 @@ class DatabaseEventStore(EventStore):
                 # Publish to EventBus for real-time subscribers
                 if self._event_bus and self.publish_to_bus:
                     try:
-                        # Create a simple event for the bus
-                        from dataclasses import dataclass, field
-
-                        from pattern_stack.atoms.shared.events import Event
-
-                        @dataclass(frozen=True)
-                        class EventEmitted(Event):
-                            event_data: dict[str, Any] = field(default_factory=dict)
-
-                            @property
-                            def event_type(self) -> str:
-                                # Publish with the domain event type directly for consistency
-                                # with MemoryEventStore (e.g., "rental.state_changed").
-                                return str(self.event_data.get("event_type", "unknown"))
-
-                        bus_event = EventEmitted(event_data=db_event.to_dict())
+                        bus_event = _create_bus_event(db_event.to_dict())
                         await self._event_bus.publish(bus_event)
                     except Exception as e:
                         # Log but don't fail the emission
@@ -200,21 +214,7 @@ class DatabaseEventStore(EventStore):
                 if self._event_bus and self.publish_to_bus:
                     for db_event in db_events:
                         try:
-                            from dataclasses import dataclass, field
-
-                            from pattern_stack.atoms.shared.events import Event
-
-                            @dataclass(frozen=True)
-                            class EventEmitted(Event):
-                                event_data: dict[str, Any] = field(default_factory=dict)
-
-                                @property
-                                def event_type(self) -> str:
-                                    return str(
-                                        self.event_data.get("event_type", "unknown")
-                                    )
-
-                            bus_event = EventEmitted(event_data=db_event.to_dict())
+                            bus_event = _create_bus_event(db_event.to_dict())
                             await self._event_bus.publish(bus_event)
                         except Exception as e:
                             logger.warning(f"Failed to publish batch event to bus: {e}")
