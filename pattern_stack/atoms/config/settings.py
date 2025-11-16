@@ -137,6 +137,22 @@ class Settings(BaseSettings):
         ),
     )
 
+    # Storage Configuration (S3/MinIO)
+    STORAGE_ENDPOINT: str | None = Field(
+        default=None,
+        description="Custom S3 endpoint URL (for MinIO). If None, uses AWS S3.",
+    )
+    STORAGE_ACCESS_KEY: str | None = Field(
+        default=None, description="S3/MinIO access key ID"
+    )
+    STORAGE_SECRET_KEY: str | None = Field(
+        default=None, description="S3/MinIO secret access key"
+    )
+    STORAGE_REGION: str = Field(default="us-east-1", description="AWS region")
+    STORAGE_USE_SSL: bool = Field(
+        default=True, description="Use SSL for S3 connections"
+    )
+
     # Security Limits Configuration
     RATE_LIMIT_MAX_ATTEMPTS: int = Field(
         default=5, description="Maximum attempts allowed in rate limit window"
