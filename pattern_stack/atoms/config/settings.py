@@ -137,6 +137,21 @@ class Settings(BaseSettings):
         ),
     )
 
+    # Storage Subsystem Settings
+    STORAGE_BACKEND: Literal["s3"] = Field(
+        default="s3", description="Storage backend type"
+    )
+    STORAGE_BUCKET_MAPPINGS: dict[str, str] = Field(
+        default_factory=lambda: {
+            "attachments": "uploads",
+            "templates": "sales-patterns",
+            "exports": "sales-patterns",
+            "system": "sales-patterns",
+            "test": "test-data",
+        },
+        description="Mapping of storage categories to S3 bucket names",
+    )
+
     # Security Limits Configuration
     RATE_LIMIT_MAX_ATTEMPTS: int = Field(
         default=5, description="Maximum attempts allowed in rate limit window"
