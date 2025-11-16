@@ -40,7 +40,12 @@ def redis_url() -> str:
 
 
 @pytest.fixture(autouse=True)
-def configure_cache_for_redis(redis_url: str) -> None:
+def configure_cache_for_redis(redis_url: str):
+    # Save original values
+    original_cache_backend = os.environ.get("CACHE_BACKEND")
+    original_redis_url = os.environ.get("REDIS_URL")
+    original_allow_clear = os.environ.get("CACHE_ALLOW_GLOBAL_CLEAR")
+
     # Prefer env-vars so settings pick them up naturally
     os.environ["CACHE_BACKEND"] = "redis"
     os.environ["REDIS_URL"] = redis_url
@@ -53,6 +58,30 @@ def configure_cache_for_redis(redis_url: str) -> None:
     get_settings.cache_clear()
 
     # Reset factory singleton before each test to ensure Redis is used
+    reset_cache()
+
+    yield
+
+    # Restore original environment variables
+    if original_cache_backend is None:
+        os.environ.pop("CACHE_BACKEND", None)
+    else:
+        os.environ["CACHE_BACKEND"] = original_cache_backend
+
+    if original_redis_url is None:
+        os.environ.pop("REDIS_URL", None)
+    else:
+        os.environ["REDIS_URL"] = original_redis_url
+
+    if original_allow_clear is None:
+        os.environ.pop("CACHE_ALLOW_GLOBAL_CLEAR", None)
+    else:
+        os.environ["CACHE_ALLOW_GLOBAL_CLEAR"] = original_allow_clear
+
+    # Clear settings cache again to restore original state
+    get_settings.cache_clear()
+
+    # Reset factory singleton
     reset_cache()
 
 
