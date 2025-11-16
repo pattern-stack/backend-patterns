@@ -211,6 +211,21 @@ class Settings(BaseSettings):
         default=Path("./storage"), description="Local storage path"
     )
 
+    # Storage Subsystem Configuration (BE-158)
+    STORAGE_BACKEND: Literal["s3"] = Field(
+        default="s3", description="Storage backend to use (currently only s3 supported)"
+    )
+    STORAGE_BUCKET_MAPPINGS: dict[str, str] = Field(
+        default_factory=lambda: {
+            "attachments": "uploads",
+            "templates": "sales-patterns",
+            "exports": "sales-patterns",
+            "system": "sales-patterns",
+            "test": "test-data",
+        },
+        description="Mapping of storage categories to S3 bucket names",
+    )
+
     # AWS S3 Configuration (Optional)
     AWS_ACCESS_KEY_ID: str | None = None
     AWS_SECRET_ACCESS_KEY: str | None = None
