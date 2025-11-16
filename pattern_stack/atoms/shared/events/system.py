@@ -18,6 +18,9 @@ from pattern_stack.atoms.shared.events.factory import get_event_store
 from pattern_stack.atoms.shared.events.models import SystemEvent
 from pattern_stack.atoms.shared.events.store import EventStore
 from pattern_stack.atoms.shared.events.types import EventCategory, EventData
+from pattern_stack.atoms.shared.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -198,8 +201,21 @@ class EventSystem:
                 stored_event = await self.store.emit(event_data)
             except Exception as e:
                 # Log error but don't fail the operation
-                # In production, this would use proper logging
-                print(f"Warning: Event storage failed: {e}")
+                logger.warning(
+                    "Event storage failed",
+                    extra={
+                        "error": str(e),
+                        "event_type": event_data.event_type,
+                        "event_category": event_data.event_category.value
+                        if isinstance(event_data.event_category, EventCategory)
+                        else event_data.event_category,
+                        "entity_type": event_data.entity_type,
+                        "entity_id": str(event_data.entity_id)
+                        if event_data.entity_id
+                        else None,
+                    },
+                    exc_info=True,
+                )
                 # Continue without storing - this is fire-and-forget
 
         if final_broadcast:
@@ -227,8 +243,21 @@ class EventSystem:
                 await self.bus.publish(notification)
             except Exception as e:
                 # Log error but don't fail the operation
-                # In production, this would use proper logging
-                print(f"Warning: Event broadcast failed: {e}")
+                logger.warning(
+                    "Event broadcast failed",
+                    extra={
+                        "error": str(e),
+                        "event_type": event_data.event_type,
+                        "event_category": event_data.event_category.value
+                        if isinstance(event_data.event_category, EventCategory)
+                        else event_data.event_category,
+                        "entity_type": event_data.entity_type,
+                        "entity_id": str(event_data.entity_id)
+                        if event_data.entity_id
+                        else None,
+                    },
+                    exc_info=True,
+                )
                 # Continue without broadcasting - this is fire-and-forget
 
         return stored_event
@@ -382,8 +411,21 @@ class EventSystem:
             )
         except Exception as e:
             # Log error but don't fail the operation
-            # In production, this would use proper logging
-            print(f"Warning: Synchronous event emission failed: {e}")
+            logger.warning(
+                "Synchronous event emission failed",
+                extra={
+                    "error": str(e),
+                    "event_type": event_data.event_type,
+                    "event_category": event_data.event_category.value
+                    if isinstance(event_data.event_category, EventCategory)
+                    else event_data.event_category,
+                    "entity_type": event_data.entity_type,
+                    "entity_id": str(event_data.entity_id)
+                    if event_data.entity_id
+                    else None,
+                },
+                exc_info=True,
+            )
             # Continue without emitting - this is fire-and-forget
 
         # Don't wait for completion - fire and forget

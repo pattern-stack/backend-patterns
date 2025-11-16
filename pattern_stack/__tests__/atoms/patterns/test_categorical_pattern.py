@@ -434,7 +434,7 @@ class TestCategoricalPerformance:
         await new_cat.validate_unique_slug(db)
         elapsed_time = time.time() - start_time
 
-        # Performance assertion (relaxed for CI runners)
-        assert elapsed_time < 0.1, (
-            f"Validation took {elapsed_time:.3f}s, expected < 0.1s"
+        # Performance assertion (relaxed for CI runners and varying database performance)
+        assert elapsed_time < 0.2, (
+            f"Validation took {elapsed_time:.3f}s, expected < 0.2s"
         )

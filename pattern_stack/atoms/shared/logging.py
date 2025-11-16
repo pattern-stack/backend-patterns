@@ -274,6 +274,56 @@ def clear_request_context() -> None:
     trace_id_var.set(None)
 
 
+def mask_sensitive_url(url: str) -> str:
+    """Mask password in database or service URLs before logging.
+
+    Replaces passwords in URLs with '***' to prevent sensitive data exposure
+    in logs. Handles various URL formats including PostgreSQL, MySQL, Redis, etc.
+
+    Args:
+        url: The URL string that may contain sensitive credentials
+
+    Returns:
+        URL with password masked as '***'
+
+    Examples:
+        >>> mask_sensitive_url("postgresql://user:secret@localhost/db")
+        'postgresql://user:***@localhost/db'
+        >>> mask_sensitive_url("redis://:password@localhost:6379/0")
+        'redis://:***@localhost:6379/0'
+    """
+    # Pattern matches: scheme://[user][:password]@host
+    # This regex captures passwords in URLs with the format:
+    # - scheme://user:password@host (standard)
+    # - scheme://:password@host (Redis-style, no username)
+    # We need to match from :// to the first : (if any), then capture everything
+    # up to the LAST @ before the host. This handles passwords with @ in them.
+
+    # First check if there's a password section (contains ://)
+    if "://" not in url:
+        return url
+
+    # Split on :// to get scheme and rest
+    scheme_part, rest = url.split("://", 1)
+
+    # Check if there's an @ (indicating credentials)
+    if "@" not in rest:
+        return url
+
+    # Split on the last @ to separate credentials from host
+    credentials, host_part = rest.rsplit("@", 1)
+
+    # Check if credentials contain a password (indicated by :)
+    if ":" not in credentials:
+        return url
+
+    # Split credentials into username and password
+    username, _password = credentials.split(":", 1)
+
+    # Reconstruct URL with masked password
+    return f"{scheme_part}://{username}:***@{host_part}"
+
+
 class LoggingContext:
     """Context manager for logging context."""
 
