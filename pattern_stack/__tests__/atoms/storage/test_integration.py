@@ -24,6 +24,7 @@ from pattern_stack.atoms.storage import (
 
 @pytest.mark.integration
 @pytest.mark.minio
+@pytest.mark.usefixtures("configure_storage_for_minio")
 class TestBasicOperations:
     """Test basic upload/download/delete operations."""
 
@@ -196,6 +197,7 @@ class TestBasicOperations:
 
 @pytest.mark.integration
 @pytest.mark.minio
+@pytest.mark.usefixtures("configure_storage_for_minio")
 class TestBucketRouting:
     """Test category-based bucket routing."""
 
@@ -273,6 +275,7 @@ class TestBucketRouting:
 
 @pytest.mark.integration
 @pytest.mark.minio
+@pytest.mark.usefixtures("configure_storage_for_minio")
 class TestPresignedURLs:
     """Test presigned URL generation and access."""
 
@@ -376,6 +379,7 @@ class TestPresignedURLs:
 
 @pytest.mark.integration
 @pytest.mark.minio
+@pytest.mark.usefixtures("configure_storage_for_minio")
 class TestFileListing:
     """Test file listing with prefix filtering and pagination."""
 
@@ -504,6 +508,7 @@ class TestFileListing:
 
 @pytest.mark.integration
 @pytest.mark.minio
+@pytest.mark.usefixtures("configure_storage_for_minio")
 class TestErrorHandling:
     """Test error handling for common failure scenarios."""
 
@@ -550,6 +555,7 @@ class TestErrorHandling:
 
 @pytest.mark.integration
 @pytest.mark.minio
+@pytest.mark.usefixtures("configure_storage_for_minio")
 class TestHealthCheck:
     """Test storage backend health check."""
 
@@ -565,6 +571,7 @@ class TestHealthCheck:
 
 @pytest.mark.integration
 @pytest.mark.minio
+@pytest.mark.usefixtures("configure_storage_for_minio")
 class TestConcurrency:
     """Test concurrent storage operations."""
 

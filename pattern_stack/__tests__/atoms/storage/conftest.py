@@ -31,11 +31,11 @@ def minio_credentials() -> dict[str, str]:
     }
 
 
-@pytest.fixture(autouse=True, scope="module")
+@pytest.fixture(scope="function")
 def configure_storage_for_minio(
     minio_url: str, minio_credentials: dict[str, str]
 ) -> Generator:
-    """Auto-configure storage to use MinIO for storage tests only."""
+    """Configure storage to use MinIO for storage tests."""
     # Set environment variables
     os.environ["STORAGE_BACKEND"] = "s3"
     os.environ["S3_ENDPOINT_URL"] = minio_url
