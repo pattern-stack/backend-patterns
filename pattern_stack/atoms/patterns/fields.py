@@ -9,7 +9,7 @@ fields.pyi stub file for better type checking support via PEP 681.
 """
 
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Literal
 from uuid import UUID
 
 from sqlalchemy import (
@@ -30,6 +30,29 @@ from sqlalchemy.dialects.postgresql import UUID as PostgresUUID  # noqa: N811
 
 if TYPE_CHECKING:
     from sqlalchemy.sql.sqltypes import TypeEngine
+
+
+# UI Metadata Types (for Field annotations)
+UIType = Literal[
+    "text",  # Short text input
+    "longtext",  # Multi-line text area
+    "number",  # Numeric input
+    "money",  # Currency value
+    "date",  # Date picker
+    "datetime",  # Date and time picker
+    "enum",  # Select/dropdown from choices
+    "boolean",  # Checkbox or toggle
+    "uuid",  # UUID display (read-only)
+    "email",  # Email input with validation
+    "url",  # URL input with validation
+    "phone",  # Phone number input
+]
+
+UIImportance = Literal[
+    "primary",  # Primary/required business field
+    "secondary",  # Supporting information
+    "tertiary",  # Optional/metadata field
+]
 
 
 class Field:
@@ -79,6 +102,16 @@ class Field:
         max_length: int | None = None,
         choices: list[Any] | None = None,
         description: str | None = None,
+        ui_label: str | None = None,
+        ui_type: UIType | None = None,
+        ui_importance: UIImportance = "tertiary",
+        ui_group: str | None = None,
+        ui_sortable: bool | None = None,
+        ui_filterable: bool | None = None,
+        ui_format: dict[str, Any] | None = None,
+        ui_visible: bool = True,
+        ui_help: str | None = None,
+        ui_placeholder: str | None = None,
     ):
         """Initialize a Field with configuration.
 
@@ -98,6 +131,16 @@ class Field:
             max_length: Maximum length (for string types)
             choices: List of valid choices for the field
             description: Field description for documentation
+            ui_label: Display label for the field (business domain name)
+            ui_type: Semantic UI type (text, money, date, etc.)
+            ui_importance: Business importance (primary/secondary/tertiary)
+            ui_group: Business grouping for organization
+            ui_sortable: Whether field is sortable (auto-detected from index if not set)
+            ui_filterable: Whether field is filterable (auto-detected from index if not set)
+            ui_format: Semantic format hints (e.g., {"currency": "USD", "decimals": 2})
+            ui_visible: Whether field is visible in UI (default: True)
+            ui_help: Help text for the field (auto-detected from description if not set)
+            ui_placeholder: Placeholder text for input fields
         """
         self.field_type = field_type
         self.required = required
@@ -125,6 +168,40 @@ class Field:
         self.max_length = max_length
         self.choices = choices
         self.description = description
+
+        # Store UI metadata with auto-detection
+        self.ui_label = ui_label
+        self.ui_type = ui_type
+        self.ui_importance = ui_importance
+        self.ui_group = ui_group
+
+        # Store original values before auto-detection (for Column.info persistence)
+        self._ui_sortable_explicit = ui_sortable
+        self._ui_filterable_explicit = ui_filterable
+        self._ui_help_explicit = ui_help
+
+        # Auto-detect ui_sortable from index if not explicitly set
+        self.ui_sortable = ui_sortable if ui_sortable is not None else index
+
+        # Auto-detect ui_filterable from index if not explicitly set
+        self.ui_filterable = ui_filterable if ui_filterable is not None else index
+
+        # Handle ui_format (auto-wrap mutable default like we do for default)
+        self.ui_format: dict[str, Any] | None
+        if ui_format is not None:
+            # Create a copy to avoid shared state between field instances
+            self.ui_format = (
+                ui_format.copy() if isinstance(ui_format, dict) else ui_format
+            )
+        else:
+            self.ui_format = None
+
+        self.ui_visible = ui_visible
+
+        # Auto-detect ui_help from description if not explicitly set
+        self.ui_help = ui_help if ui_help is not None else description
+
+        self.ui_placeholder = ui_placeholder
 
     def to_column(self, name: str) -> Column[Any]:
         """Transform this Field into a SQLAlchemy Column.
@@ -219,6 +296,36 @@ class Field:
             "comment": self.description,
         }
 
+        # Build ui_metadata dict with non-None/non-default values
+        # Only include explicitly set values, not auto-detected ones
+        ui_metadata: dict[str, Any] = {}
+        if self.ui_label is not None:
+            ui_metadata["ui_label"] = self.ui_label
+        if self.ui_type is not None:
+            ui_metadata["ui_type"] = self.ui_type
+        if self.ui_importance is not None and self.ui_importance != "tertiary":
+            ui_metadata["ui_importance"] = self.ui_importance
+        if self.ui_group is not None:
+            ui_metadata["ui_group"] = self.ui_group
+        # Only store sortable/filterable if explicitly set (not auto-detected)
+        if self._ui_sortable_explicit is not None:
+            ui_metadata["ui_sortable"] = self.ui_sortable
+        if self._ui_filterable_explicit is not None:
+            ui_metadata["ui_filterable"] = self.ui_filterable
+        if self.ui_format is not None:
+            ui_metadata["ui_format"] = self.ui_format
+        if not self.ui_visible:  # Only store if False (True is default)
+            ui_metadata["ui_visible"] = self.ui_visible
+        # Only store help if explicitly set (not auto-detected from description)
+        if self._ui_help_explicit is not None:
+            ui_metadata["ui_help"] = self.ui_help
+        if self.ui_placeholder is not None:
+            ui_metadata["ui_placeholder"] = self.ui_placeholder
+
+        # Add to column_kwargs if we have UI metadata
+        if ui_metadata:
+            column_kwargs["info"] = {"ui": ui_metadata}
+
         # Add default (Python-side)
         if self.default is not None:
             column_kwargs["default"] = self.default
@@ -251,5 +358,14 @@ class Field:
             attrs.append(f"default={self.default!r}")
         if self.foreign_key:
             attrs.append(f"foreign_key={self.foreign_key!r}")
+
+        # Add UI metadata if present
+        if self.ui_label:
+            attrs.append(f"ui_label={self.ui_label!r}")
+        if self.ui_type:
+            attrs.append(f"ui_type={self.ui_type!r}")
+        if self.ui_importance and self.ui_importance != "tertiary":
+            attrs.append(f"ui_importance={self.ui_importance!r}")
+
         attrs_str = ", ".join(attrs)
         return f"Field({self.field_type.__name__}, {attrs_str})"
