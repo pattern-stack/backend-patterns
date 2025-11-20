@@ -4,6 +4,10 @@ This subsystem provides Pydantic schemas for representing column/field metadata
 that enable frontends to dynamically render tables, forms, and detail views.
 """
 
+from pattern_stack.atoms.metadata.introspection import (
+    introspect_model,
+    load_ui_config,
+)
 from pattern_stack.atoms.metadata.schemas import (
     ColumnMetadata,
     ColumnMetadataResponse,
@@ -18,4 +22,6 @@ __all__ = [
     "FieldGroupMetadata",
     "UIImportance",
     "UIType",
+    "introspect_model",
+    "load_ui_config",
 ]
