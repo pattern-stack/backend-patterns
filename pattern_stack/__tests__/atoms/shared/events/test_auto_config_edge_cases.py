@@ -5,6 +5,7 @@ store auto-configuration, including concurrent access, invalid configurations,
 connection failures, and re-configuration scenarios.
 """
 
+import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import MagicMock, patch
@@ -28,6 +29,10 @@ def reset_store():
 class TestConcurrentAccess:
     """Test concurrent access to auto-configuration."""
 
+    @pytest.mark.skipif(
+        os.environ.get("PYTEST_XDIST_WORKER") is not None,
+        reason="Thread-safety test incompatible with parallel execution",
+    )
     def test_concurrent_initialization_returns_same_instance(self, monkeypatch):
         """Test that concurrent calls to get_event_store return the same instance."""
         mock_settings = MagicMock()
@@ -47,6 +52,10 @@ class TestConcurrentAccess:
             first_store = stores[0]
             assert all(store is first_store for store in stores)
 
+    @pytest.mark.skipif(
+        os.environ.get("PYTEST_XDIST_WORKER") is not None,
+        reason="Thread-safety test incompatible with parallel execution",
+    )
     def test_reset_during_concurrent_access(self, monkeypatch):
         """Test reset behavior during concurrent access."""
         mock_settings = MagicMock()

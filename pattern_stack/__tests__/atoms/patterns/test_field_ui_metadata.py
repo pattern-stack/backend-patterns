@@ -15,6 +15,7 @@ Tests cover:
 
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, ClassVar
+from uuid import UUID
 
 from sqlalchemy import inspect
 
@@ -738,7 +739,7 @@ class TestUIMetadataBackwardCompatibility:
         class Child(BasePattern):
             __tablename__ = "test_child_fk"
 
-            parent_id = Field(str, foreign_key="test_parent_fk.id", required=True)
+            parent_id = Field(UUID, foreign_key="test_parent_fk.id", required=True)
             name = Field(str)
 
         # Should work without UI metadata
