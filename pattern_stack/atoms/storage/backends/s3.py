@@ -138,6 +138,12 @@ class S3Storage(StorageBase):
             if metadata:
                 kwargs["Metadata"] = metadata
 
+            # Auto-detect content type if not provided
+            if not content_type:
+                import mimetypes
+
+                content_type, _ = mimetypes.guess_type(object_key)
+
             if content_type:
                 kwargs["ContentType"] = content_type
 
@@ -189,8 +195,16 @@ class S3Storage(StorageBase):
             try:
                 await client.head_object(Bucket=bucket, Key=object_key)
             except Exception as exc:
-                if "404" in str(exc) or "Not Found" in str(exc):
+                if (
+                    "NoSuchKey" in str(exc)
+                    or "404" in str(exc)
+                    or "Not Found" in str(exc)
+                ):
                     return False
+                if "NoSuchBucket" in str(exc):
+                    raise BucketNotFoundError(
+                        f"Bucket '{bucket}' does not exist for category '{category}'"
+                    ) from exc
                 raise
 
             # Delete the object
@@ -198,6 +212,9 @@ class S3Storage(StorageBase):
             logger.debug(f"Deleted {object_key} from {bucket}")
             return True
 
+        except BucketNotFoundError:
+            # Re-raise BucketNotFoundError without wrapping
+            raise
         except Exception as exc:
             logger.error(f"Failed to delete {object_key} from {bucket}: {exc}")
             raise StorageError(f"Delete failed: {exc}") from exc
@@ -301,12 +318,13 @@ class S3Storage(StorageBase):
         exc_val: BaseException | None,
         exc_tb: TracebackType | None,
     ) -> None:
-        """Close S3 client connection."""
-        if self._client is not None:
-            try:
-                await self._client.__aexit__(exc_type, exc_val, exc_tb)
-            except Exception as exc:
-                logger.warning(f"Error closing S3 client: {exc}")
-            finally:
-                self._client = None
-                self._session = None
+        """Exit context manager.
+
+        Note: For singleton instances, we skip cleanup to avoid closing
+        shared resources. The client will be cleaned up at process exit.
+        """
+        # Singleton should not close shared resources in context manager
+        # The client will be cleaned up naturally at process exit
+        logger.debug(
+            "Context manager exit called - skipping cleanup for singleton safety"
+        )
