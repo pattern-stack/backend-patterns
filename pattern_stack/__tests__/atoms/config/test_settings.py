@@ -237,19 +237,16 @@ class TestSettings:
         """Test Path field handling."""
         settings = Settings()
 
-        assert isinstance(settings.STORAGE_LOCAL_PATH, Path)
         assert isinstance(settings.TESTING_FIXTURES_PATH, Path)
 
         # Test with custom paths
         with patch.dict(
             os.environ,
             {
-                "STORAGE_LOCAL_PATH": "/custom/storage",
                 "TESTING_FIXTURES_PATH": "/custom/fixtures",
             },
         ):
             custom_settings = Settings()
-            assert Path("/custom/storage") == custom_settings.STORAGE_LOCAL_PATH
             assert Path("/custom/fixtures") == custom_settings.TESTING_FIXTURES_PATH
 
     def test_optional_fields(self):
