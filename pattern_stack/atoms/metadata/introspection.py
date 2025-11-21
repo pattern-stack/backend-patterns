@@ -36,6 +36,7 @@ import importlib
 import importlib.util
 from datetime import date, datetime
 from decimal import Decimal
+from functools import lru_cache
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
@@ -45,9 +46,12 @@ from sqlalchemy.orm import ColumnProperty  # noqa: F401 - Will be used in Phase 
 from pattern_stack.atoms.patterns.fields import (
     Field,
 )
+from pattern_stack.atoms.shared.logging import get_logger
 
 if TYPE_CHECKING:
     from pattern_stack.atoms.patterns.base import BasePattern
+
+logger = get_logger(__name__)
 
 
 def _to_title_case(field_name: str) -> str:
@@ -292,11 +296,16 @@ def _infer_from_field(field_name: str, field_info: Any) -> dict[str, Any]:
     return metadata
 
 
+@lru_cache(maxsize=128)
 def _get_all_fields(model_class: type[BasePattern]) -> dict[str, Any]:
     """Get all fields from model class including inherited fields.
 
     Walks the MRO (Method Resolution Order) to collect fields from
     all parent classes.
+
+    This function is cached to avoid repeated introspection of the
+    same model classes, which can be expensive for models with many
+    inherited fields.
 
     Args:
         model_class: Model class to introspect
@@ -327,11 +336,15 @@ def _get_all_fields(model_class: type[BasePattern]) -> dict[str, Any]:
     return fields
 
 
+@lru_cache(maxsize=128)
 def load_ui_config(feature_name: str, view: str = "list") -> dict[str, Any]:
     """Dynamically load ui_config.py from a feature.
 
     Attempts to import app.features.{feature_name}.ui_config and load
     view-specific overrides.
+
+    This function is cached to avoid repeated imports and parsing of
+    the same config files.
 
     Args:
         feature_name: Name of the feature (e.g., "accounts")
@@ -346,6 +359,9 @@ def load_ui_config(feature_name: str, view: str = "list") -> dict[str, Any]:
         # Check if module exists
         spec = importlib.util.find_spec(module_path)
         if spec is None:
+            logger.debug(
+                f"No ui_config module found for feature '{feature_name}' at {module_path}"
+            )
             return {}
 
         # Import the module
@@ -355,17 +371,33 @@ def load_ui_config(feature_name: str, view: str = "list") -> dict[str, Any]:
         view_config_name = f"{view.upper()}_VIEW_OVERRIDES"
         if hasattr(config_module, view_config_name):
             result: dict[str, Any] = getattr(config_module, view_config_name)
+            logger.debug(
+                f"Loaded {view_config_name} from {module_path} for feature '{feature_name}'"
+            )
             return result
 
         # Fallback to COLUMN_OVERRIDES
         if hasattr(config_module, "COLUMN_OVERRIDES"):
             result_col: dict[str, Any] = config_module.COLUMN_OVERRIDES
+            logger.debug(
+                f"Loaded COLUMN_OVERRIDES from {module_path} for feature '{feature_name}'"
+            )
             return result_col
 
+        logger.debug(
+            f"ui_config module found at {module_path} but no config attributes present"
+        )
         return {}
 
-    except (ImportError, ModuleNotFoundError):
+    except (ImportError, ModuleNotFoundError) as e:
         # Config doesn't exist, return empty dict
+        logger.debug(f"Could not import ui_config for feature '{feature_name}': {e}")
+        return {}
+    except Exception as e:
+        # Unexpected error - log as warning since this might indicate a problem
+        logger.warning(
+            f"Unexpected error loading ui_config for feature '{feature_name}': {e}"
+        )
         return {}
 
 

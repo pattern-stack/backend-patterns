@@ -118,9 +118,9 @@ class TestMetadataAPIBase:
         """MetadataAPIBase can be instantiated."""
         assert isinstance(mock_api, MetadataAPIBase)
 
-    def test_get_column_metadata_returns_response(self, mock_api):
+    async def test_get_column_metadata_returns_response(self, mock_api):
         """get_column_metadata returns ColumnMetadataResponse."""
-        response = mock_api.get_column_metadata(
+        response = await mock_api.get_column_metadata(
             model_class=MockAccount,
             feature_name="accounts",
             entity_name="account",
@@ -137,9 +137,9 @@ class TestMetadataAPIBase:
         assert len(response.columns) > 0
         assert all(isinstance(col, ColumnMetadata) for col in response.columns)
 
-    def test_get_column_metadata_integrates_with_introspection(self, mock_api):
+    async def test_get_column_metadata_integrates_with_introspection(self, mock_api):
         """get_column_metadata calls introspection utility correctly."""
-        response = mock_api.get_column_metadata(
+        response = await mock_api.get_column_metadata(
             model_class=MockAccount,
             feature_name="accounts",
             entity_name="account",
@@ -155,10 +155,10 @@ class TestMetadataAPIBase:
         assert "value" in field_names  # From MockAccount
         assert "created_by" in field_names  # From MockAccount
 
-    def test_get_column_metadata_with_different_views(self, mock_api):
+    async def test_get_column_metadata_with_different_views(self, mock_api):
         """get_column_metadata works with different view types."""
         for view in ["list", "detail", "form"]:
-            response = mock_api.get_column_metadata(
+            response = await mock_api.get_column_metadata(
                 model_class=MockAccount,
                 feature_name="accounts",
                 entity_name="account",
@@ -424,12 +424,12 @@ class TestColumnSorting:
 class TestIntegration:
     """Test integration with introspection utility."""
 
-    def test_introspection_integration(self):
+    async def test_introspection_integration(self):
         """Integration with introspect_model()."""
         api = MetadataAPIBase()
 
         # Call get_column_metadata which should use introspection
-        response = api.get_column_metadata(
+        response = await api.get_column_metadata(
             model_class=MockAccount,
             feature_name="accounts",
             entity_name="account",
@@ -445,13 +445,13 @@ class TestIntegration:
         assert name_col.label == "Name"  # Inferred from field name
         assert name_col.type == "text"  # Inferred from str type
 
-    def test_end_to_end_with_permissions_and_sorting(self, regular_user):
+    async def test_end_to_end_with_permissions_and_sorting(self, regular_user):
         """End-to-end metadata generation with permissions and sorting."""
         # Create API with regular user
         api = MetadataAPIBase()
         api.user = regular_user
 
-        response = api.get_column_metadata(
+        response = await api.get_column_metadata(
             model_class=MockAccount,
             feature_name="accounts",
             entity_name="account",
@@ -472,13 +472,13 @@ class TestIntegration:
         assert isinstance(response.columns, list)
         assert len(response.columns) > 0
 
-    def test_end_to_end_with_admin_user(self, admin_user):
+    async def test_end_to_end_with_admin_user(self, admin_user):
         """End-to-end metadata generation with admin user."""
         # Create API with admin user
         api = MetadataAPIBase()
         api.user = admin_user
 
-        response = api.get_column_metadata(
+        response = await api.get_column_metadata(
             model_class=MockAccount,
             feature_name="accounts",
             entity_name="account",
@@ -489,7 +489,7 @@ class TestIntegration:
         field_names = {col.field for col in response.columns}
         assert "created_by" in field_names  # Admin-only field visible
 
-    def test_pipeline_order_matters(self, regular_user):
+    async def test_pipeline_order_matters(self, regular_user):
         """Verify pipeline executes in correct order: introspect → filter → sort."""
 
         # Create a tracking API to verify order
@@ -507,7 +507,7 @@ class TestIntegration:
         api = TrackingAPI()
         api.user = regular_user
 
-        response = api.get_column_metadata(
+        response = await api.get_column_metadata(
             model_class=MockAccount,
             feature_name="accounts",
             entity_name="account",

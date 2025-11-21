@@ -12,8 +12,8 @@ Example:
     ...     def __init__(self, user):
     ...         self.user = user
     ...
-    ...     def get_account_metadata(self, view: str = "list"):
-    ...         return self.get_column_metadata(
+    ...     async def get_account_metadata(self, view: str = "list"):
+    ...         return await self.get_column_metadata(
     ...             model_class=Account,
     ...             feature_name="accounts",
     ...             entity_name="account",
@@ -70,8 +70,8 @@ class MetadataAPIBase:
         ...         hidden_fields = {'actual_value', 'acv', 'commission'}
         ...         return [c for c in columns if c['field'] not in hidden_fields]
         ...
-        ...     def get_deal_metadata(self, view="list"):
-        ...         return self.get_column_metadata(
+        ...     async def get_deal_metadata(self, view="list"):
+        ...         return await self.get_column_metadata(
         ...             model_class=Deal,
         ...             feature_name="deals",
         ...             entity_name="deal",
@@ -79,7 +79,7 @@ class MetadataAPIBase:
         ...         )
     """
 
-    def get_column_metadata(
+    async def get_column_metadata(
         self,
         model_class: type[BasePattern],
         feature_name: str,
@@ -106,7 +106,7 @@ class MetadataAPIBase:
 
         Example:
             >>> api = AccountAPI(user=current_user)
-            >>> response = api.get_column_metadata(
+            >>> response = await api.get_column_metadata(
             ...     model_class=Account,
             ...     feature_name="accounts",
             ...     entity_name="account",
