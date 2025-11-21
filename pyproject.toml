@@ -107,6 +107,7 @@ markers = [
     "benchmark: Performance benchmark tests (pytest-benchmark)",
     "postgres: Tests that require PostgreSQL database",
     "redis: Tests that require Redis (or Testcontainers for Redis)",
+    "minio: Tests that require MinIO object storage",
     "critical: Critical path tests that must always pass",
     "architecture: Architecture validation tests",
 ]

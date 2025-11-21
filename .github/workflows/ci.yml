@@ -32,6 +32,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Start MinIO
+        run: |
+          docker run -d \
+            --name minio \
+            -p 9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin \
+            -e MINIO_ROOT_PASSWORD=minioadmin \
+            minio/minio:latest \
+            server /data
+
+          # Wait for MinIO to be ready
+          echo "Waiting for MinIO to start..."
+          for i in {1..30}; do
+            if curl -f http://localhost:9000/minio/health/live 2>/dev/null; then
+              echo "MinIO is ready!"
+              break
+            fi
+            echo "Waiting... ($i/30)"
+            sleep 2
+          done
+
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v6
         with:
@@ -62,8 +83,33 @@ jobs:
         run: |
           uv sync --all-groups --all-extras
 
+      - name: Initialize MinIO buckets
+        if: steps.check-python.outputs.has-python == 'true'
+        run: |
+          # Install MinIO client
+          curl -sLo mc https://dl.min.io/client/mc/release/linux-amd64/mc
+          chmod +x mc
+
+          # Wait for MinIO to be ready and configure
+          echo "Configuring MinIO client..."
+          ./mc alias set local http://localhost:9000 minioadmin minioadmin
+
+          # Create required buckets (idempotent - won't fail if already exist)
+          echo "Creating MinIO buckets..."
+          ./mc mb local/uploads --ignore-existing || true
+          ./mc mb local/sales-patterns --ignore-existing || true
+          ./mc mb local/test-data --ignore-existing || true
+
+          # List buckets to verify
+          echo "MinIO buckets created:"
+          ./mc ls local/
+
       - name: Run tests with coverage
         if: steps.check-python.outputs.has-python == 'true'
+        env:
+          MINIO_URL: http://localhost:9000
+          MINIO_ACCESS_KEY: minioadmin
+          MINIO_SECRET_KEY: minioadmin
         run: |
           make test-ci
 

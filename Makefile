@@ -1,7 +1,7 @@
 # Use uv run for all Python commands
 PYTHON := uv run
 
-.PHONY: help test test-unit test-integration test-benchmark test-watch test-fast test-parallel test-failed-first coverage-report coverage-html lint format typecheck atomic-lint type-check type-check-strict validate pre-commit-install pre-commit-run install-dev clean quality-check ci ci-docker ci-docker-build ci-docker-run ci-docker-shell ci-docker-clean docker-build docker-up docker-down docker-test docker-shell services-up services-up-with-ui services-down services-restart services-status services-check services-wait services-logs services-clean services-init services-ui-urls db-up db-down db-reset migrate migration db-shell redis-cli minio-console adminer pgadmin loc loc-tests loc-prod
+.PHONY: help test test-unit test-integration test-minio test-benchmark test-watch test-fast test-parallel test-failed-first coverage-report coverage-html lint format typecheck atomic-lint type-check type-check-strict validate pre-commit-install pre-commit-run install-dev clean quality-check ci ci-docker ci-docker-build ci-docker-run ci-docker-shell ci-docker-clean docker-build docker-up docker-down docker-test docker-shell services-up services-up-with-ui services-down services-restart services-status services-check services-wait services-logs services-clean services-init services-ui-urls db-up db-down db-reset migrate migration db-shell redis-cli minio-console adminer pgadmin loc loc-tests loc-prod
 
 help:
 	@echo "Available commands:"
@@ -10,6 +10,7 @@ help:
 	@echo "  make test-ci      - Run tests exactly as in GitHub Actions CI"
 	@echo "  make test-unit     - Run unit tests only"
 	@echo "  make test-integration - Run integration tests only"
+	@echo "  make test-minio    - Run MinIO storage integration tests (requires services-up)"
 	@echo "  make test-watch    - Run tests in watch mode"
 	@echo "  make test-fast     - Run tests with minimal output for quick feedback"
 	@echo "  make test-parallel - Run tests in parallel (requires pytest-xdist)"
@@ -94,6 +95,11 @@ test-unit:
 
 test-integration:
 	$(PYTHON) pytest -m integration --cov-fail-under=0
+
+test-minio:
+	@echo "Running MinIO integration tests (requires: make services-up)..."
+	@echo "Ensure MinIO is running before executing these tests"
+	$(PYTHON) pytest -m minio -v --tb=short
 
 test-watch:
 	$(PYTHON) pytest-watch -- -vv

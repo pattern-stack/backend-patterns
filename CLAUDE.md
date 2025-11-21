@@ -39,6 +39,7 @@ make test-ci
 # Run specific test types
 make test-unit        # Unit tests only
 make test-integration # Integration tests
+make test-minio       # MinIO storage tests (requires: make services-up)
 make test-benchmark   # Performance benchmarks
 make test-watch      # Watch mode for development
 make test-fast       # Quick tests without slow tests
@@ -209,10 +210,17 @@ class Product(BasePattern):
 ## Testing Strategy
 
 - Framework tests in `pattern_stack/__tests__/`
-- Test markers: `unit`, `integration`, `slow`, `postgres`, `architecture`
+- Test markers: `unit`, `integration`, `slow`, `postgres`, `architecture`, `minio`
 - Minimum 80% coverage requirement on framework code
 - Use `pattern_stack.testing` utilities for test fixtures and factories
 - User application tests follow same structure in their own projects
+
+### MinIO Integration Tests
+
+- Storage subsystem tests are marked with `@pytest.mark.minio`
+- **CI Behavior**: MinIO tests are excluded from CI runs (too slow, requires service setup)
+- **Local Testing**: Run `make services-up` first, then `make test-minio`
+- **Future**: Dedicated integration test workflow planned for storage-related PRs
 
 ## Current Development Status
 

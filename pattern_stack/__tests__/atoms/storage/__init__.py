@@ -1,1 +1,1 @@
-"""Tests for storage subsystem."""
+"""Storage subsystem tests."""

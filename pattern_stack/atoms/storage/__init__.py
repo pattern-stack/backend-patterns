@@ -1,24 +1,34 @@
-"""Storage subsystem for file storage backends (S3, MinIO, etc.)."""
+"""Storage subsystem - provides object storage with swappable backends.
 
+Public API:
+- StorageBase: abstract contract for storage backends
+- get_storage(): obtain configured storage instance
+- reset_storage(): reset singleton (for testing)
+- S3Storage: S3/MinIO backend implementation
+- Exceptions: BucketNotFoundError, ObjectNotFoundError, StorageError, etc.
+"""
+
+from __future__ import annotations
+
+from pattern_stack.atoms.storage.backends.s3 import S3Storage
 from pattern_stack.atoms.storage.base import StorageBase
 from pattern_stack.atoms.storage.exceptions import (
     BucketNotFoundError,
-    ConnectionError,
-    DownloadError,
     ObjectNotFoundError,
+    StorageConfigurationError,
+    StorageConnectionError,
     StorageError,
-    UploadError,
 )
-from pattern_stack.atoms.storage.schemas import FileMetadata, UploadResult
+from pattern_stack.atoms.storage.factory import get_storage, reset_storage
 
 __all__ = [
     "BucketNotFoundError",
-    "ConnectionError",
-    "DownloadError",
-    "FileMetadata",
     "ObjectNotFoundError",
+    "S3Storage",
     "StorageBase",
+    "StorageConfigurationError",
+    "StorageConnectionError",
     "StorageError",
-    "UploadError",
-    "UploadResult",
+    "get_storage",
+    "reset_storage",
 ]

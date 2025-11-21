@@ -1,36 +1,23 @@
-"""Storage subsystem exceptions."""
+"""Exceptions for storage subsystem."""
+
+from __future__ import annotations
 
 
 class StorageError(Exception):
-    """Base exception for all storage errors."""
+    """Base exception for storage operations."""
 
 
 class BucketNotFoundError(StorageError):
-    """Raised when S3 bucket does not exist."""
-
-    def __init__(self, bucket: str, message: str | None = None) -> None:
-        self.bucket = bucket
-        msg = message or f"Bucket '{bucket}' not found"
-        super().__init__(msg)
+    """Raised when a bucket doesn't exist or category has no bucket mapping."""
 
 
 class ObjectNotFoundError(StorageError):
-    """Raised when S3 object does not exist."""
-
-    def __init__(self, bucket: str, key: str, message: str | None = None) -> None:
-        self.bucket = bucket
-        self.key = key
-        msg = message or f"Object '{key}' not found in bucket '{bucket}'"
-        super().__init__(msg)
+    """Raised when an object doesn't exist in storage."""
 
 
-class UploadError(StorageError):
-    """Raised when file upload fails."""
+class StorageConnectionError(StorageError):
+    """Raised when unable to connect to storage backend."""
 
 
-class DownloadError(StorageError):
-    """Raised when file download fails."""
-
-
-class ConnectionError(StorageError):
-    """Raised when connection to S3 fails."""
+class StorageConfigurationError(StorageError):
+    """Raised when storage is misconfigured."""
