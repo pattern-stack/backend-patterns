@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import Field, field_validator
-from pydantic.networks import AnyHttpUrl
 from pydantic_settings import BaseSettings
 
 
@@ -236,23 +235,26 @@ class Settings(BaseSettings):
         default=128, description="LRU cache size for function signature introspection"
     )
 
-    # File Storage Configuration
-    STORAGE_TYPE: Literal["local", "s3", "gcs"] = "local"
-    STORAGE_LOCAL_PATH: Path = Field(
-        default=Path("./storage"), description="Local storage path"
-    )
+    # ========================================================================
+    # DEPRECATED SETTINGS - Use STORAGE_* settings above instead
+    # ========================================================================
+    # The following settings are kept for backward compatibility only.
+    # New code should use STORAGE_ENDPOINT, STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY, etc.
+    #
+    # Migration guide:
+    # - STORAGE_TYPE -> STORAGE_BACKEND
+    # - AWS_ACCESS_KEY_ID -> STORAGE_ACCESS_KEY
+    # - AWS_SECRET_ACCESS_KEY -> STORAGE_SECRET_KEY
+    # - AWS_REGION -> STORAGE_REGION
+    # - S3_ENDPOINT_URL / AWS_S3_ENDPOINT_URL -> STORAGE_ENDPOINT
+    # ========================================================================
 
-    # AWS S3 Configuration (Optional)
+    # Deprecated: Use STORAGE_ACCESS_KEY instead
     AWS_ACCESS_KEY_ID: str | None = None
+    # Deprecated: Use STORAGE_SECRET_KEY instead
     AWS_SECRET_ACCESS_KEY: str | None = None
+    # Deprecated: Use STORAGE_REGION instead
     AWS_REGION: str = "us-east-1"
-    AWS_S3_BUCKET: str | None = None
-    AWS_S3_ENDPOINT_URL: AnyHttpUrl | None = None
-    S3_ENDPOINT_URL: str | None = None  # Alias for MinIO/S3-compatible storage
-
-    # Google Cloud Storage Configuration (Optional)
-    GCS_BUCKET: str | None = None
-    GCS_CREDENTIALS_PATH: Path | None = None
 
     # Email Configuration (Optional)
     EMAIL_ENABLED: bool = False

@@ -36,11 +36,11 @@ def configure_storage_for_minio(
     minio_url: str, minio_credentials: dict[str, str]
 ) -> Generator:
     """Configure storage to use MinIO for storage tests."""
-    # Set environment variables
+    # Set environment variables (using new STORAGE_* settings)
     os.environ["STORAGE_BACKEND"] = "s3"
-    os.environ["S3_ENDPOINT_URL"] = minio_url
-    os.environ["AWS_ACCESS_KEY_ID"] = minio_credentials["access_key"]
-    os.environ["AWS_SECRET_ACCESS_KEY"] = minio_credentials["secret_key"]
+    os.environ["STORAGE_ENDPOINT"] = minio_url
+    os.environ["STORAGE_ACCESS_KEY"] = minio_credentials["access_key"]
+    os.environ["STORAGE_SECRET_KEY"] = minio_credentials["secret_key"]
 
     # Clear settings cache to pick up new env vars
     from pattern_stack.atoms.config.settings import get_settings
@@ -56,9 +56,9 @@ def configure_storage_for_minio(
 
     # Cleanup environment variables
     os.environ.pop("STORAGE_BACKEND", None)
-    os.environ.pop("S3_ENDPOINT_URL", None)
-    os.environ.pop("AWS_ACCESS_KEY_ID", None)
-    os.environ.pop("AWS_SECRET_ACCESS_KEY", None)
+    os.environ.pop("STORAGE_ENDPOINT", None)
+    os.environ.pop("STORAGE_ACCESS_KEY", None)
+    os.environ.pop("STORAGE_SECRET_KEY", None)
 
     # Reset factories and caches
     reset_storage()

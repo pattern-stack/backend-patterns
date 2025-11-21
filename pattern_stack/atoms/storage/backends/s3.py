@@ -43,15 +43,15 @@ class S3Storage(StorageBase):
         super().__init__()
         settings = get_settings()
 
-        # S3 configuration
-        self._endpoint_url = endpoint_url or getattr(settings, "S3_ENDPOINT_URL", None)
+        # S3 configuration (using new STORAGE_* settings)
+        self._endpoint_url = endpoint_url or getattr(settings, "STORAGE_ENDPOINT", None)
         self._access_key = access_key or getattr(
-            settings, "AWS_ACCESS_KEY_ID", "minioadmin"
+            settings, "STORAGE_ACCESS_KEY", "minioadmin"
         )
         self._secret_key = secret_key or getattr(
-            settings, "AWS_SECRET_ACCESS_KEY", "minioadmin"
+            settings, "STORAGE_SECRET_KEY", "minioadmin"
         )
-        self._region = getattr(settings, "AWS_REGION", "us-east-1")
+        self._region = getattr(settings, "STORAGE_REGION", "us-east-1")
 
         # Bucket routing configuration
         self._bucket_mappings = bucket_mappings or getattr(
