@@ -264,7 +264,7 @@ class TestExtractUIMetadata:
             "filterable": True,
             "format": {"transform": "uppercase"},
             "visible": True,
-            "help": "Enter the account name",
+            "description": "Enter the account name",
             "placeholder": "Enter name...",
         }
 
@@ -280,8 +280,8 @@ class TestExtractUIMetadata:
         assert "label" not in metadata or metadata.get("label") is None
         # Should not have type (since we didn't set ui_type)
         assert "type" not in metadata or metadata.get("type") is None
-        # Should not have help (since we didn't set ui_help)
-        assert "help" not in metadata or metadata.get("help") is None
+        # Should not have description (since we didn't set ui_help)
+        assert "description" not in metadata or metadata.get("description") is None
 
     def test_none_values_skipped(self) -> None:
         """Test that None values are skipped."""
@@ -289,9 +289,9 @@ class TestExtractUIMetadata:
         # Manually set a ui_* attribute to None
         field.ui_help = None
         metadata = _extract_ui_metadata(field)
-        # Should only have label, not help
+        # Should only have label, not description
         assert "label" in metadata
-        assert "help" not in metadata
+        assert "description" not in metadata
 
     def test_strip_ui_prefix(self) -> None:
         """Test that ui_ prefix is correctly stripped."""
@@ -373,27 +373,27 @@ class TestInferFromField:
 
         assert metadata["required"] is False
 
-    def test_infer_help_from_description(self) -> None:
-        """Test help text inference from Field.description."""
+    def test_infer_description_from_field_description(self) -> None:
+        """Test description inference from Field.description."""
         field = Field(str, description="Enter the user's email address")
         metadata = _infer_from_field("email", field)
 
-        assert metadata["help"] == "Enter the user's email address"
+        assert metadata["description"] == "Enter the user's email address"
 
-    def test_no_help_when_no_description(self) -> None:
-        """Test help is not included when description is missing."""
+    def test_no_description_when_no_field_description(self) -> None:
+        """Test description is not included when Field.description is missing."""
         field = Field(str)
         metadata = _infer_from_field("email", field)
 
-        assert "help" not in metadata
+        assert "description" not in metadata
 
-    def test_no_help_when_description_is_field_name(self) -> None:
-        """Test help is not included when description equals field name."""
+    def test_no_description_when_field_description_is_field_name(self) -> None:
+        """Test description is not included when Field.description equals field name."""
         field = Field(str, description="email")
         metadata = _infer_from_field("email", field)
 
-        # Should filter out help that's just the field name
-        assert "help" not in metadata
+        # Should filter out description that's just the field name
+        assert "description" not in metadata
 
     def test_infer_email_type(self) -> None:
         """Test type inference for email fields."""
@@ -924,7 +924,7 @@ class TestComputedFields:
                 "visible": True,
                 "sortable": True,
                 "filterable": False,
-                "help": "Calculated age in years",
+                "description": "Calculated age in years",
             }
         }
 
@@ -936,7 +936,7 @@ class TestComputedFields:
         assert age_meta["type"] == "number"
         assert age_meta["importance"] == "secondary"
         assert age_meta["sortable"] is True
-        assert age_meta["help"] == "Calculated age in years"
+        assert age_meta["description"] == "Calculated age in years"
 
     def test_non_computed_field_in_config_not_added(self) -> None:
         """Test that non-computed field in config is not added as new field."""
@@ -1076,7 +1076,7 @@ class TestMergePriority:
 
         # From ui_*
         assert name_meta["label"] == "Full Name"
-        assert name_meta["help"] == "Enter full name"
+        assert name_meta["description"] == "Enter full name"
         # From config
         assert name_meta["importance"] == "critical"
         assert name_meta["sortable"] is True

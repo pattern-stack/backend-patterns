@@ -32,6 +32,7 @@ Example:
 from __future__ import annotations
 
 import contextlib
+import copy
 import importlib
 import importlib.util
 from datetime import date, datetime
@@ -194,6 +195,10 @@ def _extract_ui_metadata(field_info: Any) -> dict[str, Any]:
     """
     metadata = {}
 
+    # Map ui_* attribute names to ColumnMetadata field names
+    # Most strip 'ui_' prefix, but ui_help maps to 'description'
+    key_mapping = {"ui_help": "description", "help": "description"}
+
     # Check if this is a SQLAlchemy Column with ui metadata in info
     if hasattr(field_info, "info") and isinstance(field_info.info, dict):
         ui_info = field_info.info.get("ui", {})
@@ -201,11 +206,14 @@ def _extract_ui_metadata(field_info: Any) -> dict[str, Any]:
             # Extract from column.info["ui"] and strip ui_ prefix
             for key, value in ui_info.items():
                 if key.startswith("ui_"):
-                    # Strip 'ui_' prefix
-                    metadata[key[3:]] = value
+                    # Strip 'ui_' prefix, apply mapping
+                    stripped_key = key[3:]
+                    final_key = key_mapping.get(key, stripped_key)
+                    metadata[final_key] = value
                 else:
-                    # Already without prefix (shouldn't happen, but handle it)
-                    metadata[key] = value
+                    # Already without prefix, apply mapping if needed
+                    final_key = key_mapping.get(key, key)
+                    metadata[final_key] = value
             return metadata
 
     # Otherwise, extract from Field instance attributes
@@ -223,12 +231,13 @@ def _extract_ui_metadata(field_info: Any) -> dict[str, Any]:
     ]
 
     # Extract each attribute if it exists and is not None
+    # Uses key_mapping defined above for ui_help -> description
     for attr_name in ui_attributes:
         if hasattr(field_info, attr_name):
             attr_value = getattr(field_info, attr_name, None)
             if attr_value is not None:
-                # Strip 'ui_' prefix (remove first 3 characters)
-                key = attr_name[3:]
+                # Use mapping if exists, otherwise strip 'ui_' prefix
+                key = key_mapping.get(attr_name, attr_name[3:])
                 metadata[key] = attr_value
 
     return metadata
@@ -283,9 +292,9 @@ def _infer_from_field(field_name: str, field_info: Any) -> dict[str, Any]:
         # SQLAlchemy Column has comment
         help_text = field_info.comment
 
-    # Only add help if we found actual text (not column name)
+    # Only add description if we found actual text (not column name)
     if help_text and help_text != field_name:
-        metadata["help"] = help_text
+        metadata["description"] = help_text
 
     # Default visibility
     metadata["visible"] = True
@@ -336,15 +345,14 @@ def _get_all_fields(model_class: type[BasePattern]) -> dict[str, Any]:
     return fields
 
 
-@lru_cache(maxsize=128)
 def load_ui_config(feature_name: str, view: str = "list") -> dict[str, Any]:
     """Dynamically load ui_config.py from a feature.
 
     Attempts to import app.features.{feature_name}.ui_config and load
     view-specific overrides.
 
-    This function is cached to avoid repeated imports and parsing of
-    the same config files.
+    This function uses an internal cache for performance, but returns
+    a deep copy to prevent callers from mutating the cached data.
 
     Args:
         feature_name: Name of the feature (e.g., "accounts")
@@ -352,6 +360,16 @@ def load_ui_config(feature_name: str, view: str = "list") -> dict[str, Any]:
 
     Returns:
         Dict of config overrides, or empty dict if config doesn't exist
+    """
+    # Return a deep copy to prevent mutation of cached data
+    return copy.deepcopy(_load_ui_config_cached(feature_name, view))
+
+
+@lru_cache(maxsize=128)
+def _load_ui_config_cached(feature_name: str, view: str = "list") -> dict[str, Any]:
+    """Internal cached implementation of load_ui_config.
+
+    Do not call directly - use load_ui_config() which returns a copy.
     """
     module_path = f"app.features.{feature_name}.ui_config"
 
