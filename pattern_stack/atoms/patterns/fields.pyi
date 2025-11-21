@@ -1,4 +1,4 @@
-from typing import Any, ClassVar, Generic, TypeVar, overload
+from typing import Any, ClassVar, Generic, Literal, TypeAlias, TypeVar, overload
 
 from sqlalchemy import Column
 
@@ -8,6 +8,24 @@ from sqlalchemy import Column
 # that return the specified type when accessed.
 
 _T = TypeVar("_T")
+
+# UI Metadata Types
+UIType: TypeAlias = Literal[
+    "text",
+    "longtext",
+    "number",
+    "money",
+    "date",
+    "datetime",
+    "enum",
+    "boolean",
+    "uuid",
+    "email",
+    "url",
+    "phone",
+]
+
+UIImportance: TypeAlias = Literal["primary", "secondary", "tertiary"]
 
 class Field(Generic[_T]):
     TYPE_MAP: ClassVar[dict[type, type]]
@@ -27,6 +45,17 @@ class Field(Generic[_T]):
     choices: list[Any] | None
     description: str | None
     name: str
+    # UI metadata attributes
+    ui_label: str | None
+    ui_type: UIType | None
+    ui_importance: UIImportance
+    ui_group: str | None
+    ui_sortable: bool | None
+    ui_filterable: bool | None
+    ui_format: dict[str, Any] | None
+    ui_visible: bool
+    ui_help: str | None
+    ui_placeholder: str | None
 
     def __init__(
         self: Field[_T],
@@ -46,6 +75,16 @@ class Field(Generic[_T]):
         max_length: int | None = None,
         choices: list[_T] | None = None,
         description: str | None = None,
+        ui_label: str | None = None,
+        ui_type: UIType | None = None,
+        ui_importance: UIImportance = "tertiary",
+        ui_group: str | None = None,
+        ui_sortable: bool | None = None,
+        ui_filterable: bool | None = None,
+        ui_format: dict[str, Any] | None = None,
+        ui_visible: bool = True,
+        ui_help: str | None = None,
+        ui_placeholder: str | None = None,
     ) -> None: ...
     def to_column(self, name: str) -> Column[Any]: ...
     def __set_name__(self, owner: type, name: str) -> None: ...
