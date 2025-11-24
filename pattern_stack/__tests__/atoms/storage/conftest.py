@@ -6,14 +6,25 @@ import os
 from typing import TYPE_CHECKING
 
 import pytest
+import pytest_asyncio
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+
+from pattern_stack.atoms.data.database import Base
+from pattern_stack.atoms.data.session import AsyncSessionManager, SessionConfig
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import AsyncGenerator, Generator
 
 # Check if running against real MinIO
 MINIO_URL = os.getenv("MINIO_URL", "http://localhost:9000")
 MINIO_ACCESS_KEY = os.getenv("MINIO_ACCESS_KEY", "minioadmin")
 MINIO_SECRET_KEY = os.getenv("MINIO_SECRET_KEY", "minioadmin")
+
+# PostgreSQL connection for integration tests
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "postgresql+asyncpg://pattern_stack:password@localhost:5432/pattern_stack",
+)
 
 
 @pytest.fixture(scope="session")
@@ -91,3 +102,34 @@ def sample_metadata() -> dict[str, str]:
         "author": "test-suite",
         "tags": "test,integration",
     }
+
+
+@pytest_asyncio.fixture
+async def db() -> AsyncGenerator[AsyncSession, None]:
+    """Provide a database session for integration testing.
+
+    Uses the real PostgreSQL service running via docker-compose.
+    """
+    # Create async engine
+    engine = create_async_engine(
+        DATABASE_URL,
+        echo=False,
+        pool_pre_ping=True,
+    )
+
+    # Create all tables
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+    # Create session manager
+    session_manager = AsyncSessionManager(engine, SessionConfig())
+
+    # Provide session
+    async with session_manager.get_session() as session:
+        yield session
+
+    # Clean up - drop all tables to ensure isolation between tests
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+
+    await engine.dispose()
