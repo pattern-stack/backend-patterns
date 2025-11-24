@@ -1,0 +1,512 @@
+"""Tests for field definition router factory."""
+
+from uuid import uuid4
+
+import pytest
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from pattern_stack.atoms.api.routers.fields import create_field_router
+from pattern_stack.atoms.fields.models import FieldDefinition
+from pattern_stack.atoms.fields.types import FieldType, SourceType
+
+
+@pytest.fixture
+def app(db: AsyncSession) -> FastAPI:
+    """Create FastAPI app with field router for testing."""
+    app = FastAPI()
+
+    # Create router for "account" entity type
+    router = create_field_router("account", prefix="/accounts/fields")
+
+    # Override the get_db dependency to use our test database
+    from pattern_stack.atoms.data.session import get_db
+
+    async def override_get_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_get_db
+    app.include_router(router)
+
+    return app
+
+
+@pytest.fixture
+async def client(app: FastAPI) -> AsyncClient:
+    """Create async HTTP client for testing."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client
+
+
+@pytest.fixture
+async def sample_org_field(db: AsyncSession) -> FieldDefinition:
+    """Create a sample org-level field definition."""
+    org_id = uuid4()
+    field_def = FieldDefinition(
+        source_type=SourceType.ORG,
+        source_id=org_id,
+        entity_type="account",
+        field_name="region",
+        field_type=FieldType.SELECT,
+        choices=["West", "East", "Central"],
+        ui_metadata={"label": "Sales Region", "importance": "high"},
+        required=True,
+        display_order=1,
+    )
+    db.add(field_def)
+    await db.commit()
+    await db.refresh(field_def)
+    return field_def
+
+
+@pytest.mark.unit
+class TestCreateFieldRouter:
+    """Test create_field_router factory function."""
+
+    def test_creates_router(self) -> None:
+        """Test that factory creates an APIRouter."""
+        from fastapi import APIRouter
+
+        router = create_field_router("account")
+        assert isinstance(router, APIRouter)
+
+    def test_router_has_correct_prefix(self) -> None:
+        """Test router has correct prefix."""
+        router = create_field_router("account", prefix="/custom/prefix")
+        assert router.prefix == "/custom/prefix"
+
+    def test_router_has_correct_tags(self) -> None:
+        """Test router has correct default tags."""
+        router = create_field_router("account")
+        assert router.tags == ["account-fields"]
+
+    def test_router_has_custom_tags(self) -> None:
+        """Test router accepts custom tags."""
+        router = create_field_router("account", tags=["custom", "tags"])
+        assert router.tags == ["custom", "tags"]
+
+    def test_router_has_endpoints(self) -> None:
+        """Test router has the expected endpoints."""
+        router = create_field_router("account", prefix="/fields")
+        assert len(router.routes) > 0
+
+        # Check route paths exist (include the prefix)
+        route_paths = {route.path for route in router.routes}
+        expected_paths = {
+            "/fields/",  # List and Create
+            "/fields/{field_id}",  # Get, Update, Delete
+            "/fields/metadata",  # Get metadata
+        }
+        assert expected_paths.issubset(route_paths)
+
+
+@pytest.mark.integration
+@pytest.mark.postgres
+class TestListFieldDefinitions:
+    """Test listing field definitions."""
+
+    async def test_list_empty(self, client: AsyncClient) -> None:
+        """Test listing when no fields exist."""
+        response = await client.get("/accounts/fields/")
+        assert response.status_code == 200
+        data = response.json()
+        assert isinstance(data, list)
+        assert len(data) == 0
+
+    async def test_list_with_fields(
+        self, client: AsyncClient, sample_org_field: FieldDefinition
+    ) -> None:
+        """Test listing with existing fields."""
+        response = await client.get("/accounts/fields/")
+        assert response.status_code == 200
+        data = response.json()
+        assert len(data) == 1
+        assert data[0]["field_name"] == "region"
+        assert data[0]["field_type"] == "select"
+
+    async def test_list_filter_by_source_type(
+        self, client: AsyncClient, sample_org_field: FieldDefinition, db: AsyncSession
+    ) -> None:
+        """Test filtering by source type."""
+        # Add a user field
+        user_id = uuid4()
+        user_field = FieldDefinition(
+            source_type=SourceType.USER,
+            source_id=user_id,
+            entity_type="account",
+            field_name="my_notes",
+            field_type=FieldType.TEXTAREA,
+        )
+        db.add(user_field)
+        await db.commit()
+
+        # Filter by org
+        response = await client.get("/accounts/fields/?source_type=org")
+        assert response.status_code == 200
+        data = response.json()
+        assert len(data) == 1
+        assert data[0]["field_name"] == "region"
+
+        # Filter by user
+        response = await client.get("/accounts/fields/?source_type=user")
+        assert response.status_code == 200
+        data = response.json()
+        assert len(data) == 1
+        assert data[0]["field_name"] == "my_notes"
+
+    async def test_list_filter_by_source_id(
+        self, client: AsyncClient, sample_org_field: FieldDefinition
+    ) -> None:
+        """Test filtering by source ID."""
+        source_id = str(sample_org_field.source_id)
+
+        response = await client.get(f"/accounts/fields/?source_id={source_id}")
+        assert response.status_code == 200
+        data = response.json()
+        assert len(data) == 1
+
+        # Different source_id should return empty
+        other_id = str(uuid4())
+        response = await client.get(f"/accounts/fields/?source_id={other_id}")
+        assert response.status_code == 200
+        data = response.json()
+        assert len(data) == 0
+
+    async def test_list_filter_invalid_source_id(self, client: AsyncClient) -> None:
+        """Test filtering with invalid source_id format."""
+        response = await client.get("/accounts/fields/?source_id=invalid-uuid")
+        assert response.status_code == 400
+        assert "Invalid source_id format" in response.json()["detail"]
+
+    async def test_list_filter_by_is_active(
+        self, client: AsyncClient, sample_org_field: FieldDefinition, db: AsyncSession
+    ) -> None:
+        """Test filtering by is_active status."""
+        # Deactivate the sample field
+        sample_org_field.is_active = False
+        await db.commit()
+
+        # Default should not return inactive
+        response = await client.get("/accounts/fields/")
+        assert response.status_code == 200
+        data = response.json()
+        assert len(data) == 0
+
+        # Explicitly request inactive
+        response = await client.get("/accounts/fields/?is_active=false")
+        assert response.status_code == 200
+        data = response.json()
+        assert len(data) == 1
+
+
+@pytest.mark.integration
+@pytest.mark.postgres
+class TestCreateFieldDefinition:
+    """Test creating field definitions."""
+
+    async def test_create_valid_field(self, client: AsyncClient) -> None:
+        """Test creating a valid field definition."""
+        org_id = str(uuid4())
+        payload = {
+            "source_type": "org",
+            "source_id": org_id,
+            "entity_type": "account",
+            "field_name": "industry",
+            "field_type": "select",
+            "choices": ["Technology", "Finance", "Healthcare"],
+            "ui_metadata": {"label": "Industry", "importance": "medium"},
+            "required": False,
+        }
+
+        response = await client.post("/accounts/fields/", json=payload)
+        assert response.status_code == 201
+        data = response.json()
+        assert data["field_name"] == "industry"
+        assert data["field_type"] == "select"
+        assert data["choices"] == ["Technology", "Finance", "Healthcare"]
+        assert "id" in data
+
+    async def test_create_wrong_entity_type(self, client: AsyncClient) -> None:
+        """Test creating field with wrong entity_type."""
+        org_id = str(uuid4())
+        payload = {
+            "source_type": "org",
+            "source_id": org_id,
+            "entity_type": "contact",  # Wrong entity type
+            "field_name": "test_field",
+            "field_type": "text",
+        }
+
+        response = await client.post("/accounts/fields/", json=payload)
+        assert response.status_code == 400
+        assert "entity_type must be 'account'" in response.json()["detail"]
+
+    async def test_create_duplicate_field(
+        self, client: AsyncClient, sample_org_field: FieldDefinition
+    ) -> None:
+        """Test creating a duplicate field definition."""
+        payload = {
+            "source_type": "org",
+            "source_id": str(sample_org_field.source_id),
+            "entity_type": "account",
+            "field_name": "region",  # Duplicate field name
+            "field_type": "select",
+        }
+
+        response = await client.post("/accounts/fields/", json=payload)
+        assert response.status_code == 409
+        assert "already exists" in response.json()["detail"]
+
+    async def test_create_reserved_field_name(self, client: AsyncClient) -> None:
+        """Test creating field with reserved name."""
+        org_id = str(uuid4())
+        payload = {
+            "source_type": "org",
+            "source_id": org_id,
+            "entity_type": "account",
+            "field_name": "id",  # Reserved name
+            "field_type": "text",
+        }
+
+        response = await client.post("/accounts/fields/", json=payload)
+        assert response.status_code == 422  # Validation error
+
+
+@pytest.mark.integration
+@pytest.mark.postgres
+class TestGetFieldDefinition:
+    """Test getting a specific field definition."""
+
+    async def test_get_existing_field(
+        self, client: AsyncClient, sample_org_field: FieldDefinition
+    ) -> None:
+        """Test getting an existing field definition."""
+        field_id = str(sample_org_field.id)
+
+        response = await client.get(f"/accounts/fields/{field_id}")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["id"] == field_id
+        assert data["field_name"] == "region"
+
+    async def test_get_nonexistent_field(self, client: AsyncClient) -> None:
+        """Test getting a non-existent field definition."""
+        field_id = str(uuid4())
+
+        response = await client.get(f"/accounts/fields/{field_id}")
+        assert response.status_code == 404
+        assert "not found" in response.json()["detail"]
+
+    async def test_get_invalid_field_id(self, client: AsyncClient) -> None:
+        """Test getting field with invalid ID format."""
+        response = await client.get("/accounts/fields/invalid-uuid")
+        assert response.status_code == 400
+        assert "Invalid field_id format" in response.json()["detail"]
+
+
+@pytest.mark.integration
+@pytest.mark.postgres
+class TestUpdateFieldDefinition:
+    """Test updating field definitions."""
+
+    async def test_update_field(
+        self, client: AsyncClient, sample_org_field: FieldDefinition
+    ) -> None:
+        """Test updating a field definition."""
+        field_id = str(sample_org_field.id)
+        payload = {
+            "ui_metadata": {"label": "Updated Region", "importance": "critical"},
+            "required": False,
+        }
+
+        response = await client.patch(f"/accounts/fields/{field_id}", json=payload)
+        assert response.status_code == 200
+        data = response.json()
+        assert data["ui_metadata"]["label"] == "Updated Region"
+        assert data["required"] is False
+
+    async def test_update_nonexistent_field(self, client: AsyncClient) -> None:
+        """Test updating a non-existent field."""
+        field_id = str(uuid4())
+        payload = {"required": False}
+
+        response = await client.patch(f"/accounts/fields/{field_id}", json=payload)
+        assert response.status_code == 404
+
+    async def test_update_invalid_field_id(self, client: AsyncClient) -> None:
+        """Test updating with invalid field ID."""
+        payload = {"required": False}
+
+        response = await client.patch("/accounts/fields/invalid-uuid", json=payload)
+        assert response.status_code == 400
+        assert "Invalid field_id format" in response.json()["detail"]
+
+
+@pytest.mark.integration
+@pytest.mark.postgres
+class TestDeactivateFieldDefinition:
+    """Test deactivating field definitions."""
+
+    async def test_deactivate_field(
+        self, client: AsyncClient, sample_org_field: FieldDefinition, db: AsyncSession
+    ) -> None:
+        """Test deactivating a field definition."""
+        field_id = str(sample_org_field.id)
+
+        response = await client.delete(f"/accounts/fields/{field_id}")
+        assert response.status_code == 204
+
+        # Verify field is deactivated
+        await db.refresh(sample_org_field)
+        assert sample_org_field.is_active is False
+
+    async def test_deactivate_nonexistent_field(self, client: AsyncClient) -> None:
+        """Test deactivating a non-existent field."""
+        field_id = str(uuid4())
+
+        response = await client.delete(f"/accounts/fields/{field_id}")
+        assert response.status_code == 404
+
+    async def test_deactivate_invalid_field_id(self, client: AsyncClient) -> None:
+        """Test deactivating with invalid field ID."""
+        response = await client.delete("/accounts/fields/invalid-uuid")
+        assert response.status_code == 400
+
+
+@pytest.mark.integration
+@pytest.mark.postgres
+class TestGetExtendedMetadata:
+    """Test getting extended metadata."""
+
+    async def test_get_metadata_without_model_class(
+        self, client: AsyncClient, sample_org_field: FieldDefinition
+    ) -> None:
+        """Test getting metadata without model class (custom fields only)."""
+        source_id = str(sample_org_field.source_id)
+
+        response = await client.get(f"/accounts/fields/metadata?source_id={source_id}")
+        assert response.status_code == 200
+        data = response.json()
+
+        assert data["entity"] == "account"
+        assert data["view"] == "list"
+        assert "columns" in data
+        assert "by_source" in data
+        assert len(data["by_source"]["org"]) == 1
+        assert data["by_source"]["org"][0]["field"] == "region"
+
+    async def test_get_metadata_invalid_source_id(self, client: AsyncClient) -> None:
+        """Test getting metadata with invalid source_id."""
+        response = await client.get("/accounts/fields/metadata?source_id=invalid-uuid")
+        assert response.status_code == 400
+        assert "Invalid source_id format" in response.json()["detail"]
+
+    async def test_get_metadata_invalid_user_id(self, client: AsyncClient) -> None:
+        """Test getting metadata with invalid user_id."""
+        source_id = str(uuid4())
+        response = await client.get(
+            f"/accounts/fields/metadata?source_id={source_id}&user_id=invalid-uuid"
+        )
+        assert response.status_code == 400
+        assert "Invalid user_id format" in response.json()["detail"]
+
+    async def test_get_metadata_with_user_fields(
+        self, client: AsyncClient, sample_org_field: FieldDefinition, db: AsyncSession
+    ) -> None:
+        """Test getting metadata with user-specific fields."""
+        source_id = str(sample_org_field.source_id)
+        user_id = uuid4()
+
+        # Add user field
+        user_field = FieldDefinition(
+            source_type=SourceType.USER,
+            source_id=user_id,
+            entity_type="account",
+            field_name="my_rating",
+            field_type=FieldType.NUMBER,
+        )
+        db.add(user_field)
+        await db.commit()
+
+        response = await client.get(
+            f"/accounts/fields/metadata?source_id={source_id}&user_id={user_id}"
+        )
+        assert response.status_code == 200
+        data = response.json()
+
+        assert len(data["by_source"]["org"]) == 1
+        assert len(data["by_source"]["user"]) == 1
+        assert data["by_source"]["user"][0]["field"] == "my_rating"
+
+    async def test_get_metadata_with_external_fields(
+        self, client: AsyncClient, sample_org_field: FieldDefinition, db: AsyncSession
+    ) -> None:
+        """Test getting metadata with external integration fields."""
+        source_id = str(sample_org_field.source_id)
+
+        # Add external field
+        ext_field = FieldDefinition(
+            source_type=SourceType.EXTERNAL,
+            source_id=sample_org_field.source_id,
+            entity_type="account",
+            field_name="sf_account_name",
+            field_type=FieldType.TEXT,
+            integration_type="salesforce",
+            external_field_id="Name",
+        )
+        db.add(ext_field)
+        await db.commit()
+
+        response = await client.get(
+            f"/accounts/fields/metadata?source_id={source_id}&integration_types=salesforce"
+        )
+        assert response.status_code == 200
+        data = response.json()
+
+        assert "salesforce" in data["by_source"]["external"]
+        assert len(data["by_source"]["external"]["salesforce"]) == 1
+        assert (
+            data["by_source"]["external"]["salesforce"][0]["field"] == "sf_account_name"
+        )
+
+    async def test_get_metadata_with_multiple_integrations(
+        self, client: AsyncClient, sample_org_field: FieldDefinition, db: AsyncSession
+    ) -> None:
+        """Test getting metadata with multiple integration types."""
+        source_id = str(sample_org_field.source_id)
+
+        # Add Salesforce field
+        sf_field = FieldDefinition(
+            source_type=SourceType.EXTERNAL,
+            source_id=sample_org_field.source_id,
+            entity_type="account",
+            field_name="sf_field",
+            field_type=FieldType.TEXT,
+            integration_type="salesforce",
+        )
+        db.add(sf_field)
+
+        # Add HubSpot field
+        hs_field = FieldDefinition(
+            source_type=SourceType.EXTERNAL,
+            source_id=sample_org_field.source_id,
+            entity_type="account",
+            field_name="hs_field",
+            field_type=FieldType.TEXT,
+            integration_type="hubspot",
+        )
+        db.add(hs_field)
+        await db.commit()
+
+        response = await client.get(
+            f"/accounts/fields/metadata?source_id={source_id}&integration_types=salesforce,hubspot"
+        )
+        assert response.status_code == 200
+        data = response.json()
+
+        assert "salesforce" in data["by_source"]["external"]
+        assert "hubspot" in data["by_source"]["external"]
+        assert len(data["by_source"]["external"]["salesforce"]) == 1
+        assert len(data["by_source"]["external"]["hubspot"]) == 1
