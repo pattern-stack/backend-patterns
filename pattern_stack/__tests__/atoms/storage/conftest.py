@@ -109,7 +109,26 @@ async def db() -> AsyncGenerator[AsyncSession, None]:
     """Provide a database session for integration testing.
 
     Uses the real PostgreSQL service running via docker-compose.
+    Skips if PostgreSQL is not available (e.g., in CI without services).
     """
+    import socket
+
+    # Check if PostgreSQL is available
+    def is_postgres_available() -> bool:
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sock.settimeout(1)
+            result = sock.connect_ex(("localhost", 5432))
+            sock.close()
+            return result == 0
+        except Exception:
+            return False
+
+    if not is_postgres_available():
+        pytest.skip(
+            "PostgreSQL not available (integration test requires: make services-up)"
+        )
+
     # Create async engine
     engine = create_async_engine(
         DATABASE_URL,
