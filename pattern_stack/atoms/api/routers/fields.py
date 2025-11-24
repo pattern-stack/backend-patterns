@@ -1,0 +1,442 @@
+"""Field definition router factory.
+
+This module provides a router factory function that creates FastAPI routers
+for managing custom field definitions on entities.
+"""
+
+from typing import Any
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from pattern_stack.atoms.data.session import get_db
+from pattern_stack.atoms.fields.models import FieldDefinition
+from pattern_stack.atoms.fields.registry import FieldRegistry
+from pattern_stack.atoms.fields.schemas import (
+    ExtendedColumnMetadataResponse,
+    FieldDefinitionCreate,
+    FieldDefinitionResponse,
+    FieldDefinitionUpdate,
+)
+
+
+def create_field_router(
+    entity_type: str,
+    prefix: str = "/fields",
+    tags: list[str] | None = None,
+) -> APIRouter:
+    """Create a field definition router for an entity type.
+
+    Creates endpoints:
+    - GET {prefix}/ - List field definitions
+    - POST {prefix}/ - Create field definition
+    - GET {prefix}/{field_id} - Get field definition
+    - PATCH {prefix}/{field_id} - Update field definition
+    - DELETE {prefix}/{field_id} - Deactivate field definition
+    - GET {prefix}/metadata - Get extended column metadata (system + custom)
+
+    Example:
+        >>> from pattern_stack.atoms.api.routers.fields import create_field_router
+        >>>
+        >>> # In your organism/api router setup:
+        >>> accounts_fields_router = create_field_router("account", prefix="/accounts/fields")
+        >>> app.include_router(accounts_fields_router)
+
+    Args:
+        entity_type: The entity type these fields apply to (e.g., "account")
+        prefix: URL prefix for the routes
+        tags: OpenAPI tags for documentation
+
+    Returns:
+        Configured FastAPI router
+    """
+    router = APIRouter(prefix=prefix, tags=tags or [f"{entity_type}-fields"])
+
+    @router.get("/", response_model=list[FieldDefinitionResponse])
+    async def list_field_definitions(
+        source_type: str | None = None,
+        source_id: str | None = None,
+        is_active: bool = True,
+        db: AsyncSession = Depends(get_db),
+    ) -> list[FieldDefinitionResponse]:
+        """List field definitions for this entity type.
+
+        Args:
+            source_type: Filter by source type (org, user, external)
+            source_id: Filter by source ID
+            is_active: Filter by active status (default: True)
+            db: Database session
+
+        Returns:
+            List of field definitions
+        """
+        # Build query
+        stmt = select(FieldDefinition).where(FieldDefinition.entity_type == entity_type)
+
+        if source_type is not None:
+            stmt = stmt.where(FieldDefinition.source_type == source_type)
+
+        if source_id is not None:
+            try:
+                source_uuid = UUID(source_id)
+                stmt = stmt.where(FieldDefinition.source_id == source_uuid)
+            except ValueError as e:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Invalid source_id format: {e}",
+                ) from e
+
+        stmt = stmt.where(FieldDefinition.is_active == is_active)
+        stmt = stmt.order_by(FieldDefinition.display_order)
+
+        result = await db.execute(stmt)
+        field_defs = result.scalars().all()
+
+        return [FieldDefinitionResponse.model_validate(fd) for fd in field_defs]
+
+    @router.post(
+        "/", response_model=FieldDefinitionResponse, status_code=status.HTTP_201_CREATED
+    )
+    async def create_field_definition(
+        data: FieldDefinitionCreate,
+        db: AsyncSession = Depends(get_db),
+    ) -> FieldDefinitionResponse:
+        """Create a new field definition.
+
+        Args:
+            data: Field definition creation data
+            db: Database session
+
+        Returns:
+            Created field definition
+
+        Raises:
+            HTTPException: If entity_type doesn't match or constraint violated
+        """
+        # Validate entity_type matches
+        if data.entity_type != entity_type:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"entity_type must be '{entity_type}', got '{data.entity_type}'",
+            )
+
+        # Create field definition
+        field_def = FieldDefinition(
+            source_type=data.source_type.value,
+            source_id=data.source_id,
+            entity_type=data.entity_type,
+            field_name=data.field_name,
+            field_type=data.field_type.value,
+            ui_metadata=data.ui_metadata,
+            required=data.required,
+            choices=data.choices,
+            validation_rules=data.validation_rules,
+            default_value=data.default_value,
+            display_order=data.display_order,
+            visibility=data.visibility,
+            external_field_id=data.external_field_id,
+            integration_type=data.integration_type,
+            sync_direction=data.sync_direction.value if data.sync_direction else None,
+        )
+
+        db.add(field_def)
+
+        try:
+            await db.commit()
+            await db.refresh(field_def)
+        except IntegrityError as e:
+            await db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Field definition already exists or constraint violated: {e}",
+            ) from e
+
+        return FieldDefinitionResponse.model_validate(field_def)
+
+    # Note: /metadata must be defined BEFORE /{field_id} to avoid path collision
+    @router.get("/metadata", response_model=ExtendedColumnMetadataResponse)
+    async def get_extended_metadata(
+        source_id: str,
+        model_class: Any | None = None,
+        user_id: str | None = None,
+        integration_types: str | None = None,
+        view: str = "list",
+        db: AsyncSession = Depends(get_db),
+    ) -> ExtendedColumnMetadataResponse:
+        """Get extended column metadata including custom fields.
+
+        Uses FieldRegistry to aggregate system + custom fields.
+
+        Args:
+            source_id: Organization ID (required)
+            model_class: Model class to introspect (optional, must be passed by caller)
+            user_id: User ID for user-specific fields (optional)
+            integration_types: Comma-separated list of integration types (optional)
+            view: View context (default: "list")
+            db: Database session
+
+        Returns:
+            Extended column metadata with custom fields grouped by source
+
+        Raises:
+            HTTPException: If source_id or user_id format is invalid
+        """
+        # Parse source_id
+        try:
+            source_uuid = UUID(source_id)
+        except ValueError as e:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid source_id format: {e}",
+            ) from e
+
+        # Parse user_id if provided
+        user_uuid = None
+        if user_id is not None:
+            try:
+                user_uuid = UUID(user_id)
+            except ValueError as e:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Invalid user_id format: {e}",
+                ) from e
+
+        # Parse integration_types
+        integration_list = None
+        if integration_types:
+            integration_list = [t.strip() for t in integration_types.split(",")]
+
+        # Create registry and get effective fields
+        registry = FieldRegistry(db)
+
+        # Note: This endpoint requires model_class to be passed in by the caller
+        # through dependency injection or router customization. For now, we'll
+        # return a basic response if model_class is not provided.
+        if model_class is None:
+            # Without model_class, we can only return custom fields
+            result: dict[str, Any] = {
+                "columns": [],
+                "entity": entity_type,
+                "view": view,
+                "version": "1.0",
+                "by_source": {
+                    "system": [],
+                    "org": [],
+                    "user": [],
+                    "external": {},
+                },
+            }
+
+            # Load custom fields directly
+            from pattern_stack.atoms.fields.types import SourceType
+
+            # Get org fields
+            org_stmt = (
+                select(FieldDefinition)
+                .where(FieldDefinition.entity_type == entity_type)
+                .where(FieldDefinition.source_type == SourceType.ORG)
+                .where(FieldDefinition.source_id == source_uuid)
+                .where(FieldDefinition.is_active == True)  # noqa: E712
+                .order_by(FieldDefinition.display_order)
+            )
+            org_result = await db.execute(org_stmt)
+            org_fields = [
+                {**fd.to_column_metadata(), "source": "org"}
+                for fd in org_result.scalars().all()
+            ]
+            result["by_source"]["org"] = org_fields
+            result["columns"].extend(org_fields)
+
+            # Get user fields if user_id provided
+            if user_uuid is not None:
+                user_stmt = (
+                    select(FieldDefinition)
+                    .where(FieldDefinition.entity_type == entity_type)
+                    .where(FieldDefinition.source_type == SourceType.USER)
+                    .where(FieldDefinition.source_id == user_uuid)
+                    .where(FieldDefinition.is_active == True)  # noqa: E712
+                    .order_by(FieldDefinition.display_order)
+                )
+                user_result = await db.execute(user_stmt)
+                user_fields = [
+                    {**fd.to_column_metadata(), "source": "user"}
+                    for fd in user_result.scalars().all()
+                ]
+                result["by_source"]["user"] = user_fields
+                result["columns"].extend(user_fields)
+
+            # Get external fields if integration_types provided
+            if integration_list:
+                external_dict: dict[str, list[dict[str, Any]]] = {}
+                for integration_type in integration_list:
+                    ext_stmt = (
+                        select(FieldDefinition)
+                        .where(FieldDefinition.entity_type == entity_type)
+                        .where(FieldDefinition.source_type == SourceType.EXTERNAL)
+                        .where(FieldDefinition.source_id == source_uuid)
+                        .where(FieldDefinition.integration_type == integration_type)
+                        .where(FieldDefinition.is_active == True)  # noqa: E712
+                        .order_by(FieldDefinition.display_order)
+                    )
+                    ext_result = await db.execute(ext_stmt)
+                    ext_fields = [
+                        {**fd.to_column_metadata(), "source": "external"}
+                        for fd in ext_result.scalars().all()
+                    ]
+                    if ext_fields:
+                        external_dict[integration_type] = ext_fields
+                        result["columns"].extend(ext_fields)
+                result["by_source"]["external"] = external_dict
+
+            return ExtendedColumnMetadataResponse(**result)
+
+        # If model_class is provided, use the registry
+        metadata = await registry.get_effective_fields(
+            model_class=model_class,
+            source_id=source_uuid,
+            user_id=user_uuid,
+            integration_types=integration_list,
+            view=view,
+        )
+
+        return ExtendedColumnMetadataResponse(**metadata)
+
+    @router.get("/{field_id}", response_model=FieldDefinitionResponse)
+    async def get_field_definition(
+        field_id: str,
+        db: AsyncSession = Depends(get_db),
+    ) -> FieldDefinitionResponse:
+        """Get a specific field definition.
+
+        Args:
+            field_id: Field definition ID
+            db: Database session
+
+        Returns:
+            Field definition
+
+        Raises:
+            HTTPException: If field not found or invalid ID format
+        """
+        try:
+            field_uuid = UUID(field_id)
+        except ValueError as e:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid field_id format: {e}",
+            ) from e
+
+        stmt = (
+            select(FieldDefinition)
+            .where(FieldDefinition.id == field_uuid)
+            .where(FieldDefinition.entity_type == entity_type)
+        )
+
+        result = await db.execute(stmt)
+        field_def = result.scalar_one_or_none()
+
+        if field_def is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Field definition {field_id} not found",
+            )
+
+        return FieldDefinitionResponse.model_validate(field_def)
+
+    @router.patch("/{field_id}", response_model=FieldDefinitionResponse)
+    async def update_field_definition(
+        field_id: str,
+        data: FieldDefinitionUpdate,
+        db: AsyncSession = Depends(get_db),
+    ) -> FieldDefinitionResponse:
+        """Update a field definition.
+
+        Args:
+            field_id: Field definition ID
+            data: Field definition update data
+            db: Database session
+
+        Returns:
+            Updated field definition
+
+        Raises:
+            HTTPException: If field not found or invalid ID format
+        """
+        try:
+            field_uuid = UUID(field_id)
+        except ValueError as e:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid field_id format: {e}",
+            ) from e
+
+        stmt = (
+            select(FieldDefinition)
+            .where(FieldDefinition.id == field_uuid)
+            .where(FieldDefinition.entity_type == entity_type)
+        )
+
+        result = await db.execute(stmt)
+        field_def = result.scalar_one_or_none()
+
+        if field_def is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Field definition {field_id} not found",
+            )
+
+        # Update only provided fields
+        update_data = data.model_dump(exclude_unset=True)
+        for field, value in update_data.items():
+            setattr(field_def, field, value)
+
+        await db.commit()
+        await db.refresh(field_def)
+
+        return FieldDefinitionResponse.model_validate(field_def)
+
+    @router.delete("/{field_id}", status_code=status.HTTP_204_NO_CONTENT)
+    async def deactivate_field_definition(
+        field_id: str,
+        db: AsyncSession = Depends(get_db),
+    ) -> None:
+        """Deactivate (soft delete) a field definition.
+
+        Args:
+            field_id: Field definition ID
+            db: Database session
+
+        Raises:
+            HTTPException: If field not found or invalid ID format
+        """
+        try:
+            field_uuid = UUID(field_id)
+        except ValueError as e:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid field_id format: {e}",
+            ) from e
+
+        stmt = (
+            select(FieldDefinition)
+            .where(FieldDefinition.id == field_uuid)
+            .where(FieldDefinition.entity_type == entity_type)
+        )
+
+        result = await db.execute(stmt)
+        field_def = result.scalar_one_or_none()
+
+        if field_def is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Field definition {field_id} not found",
+            )
+
+        # Soft delete by setting is_active to False
+        field_def.is_active = False
+        await db.commit()
+
+    return router
