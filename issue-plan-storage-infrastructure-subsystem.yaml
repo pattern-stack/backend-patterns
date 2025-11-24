@@ -1,0 +1,726 @@
+epic:
+  title: "Storage Infrastructure Subsystem - Phase 1"
+  description: |
+    Implement storage infrastructure subsystem following Pattern Stack's infrastructure subsystem pattern, providing S3/MinIO object storage with swappable backends for future extensibility.
+
+    ## Problem Statement
+
+    Pattern Stack currently lacks a standardized storage subsystem for managing binary files (attachments, avatars, documents, exports, meeting recordings). Applications need a clean abstraction over S3-compatible storage (MinIO for dev, AWS S3 for production) that:
+    - Follows the established infrastructure subsystem pattern (like atoms/cache/)
+    - Provides async-first API for file operations
+    - Supports category-based bucket routing (attachments → uploads, templates → sales-patterns)
+    - Enables future backend extensibility (Azure Blob, GCS, filesystem)
+
+    ## Solution Approach
+
+    Implement storage subsystem in `pattern_stack/atoms/storage/` following the infrastructure subsystem pattern:
+    1. Abstract base class (StorageBase) defining storage contract
+    2. S3/MinIO backend implementation using aioboto3 (async S3 client)
+    3. Configuration-driven bucket routing and backend selection
+    4. Factory pattern for dependency injection (get_storage())
+    5. Public API with convenience functions
+    6. Comprehensive test coverage (unit + integration with MinIO)
+
+    ## Success Criteria
+
+    - ✅ StorageBase ABC with core methods (upload, download, delete, get_presigned_url, list_files)
+    - ✅ S3Storage backend fully implemented with aioboto3
+    - ✅ Configurable bucket routing (category → bucket mapping via settings)
+    - ✅ Factory pattern with singleton get_storage()
+    - ✅ Clean public API: pattern_stack.atoms.storage
+    - ✅ TDD approach: tests written before implementation
+    - ✅ 90%+ test coverage on storage subsystem
+    - ✅ Integration tests passing with MinIO (docker-compose service)
+    - ✅ Documentation and usage examples
+
+    ## Architecture Alignment
+
+    Follows Pattern Stack Infrastructure Subsystem pattern documented in:
+    - atoms/shared/INFRASTRUCTURE-SUBSYSTEMS.md
+    - Mirrors atoms/cache/ implementation pattern
+    - Layer: Atoms (domain-agnostic infrastructure)
+    - Import rules: Can only import from other atoms
+
+    ## Future Phases (Not in Scope)
+
+    - Phase 2: Hot/Cold tier support with lifecycle policies
+    - Phase 3: Additional backends (filesystem, Azure Blob, GCS)
+    - Phase 4: Processing pipeline for media transformation
+
+    ## Sub-Issues
+
+    1. Storage Subsystem Foundation & Configuration
+    2. S3 Backend Implementation
+    3. Presigned URLs & Advanced S3 Operations
+    4. Factory Pattern & Bucket Routing
+    5. Public API & Integration
+    6. Integration Tests & MinIO Validation
+
+    Parent: (Will be set automatically)
+  labels: [Epic, Backend, infrastructure, atoms]
+  status: Refinement
+
+  children:
+    - title: "Storage Subsystem Foundation & Configuration"
+      description: |
+        Create the foundational structure for the storage subsystem including directory layout, abstract base class, Pydantic schemas, configuration, and dependencies.
+
+        ## Deliverables
+
+        **Directory Structure**:
+        ```
+        pattern_stack/atoms/storage/
+        ├── __init__.py          # Public API (initially empty)
+        ├── base.py              # StorageBase ABC
+        ├── schemas.py           # Pydantic models
+        ├── config.py            # StorageSettings
+        ├── types.py             # Type definitions
+        └── backends/
+            └── __init__.py      # Empty for now
+        ```
+
+        **Base Class** (`base.py`):
+        - `StorageBase` abstract base class (ABC)
+        - Abstract methods:
+          - `async def upload(file, category, filename, metadata) -> UploadResult`
+          - `async def download(bucket, key) -> bytes`
+          - `async def delete(bucket, key) -> bool`
+          - `async def get_presigned_url(bucket, key, expires_in) -> str`
+          - `async def list_files(bucket, prefix) -> list[FileMetadata]`
+        - Async context manager support (`__aenter__`, `__aexit__`)
+
+        **Schemas** (`schemas.py`):
+        - `UploadResult`: bucket, key, url, size, content_type, metadata
+        - `FileMetadata`: bucket, key, size, content_type, last_modified, etag
+        - `BucketConfig`: name, category_prefixes, region, storage_class
+
+        **Configuration** (`config.py`):
+        - `StorageSettings` (extends BaseSettings)
+        - Fields:
+          - `STORAGE_BACKEND`: str = "s3"
+          - `STORAGE_ENDPOINT`: str | None (for MinIO)
+          - `STORAGE_ACCESS_KEY`: str
+          - `STORAGE_SECRET_KEY`: str
+          - `STORAGE_REGION`: str = "us-east-1"
+          - `STORAGE_USE_SSL`: bool = True
+          - `STORAGE_BUCKET_MAPPINGS`: dict[str, str] (category → bucket)
+        - Default bucket mappings:
+          - "attachments" → "uploads"
+          - "templates" → "sales-patterns"
+          - "exports" → "sales-patterns"
+          - "system" → "sales-patterns"
+          - "test" → "test-data"
+
+        **Types** (`types.py`):
+        - Type aliases: UploadFile, FileContent
+        - Protocols if needed
+
+        **Dependencies** (`pyproject.toml`):
+        - Add to `[project.dependencies]`:
+          - `aioboto3>=13.0.0`
+          - `types-aioboto3[s3]>=13.0.0` (dev dependencies)
+
+        ## Testing Strategy
+
+        **Unit Tests** (`pattern_stack/__tests__/atoms/storage/test_schemas.py`):
+        - Test UploadResult validation
+        - Test FileMetadata validation
+        - Test BucketConfig validation
+
+        **Unit Tests** (`test_config.py`):
+        - Test StorageSettings loading from environment
+        - Test bucket mapping defaults
+        - Test configuration validation
+
+        ## TDD Approach
+
+        1. Write test for UploadResult schema
+        2. Implement UploadResult
+        3. Write test for FileMetadata schema
+        4. Implement FileMetadata
+        5. Write test for StorageSettings
+        6. Implement StorageSettings
+        7. Write test for StorageBase abstract methods
+        8. Implement StorageBase ABC
+
+        ## Acceptance Criteria
+
+        - ✅ Directory structure created
+        - ✅ StorageBase ABC with all abstract methods
+        - ✅ Pydantic schemas validated and tested
+        - ✅ StorageSettings with bucket mappings
+        - ✅ Dependencies added to pyproject.toml
+        - ✅ Unit tests passing (90%+ coverage)
+        - ✅ Type hints throughout (mypy strict)
+
+        Parent: (Will be set automatically)
+      labels: [Task, Backend, infrastructure, atoms]
+      status: Refinement
+
+    - title: "S3 Backend Implementation"
+      description: |
+        Implement S3/MinIO backend using aioboto3, providing core file operations (upload, download, delete) with proper connection management and error handling.
+
+        ## Deliverables
+
+        **S3 Backend** (`backends/s3.py`):
+        - `S3Storage` class implementing `StorageBase`
+        - Constructor: accepts StorageSettings
+        - Connection management:
+          - aioboto3 Session initialization
+          - Async context manager for S3 client
+          - Proper resource cleanup
+        - Implement core operations:
+          - `upload()`: Upload file bytes/stream to S3
+          - `download()`: Download file bytes from S3
+          - `delete()`: Delete object from S3
+        - Error handling:
+          - Wrap boto3 exceptions in custom StorageError
+          - Retry logic for transient failures (3 retries with exponential backoff)
+          - Validate bucket exists before operations
+        - S3-specific features:
+          - Support for MinIO (custom endpoint)
+          - Server-side encryption (optional)
+          - Content-Type detection from file extension
+
+        **Error Handling** (`exceptions.py`):
+        - `StorageError` base exception
+        - `BucketNotFoundError`
+        - `ObjectNotFoundError`
+        - `UploadError`
+        - `DownloadError`
+        - `ConnectionError`
+
+        **Implementation Details**:
+        ```python
+        class S3Storage(StorageBase):
+            def __init__(self, settings: StorageSettings):
+                self.settings = settings
+                self._session = aioboto3.Session()
+                self._client = None
+
+            async def __aenter__(self):
+                self._client = await self._session.client(
+                    's3',
+                    endpoint_url=self.settings.STORAGE_ENDPOINT,
+                    aws_access_key_id=self.settings.STORAGE_ACCESS_KEY,
+                    aws_secret_access_key=self.settings.STORAGE_SECRET_KEY,
+                    region_name=self.settings.STORAGE_REGION,
+                    use_ssl=self.settings.STORAGE_USE_SSL
+                ).__aenter__()
+                return self
+
+            async def upload(self, file, category, filename, metadata):
+                # Determine bucket from category
+                # Generate S3 key with category prefix
+                # Upload using put_object or upload_fileobj
+                # Return UploadResult
+                pass
+        ```
+
+        ## Testing Strategy
+
+        **Unit Tests** (`test_s3_backend.py`):
+        - Mock aioboto3 client using pytest-mock
+        - Test upload with bytes content
+        - Test upload with file stream
+        - Test download returns correct bytes
+        - Test delete removes object
+        - Test error handling (bucket not found, auth failure)
+        - Test retry logic on transient failures
+        - Test context manager cleanup
+
+        ## TDD Approach
+
+        1. Write test for S3Storage initialization
+        2. Implement constructor
+        3. Write test for context manager
+        4. Implement __aenter__/__aexit__
+        5. Write test for upload with mocked S3 client
+        6. Implement upload()
+        7. Write test for download
+        8. Implement download()
+        9. Write test for delete
+        10. Implement delete()
+        11. Write tests for error scenarios
+        12. Implement error handling
+
+        ## Acceptance Criteria
+
+        - ✅ S3Storage class implements all StorageBase methods
+        - ✅ Upload handles bytes and file streams
+        - ✅ Download returns complete file bytes
+        - ✅ Delete removes objects successfully
+        - ✅ Error handling with custom exceptions
+        - ✅ Retry logic for transient failures
+        - ✅ Works with MinIO (custom endpoint)
+        - ✅ Unit tests passing with mocked client (95%+ coverage)
+        - ✅ Type hints validated by mypy
+
+        Parent: (Will be set automatically)
+      labels: [Task, Backend, infrastructure, atoms]
+      status: Refinement
+
+    - title: "Presigned URLs & Advanced S3 Operations"
+      description: |
+        Implement presigned URL generation for time-limited downloads and file listing operations with pagination and filtering.
+
+        ## Deliverables
+
+        **Presigned URLs** (extend `backends/s3.py`):
+        - Implement `get_presigned_url()`:
+          - Generate presigned GET URLs for downloads
+          - Configurable expiration (default: 3600 seconds / 1 hour)
+          - Support for custom response headers (Content-Disposition)
+          - URL validation and testing
+        - Support for presigned POST URLs (future):
+          - Direct browser upload capability
+          - Configurable upload policies
+
+        **File Listing** (extend `backends/s3.py`):
+        - Implement `list_files()`:
+          - List objects by bucket and prefix
+          - Pagination support (handle large result sets)
+          - Return FileMetadata for each object
+          - Optional: filter by date range, size
+        - Helper method `list_files_paginated()`:
+          - Async iterator for large listings
+          - Configurable page size
+
+        **Metadata Operations**:
+        - Extract metadata from S3 HeadObject
+        - Support custom metadata on upload
+        - Metadata validation (key/value constraints)
+
+        **Implementation Details**:
+        ```python
+        async def get_presigned_url(
+            self,
+            bucket: str,
+            key: str,
+            expires_in: int = 3600,
+            response_headers: dict[str, str] | None = None
+        ) -> str:
+            params = {
+                'Bucket': bucket,
+                'Key': key
+            }
+            if response_headers:
+                params.update(response_headers)
+
+            url = await self._client.generate_presigned_url(
+                'get_object',
+                Params=params,
+                ExpiresIn=expires_in
+            )
+            return url
+
+        async def list_files(
+            self,
+            bucket: str,
+            prefix: str = "",
+            max_keys: int = 1000
+        ) -> list[FileMetadata]:
+            response = await self._client.list_objects_v2(
+                Bucket=bucket,
+                Prefix=prefix,
+                MaxKeys=max_keys
+            )
+            # Parse Contents into FileMetadata objects
+            return [FileMetadata(...) for obj in response.get('Contents', [])]
+        ```
+
+        ## Testing Strategy
+
+        **Unit Tests** (`test_presigned_urls.py`):
+        - Test presigned URL generation
+        - Test URL expiration configuration
+        - Test custom response headers
+        - Test URL format validation
+        - Mock generate_presigned_url
+
+        **Unit Tests** (`test_file_listing.py`):
+        - Test list_files returns FileMetadata
+        - Test pagination with large result sets
+        - Test prefix filtering
+        - Test empty bucket returns empty list
+        - Mock list_objects_v2
+
+        ## TDD Approach
+
+        1. Write test for basic presigned URL
+        2. Implement get_presigned_url()
+        3. Write test for custom expiration
+        4. Add expiration parameter
+        5. Write test for list_files
+        6. Implement list_files()
+        7. Write test for pagination
+        8. Add pagination support
+        9. Write test for metadata extraction
+        10. Implement metadata helpers
+
+        ## Acceptance Criteria
+
+        - ✅ get_presigned_url() generates valid URLs
+        - ✅ Configurable expiration time
+        - ✅ list_files() returns FileMetadata list
+        - ✅ Pagination handles >1000 objects
+        - ✅ Prefix filtering works correctly
+        - ✅ Custom metadata on upload supported
+        - ✅ Unit tests passing (95%+ coverage)
+        - ✅ Type hints validated
+
+        Parent: (Will be set automatically)
+      labels: [Task, Backend, infrastructure, atoms]
+      status: Refinement
+
+    - title: "Factory Pattern & Bucket Routing"
+      description: |
+        Implement factory pattern for backend selection and category-based bucket routing logic with key generation.
+
+        ## Deliverables
+
+        **Factory** (`factory.py`):
+        - `get_storage()` function:
+          - Singleton pattern (cached instance)
+          - Configuration-driven backend selection
+          - Currently: only S3 backend
+          - Future: supports filesystem, Azure, GCS
+        - `reset_storage()` function:
+          - Reset singleton (for testing)
+          - Cleanup resources
+        - Lazy initialization of backend
+
+        **Bucket Routing** (`routing.py`):
+        - `BucketRouter` class:
+          - Category to bucket mapping
+          - Key generation with category prefix
+          - Validation of category/bucket combinations
+        - `resolve_bucket(category: str) -> str`:
+          - Maps category to bucket name
+          - Uses StorageSettings.STORAGE_BUCKET_MAPPINGS
+          - Raises error for unknown categories
+        - `generate_key(category: str, filename: str, unique: bool = True) -> str`:
+          - Format: `{category}/{uuid}/{filename}` (if unique)
+          - Format: `{category}/{filename}` (if not unique)
+          - Sanitize filename (remove unsafe characters)
+
+        **Implementation Details**:
+        ```python
+        # factory.py
+        _storage_instance: StorageBase | None = None
+
+        def get_storage(settings: StorageSettings | None = None) -> StorageBase:
+            global _storage_instance
+
+            if _storage_instance is None:
+                if settings is None:
+                    from pattern_stack.atoms.config import settings as default_settings
+                    settings = default_settings
+
+                backend = settings.STORAGE_BACKEND
+                if backend == "s3":
+                    from .backends.s3 import S3Storage
+                    _storage_instance = S3Storage(settings)
+                else:
+                    raise ValueError(f"Unknown storage backend: {backend}")
+
+            return _storage_instance
+
+        # routing.py
+        class BucketRouter:
+            def __init__(self, mappings: dict[str, str]):
+                self.mappings = mappings
+
+            def resolve_bucket(self, category: str) -> str:
+                if category not in self.mappings:
+                    raise ValueError(f"Unknown category: {category}")
+                return self.mappings[category]
+
+            def generate_key(
+                self,
+                category: str,
+                filename: str,
+                unique: bool = True
+            ) -> str:
+                sanitized = self._sanitize_filename(filename)
+                if unique:
+                    return f"{category}/{uuid4()}/{sanitized}"
+                return f"{category}/{sanitized}"
+        ```
+
+        ## Testing Strategy
+
+        **Unit Tests** (`test_factory.py`):
+        - Test get_storage() returns S3Storage
+        - Test singleton behavior (same instance)
+        - Test reset_storage() clears instance
+        - Test unknown backend raises error
+        - Test settings injection
+
+        **Unit Tests** (`test_routing.py`):
+        - Test resolve_bucket() with valid categories
+        - Test unknown category raises error
+        - Test generate_key() with unique=True includes UUID
+        - Test generate_key() with unique=False excludes UUID
+        - Test filename sanitization (spaces, special chars)
+
+        ## TDD Approach
+
+        1. Write test for get_storage singleton
+        2. Implement factory function
+        3. Write test for reset_storage
+        4. Implement reset function
+        5. Write test for bucket resolution
+        6. Implement BucketRouter
+        7. Write test for key generation
+        8. Implement generate_key()
+        9. Write test for filename sanitization
+        10. Implement sanitization
+
+        ## Acceptance Criteria
+
+        - ✅ get_storage() returns singleton instance
+        - ✅ Backend selection based on STORAGE_BACKEND
+        - ✅ resolve_bucket() maps categories correctly
+        - ✅ generate_key() creates valid S3 keys
+        - ✅ Filename sanitization handles unsafe characters
+        - ✅ reset_storage() for testing
+        - ✅ Unit tests passing (95%+ coverage)
+        - ✅ Type hints validated
+
+        Parent: (Will be set automatically)
+      labels: [Task, Backend, infrastructure, atoms]
+      status: Refinement
+
+    - title: "Public API & Integration"
+      description: |
+        Create clean public API, integrate with Pattern Stack atoms layer, and provide documentation with usage examples.
+
+        ## Deliverables
+
+        **Public API** (`__init__.py`):
+        - Export public classes and functions:
+          - `StorageBase` (for type hints)
+          - `get_storage`, `reset_storage` (factory)
+          - `UploadResult`, `FileMetadata` (schemas)
+          - `StorageError` and subclasses (exceptions)
+        - Convenience functions:
+          - `async def storage_upload(file, category, filename, metadata) -> UploadResult`
+          - `async def storage_download(bucket, key) -> bytes`
+          - `async def storage_delete(bucket, key) -> bool`
+          - `async def storage_get_url(bucket, key, expires_in) -> str`
+          - `async def storage_list(bucket, prefix) -> list[FileMetadata]`
+        - Clean namespace: `from pattern_stack.atoms.storage import storage_upload, UploadResult`
+
+        **Integration** (`pattern_stack/atoms/__init__.py`):
+        - Add storage to atoms public API
+        - Ensure storage subsystem loads correctly
+        - Verify import paths
+
+        **Documentation**:
+        - Docstrings for all public functions (Google style)
+        - Type hints with full signatures
+        - Usage examples in docstrings
+        - Create `examples/storage_subsystem_demo.py`:
+          - Upload file example
+          - Download file example
+          - Generate presigned URL
+          - List files by category
+          - Error handling examples
+
+        **Implementation Details**:
+        ```python
+        # __init__.py
+        """Storage subsystem - provides object storage with swappable backends."""
+
+        from .base import StorageBase
+        from .factory import get_storage, reset_storage
+        from .schemas import UploadResult, FileMetadata, BucketConfig
+        from .exceptions import StorageError, BucketNotFoundError, ObjectNotFoundError
+
+        async def storage_upload(
+            file: bytes | BinaryIO,
+            category: str,
+            filename: str | None = None,
+            metadata: dict[str, str] | None = None
+        ) -> UploadResult:
+            """Upload file to storage.
+
+            Args:
+                file: File bytes or stream to upload
+                category: Category for bucket routing (e.g., "attachments")
+                filename: Optional filename (auto-detected from stream if possible)
+                metadata: Optional custom metadata
+
+            Returns:
+                UploadResult with bucket, key, URL, size, content_type
+
+            Example:
+                >>> result = await storage_upload(
+                ...     file=b"Hello World",
+                ...     category="attachments",
+                ...     filename="hello.txt"
+                ... )
+                >>> print(result.url)
+            """
+            storage = get_storage()
+            return await storage.upload(file, category, filename, metadata)
+
+        __all__ = [
+            "StorageBase",
+            "get_storage",
+            "reset_storage",
+            "storage_upload",
+            "storage_download",
+            "storage_delete",
+            "storage_get_url",
+            "storage_list",
+            "UploadResult",
+            "FileMetadata",
+            "StorageError",
+        ]
+        ```
+
+        ## Testing Strategy
+
+        **Unit Tests** (`test_public_api.py`):
+        - Test convenience functions call get_storage()
+        - Test all exports are accessible
+        - Test docstring examples (doctest)
+        - Test type hints are correct
+
+        **Integration Test** (`test_atoms_integration.py`):
+        - Test `from pattern_stack.atoms import storage`
+        - Test storage subsystem loads without errors
+        - Test imports don't create circular dependencies
+
+        ## Acceptance Criteria
+
+        - ✅ Clean public API in `atoms/storage/__init__.py`
+        - ✅ Convenience functions for common operations
+        - ✅ Integrated with `pattern_stack.atoms`
+        - ✅ Comprehensive docstrings (Google style)
+        - ✅ Usage examples in `examples/storage_subsystem_demo.py`
+        - ✅ Type hints validated by mypy
+        - ✅ Unit tests passing (90%+ coverage)
+        - ✅ Documentation reviewed
+
+        Parent: (Will be set automatically)
+      labels: [Task, Backend, infrastructure, atoms]
+      status: Refinement
+
+    - title: "Integration Tests & MinIO Validation"
+      description: |
+        Comprehensive integration tests using real MinIO service to validate end-to-end workflows and ensure production readiness.
+
+        ## Deliverables
+
+        **Test Infrastructure**:
+        - MinIO test fixtures (`conftest.py`):
+          - Use existing docker-compose MinIO service
+          - Create test bucket before tests
+          - Cleanup after tests
+          - Provide pre-configured StorageSettings for testing
+        - Test data fixtures:
+          - Sample files (text, binary, images)
+          - Various file sizes (small, medium, large)
+
+        **Integration Tests** (`pattern_stack/__tests__/atoms/storage/test_integration.py`):
+
+        **Basic Operations**:
+        - `test_upload_download_cycle`: Upload → Download → Verify bytes match
+        - `test_upload_with_metadata`: Upload with custom metadata → Verify metadata persisted
+        - `test_delete_removes_file`: Upload → Delete → Verify 404 on download
+        - `test_list_files_in_bucket`: Upload multiple → List → Verify all returned
+
+        **Bucket Routing**:
+        - `test_category_routing_attachments`: Upload to "attachments" → Verify in "uploads" bucket
+        - `test_category_routing_templates`: Upload to "templates" → Verify in "sales-patterns" bucket
+        - `test_category_routing_unknown_fails`: Upload to invalid category → Verify error
+
+        **Presigned URLs**:
+        - `test_presigned_url_download`: Generate URL → Download via URL → Verify content
+        - `test_presigned_url_expiration`: Generate URL with short TTL → Wait → Verify expired
+        - `test_presigned_url_custom_headers`: Generate URL with Content-Disposition → Verify header
+
+        **File Listing**:
+        - `test_list_files_with_prefix`: Upload to multiple categories → List by prefix → Verify filtered
+        - `test_list_files_pagination`: Upload >1000 files → List all → Verify pagination works
+        - `test_list_empty_bucket`: List from empty bucket → Verify empty list
+
+        **Error Handling**:
+        - `test_download_nonexistent_file`: Download missing file → Verify ObjectNotFoundError
+        - `test_upload_to_nonexistent_bucket`: Upload to invalid bucket → Verify BucketNotFoundError
+        - `test_network_failure_retry`: Simulate network error → Verify retry logic
+
+        **Performance** (Optional benchmarks):
+        - `test_upload_performance`: Upload 100 files → Measure time
+        - `test_download_performance`: Download 100 files → Measure time
+        - `test_concurrent_uploads`: 10 concurrent uploads → Verify all succeed
+
+        **Context Manager**:
+        - `test_context_manager_cleanup`: Use storage in context → Verify cleanup on exit
+        - `test_multiple_contexts`: Multiple concurrent contexts → Verify isolation
+
+        ## Testing Strategy
+
+        **Setup**:
+        ```python
+        @pytest.fixture
+        async def minio_storage(minio_settings):
+            storage = S3Storage(minio_settings)
+            async with storage:
+                yield storage
+
+        @pytest.fixture
+        def minio_settings():
+            return StorageSettings(
+                STORAGE_BACKEND="s3",
+                STORAGE_ENDPOINT="http://localhost:9000",
+                STORAGE_ACCESS_KEY="minioadmin",
+                STORAGE_SECRET_KEY="minioadmin",
+                STORAGE_USE_SSL=False,
+                STORAGE_REGION="us-east-1"
+            )
+
+        @pytest.mark.integration
+        async def test_upload_download_cycle(minio_storage):
+            # Upload
+            content = b"Test content"
+            result = await minio_storage.upload(
+                file=content,
+                category="test",
+                filename="test.txt"
+            )
+
+            # Download
+            downloaded = await minio_storage.download(result.bucket, result.key)
+            assert downloaded == content
+
+            # Cleanup
+            await minio_storage.delete(result.bucket, result.key)
+        ```
+
+        ## Pre-requisites
+
+        - MinIO service running (docker-compose up)
+        - Test buckets created (uploads, sales-patterns, test-data)
+        - Sufficient storage for test files
+
+        ## Acceptance Criteria
+
+        - ✅ All integration tests passing with real MinIO
+        - ✅ Upload/download cycle works end-to-end
+        - ✅ Bucket routing validated for all categories
+        - ✅ Presigned URLs functional and secure
+        - ✅ File listing with pagination works
+        - ✅ Error handling tested (network, auth, missing files)
+        - ✅ Context manager cleanup verified
+        - ✅ Tests marked with `@pytest.mark.integration`
+        - ✅ Test coverage >90% on integration paths
+        - ✅ Performance benchmarks documented (optional)
+
+        Parent: (Will be set automatically)
+      labels: [Task, Backend, infrastructure, atoms]
+      status: Refinement

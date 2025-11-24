@@ -1,0 +1,1012 @@
+epic:
+  title: "Epic: Event System Auto-Configuration (DX Enhancement)"
+  description: |
+    Improve developer experience by auto-configuring the Pattern Stack event system with zero configuration required for 95% of applications.
+
+    ## Problem Statement
+
+    The event system currently requires explicit manual configuration in every application's startup code:
+    - Events silently fail to persist without configuration
+    - No visible errors (background task exceptions)
+    - Non-obvious setup requirement (not discoverable)
+    - Boilerplate code required in every application
+    - Easy to miss during initial setup
+
+    ## Solution Approach
+
+    Implement lazy auto-configuration (Option 1) + FastAPI integration helper (Option 3):
+
+    **Phase 1: Lazy Auto-Configuration**
+    - Modify `get_event_store()` to auto-configure on first use
+    - Auto-detect DATABASE_URL from Settings
+    - Fallback to MemoryEventStore if no database available
+    - Preserve explicit override mechanism
+
+    **Phase 2: FastAPI Integration Helper**
+    - Create `pattern_stack.integrations.fastapi` module
+    - Provide `create_pattern_stack_app()` factory
+    - Auto-configure database + events + CORS + exception handlers
+    - Support explicit event_store parameter ("auto", "database", "memory", "none")
+
+    **Phase 3: Validation & Benchmarks**
+    - Add clear error messages and health validation
+    - Performance benchmarks for lazy initialization overhead
+    - Comprehensive test suite
+
+    ## Success Criteria
+
+    ✅ New Pattern Stack apps work without event system configuration
+    ✅ Events persist to database by default when DATABASE_URL exists
+    ✅ Clear error messages when events fail to persist
+    ✅ Existing apps continue working without changes (backwards compatible)
+    ✅ Advanced users can still customize event backends
+    ✅ Lazy initialization overhead < 10ms
+    ✅ 90%+ test coverage on new code
+
+    ## Components Affected
+
+    - `pattern_stack/atoms/shared/events/factory.py` - Lazy auto-configuration
+    - `pattern_stack/atoms/shared/events/config.py` - Validation & error handling
+    - `pattern_stack/integrations/fastapi.py` - New FastAPI helper (NEW)
+    - Documentation - Quickstart, configuration guide, troubleshooting
+
+    ## Sub-Issues
+
+    1. Event Store Lazy Auto-Configuration (Core)
+    2. Error Handling & Validation
+    3. FastAPI Integration Helper
+    4. Performance Benchmarks
+    5. Comprehensive Test Suite
+    6. Documentation Updates
+
+  labels: ["Epic", "Feature Dev", "atoms", "Backend"]
+  status: Refinement
+
+  children:
+    - title: "Event Store Lazy Auto-Configuration"
+      description: |
+        Implement lazy initialization for event store with automatic DATABASE_URL detection and graceful fallback.
+
+        ## Objective
+
+        Modify `get_event_store()` to auto-configure on first use, eliminating the need for explicit manual configuration in 95% of applications.
+
+        ## Implementation Details
+
+        ### Changes to `pattern_stack/atoms/shared/events/factory.py`
+
+        **Current Behavior:**
+        - `get_event_store()` returns None or raises if not configured
+        - Apps must call `EventStoreConfig.configure_for_production()` explicitly
+
+        **New Behavior:**
+        - On first call to `get_event_store()`:
+          1. Check if `_event_store` is already configured
+          2. If not, attempt auto-configuration:
+             - Import Settings via `get_settings()`
+             - Check for `DATABASE_URL` attribute
+             - If found: Create `DatabaseEventStore(database_url=settings.DATABASE_URL)`
+             - If not found: Fall back to `MemoryEventStore()`
+          3. Log configuration decision (INFO for database, WARNING for memory fallback)
+          4. Store in global `_event_store`
+
+        **Override Mechanism (Preserved):**
+        - Apps can still call `EventStoreConfig.configure_for_production()` before first use
+        - Explicit configuration takes precedence over auto-configuration
+        - Supports testing: `EventStoreConfig.configure_for_testing()`
+        - Supports opt-out: `EventStoreConfig.disable()`
+
+        ### Pseudo-code
+
+        ```python
+        def get_event_store() -> EventStore:
+            """Get or create event store with smart defaults."""
+            global _event_store
+
+            if _event_store is None:
+                try:
+                    from pattern_stack.atoms.config import get_settings
+                    settings = get_settings()
+
+                    if hasattr(settings, 'DATABASE_URL') and settings.DATABASE_URL:
+                        logger.info(
+                            "Auto-configuring event store with database backend "
+                            f"(database_url={mask_url(settings.DATABASE_URL)})"
+                        )
+                        _event_store = DatabaseEventStore(
+                            database_url=settings.DATABASE_URL
+                        )
+                    else:
+                        logger.warning(
+                            "No DATABASE_URL found in settings, using MemoryEventStore. "
+                            "Events will not persist across restarts."
+                        )
+                        _event_store = MemoryEventStore()
+                except Exception as e:
+                    logger.warning(
+                        f"Event store auto-configuration failed: {e}. "
+                        "Falling back to MemoryEventStore."
+                    )
+                    _event_store = MemoryEventStore()
+
+            return _event_store
+        ```
+
+        ## Testing Requirements
+
+        - Unit tests for auto-detection logic
+        - Test fallback to memory when DATABASE_URL missing
+        - Test exception handling during auto-configuration
+        - Test override mechanism (explicit config takes precedence)
+        - Integration test with real Settings object
+
+        ## Files to Modify
+
+        - `pattern_stack/atoms/shared/events/factory.py` - Core implementation
+        - `pattern_stack/atoms/shared/events/config.py` - May need updates for override mechanism
+
+        ## Acceptance Criteria
+
+        ✅ `get_event_store()` auto-configures on first call
+        ✅ Uses DatabaseEventStore when DATABASE_URL available
+        ✅ Falls back to MemoryEventStore when DATABASE_URL missing
+        ✅ Logs INFO on successful database config
+        ✅ Logs WARNING on memory fallback
+        ✅ Explicit config via `EventStoreConfig` still works
+        ✅ Exception during auto-config handled gracefully
+
+        Parent: (Will be set automatically)
+
+      labels: ["Task", "Feature Dev", "atoms", "Backend"]
+      status: Refinement
+
+    - title: "Error Handling & Validation"
+      description: |
+        Add clear error messages, health validation, and improved logging for event system configuration.
+
+        ## Objective
+
+        Replace silent failures with actionable error messages and provide health check capabilities for event store configuration.
+
+        ## Implementation Details
+
+        ### 1. Clear Error Messages
+
+        **When events fail to persist:**
+
+        Current behavior:
+        - Background task exceptions (not visible to users)
+        - Silent failure (events emitted but not saved)
+
+        New behavior:
+        - Clear, actionable error messages in logs
+        - Include troubleshooting guidance
+
+        ```python
+        # In DatabaseEventStore.save() exception handler
+        logger.error(
+            "Event persistence failed: Event store not configured correctly. "
+            "Verify DATABASE_URL is set in environment or call "
+            "EventStoreConfig.configure_for_production(database_url=...). "
+            f"Error: {e}"
+        )
+        ```
+
+        ### 2. Configuration Validation
+
+        Add `EventStoreConfig.validate()` for startup health checks:
+
+        ```python
+        class EventStoreConfig:
+            @staticmethod
+            async def validate() -> dict[str, Any]:
+                """Validate event store configuration and return health status.
+
+                Returns:
+                    {
+                        "configured": bool,
+                        "backend": str,  # "DatabaseEventStore", "MemoryEventStore", etc.
+                        "database_url": str | None,
+                        "healthy": bool,  # Result of health_check()
+                    }
+                """
+                store = get_event_store()
+
+                return {
+                    "configured": store is not None,
+                    "backend": type(store).__name__,
+                    "database_url": (
+                        getattr(store, "database_url", None)
+                        if hasattr(store, "database_url")
+                        else None
+                    ),
+                    "healthy": await store.health_check() if store else False,
+                }
+        ```
+
+        ### 3. Improved Logging
+
+        Add structured logging throughout event system:
+
+        **Configuration events:**
+        - INFO: Successful auto-configuration
+        - WARNING: Fallback to memory
+        - ERROR: Configuration failures
+
+        **Runtime events:**
+        - DEBUG: Event emission
+        - INFO: Event persistence success
+        - ERROR: Event persistence failure (with actionable guidance)
+
+        **Log context:**
+        - Include event type, event ID, timestamp
+        - Mask sensitive data in database URLs
+
+        ### 4. Health Check Endpoints
+
+        Integrate validation with existing health check endpoint:
+
+        ```python
+        # In pattern_stack/atoms/app/health.py
+        @router.get("/health")
+        async def health_check():
+            event_health = await EventStoreConfig.validate()
+
+            return {
+                "status": "healthy" if event_health["healthy"] else "degraded",
+                "components": {
+                    "events": event_health,
+                    # ... other components
+                }
+            }
+        ```
+
+        ## Testing Requirements
+
+        - Test error message formatting
+        - Test validation with database backend
+        - Test validation with memory backend
+        - Test health check integration
+        - Test logging output (capture and verify)
+
+        ## Files to Modify
+
+        - `pattern_stack/atoms/shared/events/config.py` - Add validate() method
+        - `pattern_stack/atoms/shared/events/database_store.py` - Improve error messages
+        - `pattern_stack/atoms/shared/events/factory.py` - Enhanced logging
+        - `pattern_stack/atoms/app/health.py` - Integrate event health check
+
+        ## Acceptance Criteria
+
+        ✅ Clear error messages when event persistence fails
+        ✅ `EventStoreConfig.validate()` returns health status
+        ✅ Health check endpoint includes event system status
+        ✅ Structured logging throughout event system
+        ✅ Database URLs masked in logs
+        ✅ Actionable troubleshooting guidance in error messages
+
+        Parent: (Will be set automatically)
+
+      labels: ["Task", "Feature Dev", "atoms", "Backend"]
+      status: Refinement
+
+    - title: "FastAPI Integration Helper"
+      description: |
+        Create `create_pattern_stack_app()` factory for "batteries included" FastAPI app setup.
+
+        ## Objective
+
+        Provide a Pattern Stack-specific FastAPI app factory that auto-configures database, events, CORS, and exception handlers.
+
+        ## Implementation Details
+
+        ### Create New Module: `pattern_stack/integrations/fastapi.py`
+
+        **Purpose:**
+        - Convenience factory for new Pattern Stack applications
+        - Auto-configures common framework features
+        - Allows explicit override of defaults
+
+        **Implementation:**
+
+        ```python
+        """FastAPI integration helpers for Pattern Stack."""
+
+        from contextlib import asynccontextmanager
+        from typing import Any
+
+        from fastapi import FastAPI
+        from fastapi.middleware.cors import CORSMiddleware
+
+        from pattern_stack.atoms.config import get_settings
+        from pattern_stack.atoms.shared.events import EventStoreConfig
+
+
+        def create_pattern_stack_app(
+            title: str,
+            version: str = "0.1.0",
+            event_store: str = "auto",
+            database_url: str | None = None,
+            enable_cors: bool = True,
+            cors_origins: list[str] | None = None,
+            **kwargs: Any,
+        ) -> FastAPI:
+            """Create FastAPI app with Pattern Stack defaults.
+
+            Auto-configures:
+            - Database sessions (via settings)
+            - Event system (based on event_store parameter)
+            - CORS middleware (if enabled)
+            - Exception handlers
+            - Health and ready endpoints
+
+            Args:
+                title: Application title
+                version: Application version
+                event_store: Event store backend:
+                    - "auto": Use database if DATABASE_URL exists, else memory
+                    - "database": Use database backend (requires DATABASE_URL)
+                    - "memory": Use in-memory backend (non-persistent)
+                    - "none": Disable events entirely
+                database_url: Override DATABASE_URL from settings
+                enable_cors: Enable CORS middleware
+                cors_origins: Allowed CORS origins (default: ["*"])
+                **kwargs: Additional FastAPI constructor arguments
+
+            Returns:
+                Configured FastAPI application
+
+            Example:
+                >>> app = create_pattern_stack_app(
+                ...     title="DealBrain API",
+                ...     version="0.1.0",
+                ...     event_store="auto",
+                ... )
+            """
+            settings = get_settings()
+
+            @asynccontextmanager
+            async def lifespan(app: FastAPI):
+                # Configure event store based on parameter
+                db_url = database_url or getattr(settings, "DATABASE_URL", None)
+
+                if event_store == "auto":
+                    # Lazy auto-config will handle this
+                    pass
+                elif event_store == "database":
+                    if not db_url:
+                        raise ValueError(
+                            "event_store='database' requires DATABASE_URL in settings "
+                            "or database_url parameter"
+                        )
+                    EventStoreConfig.configure_for_production(database_url=db_url)
+                elif event_store == "memory":
+                    EventStoreConfig.configure_for_testing()
+                elif event_store == "none":
+                    EventStoreConfig.disable()
+                else:
+                    raise ValueError(
+                        f"Invalid event_store: {event_store}. "
+                        "Must be 'auto', 'database', 'memory', or 'none'"
+                    )
+
+                yield
+
+            # Create FastAPI app
+            app = FastAPI(
+                title=title,
+                version=version,
+                lifespan=lifespan,
+                **kwargs,
+            )
+
+            # Add CORS middleware if enabled
+            if enable_cors:
+                app.add_middleware(
+                    CORSMiddleware,
+                    allow_origins=cors_origins or ["*"],
+                    allow_credentials=True,
+                    allow_methods=["*"],
+                    allow_headers=["*"],
+                )
+
+            # Health endpoints will be auto-registered via atoms/app
+            # Exception handlers will be auto-registered via atoms/app
+
+            return app
+        ```
+
+        ### Integration with Existing App Factory
+
+        Update `pattern_stack/atoms/app/factory.py` to use this pattern:
+
+        ```python
+        # Existing create_app() can delegate to create_pattern_stack_app()
+        def create_app(settings: Settings) -> FastAPI:
+            """Create FastAPI app (legacy factory)."""
+            from pattern_stack.integrations.fastapi import create_pattern_stack_app
+
+            return create_pattern_stack_app(
+                title=settings.APP_NAME,
+                version=settings.VERSION,
+                event_store="auto",
+            )
+        ```
+
+        ## Testing Requirements
+
+        - Unit tests for parameter validation
+        - Test event_store modes: "auto", "database", "memory", "none"
+        - Test CORS middleware integration
+        - Test lifespan event handling
+        - Integration test: Full app startup with various configurations
+
+        ## Files to Create
+
+        - `pattern_stack/integrations/__init__.py` - New package
+        - `pattern_stack/integrations/fastapi.py` - Main implementation
+
+        ## Files to Modify
+
+        - `pattern_stack/atoms/app/factory.py` - Update to use new helper (optional)
+
+        ## Acceptance Criteria
+
+        ✅ `create_pattern_stack_app()` creates configured FastAPI app
+        ✅ Supports event_store modes: "auto", "database", "memory", "none"
+        ✅ Auto-configures CORS when enabled
+        ✅ Validates parameters (raises clear errors)
+        ✅ Works with DATABASE_URL from settings or parameter
+        ✅ Integrates with existing health endpoints
+        ✅ Documented with clear examples
+
+        Parent: (Will be set automatically)
+
+      labels: ["Task", "Feature Dev", "atoms", "Backend"]
+      status: Refinement
+
+    - title: "Performance Benchmarks"
+      description: |
+        Create performance benchmarks to validate that lazy initialization overhead is negligible.
+
+        ## Objective
+
+        Measure the performance impact of lazy auto-configuration to ensure the "first event emission is slightly slower" con is truly negligible (< 10ms overhead).
+
+        ## Implementation Details
+
+        ### Benchmark Scenarios
+
+        Create benchmarks in `pattern_stack/__tests__/benchmarks/test_event_auto_config_performance.py`:
+
+        **1. Lazy Initialization Overhead**
+        - Measure time for first `get_event_store()` call with auto-configuration
+        - Compare with explicit pre-configuration
+        - Ensure overhead < 10ms
+
+        **2. First Event Emission**
+        - Measure time to emit first event (includes lazy init)
+        - Compare with pre-configured event store
+        - Ensure total overhead < 50ms
+
+        **3. Subsequent Event Emissions**
+        - Measure time for 2nd, 3rd, ... Nth event emissions
+        - Verify no overhead after initialization (should be identical)
+
+        **4. Memory Fallback Performance**
+        - Measure lazy init when DATABASE_URL not available
+        - Ensure MemoryEventStore fallback is fast
+
+        ### Benchmark Implementation
+
+        ```python
+        """Performance benchmarks for event auto-configuration."""
+
+        import pytest
+        from pattern_stack.atoms.shared.events import get_event_store, EventStoreConfig
+        from pattern_stack.testing import benchmark, reset_event_store
+
+
+        class TestEventAutoConfigPerformance:
+            """Benchmark lazy auto-configuration overhead."""
+
+            def test_lazy_init_overhead(self, benchmark, monkeypatch):
+                """Measure lazy initialization overhead."""
+                # Setup: Clear event store
+                reset_event_store()
+
+                # Mock DATABASE_URL
+                from pattern_stack.atoms.config import Settings
+                monkeypatch.setattr(Settings, "DATABASE_URL", "postgresql://...")
+
+                # Benchmark: First call (includes lazy init)
+                result = benchmark(get_event_store)
+
+                assert result is not None
+                # Overhead should be < 10ms
+                assert benchmark.stats.mean < 0.010  # 10ms
+
+            def test_first_event_emission_overhead(self, benchmark, test_event):
+                """Measure first event emission with lazy init."""
+                reset_event_store()
+
+                # Benchmark: Emit first event (includes lazy init)
+                def emit_event():
+                    from pattern_stack.atoms.shared.events import emit
+                    emit(test_event)
+
+                benchmark(emit_event)
+
+                # Total overhead < 50ms
+                assert benchmark.stats.mean < 0.050  # 50ms
+
+            def test_subsequent_emissions_no_overhead(self, benchmark, test_event):
+                """Verify subsequent emissions have no overhead."""
+                reset_event_store()
+                get_event_store()  # Initialize
+
+                # Benchmark: Subsequent event emission
+                def emit_event():
+                    from pattern_stack.atoms.shared.events import emit
+                    emit(test_event)
+
+                benchmark(emit_event)
+
+                # Should be same as pre-configured (< 5ms)
+                assert benchmark.stats.mean < 0.005  # 5ms
+
+            def test_memory_fallback_performance(self, benchmark, monkeypatch):
+                """Measure memory fallback initialization speed."""
+                reset_event_store()
+
+                # Mock: No DATABASE_URL
+                from pattern_stack.atoms.config import Settings
+                monkeypatch.delattr(Settings, "DATABASE_URL", raising=False)
+
+                # Benchmark: Lazy init with memory fallback
+                result = benchmark(get_event_store)
+
+                assert result is not None
+                # Memory fallback should be fast (< 5ms)
+                assert benchmark.stats.mean < 0.005  # 5ms
+
+            def test_explicit_vs_auto_config_comparison(self, benchmark):
+                """Compare explicit config vs auto-config performance."""
+                # Baseline: Explicit configuration
+                EventStoreConfig.configure_for_testing()
+                explicit_time = benchmark(get_event_store)
+
+                # Test: Auto-configuration
+                reset_event_store()
+                auto_time = benchmark(get_event_store)
+
+                # Auto-config should be within 2x of explicit config
+                assert auto_time / explicit_time < 2.0
+        ```
+
+        ### Success Criteria Thresholds
+
+        - Lazy init overhead: < 10ms
+        - First event emission: < 50ms
+        - Subsequent emissions: < 5ms (no overhead)
+        - Memory fallback: < 5ms
+        - Auto vs explicit ratio: < 2x
+
+        ## Testing Requirements
+
+        - Use pytest-benchmark plugin
+        - Run benchmarks on CI (record baseline)
+        - Set up regression detection (fail if > 20% slower)
+        - Include in `make test-benchmark` target
+
+        ## Files to Create
+
+        - `pattern_stack/__tests__/benchmarks/test_event_auto_config_performance.py`
+
+        ## Files to Modify
+
+        - `pattern_stack/testing/fixtures.py` - Add `reset_event_store()` fixture
+        - `.github/workflows/ci.yml` - Include benchmark step (optional)
+
+        ## Acceptance Criteria
+
+        ✅ Benchmark suite covers lazy init scenarios
+        ✅ All thresholds met (< 10ms init, < 50ms first emit)
+        ✅ Subsequent emissions show no overhead
+        ✅ Memory fallback is fast
+        ✅ Benchmarks run in CI pipeline
+        ✅ Results documented in benchmark report
+
+        Parent: (Will be set automatically)
+
+      labels: ["Task", "Infrastructure", "atoms", "Backend"]
+      status: Refinement
+
+    - title: "Comprehensive Test Suite"
+      description: |
+        Create comprehensive unit and integration tests for event auto-configuration with 90%+ coverage.
+
+        ## Objective
+
+        Ensure event auto-configuration is thoroughly tested across all scenarios, edge cases, and integration points.
+
+        ## Test Coverage Requirements
+
+        - **Overall coverage**: 90%+ on new code
+        - **Edge cases**: Exception handling, missing configs, race conditions
+        - **Integration**: Real Settings, database, memory backends
+        - **Backwards compatibility**: Explicit config still works
+
+        ## Test Structure
+
+        ### Unit Tests
+
+        **File**: `pattern_stack/__tests__/atoms/shared/events/test_auto_configuration.py`
+
+        ```python
+        """Unit tests for event store auto-configuration."""
+
+        import pytest
+        from pattern_stack.atoms.shared.events import (
+            get_event_store,
+            EventStoreConfig,
+            DatabaseEventStore,
+            MemoryEventStore,
+        )
+        from pattern_stack.testing import reset_event_store
+
+
+        class TestEventStoreAutoConfiguration:
+            """Test lazy auto-configuration behavior."""
+
+            def test_auto_config_with_database_url(self, monkeypatch):
+                """Test auto-config creates DatabaseEventStore when DATABASE_URL exists."""
+                reset_event_store()
+
+                from pattern_stack.atoms.config import Settings
+                monkeypatch.setattr(
+                    Settings, "DATABASE_URL", "postgresql://localhost/test"
+                )
+
+                store = get_event_store()
+
+                assert isinstance(store, DatabaseEventStore)
+                assert store.database_url == "postgresql://localhost/test"
+
+            def test_auto_config_fallback_to_memory(self, monkeypatch):
+                """Test auto-config falls back to memory when no DATABASE_URL."""
+                reset_event_store()
+
+                from pattern_stack.atoms.config import Settings
+                monkeypatch.delattr(Settings, "DATABASE_URL", raising=False)
+
+                store = get_event_store()
+
+                assert isinstance(store, MemoryEventStore)
+
+            def test_auto_config_handles_exceptions(self, monkeypatch):
+                """Test auto-config falls back on exception."""
+                reset_event_store()
+
+                # Mock get_settings to raise exception
+                def broken_get_settings():
+                    raise RuntimeError("Settings error")
+
+                monkeypatch.setattr(
+                    "pattern_stack.atoms.shared.events.factory.get_settings",
+                    broken_get_settings,
+                )
+
+                store = get_event_store()
+
+                assert isinstance(store, MemoryEventStore)  # Fallback
+
+            def test_explicit_config_takes_precedence(self):
+                """Test explicit configuration overrides auto-config."""
+                reset_event_store()
+
+                # Explicitly configure BEFORE first use
+                EventStoreConfig.configure_for_testing()
+
+                store = get_event_store()
+
+                assert isinstance(store, MemoryEventStore)
+
+            def test_subsequent_calls_return_same_instance(self):
+                """Test get_event_store() returns cached instance."""
+                reset_event_store()
+
+                store1 = get_event_store()
+                store2 = get_event_store()
+
+                assert store1 is store2  # Same instance
+
+            def test_auto_config_logs_info_for_database(self, caplog):
+                """Test auto-config logs INFO when using database."""
+                reset_event_store()
+
+                with caplog.at_level("INFO"):
+                    get_event_store()
+
+                assert "Auto-configuring event store with database backend" in caplog.text
+
+            def test_auto_config_logs_warning_for_memory(self, caplog, monkeypatch):
+                """Test auto-config logs WARNING when falling back to memory."""
+                reset_event_store()
+
+                from pattern_stack.atoms.config import Settings
+                monkeypatch.delattr(Settings, "DATABASE_URL", raising=False)
+
+                with caplog.at_level("WARNING"):
+                    get_event_store()
+
+                assert "No DATABASE_URL found" in caplog.text
+                assert "MemoryEventStore" in caplog.text
+        ```
+
+        ### Integration Tests
+
+        **File**: `pattern_stack/__tests__/integration/test_event_auto_config_integration.py`
+
+        ```python
+        """Integration tests for event auto-configuration."""
+
+        import pytest
+        from pattern_stack.atoms.shared.events import emit, get_event_store
+        from pattern_stack.atoms.config import get_settings
+        from pattern_stack.testing import reset_event_store, test_event_factory
+
+
+        class TestEventAutoConfigIntegration:
+            """Test auto-configuration in realistic scenarios."""
+
+            @pytest.mark.asyncio
+            async def test_events_persist_with_auto_config(self, async_session):
+                """Test events persist to database with auto-configuration."""
+                reset_event_store()
+
+                # Create and emit event
+                event = test_event_factory(event_type="user.created")
+                await emit(event)
+
+                # Verify persistence
+                store = get_event_store()
+                retrieved = await store.get_event(event.event_id)
+
+                assert retrieved.event_id == event.event_id
+                assert retrieved.event_type == "user.created"
+
+            @pytest.mark.asyncio
+            async def test_memory_fallback_works_but_warns(self, caplog, monkeypatch):
+                """Test memory fallback works but doesn't persist."""
+                reset_event_store()
+
+                # Remove DATABASE_URL
+                from pattern_stack.atoms.config import Settings
+                monkeypatch.delattr(Settings, "DATABASE_URL", raising=False)
+
+                # Emit event
+                event = test_event_factory()
+                await emit(event)
+
+                # Event stored in memory (not persisted)
+                store = get_event_store()
+                assert store.get_event(event.event_id) is not None
+
+                # Warning logged
+                assert "MemoryEventStore" in caplog.text
+
+            @pytest.mark.asyncio
+            async def test_fastapi_integration_with_auto_config(self):
+                """Test auto-config works in FastAPI lifespan context."""
+                from pattern_stack.integrations.fastapi import create_pattern_stack_app
+
+                app = create_pattern_stack_app(
+                    title="Test App", event_store="auto"
+                )
+
+                # Trigger lifespan startup
+                async with app.router.lifespan_context(app):
+                    store = get_event_store()
+                    assert store is not None
+
+            @pytest.mark.asyncio
+            async def test_validation_endpoint_reports_health(self, async_client):
+                """Test /health endpoint includes event system status."""
+                from pattern_stack.atoms.shared.events import EventStoreConfig
+
+                response = await async_client.get("/health")
+                data = response.json()
+
+                assert "components" in data
+                assert "events" in data["components"]
+                assert data["components"]["events"]["configured"] is True
+        ```
+
+        ### Edge Case Tests
+
+        **File**: `pattern_stack/__tests__/atoms/shared/events/test_auto_config_edge_cases.py`
+
+        - Test concurrent first calls (race condition)
+        - Test settings without DATABASE_URL attribute
+        - Test invalid DATABASE_URL format
+        - Test database connection failure during init
+        - Test disable after auto-configuration
+        - Test re-configuration after auto-config
+
+        ## Testing Requirements
+
+        - Use pytest fixtures for clean state (`reset_event_store`)
+        - Mock Settings for controlled testing
+        - Capture and verify log output
+        - Test async contexts (lifespan, event emission)
+        - Integration tests use real database (testcontainers)
+
+        ## Files to Create
+
+        - `pattern_stack/__tests__/atoms/shared/events/test_auto_configuration.py`
+        - `pattern_stack/__tests__/atoms/shared/events/test_auto_config_edge_cases.py`
+        - `pattern_stack/__tests__/integration/test_event_auto_config_integration.py`
+        - `pattern_stack/__tests__/integrations/test_fastapi_helper.py`
+
+        ## Files to Modify
+
+        - `pattern_stack/testing/fixtures.py` - Add `reset_event_store()` fixture
+
+        ## Acceptance Criteria
+
+        ✅ 90%+ coverage on new auto-configuration code
+        ✅ All auto-config scenarios tested (database, memory, fallback)
+        ✅ Edge cases covered (exceptions, race conditions, missing config)
+        ✅ Integration tests verify end-to-end behavior
+        ✅ FastAPI helper integration tested
+        ✅ Backwards compatibility verified (explicit config still works)
+        ✅ All tests pass in CI pipeline
+
+        Parent: (Will be set automatically)
+
+      labels: ["Task", "Feature Dev", "atoms", "Backend"]
+      status: Refinement
+
+    - title: "Documentation Updates"
+      description: |
+        Create comprehensive documentation for event auto-configuration including quickstart, configuration guide, and troubleshooting.
+
+        ## Objective
+
+        Ensure developers can discover, understand, and use event auto-configuration with minimal friction.
+
+        ## Documentation Structure
+
+        ### 1. Quickstart Guide
+
+        **File**: `docs/events/quickstart.md`
+
+        **Content**:
+        - Zero-config approach (just works!)
+        - Example: Create FastAPI app with events
+        - Verification: Check events are persisting
+        - Common pitfall: Missing DATABASE_URL
+
+        **Example**:
+        ```markdown
+        # Event System Quickstart
+
+        ## Zero Configuration (Recommended)
+
+        Pattern Stack events work out of the box with zero configuration:
+
+        ```python
+        from pattern_stack.integrations.fastapi import create_pattern_stack_app
+
+        # Create app - events auto-configured!
+        app = create_pattern_stack_app(title="My API")
+        ```
+
+        Events automatically persist to your database when `DATABASE_URL` is set.
+
+        ## Verify Events Are Working
+
+        1. Check health endpoint: `GET /health`
+        2. Look for event system status: `components.events.configured: true`
+        3. Check database: `SELECT * FROM system_events;`
+
+        ## What If DATABASE_URL Is Missing?
+
+        Events fall back to in-memory storage (non-persistent). Check logs:
+
+        ```
+        WARNING: No DATABASE_URL found, using MemoryEventStore
+        ```
+
+        To fix: Set `DATABASE_URL` environment variable.
+        ```
+
+        ### 2. Configuration Guide
+
+        **File**: `docs/events/configuration.md`
+
+        **Content**:
+        - Auto-configuration behavior (detailed)
+        - Explicit configuration (override mechanism)
+        - FastAPI helper parameters
+        - Advanced: Custom event stores
+        - Testing: Using memory backend
+
+        **Sections**:
+        1. How Auto-Configuration Works
+        2. Explicit Configuration (Override)
+        3. FastAPI Helper Options
+        4. Testing with Events
+        5. Custom Event Stores (Advanced)
+
+        ### 3. Troubleshooting Guide
+
+        **File**: `docs/events/troubleshooting.md`
+
+        **Content**:
+        - Events not persisting → Check DATABASE_URL
+        - Silent failures → Check logs for warnings
+        - Health check shows unhealthy → Database connection issue
+        - Testing issues → Use `EventStoreConfig.configure_for_testing()`
+
+        **Format**:
+        - Problem → Diagnosis → Solution
+        - Include log examples
+        - Link to relevant code
+
+        ### 4. API Reference
+
+        **File**: `docs/api/integrations/fastapi.md`
+
+        **Content**:
+        - `create_pattern_stack_app()` signature
+        - Parameter descriptions
+        - Return type
+        - Examples
+        - See also links
+
+        ### 5. Update Existing Docs
+
+        **Files to Update**:
+        - `README.md` - Add quickstart example using new helper
+        - `docs/events/README.md` - Link to new quickstart
+        - `docs/architecture/event-system.md` - Document auto-config behavior
+        - `CHANGELOG.md` - Add entry for auto-configuration feature
+
+        ## Documentation Requirements
+
+        - Clear examples with code snippets
+        - Diagrams for auto-config decision flow
+        - Cross-references between docs
+        - Troubleshooting: Problem → Solution format
+        - API reference: Complete parameter docs
+
+        ## Files to Create
+
+        - `docs/events/quickstart.md`
+        - `docs/events/configuration.md`
+        - `docs/events/troubleshooting.md`
+        - `docs/api/integrations/fastapi.md`
+
+        ## Files to Modify
+
+        - `README.md` - Add quickstart example
+        - `docs/events/README.md` - Add navigation links
+        - `docs/architecture/event-system.md` - Document auto-config
+        - `CHANGELOG.md` - Feature entry
+
+        ## Acceptance Criteria
+
+        ✅ Quickstart guide shows zero-config approach
+        ✅ Configuration guide documents all options
+        ✅ Troubleshooting guide covers common issues
+        ✅ API reference complete for FastAPI helper
+        ✅ Existing docs updated with links
+        ✅ Examples tested and verified
+        ✅ Clear, concise writing
+
+        Parent: (Will be set automatically)
+
+      labels: ["Task", "Documentation", "atoms"]
+      status: Refinement

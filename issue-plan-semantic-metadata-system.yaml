@@ -1,0 +1,1052 @@
+epic:
+  title: "Epic: Semantic Metadata System for Dynamic UI Generation"
+  description: |
+    ## Overview
+
+    Build a foundational semantic metadata system that enables the frontend to dynamically
+    render tables, forms, and detail views for any entity without hardcoding field configurations.
+
+    The backend provides **business semantics** (labels, types, importance, grouping), and the
+    frontend **interprets** these into concrete UI presentations.
+
+    ## Key Benefits
+
+    - ✅ **Dynamic fields**: Backend can add/modify fields without frontend code changes
+    - ✅ **Separation of concerns**: Backend owns business logic, frontend owns presentation
+    - ✅ **Auto-generated types**: TypeScript types generated from OpenAPI metadata endpoints
+    - ✅ **Permission-aware**: Different users see different fields
+    - ✅ **Scalable**: Pattern applies to all entities (accounts, activities, memories, etc.)
+
+    ## Architecture
+
+    ```
+    BACKEND (Pattern Stack)
+    ├─ 1. ATOMS: Field Definition Extensions
+    │  └─ Enhanced Field() with ui_* semantic metadata
+    ├─ 2. ATOMS: Metadata Introspection Utility
+    │  └─ Reads Field definitions → generates ColumnMetadata
+    ├─ 3. FEATURES: Optional ui_config.py Overrides
+    │  └─ Override inherited/computed fields
+    ├─ 4. MOLECULES: API Facade
+    │  └─ Merge introspection + overrides + permissions
+    └─ 5. ORGANISMS: Metadata Endpoints
+       └─ GET /{entity}/columns → ColumnMetadataResponse
+    ```
+
+    ## Implementation Strategy
+
+    **Framework Infrastructure** (`pattern_stack/*`):
+    - Field extensions, schemas, introspection utility (Atoms)
+    - Metadata API facade base (Molecules)
+    - Reusable metadata router (Organisms)
+    - Documentation
+
+    **Reference Implementation** (`app/*` - DEAL Application):
+    - Account model with UI metadata
+    - Account UI config overrides
+    - Account API facade + endpoint
+    - End-to-end integration tests
+
+    ## Testing Approach
+
+    **TDD required throughout**:
+    - Write failing tests before implementing each component
+    - Minimum 80% coverage for framework code
+    - Integration tests for DEAL reference implementation
+
+    ## Sub-Issues
+
+    1. Field Extensions with UI Metadata (Atoms)
+    2. Metadata Pydantic Schemas (Atoms)
+    3. Model Introspection Utility (Atoms)
+    4. Metadata API Facade Base (Molecules)
+    5. Reusable Metadata Router (Organisms)
+    6. Account Model UI Metadata (Features - DEAL)
+    7. Account UI Config (Features - DEAL)
+    8. Account API Facade Enhancement (Molecules - DEAL)
+    9. Account Columns Endpoint (Organisms - DEAL)
+    10. Semantic Metadata Guide (Docs)
+
+    ## Success Criteria
+
+    - ✅ All framework components implemented with TDD
+    - ✅ Account entity fully working as reference implementation
+    - ✅ GET /accounts/columns returns correct metadata with permissions
+    - ✅ Documentation complete for adding metadata to new entities
+    - ✅ All tests passing with 80%+ coverage
+    - ✅ Architecture validation passing (layer boundaries respected)
+  labels: [epic, backend, infrastructure]
+  status: Refinement
+
+  children:
+    # =========================================================================
+    # FRAMEWORK INFRASTRUCTURE (pattern_stack/*)
+    # =========================================================================
+
+    - title: "Field Extensions with UI Metadata"
+      description: |
+        Extend Pattern Stack's `Field()` class to accept semantic UI metadata parameters.
+
+        ## Objectives
+
+        - Add ui_* parameters to Field class (ui_label, ui_type, ui_importance, ui_group, etc.)
+        - Store UI metadata on field instances
+        - Auto-detect defaults (ui_sortable from index, ui_help from description)
+        - Maintain backward compatibility with existing Field usage
+
+        ## Implementation Details
+
+        **File**: `pattern_stack/atoms/patterns/field.py` (enhance existing)
+
+        **New Parameters**:
+        - `ui_label: Optional[str]` - Display label (business domain name)
+        - `ui_type: Optional[UIType]` - Semantic type (text, money, date, etc.)
+        - `ui_importance: UIImportance` - Business importance (primary/secondary/tertiary)
+        - `ui_group: Optional[str]` - Business grouping for organization
+        - `ui_sortable: Optional[bool]` - Sortable (auto from index if not specified)
+        - `ui_filterable: Optional[bool]` - Filterable (auto from index if not specified)
+        - `ui_format: Optional[Dict[str, Any]]` - Semantic format hints
+        - `ui_visible: bool` - Visibility control
+        - `ui_help: Optional[str]` - Help text (auto from description if not specified)
+        - `ui_placeholder: Optional[str]` - Placeholder text
+
+        **Type Definitions**:
+        ```python
+        UIType = Literal["text", "longtext", "number", "money", "date", "datetime",
+                         "enum", "boolean", "uuid", "email", "url", "phone"]
+        UIImportance = Literal["primary", "secondary", "tertiary"]
+        ```
+
+        ## TDD Approach
+
+        **Test file**: `pattern_stack/__tests__/atoms/patterns/test_field_ui_metadata.py`
+
+        Write tests for:
+        1. Field instantiation with ui_* parameters
+        2. Auto-detection of ui_sortable from index=True
+        3. Auto-detection of ui_help from description
+        4. Default values (ui_importance="secondary", ui_visible=True)
+        5. Backward compatibility (existing Field usage still works)
+        6. Invalid ui_type raises validation error
+        7. Invalid ui_importance raises validation error
+
+        ## Acceptance Criteria
+
+        - ✅ Field accepts all ui_* parameters without errors
+        - ✅ UI metadata stored and accessible on field instances
+        - ✅ Auto-detection works correctly
+        - ✅ All tests passing
+        - ✅ Type hints complete and mypy passing
+        - ✅ Backward compatible with existing code
+
+        ## Dependencies
+
+        - Integrates with existing `Field()` abstraction
+        - No external dependencies
+
+        ## Estimated Effort
+
+        2 days
+
+        Parent: Will be set automatically
+      labels: [feature, atoms, backend, infrastructure]
+      status: Refinement
+
+    - title: "Metadata Pydantic Schemas"
+      description: |
+        Create Pydantic schemas for column metadata API responses.
+
+        ## Objectives
+
+        - Define `ColumnMetadata` schema for individual column/field metadata
+        - Define `ColumnMetadataResponse` schema for API responses
+        - Define `FieldGroupMetadata` schema for optional grouping enhancement
+        - Define semantic type vocabularies (UIType, UIImportance)
+
+        ## Implementation Details
+
+        **File**: `pattern_stack/atoms/metadata/schemas.py` (new file)
+
+        **Schemas**:
+
+        1. **ColumnMetadata**:
+           - field: str (model field name)
+           - label: str (human-readable label)
+           - type: UIType (semantic type)
+           - importance: UIImportance (business priority)
+           - group: Optional[str] (logical grouping)
+           - sortable: bool
+           - filterable: bool
+           - format: Optional[Dict[str, Any]] (semantic format hints)
+           - description: Optional[str] (help text)
+           - placeholder: Optional[str] (form input placeholder)
+           - visible: bool (visibility control)
+           - required: bool (validation hint)
+           - computed: bool (computed field indicator)
+
+        2. **ColumnMetadataResponse**:
+           - columns: List[ColumnMetadata]
+           - entity: str (e.g., "account", "activity")
+           - view: str (list, detail, form)
+           - version: str (metadata schema version)
+
+        3. **FieldGroupMetadata** (optional):
+           - name: str
+           - label: str
+           - description: Optional[str]
+           - order: int
+           - collapsible: bool
+           - collapsed_default: bool
+
+        ## TDD Approach
+
+        **Test file**: `pattern_stack/__tests__/atoms/metadata/test_schemas.py`
+
+        Write tests for:
+        1. ColumnMetadata validation with valid data
+        2. ColumnMetadata validation rejects invalid type
+        3. ColumnMetadata validation rejects invalid importance
+        4. ColumnMetadataResponse with multiple columns
+        5. FieldGroupMetadata validation
+        6. Schema serialization/deserialization
+        7. OpenAPI schema generation (for API docs)
+
+        ## Acceptance Criteria
+
+        - ✅ All schemas defined with complete type hints
+        - ✅ Pydantic validation working correctly
+        - ✅ OpenAPI schema generation produces correct docs
+        - ✅ All tests passing
+        - ✅ mypy strict mode passing
+
+        ## Dependencies
+
+        - Uses semantic types from sub-issue #1 (UIType, UIImportance)
+
+        ## Estimated Effort
+
+        1 day
+
+        Parent: Will be set automatically
+      labels: [feature, atoms, backend, infrastructure]
+      status: Refinement
+
+    - title: "Model Introspection Utility"
+      description: |
+        Create utility to auto-generate column metadata from Pattern Stack model Field definitions.
+
+        ## Objectives
+
+        - Create `introspect_model()` to read Field definitions and generate metadata
+        - Create `load_ui_config()` to dynamically load ui_config.py from features
+        - Implement merge priority: ui_config > Field.ui_* > inferred defaults
+        - Create type inference helpers for automatic metadata generation
+
+        ## Implementation Details
+
+        **File**: `pattern_stack/atoms/metadata/introspection.py` (new file)
+
+        **Core Functions**:
+
+        1. **introspect_model(model_class, config_overrides, view)**:
+           - Introspect all fields from model (including inherited)
+           - Extract ui_* metadata from Field definitions
+           - Merge with config_overrides (highest priority)
+           - Infer missing metadata (fallback)
+           - Return List[Dict[str, Any]] of column metadata
+
+        2. **load_ui_config(feature_name, view)**:
+           - Dynamically import `app.features.{feature_name}.ui_config`
+           - Try view-specific config first (LIST_VIEW_OVERRIDES, etc.)
+           - Fallback to COLUMN_OVERRIDES
+           - Return Dict[str, Any] of overrides
+
+        3. **_extract_ui_metadata(field_info)**:
+           - Extract all ui_* attributes from Field
+           - Strip 'ui_' prefix for metadata keys
+           - Return Dict[str, Any]
+
+        4. **_infer_from_field(field_name, field_info)**:
+           - Infer metadata when not explicitly provided
+           - Convert field_name to Title Case label
+           - Infer semantic type from Python type
+           - Detect sortable/filterable from index
+           - Return Dict[str, Any]
+
+        5. **_infer_semantic_type(field_info)**:
+           - Map Python/SQLAlchemy types to semantic types
+           - Use heuristics from field names (email, url, phone)
+           - Return UIType string
+
+        6. **_to_title_case(snake_case)**:
+           - Convert snake_case to Title Case
+           - Handle special cases (id → ID, acv → ACV, etc.)
+           - Return str
+
+        ## Merge Priority Logic
+
+        For each field:
+        1. Start with inferred metadata (lowest priority)
+        2. Override with Field.ui_* attributes if present
+        3. Final override with config_overrides if present (highest priority)
+
+        Handle computed fields:
+        - If field in config_overrides but not in model
+        - And config has `computed: True`
+        - Add as computed field
+
+        ## TDD Approach
+
+        **Test file**: `pattern_stack/__tests__/atoms/metadata/test_introspection.py`
+
+        Write tests for:
+        1. Introspect simple model with ui_* attributes
+        2. Introspect model with inherited fields (ActorPattern, EventPattern)
+        3. Merge priority: config override > Field.ui_* > inferred
+        4. Load ui_config.py from feature (with mock)
+        5. View-specific config loading (list vs detail)
+        6. Computed fields handling
+        7. Type inference for various Python types
+        8. Field name to Title Case conversion
+        9. Special cases (id → ID, acv → ACV)
+        10. Missing ui_config.py (returns empty dict)
+
+        ## Acceptance Criteria
+
+        - ✅ Introspection correctly reads all Field definitions
+        - ✅ Merge priority working correctly
+        - ✅ Type inference accurate for all supported types
+        - ✅ Handles inherited fields from patterns
+        - ✅ Computed fields working
+        - ✅ All tests passing with 80%+ coverage
+        - ✅ mypy strict mode passing
+
+        ## Dependencies
+
+        - Uses Field extensions from sub-issue #1
+        - Uses schemas from sub-issue #2
+        - Integrates with BasePattern, ActorPattern, EventPattern
+
+        ## Estimated Effort
+
+        3 days
+
+        Parent: Will be set automatically
+      labels: [feature, atoms, backend, infrastructure]
+      status: Refinement
+
+    - title: "Metadata API Facade Base"
+      description: |
+        Create base API class for metadata generation with permissions and sorting.
+
+        ## Objectives
+
+        - Create base class with `get_column_metadata(view)` method
+        - Implement permission-based field filtering
+        - Implement column sorting by group + importance
+        - Provide reusable foundation for entity-specific APIs
+
+        ## Implementation Details
+
+        **File**: `pattern_stack/molecules/apis/metadata_api_base.py` (new file)
+
+        **Base Class**:
+
+        ```python
+        class MetadataAPIBase:
+            """Base class for metadata-aware API facades."""
+
+            def __init__(self, db: AsyncSession, user: User):
+                self.db = db
+                self.user = user
+
+            def get_column_metadata(
+                self,
+                model_class: Type[BasePattern],
+                feature_name: str,
+                entity_name: str,
+                view: str = "list"
+            ) -> ColumnMetadataResponse:
+                """
+                Get column metadata with permissions applied.
+
+                Override _filter_by_permissions() for custom logic.
+                Override _sort_columns() for custom sorting.
+                """
+                # Load config overrides
+                config = load_ui_config(feature_name, view)
+
+                # Introspect model
+                columns = introspect_model(model_class, config, view)
+
+                # Apply permissions
+                columns = self._filter_by_permissions(columns)
+
+                # Sort columns
+                columns = self._sort_columns(columns)
+
+                return ColumnMetadataResponse(
+                    columns=[ColumnMetadata(**c) for c in columns],
+                    entity=entity_name,
+                    view=view
+                )
+
+            def _filter_by_permissions(
+                self,
+                columns: List[Dict[str, Any]]
+            ) -> List[Dict[str, Any]]:
+                """Filter columns based on user permissions. Override in subclass."""
+                # Default: admin sees all, others see non-admin fields
+                if self.user.is_admin:
+                    return columns
+
+                # Hide admin-only fields
+                admin_fields = ["owner_user_id", "created_by_user_id"]
+                return [c for c in columns if c["field"] not in admin_fields]
+
+            def _sort_columns(
+                self,
+                columns: List[Dict[str, Any]]
+            ) -> List[Dict[str, Any]]:
+                """Sort columns by group, then importance. Override in subclass."""
+                group_order = {"Basic Info": 1, "Financial": 2, "Timeline": 3, None: 999}
+                importance_order = {"primary": 1, "secondary": 2, "tertiary": 3}
+
+                return sorted(columns, key=lambda c: (
+                    group_order.get(c.get("group"), 999),
+                    importance_order.get(c.get("importance", "secondary"), 2),
+                    c["field"]
+                ))
+        ```
+
+        ## TDD Approach
+
+        **Test file**: `pattern_stack/__tests__/molecules/apis/test_metadata_api_base.py`
+
+        Write tests for:
+        1. get_column_metadata() returns correct response
+        2. Permission filtering for admin user (sees all fields)
+        3. Permission filtering for regular user (admin fields hidden)
+        4. Custom permission filtering (override in subclass)
+        5. Column sorting by group + importance
+        6. Custom sorting (override in subclass)
+        7. View-specific configs (list vs detail)
+        8. Integration with introspect_model()
+
+        ## Acceptance Criteria
+
+        - ✅ Base class provides reusable metadata generation
+        - ✅ Permission filtering working correctly
+        - ✅ Column sorting working correctly
+        - ✅ Easily extensible via subclassing
+        - ✅ All tests passing with 80%+ coverage
+        - ✅ mypy strict mode passing
+
+        ## Dependencies
+
+        - Uses introspection from sub-issue #3
+        - Uses schemas from sub-issue #2
+        - Integrates with User model and permissions
+
+        ## Estimated Effort
+
+        2 days
+
+        Parent: Will be set automatically
+      labels: [feature, molecules, backend, infrastructure]
+      status: Refinement
+
+    - title: "Reusable Metadata Router"
+      description: |
+        Create reusable FastAPI router factory for metadata endpoints.
+
+        ## Objectives
+
+        - Create router factory for GET /{entity}/columns endpoints
+        - Add dependency injection helpers
+        - Comprehensive OpenAPI documentation with examples
+        - Make it easy to add metadata endpoints to any entity
+
+        ## Implementation Details
+
+        **File**: `pattern_stack/organisms/api/metadata_router.py` (new file)
+
+        **Router Factory**:
+
+        ```python
+        def create_metadata_router(
+            entity_name: str,
+            api_dependency: Callable,
+            tags: List[str] = None
+        ) -> APIRouter:
+            """
+            Create a metadata router for an entity.
+
+            Args:
+                entity_name: Entity name (e.g., "accounts", "activities")
+                api_dependency: Dependency that returns API facade instance
+                tags: OpenAPI tags
+
+            Returns:
+                APIRouter with GET /{entity_name}/columns endpoint
+            """
+            router = APIRouter(tags=tags or [entity_name])
+
+            @router.get(
+                f"/{entity_name}/columns",
+                response_model=ColumnMetadataResponse,
+                summary=f"Get {entity_name} column metadata",
+                description=f"""
+                Returns semantic column metadata for rendering {entity_name} tables/forms.
+
+                Metadata includes:
+                - Field labels and types
+                - Business importance/priority
+                - Logical grouping
+                - Sort/filter capabilities
+                - Semantic format hints
+
+                Frontend interprets semantic metadata into concrete UI presentation.
+                Different users may see different columns based on permissions.
+                """,
+                responses={200: {"description": "Column metadata with permissions applied"}}
+            )
+            async def get_columns(
+                view: Annotated[str, Query(description="View type: list, detail, form")] = "list",
+                api: Annotated[Any, Depends(api_dependency)] = None
+            ) -> ColumnMetadataResponse:
+                return api.get_column_metadata(view=view)
+
+            return router
+        ```
+
+        ## Usage Example
+
+        ```python
+        # In organisms/api/routers/accounts.py
+        from pattern_stack.organisms.api.metadata_router import create_metadata_router
+
+        # Create metadata router
+        metadata_router = create_metadata_router(
+            entity_name="accounts",
+            api_dependency=get_account_api,
+            tags=["accounts"]
+        )
+
+        # Include in main router
+        router.include_router(metadata_router)
+        ```
+
+        ## TDD Approach
+
+        **Test file**: `pattern_stack/__tests__/organisms/api/test_metadata_router.py`
+
+        Write tests for:
+        1. Router creation with correct endpoint
+        2. GET /{entity}/columns returns 200
+        3. Query parameter view= works correctly
+        4. OpenAPI schema generation includes examples
+        5. Different users get different columns (permissions)
+        6. Invalid view parameter handled gracefully
+        7. Router can be included in parent router
+
+        ## Acceptance Criteria
+
+        - ✅ Router factory creates working endpoints
+        - ✅ Comprehensive OpenAPI documentation
+        - ✅ Dependency injection working correctly
+        - ✅ Easy to use for any entity
+        - ✅ All tests passing
+        - ✅ mypy strict mode passing
+
+        ## Dependencies
+
+        - Uses schemas from sub-issue #2
+        - Integrates with FastAPI
+
+        ## Estimated Effort
+
+        2 days
+
+        Parent: Will be set automatically
+      labels: [feature, organisms, backend, infrastructure]
+      status: Refinement
+
+    # =========================================================================
+    # REFERENCE IMPLEMENTATION (app/* - DEAL Application)
+    # =========================================================================
+
+    - title: "Account Model UI Metadata"
+      description: |
+        Add semantic UI metadata to Account model fields.
+
+        **NOTE**: This is for the DEAL application reference implementation.
+
+        ## Objectives
+
+        - Add ui_* parameters to all Account model fields
+        - Handle inherited fields from ActorPattern, EventPattern
+        - Group fields semantically (Basic Info, Financial, Timeline, Company Info, Attribution)
+        - Set appropriate importance levels (primary, secondary, tertiary)
+
+        ## Implementation Details
+
+        **File**: `app/features/accounts/models.py` (enhance existing Account model)
+
+        **Field Enhancements**:
+
+        Example:
+        ```python
+        name: str = Field(
+            str,
+            required=True,
+            max_length=255,
+            index=True,
+            description="Account/company name",
+            # Semantic UI metadata
+            ui_label="Opportunity",
+            ui_importance="primary",
+            ui_group="Basic Info",
+            ui_placeholder="Enter company name...",
+        )
+
+        actual_value: float | None = Field(
+            float,
+            nullable=True,
+            description="Actual deal value in USD",
+            # Semantic UI metadata
+            ui_label="Actual Value",
+            ui_type="money",
+            ui_importance="primary",
+            ui_group="Financial",
+            ui_format={"currency": "USD"},
+            ui_help="Current estimated deal value",
+        )
+        ```
+
+        **Field Groups**:
+        - Basic Info: name, owner_user_id, state, next_steps
+        - Financial: actual_value, acv
+        - Timeline: close_date, created_at, updated_at
+        - Company Info: industry, employee_count, annual_revenue, website
+        - Attribution: lead_source
+
+        **Importance Levels**:
+        - Primary: name, actual_value, acv, state, close_date
+        - Secondary: owner_user_id, next_steps, created_at, updated_at
+        - Tertiary: industry, employee_count, annual_revenue, website, lead_source
+
+        ## Inherited Fields
+
+        Note: Fields inherited from ActorPattern and EventPattern (state, created_at, updated_at, etc.)
+        will be overridden in ui_config.py (sub-issue #7) since we don't have direct Field() access.
+
+        ## TDD Approach
+
+        **Test file**: `app/__tests__/features/accounts/test_account_ui_metadata.py`
+
+        Write tests for:
+        1. All fields have ui_label set
+        2. Primary fields have correct importance
+        3. Money fields have ui_type="money" and currency format
+        4. Date fields have ui_type="date"
+        5. Groups are set correctly
+        6. Placeholders set for input fields
+        7. Help text provided for important fields
+
+        ## Acceptance Criteria
+
+        - ✅ All Account fields enhanced with ui_* metadata
+        - ✅ Fields grouped logically
+        - ✅ Importance levels set appropriately
+        - ✅ All tests passing
+        - ✅ No regressions in existing functionality
+
+        ## Dependencies
+
+        - Uses Field extensions from sub-issue #1
+        - Account model exists in DEAL application
+
+        ## Estimated Effort
+
+        1 day
+
+        Parent: Will be set automatically
+      labels: [feature, features, backend]
+      status: Refinement
+
+    - title: "Account UI Config"
+      description: |
+        Create ui_config.py with overrides for inherited fields and view-specific configs.
+
+        **NOTE**: This is for the DEAL application reference implementation.
+
+        ## Objectives
+
+        - Create ui_config.py for accounts feature
+        - Override inherited fields from EventPattern (state → Stage)
+        - Add view-specific configs (list, detail, form)
+        - Add computed field (long_term_value)
+        - Add placeholder text for form inputs
+
+        ## Implementation Details
+
+        **File**: `app/features/accounts/ui_config.py` (new file)
+
+        **COLUMN_OVERRIDES** (default for all views):
+        ```python
+        COLUMN_OVERRIDES = {
+            # Override EventPattern's state field
+            "state": {
+                "label": "Stage",
+                "type": "enum",
+                "importance": "primary",
+                "group": "Basic Info",
+                "sortable": True,
+                "format": {
+                    "values": ["prospect", "qualifying", "presenting",
+                              "closing", "closed_won", "closed_lost"]
+                },
+            },
+
+            # Override ActorPattern's updated_at field
+            "updated_at": {
+                "label": "Last Updated",
+                "type": "datetime",
+                "importance": "secondary",
+                "group": "Timeline",
+                "sortable": True,
+                "format": {"date_format": "relative"},
+            },
+
+            # Add computed field
+            "long_term_value": {
+                "label": "Long Term Value",
+                "type": "money",
+                "importance": "secondary",
+                "group": "Financial",
+                "format": {"currency": "USD"},
+                "computed": True,
+                "description": "Projected lifetime value of account",
+            },
+        }
+        ```
+
+        **LIST_VIEW_OVERRIDES** (inherits COLUMN_OVERRIDES + adds):
+        - Hide less important fields (industry, employee_count, annual_revenue, website, lead_source)
+
+        **DETAIL_VIEW_OVERRIDES** (inherits COLUMN_OVERRIDES + adds):
+        - Show all fields
+        - Promote some to primary importance
+
+        **FORM_VIEW_OVERRIDES** (inherits COLUMN_OVERRIDES + adds):
+        - Add placeholder text for forms
+
+        ## TDD Approach
+
+        **Test file**: `app/__tests__/features/accounts/test_account_ui_config.py`
+
+        Write tests for:
+        1. COLUMN_OVERRIDES loads correctly
+        2. State field override (label = "Stage")
+        3. Computed field present
+        4. LIST_VIEW_OVERRIDES hides tertiary fields
+        5. DETAIL_VIEW_OVERRIDES shows all fields
+        6. FORM_VIEW_OVERRIDES includes placeholders
+        7. Merge priority with Field.ui_* attributes
+
+        ## Acceptance Criteria
+
+        - ✅ ui_config.py created with all view configs
+        - ✅ Inherited fields overridden correctly
+        - ✅ View-specific configs working
+        - ✅ Computed field defined
+        - ✅ All tests passing
+
+        ## Dependencies
+
+        - Uses introspection from sub-issue #3 (load_ui_config)
+
+        ## Estimated Effort
+
+        1 day
+
+        Parent: Will be set automatically
+      labels: [feature, features, backend]
+      status: Refinement
+
+    - title: "Account API Facade Enhancement"
+      description: |
+        Extend AccountAPI with get_column_metadata() method.
+
+        **NOTE**: This is for the DEAL application reference implementation.
+
+        ## Objectives
+
+        - Extend AccountAPI class with metadata generation
+        - Wire up introspection + ui_config + permissions
+        - Implement account-specific permission filtering
+        - Provide clean interface for organisms layer
+
+        ## Implementation Details
+
+        **File**: `app/molecules/apis/account_api.py` (enhance existing)
+
+        **Enhancement**:
+        ```python
+        from pattern_stack.molecules.apis.metadata_api_base import MetadataAPIBase
+        from pattern_stack.atoms.metadata.schemas import ColumnMetadataResponse
+        from app.features.accounts.models import Account
+
+        class AccountAPI(MetadataAPIBase):
+            """Account API facade with metadata generation."""
+
+            def get_column_metadata(self, view: str = "list") -> ColumnMetadataResponse:
+                """
+                Get column metadata for accounts with user permissions applied.
+                """
+                return super().get_column_metadata(
+                    model_class=Account,
+                    feature_name="accounts",
+                    entity_name="account",
+                    view=view
+                )
+
+            def _filter_by_permissions(
+                self,
+                columns: List[Dict[str, Any]]
+            ) -> List[Dict[str, Any]]:
+                """Account-specific permission filtering."""
+                # Admin sees everything
+                if self.user.is_admin:
+                    return columns
+
+                # Hide admin-only fields
+                admin_only = ["owner_user_id"]
+                columns = [c for c in columns if c["field"] not in admin_only]
+
+                # Hide financial fields from non-managers
+                if not self.user.is_manager:
+                    financial = ["actual_value", "acv", "long_term_value"]
+                    columns = [c for c in columns if c["field"] not in financial]
+
+                return columns
+        ```
+
+        ## TDD Approach
+
+        **Test file**: `app/__tests__/molecules/apis/test_account_api_metadata.py`
+
+        Write tests for:
+        1. get_column_metadata() returns ColumnMetadataResponse
+        2. Admin user sees all fields
+        3. Regular user doesn't see owner_user_id
+        4. Non-manager doesn't see financial fields
+        5. Manager sees financial fields
+        6. View-specific configs applied (list vs detail)
+        7. State field has "Stage" label (from ui_config)
+        8. Computed field present in response
+
+        ## Acceptance Criteria
+
+        - ✅ AccountAPI.get_column_metadata() working
+        - ✅ Permission filtering correct for all user roles
+        - ✅ ui_config overrides applied
+        - ✅ All tests passing with 80%+ coverage
+        - ✅ mypy strict mode passing
+
+        ## Dependencies
+
+        - Uses MetadataAPIBase from sub-issue #4
+        - Uses Account model from sub-issue #6
+        - Uses ui_config from sub-issue #7
+
+        ## Estimated Effort
+
+        1 day
+
+        Parent: Will be set automatically
+      labels: [feature, molecules, backend]
+      status: Refinement
+
+    - title: "Account Columns Endpoint"
+      description: |
+        Add GET /accounts/columns endpoint to account router.
+
+        **NOTE**: This is for the DEAL application reference implementation.
+
+        ## Objectives
+
+        - Add GET /accounts/columns endpoint
+        - Wire up AccountAPI dependency
+        - Comprehensive OpenAPI documentation
+        - End-to-end integration test with real database
+
+        ## Implementation Details
+
+        **File**: `app/organisms/api/routers/accounts.py` (enhance existing)
+
+        **Endpoint**:
+        ```python
+        from pattern_stack.organisms.api.metadata_router import create_metadata_router
+
+        # Create metadata router
+        metadata_router = create_metadata_router(
+            entity_name="accounts",
+            api_dependency=get_account_api,
+            tags=["accounts"]
+        )
+
+        # Include in main router
+        router.include_router(metadata_router)
+        ```
+
+        Or manually if customization needed:
+        ```python
+        @router.get(
+            "/accounts/columns",
+            response_model=ColumnMetadataResponse,
+            summary="Get account column metadata",
+            description="Returns semantic column metadata for rendering account tables/forms.",
+        )
+        async def get_account_columns(
+            view: str = Query(default="list", description="View type: list, detail, form"),
+            account_api: AccountAPI = Depends(get_account_api)
+        ) -> ColumnMetadataResponse:
+            return account_api.get_column_metadata(view=view)
+        ```
+
+        ## TDD Approach
+
+        **Test file**: `app/__tests__/organisms/api/test_account_columns_endpoint.py`
+
+        Write integration tests for:
+        1. GET /accounts/columns returns 200
+        2. Response matches ColumnMetadataResponse schema
+        3. Entity = "account"
+        4. View = "list" by default
+        5. View = "detail" when specified
+        6. Admin user sees all fields
+        7. Regular user doesn't see admin fields
+        8. Non-manager doesn't see financial fields
+        9. State field has label "Stage"
+        10. Computed field "long_term_value" present
+        11. Columns sorted by group + importance
+        12. OpenAPI schema correct
+
+        ## Acceptance Criteria
+
+        - ✅ GET /accounts/columns endpoint working
+        - ✅ All permission scenarios tested
+        - ✅ View-specific configs working
+        - ✅ OpenAPI documentation complete
+        - ✅ All integration tests passing
+        - ✅ End-to-end flow verified (model → introspection → API → response)
+
+        ## Dependencies
+
+        - Uses metadata router from sub-issue #5
+        - Uses AccountAPI from sub-issue #8
+
+        ## Estimated Effort
+
+        1 day
+
+        Parent: Will be set automatically
+      labels: [feature, organisms, backend]
+      status: Refinement
+
+    # =========================================================================
+    # DOCUMENTATION
+    # =========================================================================
+
+    - title: "Semantic Metadata System Guide"
+      description: |
+        Create comprehensive documentation for the semantic metadata system.
+
+        ## Objectives
+
+        - Document the semantic metadata system architecture
+        - Create Field ui_* parameters reference
+        - Document ui_config.py pattern and merge priority
+        - Create "Adding Metadata to Entities" checklist
+        - Document frontend integration pattern
+
+        ## Implementation Details
+
+        **File**: `docs/guides/semantic-metadata-system.md` (new file)
+
+        **Structure**:
+
+        1. **Overview**
+           - What is the semantic metadata system?
+           - Why use it?
+           - Key benefits
+
+        2. **Architecture**
+           - Component diagram
+           - Layer responsibilities
+           - Data flow
+
+        3. **Field UI Parameters Reference**
+           - Complete list of ui_* parameters
+           - Type definitions (UIType, UIImportance)
+           - Examples for each parameter
+           - Auto-detection behavior
+
+        4. **UI Config Pattern**
+           - When to use ui_config.py
+           - Merge priority explanation
+           - View-specific configs
+           - Computed fields
+           - Examples
+
+        5. **Adding Metadata to New Entities (Checklist)**
+           - Step 1: Add ui_* to model fields
+           - Step 2: Create ui_config.py (if needed)
+           - Step 3: Extend API facade
+           - Step 4: Add /columns endpoint
+           - Step 5: Regenerate frontend types
+           - Step 6: Test
+
+        6. **Frontend Integration**
+           - OpenAPI code generation
+           - Generated TypeScript types
+           - React Query hooks
+           - Semantic interpreter pattern
+           - Dynamic table component
+
+        7. **Testing Guide**
+           - TDD approach
+           - Test coverage requirements
+           - Example tests
+
+        8. **Troubleshooting**
+           - Common issues
+           - Debugging tips
+
+        ## Related Documentation
+
+        - Link to Field Abstraction guide
+        - Link to Atomic Architecture docs
+        - Link to API documentation patterns
+
+        ## Acceptance Criteria
+
+        - ✅ Complete guide covering all aspects
+        - ✅ Code examples for every feature
+        - ✅ Checklist for adding metadata to entities
+        - ✅ Clear explanations with diagrams
+        - ✅ Reviewed by team
+
+        ## Dependencies
+
+        - References all previous sub-issues
+
+        ## Estimated Effort
+
+        1 day
+
+        Parent: Will be set automatically
+      labels: [documentation, backend]
+      status: Refinement
