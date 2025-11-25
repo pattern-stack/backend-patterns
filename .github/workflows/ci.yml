@@ -54,12 +54,14 @@ jobs:
           echo "Waiting for MinIO to start on port $MINIO_PORT..."
           MINIO_READY=false
           for i in {1..30}; do
-            if curl -sf http://localhost:${MINIO_PORT}/minio/health/live >/dev/null 2>&1; then
-              echo "MinIO is ready!"
+            # Check if port is accessible (works across MinIO versions)
+            if nc -z localhost ${MINIO_PORT} 2>/dev/null || \
+               curl -sf http://localhost:${MINIO_PORT}/minio/health/live >/dev/null 2>&1; then
+              echo "MinIO is ready on port $MINIO_PORT!"
               MINIO_READY=true
               break
             fi
-            echo "Waiting... ($i/30)"
+            echo "Waiting for MinIO... ($i/30)"
             sleep 2
           done
 
