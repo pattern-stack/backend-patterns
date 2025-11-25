@@ -34,6 +34,9 @@ jobs:
 
       - name: Start MinIO
         run: |
+          # Clean up any existing minio container (for self-hosted runners)
+          docker rm -f minio 2>/dev/null || true
+
           docker run -d \
             --name minio \
             -p 9000:9000 \
