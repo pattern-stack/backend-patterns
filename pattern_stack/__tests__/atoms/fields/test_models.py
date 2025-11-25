@@ -248,6 +248,118 @@ class TestFieldDefinition:
             )
             assert field_def.field_type == field_type
 
+    def test_validate_definition_select_without_choices(self) -> None:
+        """Test validate_definition() raises error for SELECT without choices."""
+        field_def = FieldDefinition(
+            source_type=SourceType.ORG,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="region",
+            field_type=FieldType.SELECT,
+            choices=None,  # Missing choices
+        )
+
+        with pytest.raises(ValueError) as exc_info:
+            field_def.validate_definition()
+
+        assert "choices" in str(exc_info.value).lower()
+        assert "select" in str(exc_info.value).lower()
+
+    def test_validate_definition_multiselect_without_choices(self) -> None:
+        """Test validate_definition() raises error for MULTISELECT without choices."""
+        field_def = FieldDefinition(
+            source_type=SourceType.ORG,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="tags",
+            field_type=FieldType.MULTISELECT,
+            choices=[],  # Empty choices
+        )
+
+        with pytest.raises(ValueError) as exc_info:
+            field_def.validate_definition()
+
+        assert "choices" in str(exc_info.value).lower()
+
+    def test_validate_definition_select_with_choices_passes(self) -> None:
+        """Test validate_definition() passes for SELECT with valid choices."""
+        field_def = FieldDefinition(
+            source_type=SourceType.ORG,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="region",
+            field_type=FieldType.SELECT,
+            choices=["West", "East", "Central"],
+        )
+
+        # Should not raise
+        field_def.validate_definition()
+
+    def test_validate_definition_external_without_integration_type(self) -> None:
+        """Test validate_definition() raises error for external field without integration_type."""
+        field_def = FieldDefinition(
+            source_type=SourceType.EXTERNAL,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="sf_score",
+            field_type=FieldType.NUMBER,
+            external_field_id="Score__c",
+            integration_type=None,  # Missing
+        )
+
+        with pytest.raises(ValueError) as exc_info:
+            field_def.validate_definition()
+
+        assert "integration_type" in str(exc_info.value).lower()
+        assert "external" in str(exc_info.value).lower()
+
+    def test_validate_definition_external_without_external_field_id(self) -> None:
+        """Test validate_definition() raises error for external field without external_field_id."""
+        field_def = FieldDefinition(
+            source_type=SourceType.EXTERNAL,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="sf_score",
+            field_type=FieldType.NUMBER,
+            external_field_id=None,  # Missing
+            integration_type="salesforce",
+        )
+
+        with pytest.raises(ValueError) as exc_info:
+            field_def.validate_definition()
+
+        assert "external_field_id" in str(exc_info.value).lower()
+        assert "external" in str(exc_info.value).lower()
+
+    def test_validate_definition_external_with_required_fields_passes(self) -> None:
+        """Test validate_definition() passes for external field with all required fields."""
+        field_def = FieldDefinition(
+            source_type=SourceType.EXTERNAL,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="sf_score",
+            field_type=FieldType.NUMBER,
+            external_field_id="Score__c",
+            integration_type="salesforce",
+        )
+
+        # Should not raise
+        field_def.validate_definition()
+
+    def test_validate_definition_non_external_without_integration_passes(self) -> None:
+        """Test validate_definition() passes for non-external fields without integration metadata."""
+        field_def = FieldDefinition(
+            source_type=SourceType.ORG,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="custom_field",
+            field_type=FieldType.TEXT,
+            # No integration_type or external_field_id
+        )
+
+        # Should not raise
+        field_def.validate_definition()
+
 
 class TestExternalFieldMapping:
     """Tests for ExternalFieldMapping model."""

@@ -192,6 +192,32 @@ class FieldDefinition(BasePattern):
         ),
     )
 
+    def validate_definition(self) -> None:
+        """Validate field definition constraints.
+
+        Raises:
+            ValueError: If validation fails
+
+        Validates:
+            - SELECT/MULTISELECT fields must have choices
+            - External fields must have integration_type and external_field_id
+        """
+        # Validate SELECT/MULTISELECT have choices
+        if self.field_type in (FieldType.SELECT, FieldType.MULTISELECT) and (
+            not self.choices or len(self.choices) == 0
+        ):
+            msg = f"Field type {self.field_type} requires choices to be defined"
+            raise ValueError(msg)
+
+        # Validate external fields have required integration metadata
+        if self.source_type == SourceType.EXTERNAL:
+            if not self.integration_type:
+                msg = "External fields must have integration_type defined"
+                raise ValueError(msg)
+            if not self.external_field_id:
+                msg = "External fields must have external_field_id defined"
+                raise ValueError(msg)
+
     def to_column_metadata(self) -> dict[str, Any]:
         """Convert to ColumnMetadata-compatible dict for introspect_model() integration.
 
