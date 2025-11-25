@@ -34,7 +34,10 @@ jobs:
 
       - name: Start MinIO
         run: |
-          # Start MinIO in Docker with proper networking
+          # Clean up any existing container from previous runs
+          docker rm -f minio-${{ matrix.python-version }} 2>/dev/null || true
+
+          # Start MinIO in Docker with host networking
           docker run -d \
             --name minio-${{ matrix.python-version }} \
             --network host \
