@@ -6,14 +6,25 @@ import os
 from typing import TYPE_CHECKING
 
 import pytest
+import pytest_asyncio
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+
+from pattern_stack.atoms.data.database import Base
+from pattern_stack.atoms.data.session import AsyncSessionManager, SessionConfig
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import AsyncGenerator, Generator
 
 # Check if running against real MinIO
 MINIO_URL = os.getenv("MINIO_URL", "http://localhost:9000")
 MINIO_ACCESS_KEY = os.getenv("MINIO_ACCESS_KEY", "minioadmin")
 MINIO_SECRET_KEY = os.getenv("MINIO_SECRET_KEY", "minioadmin")
+
+# PostgreSQL connection for integration tests
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "postgresql+asyncpg://pattern_stack:password@localhost:5432/pattern_stack",
+)
 
 
 @pytest.fixture(scope="session")
@@ -91,3 +102,53 @@ def sample_metadata() -> dict[str, str]:
         "author": "test-suite",
         "tags": "test,integration",
     }
+
+
+@pytest_asyncio.fixture
+async def db() -> AsyncGenerator[AsyncSession, None]:
+    """Provide a database session for integration testing.
+
+    Uses the real PostgreSQL service running via docker-compose.
+    Skips if PostgreSQL is not available (e.g., in CI without services).
+    """
+    import socket
+
+    # Check if PostgreSQL is available
+    def is_postgres_available() -> bool:
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sock.settimeout(1)
+            result = sock.connect_ex(("localhost", 5432))
+            sock.close()
+            return result == 0
+        except Exception:
+            return False
+
+    if not is_postgres_available():
+        pytest.skip(
+            "PostgreSQL not available (integration test requires: make services-up)"
+        )
+
+    # Create async engine
+    engine = create_async_engine(
+        DATABASE_URL,
+        echo=False,
+        pool_pre_ping=True,
+    )
+
+    # Create all tables
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+    # Create session manager
+    session_manager = AsyncSessionManager(engine, SessionConfig())
+
+    # Provide session
+    async with session_manager.get_session() as session:
+        yield session
+
+    # Clean up - drop all tables to ensure isolation between tests
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+
+    await engine.dispose()

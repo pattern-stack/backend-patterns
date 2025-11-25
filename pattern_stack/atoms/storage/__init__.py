@@ -6,6 +6,7 @@ Public API:
 - reset_storage(): reset singleton (for testing)
 - S3Storage: S3/MinIO backend implementation
 - Exceptions: BucketNotFoundError, ObjectNotFoundError, StorageError, etc.
+- Sync utilities: upload_with_transaction, delete_with_cleanup
 """
 
 from __future__ import annotations
@@ -20,15 +21,25 @@ from pattern_stack.atoms.storage.exceptions import (
     StorageError,
 )
 from pattern_stack.atoms.storage.factory import get_storage, reset_storage
+from pattern_stack.atoms.storage.sync import (
+    RollbackError,
+    SyncError,
+    delete_with_cleanup,
+    upload_with_transaction,
+)
 
 __all__ = [
     "BucketNotFoundError",
     "ObjectNotFoundError",
+    "RollbackError",
     "S3Storage",
     "StorageBase",
     "StorageConfigurationError",
     "StorageConnectionError",
     "StorageError",
+    "SyncError",
+    "delete_with_cleanup",
     "get_storage",
     "reset_storage",
+    "upload_with_transaction",
 ]
