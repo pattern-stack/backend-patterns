@@ -81,8 +81,8 @@ test:
 
 test-ci:
 	@echo "Running tests exactly as in CI..."
-	@echo "Phase 1: Running parallel tests (excluding benchmarks and pattern integration tests)..."
-	$(PYTHON) pytest -n auto --dist loadscope -m "not benchmark" --ignore=pattern_stack/__tests__/atoms/patterns/test_base_pattern_changes_integration.py --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html --cov-fail-under=80
+	@echo "Phase 1: Running parallel tests (excluding benchmarks, minio, and pattern integration tests)..."
+	$(PYTHON) pytest -n auto --dist loadscope -m "not benchmark and not minio" --ignore=pattern_stack/__tests__/atoms/patterns/test_base_pattern_changes_integration.py --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html --cov-fail-under=80
 	@echo "Phase 2: Running pattern integration tests on single thread..."
 	$(PYTHON) pytest pattern_stack/__tests__/atoms/patterns/test_base_pattern_changes_integration.py --cov=pattern_stack --cov-append --cov-report=xml --cov-report=term --cov-report=html
 	@echo "Phase 3: Running benchmark tests on single thread..."
