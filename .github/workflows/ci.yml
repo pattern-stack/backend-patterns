@@ -32,34 +32,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Start MinIO
-        run: |
-          # Clean up any existing container from previous runs
-          docker rm -f minio-${{ matrix.python-version }} 2>/dev/null || true
-
-          # Start MinIO in Docker with host networking
-          docker run -d \
-            --name minio-${{ matrix.python-version }} \
-            --network host \
-            -e MINIO_ROOT_USER=minioadmin \
-            -e MINIO_ROOT_PASSWORD=minioadmin \
-            quay.io/minio/minio:latest \
-            server /data --address :$([[ "${{ matrix.python-version }}" == "3.11" ]] && echo "9001" || echo "9002")
-
-          # Set port for later steps
-          MINIO_PORT=$([[ "${{ matrix.python-version }}" == "3.11" ]] && echo "9001" || echo "9002")
-          echo "MINIO_PORT=$MINIO_PORT" >> $GITHUB_ENV
-
-          # Wait for MinIO
-          echo "Waiting for MinIO on port $MINIO_PORT..."
-          for i in {1..30}; do
-            if curl -sf http://localhost:$MINIO_PORT/minio/health/live >/dev/null 2>&1; then
-              echo "MinIO is ready!"
-              break
-            fi
-            sleep 2
-          done
-
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v6
         with:
@@ -90,34 +62,11 @@ jobs:
         run: |
           uv sync --all-groups --all-extras
 
-      - name: Initialize MinIO buckets
-        if: steps.check-python.outputs.has-python == 'true'
-        run: |
-          # Install MinIO client
-          curl -sLo mc https://dl.min.io/client/mc/release/linux-amd64/mc
-          chmod +x mc
-
-          # Configure MinIO client
-          echo "Configuring MinIO client on port $MINIO_PORT..."
-          ./mc alias set local http://localhost:$MINIO_PORT minioadmin minioadmin
-
-          # Create required buckets (idempotent - won't fail if already exist)
-          echo "Creating MinIO buckets..."
-          ./mc mb local/uploads --ignore-existing || true
-          ./mc mb local/sales-patterns --ignore-existing || true
-          ./mc mb local/test-data --ignore-existing || true
-
-          # List buckets to verify
-          echo "MinIO buckets created:"
-          ./mc ls local/
-
       - name: Run tests with coverage
         if: steps.check-python.outputs.has-python == 'true'
-        env:
-          MINIO_URL: http://localhost:${{ env.MINIO_PORT }}
-          MINIO_ACCESS_KEY: minioadmin
-          MINIO_SECRET_KEY: minioadmin
         run: |
+          # Skip MinIO tests in CI - self-hosted runner has Docker networking issues
+          # MinIO tests run locally with 'make test-minio'
           make test-ci
 
       - name: Upload coverage data
