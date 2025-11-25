@@ -30,21 +30,31 @@ jobs:
         python-version: ["3.11", "3.12"]
 
     steps:
-      - name: Pre-cleanup (remove root-owned files and stale caches)
-        run: |
-          # Docker containers run as root, leaving files the runner can't clean up
-          # Pattern from: sales-patterns/docs/UPSTREAM_CANDIDATES.md
-          docker run --rm -v "$(pwd)":/workspace alpine sh -c "find /workspace -user root -delete 2>/dev/null || true"
-          rm -f ~/.gitconfig.lock 2>/dev/null || true
-          # Clear UV cache to prevent stale/corrupted cache issues
-          rm -rf ~/.cache/uv 2>/dev/null || true
-          rm -rf /tmp/.uv-cache 2>/dev/null || true
-
       - uses: actions/checkout@v6
 
-      # MinIO tests are optional and marked with @pytest.mark.minio
-      # Run locally with: make services-up && make test-minio
-      # TODO: Implement docker-compose test runner pattern from sales-patterns PR #199
+      - name: Start MinIO
+        run: |
+          # Clean up any existing minio container (for self-hosted runners)
+          docker rm -f minio 2>/dev/null || true
+
+          docker run -d \
+            --name minio \
+            -p 9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin \
+            -e MINIO_ROOT_PASSWORD=minioadmin \
+            minio/minio:latest \
+            server /data
+
+          # Wait for MinIO to be ready
+          echo "Waiting for MinIO to start..."
+          for i in {1..30}; do
+            if curl -f http://localhost:9000/minio/health/live 2>/dev/null; then
+              echo "MinIO is ready!"
+              break
+            fi
+            echo "Waiting... ($i/30)"
+            sleep 2
+          done
 
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v6
@@ -76,20 +86,35 @@ jobs:
         run: |
           uv sync --all-groups --all-extras
 
-      - name: Run tests with coverage
+      - name: Initialize MinIO buckets
         if: steps.check-python.outputs.has-python == 'true'
         run: |
-          # Phase 1: Parallel tests (excluding benchmarks, minio, and pattern integration)
-          # MinIO tests require object storage - run locally with: make services-up && make test-minio
-          uv run pytest -n auto --dist loadscope -m "not benchmark and not minio" \
-            --ignore=pattern_stack/__tests__/atoms/patterns/test_base_pattern_changes_integration.py \
-            --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html --cov-fail-under=80
-          # Phase 2: Pattern integration tests (single thread due to shared state)
-          uv run pytest pattern_stack/__tests__/atoms/patterns/test_base_pattern_changes_integration.py \
-            --cov=pattern_stack --cov-append --cov-report=xml --cov-report=term --cov-report=html
-          # Phase 3: Benchmark collection (no actual benchmarking, just coverage)
-          uv run pytest -m "benchmark" \
-            --cov=pattern_stack --cov-append --cov-report=xml --cov-report=term --cov-report=html
+          # Install MinIO client
+          curl -sLo mc https://dl.min.io/client/mc/release/linux-amd64/mc
+          chmod +x mc
+
+          # Wait for MinIO to be ready and configure
+          echo "Configuring MinIO client..."
+          ./mc alias set local http://localhost:9000 minioadmin minioadmin
+
+          # Create required buckets (idempotent - won't fail if already exist)
+          echo "Creating MinIO buckets..."
+          ./mc mb local/uploads --ignore-existing || true
+          ./mc mb local/sales-patterns --ignore-existing || true
+          ./mc mb local/test-data --ignore-existing || true
+
+          # List buckets to verify
+          echo "MinIO buckets created:"
+          ./mc ls local/
+
+      - name: Run tests with coverage
+        if: steps.check-python.outputs.has-python == 'true'
+        env:
+          MINIO_URL: http://localhost:9000
+          MINIO_ACCESS_KEY: minioadmin
+          MINIO_SECRET_KEY: minioadmin
+        run: |
+          make test-ci
 
       - name: Upload coverage data
         if: matrix.python-version == '3.11' && steps.check-python.outputs.has-python == 'true'
@@ -149,13 +174,6 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - name: Pre-cleanup (remove root-owned files and stale caches)
-        run: |
-          docker run --rm -v "$(pwd)":/workspace alpine sh -c "find /workspace -user root -delete 2>/dev/null || true"
-          rm -f ~/.gitconfig.lock 2>/dev/null || true
-          rm -rf ~/.cache/uv 2>/dev/null || true
-          rm -rf /tmp/.uv-cache 2>/dev/null || true
-
       - uses: actions/checkout@v6
 
       - name: Set up Python
@@ -188,13 +206,6 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - name: Pre-cleanup (remove root-owned files and stale caches)
-        run: |
-          docker run --rm -v "$(pwd)":/workspace alpine sh -c "find /workspace -user root -delete 2>/dev/null || true"
-          rm -f ~/.gitconfig.lock 2>/dev/null || true
-          rm -rf ~/.cache/uv 2>/dev/null || true
-          rm -rf /tmp/.uv-cache 2>/dev/null || true
-
       - uses: actions/checkout@v6
 
       - name: Set up Python
@@ -237,13 +248,6 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - name: Pre-cleanup (remove root-owned files and stale caches)
-        run: |
-          docker run --rm -v "$(pwd)":/workspace alpine sh -c "find /workspace -user root -delete 2>/dev/null || true"
-          rm -f ~/.gitconfig.lock 2>/dev/null || true
-          rm -rf ~/.cache/uv 2>/dev/null || true
-          rm -rf /tmp/.uv-cache 2>/dev/null || true
-
       - uses: actions/checkout@v6
 
       - name: Set up Python
@@ -288,13 +292,6 @@ jobs:
     if: github.event_name == 'pull_request'
 
     steps:
-      - name: Pre-cleanup (remove root-owned files and stale caches)
-        run: |
-          docker run --rm -v "$(pwd)":/workspace alpine sh -c "find /workspace -user root -delete 2>/dev/null || true"
-          rm -f ~/.gitconfig.lock 2>/dev/null || true
-          rm -rf ~/.cache/uv 2>/dev/null || true
-          rm -rf /tmp/.uv-cache 2>/dev/null || true
-
       - uses: actions/checkout@v6
 
       - name: Fix Docker permissions for benchmarks
