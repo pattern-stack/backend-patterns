@@ -492,6 +492,72 @@ See `examples/finance_tracker/organisms/api/routers/fields_example.py` for a com
 7. **Soft Delete** - Deactivate fields with `is_active=False` rather than deleting
 8. **Source Isolation** - Keep org, user, and external fields conceptually separate
 
+## Data Lifecycle
+
+### Soft Delete Behavior
+
+When a FieldDefinition is deactivated (`is_active=False`):
+
+1. **Field definition is hidden** - The field will not appear in metadata queries
+   returned by `FieldRegistry.get_effective_fields()`
+2. **Existing values are preserved** - Field values already stored in entity
+   JSONB columns (`org_fields`, `user_fields`, `external_fields`) are NOT
+   automatically removed
+3. **Historical data retained** - This design preserves data for:
+   - Audit trails and compliance
+   - Potential field reactivation
+   - Data export/migration
+
+### Reactivating a Field
+
+To reactivate a deactivated field:
+
+```python
+field_def.is_active = True
+await session.commit()
+# Field will now appear in metadata queries again
+# Existing values are immediately accessible
+```
+
+### Data Cleanup (Manual)
+
+If you need to remove orphaned field values after permanently retiring a field,
+use direct SQL updates:
+
+```sql
+-- Remove specific field from org_fields across all entities
+UPDATE accounts
+SET org_fields = org_fields - 'deprecated_field_name'
+WHERE org_fields ? 'deprecated_field_name';
+
+-- Remove field from user_fields
+UPDATE accounts
+SET user_fields = user_fields - 'deprecated_field_name'
+WHERE user_fields ? 'deprecated_field_name';
+
+-- Remove field from specific integration's external_fields
+UPDATE accounts
+SET external_fields = jsonb_set(
+    external_fields,
+    '{salesforce}',
+    (external_fields->'salesforce') - 'deprecated_field_name'
+)
+WHERE external_fields->'salesforce' ? 'deprecated_field_name';
+```
+
+**Warning:** Always backup data before running cleanup queries. Consider
+creating a migration script for production deployments.
+
+### Best Practices
+
+1. **Deactivate, don't delete** - Always set `is_active=False` rather than
+   deleting FieldDefinition records
+2. **Document field retirements** - Add comments to the FieldDefinition
+   explaining why it was deactivated
+3. **Plan data cleanup** - Schedule data cleanup during maintenance windows
+4. **Consider field versioning** - For fields that change types, consider
+   creating a new field rather than modifying the existing one
+
 ## Future Enhancements
 
 Planned improvements for the Extensible Fields System:
