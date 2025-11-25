@@ -41,6 +41,9 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+# Known integration types - extend as new integrations are added
+KNOWN_INTEGRATIONS: set[str] = {"salesforce", "hubspot", "zapier", "custom"}
+
 
 @dataclass
 class SyncResult:
@@ -129,6 +132,11 @@ class ExternalSyncService:
             ...     external_data={"Score__c": 85, "Industry": "Technology"}
             ... )
         """
+        # Validate integration type
+        if integration_type not in KNOWN_INTEGRATIONS:
+            msg = f"Unknown integration type: {integration_type}. Known types: {', '.join(sorted(KNOWN_INTEGRATIONS))}"
+            raise ValueError(msg)
+
         fields_updated: list[str] = []
         fields_skipped: list[str] = []
         errors: list[dict[str, Any]] = []

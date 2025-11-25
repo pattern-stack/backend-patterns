@@ -449,6 +449,35 @@ class TestExternalSyncServiceSyncInbound:
         assert len(result.errors) > 0
         assert "sf_score" in result.fields_skipped
 
+    async def test_sync_inbound_unknown_integration_type(
+        self, async_session: AsyncSession
+    ) -> None:
+        """Test sync rejects unknown integration types."""
+        sync_service = ExternalSyncService(async_session)
+
+        # Create test entity
+        account = SyncTestAccount(
+            name="Acme Corp",
+            email="contact@acme.com",
+            org_fields={},
+            user_fields={},
+            external_fields={},
+        )
+        async_session.add(account)
+        await async_session.commit()
+
+        # Try to sync with unknown integration type
+        external_data = {"SomeField": "value"}
+        with pytest.raises(ValueError) as exc_info:
+            await sync_service.sync_inbound(
+                entity=account,
+                integration_type="unknown_integration",
+                external_data=external_data,
+            )
+
+        assert "unknown integration type" in str(exc_info.value).lower()
+        assert "known types" in str(exc_info.value).lower()
+
 
 @pytest.mark.unit
 class TestExternalSyncServiceSyncOutbound:
