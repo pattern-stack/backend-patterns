@@ -259,7 +259,8 @@ class ExternalFieldMappingCreate(BaseModel):
         description="How to resolve value conflicts",
     )
     transform_config: dict[str, Any] | None = Field(
-        default=None, description="Value transformation rules"
+        default=None,
+        description="Value transformation rules (see TransformConfig type)",
     )
 
 
