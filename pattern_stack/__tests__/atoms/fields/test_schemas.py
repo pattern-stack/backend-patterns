@@ -99,6 +99,48 @@ class TestFieldDefinitionCreate:
             )
         assert "reserved" in str(exc_info.value).lower()
 
+    def test_field_name_reserved_python_keyword(self) -> None:
+        """Test Python keywords are reserved."""
+        python_keywords = ["class", "def", "return", "import", "from", "if", "else"]
+        for keyword in python_keywords:
+            with pytest.raises(ValidationError) as exc_info:
+                FieldDefinitionCreate(
+                    source_type=SourceType.ORG,
+                    source_id=uuid4(),
+                    entity_type="account",
+                    field_name=keyword,
+                    field_type=FieldType.TEXT,
+                )
+            assert "reserved" in str(exc_info.value).lower()
+
+    def test_field_name_reserved_mixin_fields(self) -> None:
+        """Test mixin field names are reserved."""
+        mixin_fields = ["org_fields", "user_fields", "external_fields"]
+        for field_name in mixin_fields:
+            with pytest.raises(ValidationError) as exc_info:
+                FieldDefinitionCreate(
+                    source_type=SourceType.ORG,
+                    source_id=uuid4(),
+                    entity_type="account",
+                    field_name=field_name,
+                    field_type=FieldType.TEXT,
+                )
+            assert "reserved" in str(exc_info.value).lower()
+
+    def test_field_name_reserved_sqlalchemy_internals(self) -> None:
+        """Test SQLAlchemy internal names are reserved."""
+        sqlalchemy_fields = ["metadata", "registry", "query"]
+        for field_name in sqlalchemy_fields:
+            with pytest.raises(ValidationError) as exc_info:
+                FieldDefinitionCreate(
+                    source_type=SourceType.ORG,
+                    source_id=uuid4(),
+                    entity_type="account",
+                    field_name=field_name,
+                    field_type=FieldType.TEXT,
+                )
+            assert "reserved" in str(exc_info.value).lower()
+
     def test_entity_type_max_length(self) -> None:
         """Test entity_type max length validation."""
         with pytest.raises(ValidationError):

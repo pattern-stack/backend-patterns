@@ -192,6 +192,32 @@ class FieldDefinition(BasePattern):
         ),
     )
 
+    def validate_definition(self) -> None:
+        """Validate field definition constraints.
+
+        Raises:
+            ValueError: If validation fails
+
+        Validates:
+            - SELECT/MULTISELECT fields must have choices
+            - External fields must have integration_type and external_field_id
+        """
+        # Validate SELECT/MULTISELECT have choices
+        if self.field_type in (FieldType.SELECT, FieldType.MULTISELECT) and (
+            not self.choices or len(self.choices) == 0
+        ):
+            msg = f"Field type {self.field_type} requires choices to be defined"
+            raise ValueError(msg)
+
+        # Validate external fields have required integration metadata
+        if self.source_type == SourceType.EXTERNAL:
+            if not self.integration_type:
+                msg = "External fields must have integration_type defined"
+                raise ValueError(msg)
+            if not self.external_field_id:
+                msg = "External fields must have external_field_id defined"
+                raise ValueError(msg)
+
     def to_column_metadata(self) -> dict[str, Any]:
         """Convert to ColumnMetadata-compatible dict for introspect_model() integration.
 
@@ -302,7 +328,7 @@ class ExternalFieldMapping(BasePattern):
         also_maps_to_fixed: Optional fixed model field to also update
         fixed_field_sync: When to sync external values to fixed field
         conflict_resolution: How to resolve conflicts between local and external
-        transform_config: Optional value transformation rules
+        transform_config: Optional value transformation rules (TransformConfig type)
         is_active: Whether the mapping is currently active
 
     Example:
@@ -372,10 +398,10 @@ class ExternalFieldMapping(BasePattern):
         choices=[cr.value for cr in ConflictResolution],
         description="How to resolve conflicts between local and external",
     )
-    transform_config = Field(
+    transform_config = Field(  # Type: TransformConfig | None (see types.py)
         dict,
         nullable=True,
-        description="Optional value transformation rules",
+        description="Optional value transformation rules (see TransformConfig type)",
     )
     is_active = Field(
         bool,

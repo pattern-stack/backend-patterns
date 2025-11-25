@@ -24,6 +24,14 @@ class ExtensibleFieldsMixin:
     - user_fields: User's personal custom field values
     - external_fields: External integration fields: {integration_type: {field: value}}
 
+    **Database Compatibility Note:**
+    This mixin uses PostgreSQL JSONB columns with PostgreSQL-specific server defaults.
+    The `server_default=text("'{}'::jsonb")` syntax is PostgreSQL-specific.
+    For other databases, you may need to:
+    - Remove or modify the server_default values
+    - Use database-specific JSON column types
+    - Handle defaults at the application level
+
     The mixin provides helper methods for getting/setting field values and
     retrieving all custom fields grouped by source.
 
@@ -70,7 +78,9 @@ class ExtensibleFieldsMixin:
     # Type annotations for runtime field values (set by SQLAlchemy at runtime)
     org_fields: dict[str, Any]
     user_fields: dict[str, Any]
-    external_fields: dict[str, dict[str, Any]]
+    external_fields: dict[
+        str, dict[str, Any]
+    ]  # See IntegrationFields type for common keys
 
     # Field definitions (transformed to SQLAlchemy columns at class creation)
     org_fields = Field(  # type: ignore[assignment]

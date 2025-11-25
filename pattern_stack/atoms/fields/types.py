@@ -9,11 +9,16 @@ Key Enums:
     - SyncDirection: Sync direction for external field mappings
     - ConflictResolution: How to resolve conflicts between local and external values
     - FixedFieldSync: When to sync external values to fixed model fields
+
+Key TypedDicts:
+    - TransformConfig: Type-safe structure for value transformations
+    - IntegrationFields: Type-safe structure for external integration field values
 """
 
 from __future__ import annotations
 
 from enum import Enum
+from typing import Any, TypedDict
 
 
 class FieldType(str, Enum):
@@ -129,3 +134,47 @@ class FixedFieldSync(str, Enum):
     ON_CREATE = "on_create"
     MANUAL = "manual"
     NEVER = "never"
+
+
+class TransformConfig(TypedDict, total=False):
+    """Configuration for value transformations during sync.
+
+    Attributes:
+        type: Transform type identifier ("mapping", "format", etc.)
+        map: For type="mapping", a dict of value -> transformed_value
+        format: For type="format", a format string template
+
+    Example:
+        >>> config: TransformConfig = {
+        ...     "type": "mapping",
+        ...     "map": {"active": "Active", "inactive": "Inactive"}
+        ... }
+    """
+
+    type: str
+    map: dict[str, str]
+    format: str
+
+
+class IntegrationFields(TypedDict, total=False):
+    """Type-safe structure for external integration field values.
+
+    Each key is an integration type, mapping to field name -> value.
+
+    Attributes:
+        salesforce: Field values from Salesforce integration
+        hubspot: Field values from HubSpot integration
+        zapier: Field values from Zapier integration
+        custom: Field values from custom integrations
+
+    Example:
+        >>> fields: IntegrationFields = {
+        ...     "salesforce": {"Score__c": 85, "Industry": "Technology"},
+        ...     "hubspot": {"lifecycle_stage": "customer"}
+        ... }
+    """
+
+    salesforce: dict[str, Any]
+    hubspot: dict[str, Any]
+    zapier: dict[str, Any]
+    custom: dict[str, Any]

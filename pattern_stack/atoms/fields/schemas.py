@@ -13,6 +13,7 @@ Key Schemas:
 
 from __future__ import annotations
 
+import keyword
 from typing import Any
 from uuid import UUID  # noqa: TC003 - Required at runtime for Pydantic
 
@@ -25,6 +26,26 @@ from pattern_stack.atoms.fields.types import (
     SourceType,
     SyncDirection,
 )
+
+# Reserved field names that conflict with system/Python
+RESERVED_FIELD_NAMES: set[str] = {
+    # System fields (BasePattern)
+    "id",
+    "created_at",
+    "updated_at",
+    "deleted_at",
+    "reference_number",
+    # Mixin fields
+    "org_fields",
+    "user_fields",
+    "external_fields",
+    # SQLAlchemy internals
+    "metadata",
+    "registry",
+    "query",
+    # Python keywords (from keyword module)
+    *keyword.kwlist,
+}
 
 
 class FieldDefinitionCreate(BaseModel):
@@ -98,8 +119,7 @@ class FieldDefinitionCreate(BaseModel):
     @classmethod
     def validate_field_name(cls, v: str) -> str:
         """Ensure field name is not a reserved name."""
-        reserved = {"id", "created_at", "updated_at", "deleted_at", "reference_number"}
-        if v.lower() in reserved:
+        if v.lower() in RESERVED_FIELD_NAMES:
             msg = f"'{v}' is a reserved field name"
             raise ValueError(msg)
         return v
@@ -259,7 +279,8 @@ class ExternalFieldMappingCreate(BaseModel):
         description="How to resolve value conflicts",
     )
     transform_config: dict[str, Any] | None = Field(
-        default=None, description="Value transformation rules"
+        default=None,
+        description="Value transformation rules (see TransformConfig type)",
     )
 
 
