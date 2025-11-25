@@ -23,7 +23,7 @@ env:
 jobs:
   test:
     name: Test Python ${{ matrix.python-version }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, proxmox]
     timeout-minutes: 15
     strategy:
       matrix:
@@ -167,7 +167,7 @@ jobs:
 
   lint:
     name: Lint and Format
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, proxmox]
     timeout-minutes: 10
 
     steps:
@@ -199,7 +199,7 @@ jobs:
 
   type-check:
     name: Type Check
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, proxmox]
     timeout-minutes: 10
 
     steps:
@@ -241,7 +241,7 @@ jobs:
 
   architecture-check:
     name: Architecture Validation
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, proxmox]
     timeout-minutes: 10
 
     steps:
@@ -284,7 +284,7 @@ jobs:
 
   benchmark:
     name: Performance Benchmarks
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, proxmox]
     timeout-minutes: 20
     if: github.event_name == 'pull_request'
 
@@ -389,7 +389,7 @@ jobs:
   ci-success:
     name: CI Success
     needs: [test, lint, type-check, architecture-check]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, proxmox]
     if: always()
 
     steps:
