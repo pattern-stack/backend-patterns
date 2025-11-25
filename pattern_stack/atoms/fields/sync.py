@@ -416,19 +416,32 @@ class ExternalSyncService:
             local_value: Current local value
             external_value: Incoming external value
             resolution: Conflict resolution strategy
-            local_updated_at: Optional timestamp of local value update
-            external_updated_at: Optional timestamp of external value update
+            local_updated_at: Timestamp of local value's last update.
+                Typically use entity.updated_at for this value.
+            external_updated_at: Timestamp of external value's last update.
+                This should come from the external system's last_modified
+                timestamp, usually provided in the sync payload from the
+                integration (e.g., Salesforce's SystemModstamp field,
+                HubSpot's hs_lastmodifieddate property).
 
         Returns:
             Tuple of (winning_value, decision_reason)
+
+        Note:
+            For NEWEST_WINS resolution:
+            - If both timestamps are provided, the more recent value wins
+            - If timestamps are missing, defaults to external value
+            - It's the caller's responsibility to provide accurate timestamps
+              from both systems for reliable conflict resolution
 
         Example:
             >>> value, reason = await sync_service.resolve_conflict(
             ...     local_value="Local",
             ...     external_value="External",
-            ...     resolution=ConflictResolution.EXTERNAL_WINS
+            ...     resolution=ConflictResolution.NEWEST_WINS,
+            ...     local_updated_at=entity.updated_at,
+            ...     external_updated_at=external_payload.get("last_modified")
             ... )
-            >>> # value = "External", reason = "External value wins per policy"
         """
         if resolution == ConflictResolution.EXTERNAL_WINS:
             return external_value, "External value wins per policy"
