@@ -70,7 +70,9 @@ class ExtensibleFieldsMixin:
     # Type annotations for runtime field values (set by SQLAlchemy at runtime)
     org_fields: dict[str, Any]
     user_fields: dict[str, Any]
-    external_fields: dict[str, dict[str, Any]]
+    external_fields: dict[
+        str, dict[str, Any]
+    ]  # See IntegrationFields type for common keys
 
     # Field definitions (transformed to SQLAlchemy columns at class creation)
     org_fields = Field(  # type: ignore[assignment]

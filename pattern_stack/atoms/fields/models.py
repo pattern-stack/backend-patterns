@@ -328,7 +328,7 @@ class ExternalFieldMapping(BasePattern):
         also_maps_to_fixed: Optional fixed model field to also update
         fixed_field_sync: When to sync external values to fixed field
         conflict_resolution: How to resolve conflicts between local and external
-        transform_config: Optional value transformation rules
+        transform_config: Optional value transformation rules (TransformConfig type)
         is_active: Whether the mapping is currently active
 
     Example:
@@ -398,10 +398,10 @@ class ExternalFieldMapping(BasePattern):
         choices=[cr.value for cr in ConflictResolution],
         description="How to resolve conflicts between local and external",
     )
-    transform_config = Field(
+    transform_config = Field(  # Type: TransformConfig | None (see types.py)
         dict,
         nullable=True,
-        description="Optional value transformation rules",
+        description="Optional value transformation rules (see TransformConfig type)",
     )
     is_active = Field(
         bool,

@@ -249,7 +249,7 @@ class ExternalSyncService:
 
         Args:
             value: Value to transform
-            transform_config: Transform configuration dict
+            transform_config: Transform configuration dict (see TransformConfig type)
 
         Returns:
             Transformed value
