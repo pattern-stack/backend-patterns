@@ -89,6 +89,27 @@ fields_router = create_field_router(
 app.include_router(fields_router)
 ```
 
+**Custom Database Dependency:**
+
+For applications using testcontainers, multi-tenant setups, or custom database
+configuration, you can inject your own database dependency:
+
+```python
+from my_app.database import get_db as my_get_db
+
+# Use custom database dependency instead of Pattern Stack's default
+fields_router = create_field_router(
+    entity_type="account",
+    prefix="/api/accounts/fields",
+    db_dependency=my_get_db,  # Your custom get_db function
+)
+```
+
+This is particularly useful when:
+- Using testcontainers with dynamic database URLs
+- Building multi-tenant applications with per-tenant databases
+- Using custom session management or connection pooling
+
 This provides endpoints for CRUD operations on field definitions:
 - `POST /api/accounts/fields/` - Create field definition
 - `GET /api/accounts/fields/` - List field definitions

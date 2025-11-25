@@ -4,7 +4,7 @@ This module provides a router factory function that creates FastAPI routers
 for managing custom field definitions on entities.
 """
 
-from collections.abc import Sequence
+from collections.abc import AsyncGenerator, Callable, Sequence
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
@@ -26,11 +26,15 @@ from pattern_stack.atoms.fields.schemas import (
     FieldDefinitionUpdate,
 )
 
+# Type alias for database dependency
+DbDependency = Callable[[], AsyncGenerator[AsyncSession, None]]
+
 
 def create_field_router(
     entity_type: str,
     prefix: str = "/fields",
     tags: Sequence[str] | None = None,
+    db_dependency: DbDependency | None = None,
 ) -> APIRouter:
     """Create a field definition router for an entity type.
 
@@ -45,18 +49,28 @@ def create_field_router(
     Example:
         >>> from pattern_stack.atoms.api.routers.fields import create_field_router
         >>>
-        >>> # In your organism/api router setup:
+        >>> # Basic usage (uses Pattern Stack's default get_db):
         >>> accounts_fields_router = create_field_router("account", prefix="/accounts/fields")
         >>> app.include_router(accounts_fields_router)
+        >>>
+        >>> # With custom database dependency (for testcontainers, multi-tenant, etc.):
+        >>> from my_app.database import get_db as my_get_db
+        >>> router = create_field_router("account", db_dependency=my_get_db)
 
     Args:
         entity_type: The entity type these fields apply to (e.g., "account")
         prefix: URL prefix for the routes
         tags: OpenAPI tags for documentation
+        db_dependency: Optional custom database session dependency. If not provided,
+            uses Pattern Stack's default get_db which reads from DATABASE_URL env var.
+            Useful for applications with custom database configuration, testcontainers,
+            or multi-tenant setups.
 
     Returns:
         Configured FastAPI router
     """
+    # Use provided dependency or fall back to Pattern Stack's default
+    _get_db = db_dependency if db_dependency is not None else get_db
     # Convert Sequence to list for APIRouter
     # Cast is safe since str is a subtype of str | Enum
     router_tags: list[str | Enum] = (
@@ -69,7 +83,7 @@ def create_field_router(
         source_type: str | None = None,
         source_id: str | None = None,
         is_active: bool = True,
-        db: AsyncSession = Depends(get_db),
+        db: AsyncSession = Depends(_get_db),
     ) -> list[FieldDefinitionResponse]:
         """List field definitions for this entity type.
 
@@ -111,7 +125,7 @@ def create_field_router(
     )
     async def create_field_definition(
         data: FieldDefinitionCreate,
-        db: AsyncSession = Depends(get_db),
+        db: AsyncSession = Depends(_get_db),
     ) -> FieldDefinitionResponse:
         """Create a new field definition.
 
@@ -173,7 +187,7 @@ def create_field_router(
         user_id: str | None = None,
         integration_types: str | None = None,
         view: str = "list",
-        db: AsyncSession = Depends(get_db),
+        db: AsyncSession = Depends(_get_db),
     ) -> ExtendedColumnMetadataResponse:
         """Get extended column metadata including custom fields.
 
@@ -316,7 +330,7 @@ def create_field_router(
     @router.get("/{field_id}", response_model=FieldDefinitionResponse)
     async def get_field_definition(
         field_id: str,
-        db: AsyncSession = Depends(get_db),
+        db: AsyncSession = Depends(_get_db),
     ) -> FieldDefinitionResponse:
         """Get a specific field definition.
 
@@ -359,7 +373,7 @@ def create_field_router(
     async def update_field_definition(
         field_id: str,
         data: FieldDefinitionUpdate,
-        db: AsyncSession = Depends(get_db),
+        db: AsyncSession = Depends(_get_db),
     ) -> FieldDefinitionResponse:
         """Update a field definition.
 
@@ -410,7 +424,7 @@ def create_field_router(
     @router.delete("/{field_id}", status_code=status.HTTP_204_NO_CONTENT)
     async def deactivate_field_definition(
         field_id: str,
-        db: AsyncSession = Depends(get_db),
+        db: AsyncSession = Depends(_get_db),
     ) -> None:
         """Deactivate (soft delete) a field definition.
 
