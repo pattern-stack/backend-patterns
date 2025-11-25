@@ -450,4 +450,4 @@ class ExternalSyncService:
             return external_value, "Manual review required for conflict resolution"
 
         # Unknown resolution strategy - default to external
-        return external_value, f"Unknown resolution strategy: {resolution}"
+        return external_value, f"Unknown resolution strategy: {resolution}"  # type: ignore[unreachable]

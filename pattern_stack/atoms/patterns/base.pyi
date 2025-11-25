@@ -5,6 +5,8 @@ from threading import Lock
 from typing import Any, ClassVar
 from uuid import UUID
 
+from sqlalchemy.orm import Mapped
+
 from pattern_stack.atoms.data.database import Base
 from pattern_stack.atoms.data.mixins import UUIDMixin
 from pattern_stack.atoms.shared.events import EventData
@@ -44,9 +46,9 @@ class BasePattern(UUIDMixin, Base):
     _activity_setup_lock: ClassVar[Lock]
 
     # Core timestamp fields
-    id: UUID  # Inherited from UUIDMixin
-    created_at: datetime
-    updated_at: datetime
+    id: Mapped[UUID]  # Inherited from UUIDMixin
+    created_at: Mapped[datetime]
+    updated_at: Mapped[datetime]
 
     # Field defaults from Pattern configuration
     _field_defaults: ClassVar[dict[str, Any]]

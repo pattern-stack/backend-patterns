@@ -1,6 +1,7 @@
 from typing import Any, ClassVar, Generic, Literal, TypeAlias, TypeVar, overload
 
 from sqlalchemy import Column
+from sqlalchemy.orm.attributes import InstrumentedAttribute
 
 # Field implements the descriptor protocol to provide type-safe access.
 # At runtime, Field instances are transformed to SQLAlchemy Column objects
@@ -90,8 +91,9 @@ class Field(Generic[_T]):
     def __set_name__(self, owner: type, name: str) -> None: ...
 
     # Descriptor protocol implementation
+    # When accessed on the class, return InstrumentedAttribute for SQLAlchemy queries
     @overload
-    def __get__(self, obj: None, objtype: type) -> Field[_T]: ...
+    def __get__(self, obj: None, objtype: type) -> InstrumentedAttribute[_T]: ...
     @overload
     def __get__(self, obj: object, objtype: type) -> _T: ...
     def __set__(self, obj: object, value: _T) -> None: ...

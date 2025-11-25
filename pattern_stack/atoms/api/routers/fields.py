@@ -4,8 +4,12 @@ This module provides a router factory function that creates FastAPI routers
 for managing custom field definitions on entities.
 """
 
-from typing import Any
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
+
+if TYPE_CHECKING:
+    from enum import Enum
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -26,7 +30,7 @@ from pattern_stack.atoms.fields.schemas import (
 def create_field_router(
     entity_type: str,
     prefix: str = "/fields",
-    tags: list[str] | None = None,
+    tags: Sequence[str] | None = None,
 ) -> APIRouter:
     """Create a field definition router for an entity type.
 
@@ -53,7 +57,12 @@ def create_field_router(
     Returns:
         Configured FastAPI router
     """
-    router = APIRouter(prefix=prefix, tags=tags or [f"{entity_type}-fields"])
+    # Convert Sequence to list for APIRouter
+    # Cast is safe since str is a subtype of str | Enum
+    router_tags: list[str | Enum] = (
+        list(tags) if tags is not None else [f"{entity_type}-fields"]
+    )
+    router = APIRouter(prefix=prefix, tags=router_tags)
 
     @router.get("/", response_model=list[FieldDefinitionResponse])
     async def list_field_definitions(
