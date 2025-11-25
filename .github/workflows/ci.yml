@@ -29,55 +29,22 @@ jobs:
       matrix:
         python-version: ["3.11", "3.12"]
 
+    services:
+      minio:
+        image: bitnami/minio:latest
+        env:
+          MINIO_ROOT_USER: minioadmin
+          MINIO_ROOT_PASSWORD: minioadmin
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd "curl -f http://localhost:9000/minio/health/live || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - uses: actions/checkout@v6
-
-      - name: Start MinIO
-        run: |
-          # Use unique container name and port per Python version (for parallel jobs on self-hosted runners)
-          MINIO_CONTAINER="minio-${{ matrix.python-version }}"
-          MINIO_PORT=$([[ "${{ matrix.python-version }}" == "3.11" ]] && echo "9001" || echo "9002")
-
-          # Clean up any existing container
-          docker rm -f $MINIO_CONTAINER 2>/dev/null || true
-
-          echo "Starting MinIO container: $MINIO_CONTAINER on port $MINIO_PORT"
-          docker run -d \
-            --name $MINIO_CONTAINER \
-            -p ${MINIO_PORT}:9000 \
-            -e MINIO_ROOT_USER=minioadmin \
-            -e MINIO_ROOT_PASSWORD=minioadmin \
-            minio/minio:latest \
-            server /data
-
-          # Wait for MinIO to be ready
-          echo "Waiting for MinIO to start on port $MINIO_PORT..."
-          MINIO_READY=false
-          for i in {1..30}; do
-            # Check if port is accessible (works across MinIO versions)
-            if nc -z localhost ${MINIO_PORT} 2>/dev/null || \
-               curl -sf http://localhost:${MINIO_PORT}/minio/health/live >/dev/null 2>&1; then
-              echo "MinIO is ready on port $MINIO_PORT!"
-              MINIO_READY=true
-              break
-            fi
-            echo "Waiting for MinIO... ($i/30)"
-            sleep 2
-          done
-
-          # Check if MinIO started successfully
-          if [ "$MINIO_READY" != "true" ]; then
-            echo "ERROR: MinIO failed to start within timeout"
-            echo "Container status:"
-            docker ps -a | grep $MINIO_CONTAINER || true
-            echo "Container logs:"
-            docker logs $MINIO_CONTAINER 2>&1 || true
-            exit 1
-          fi
-
-          # Export port for later steps
-          echo "MINIO_PORT=$MINIO_PORT" >> $GITHUB_ENV
-          echo "MINIO_CONTAINER=$MINIO_CONTAINER" >> $GITHUB_ENV
 
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v6
@@ -116,9 +83,9 @@ jobs:
           curl -sLo mc https://dl.min.io/client/mc/release/linux-amd64/mc
           chmod +x mc
 
-          # Wait for MinIO to be ready and configure
-          echo "Configuring MinIO client on port $MINIO_PORT..."
-          ./mc alias set local http://localhost:$MINIO_PORT minioadmin minioadmin
+          # Configure MinIO client
+          echo "Configuring MinIO client..."
+          ./mc alias set local http://localhost:9000 minioadmin minioadmin
 
           # Create required buckets (idempotent - won't fail if already exist)
           echo "Creating MinIO buckets..."
@@ -133,7 +100,7 @@ jobs:
       - name: Run tests with coverage
         if: steps.check-python.outputs.has-python == 'true'
         env:
-          MINIO_URL: http://localhost:${{ env.MINIO_PORT }}
+          MINIO_URL: http://localhost:9000
           MINIO_ACCESS_KEY: minioadmin
           MINIO_SECRET_KEY: minioadmin
         run: |
