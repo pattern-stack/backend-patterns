@@ -41,6 +41,7 @@ jobs:
           # Clean up any existing container
           docker rm -f $MINIO_CONTAINER 2>/dev/null || true
 
+          echo "Starting MinIO container: $MINIO_CONTAINER on port $MINIO_PORT"
           docker run -d \
             --name $MINIO_CONTAINER \
             -p ${MINIO_PORT}:9000 \
@@ -51,14 +52,26 @@ jobs:
 
           # Wait for MinIO to be ready
           echo "Waiting for MinIO to start on port $MINIO_PORT..."
+          MINIO_READY=false
           for i in {1..30}; do
-            if curl -f http://localhost:${MINIO_PORT}/minio/health/live 2>/dev/null; then
+            if curl -sf http://localhost:${MINIO_PORT}/minio/health/live >/dev/null 2>&1; then
               echo "MinIO is ready!"
+              MINIO_READY=true
               break
             fi
             echo "Waiting... ($i/30)"
             sleep 2
           done
+
+          # Check if MinIO started successfully
+          if [ "$MINIO_READY" != "true" ]; then
+            echo "ERROR: MinIO failed to start within timeout"
+            echo "Container status:"
+            docker ps -a | grep $MINIO_CONTAINER || true
+            echo "Container logs:"
+            docker logs $MINIO_CONTAINER 2>&1 || true
+            exit 1
+          fi
 
           # Export port for later steps
           echo "MINIO_PORT=$MINIO_PORT" >> $GITHUB_ENV
