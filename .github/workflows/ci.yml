@@ -41,11 +41,10 @@ jobs:
           # Clean up any existing container
           docker rm -f minio-${{ matrix.python-version }} 2>/dev/null || true
 
-          # Start MinIO container
+          # Start MinIO container (no port mapping needed - we use container IP)
           docker run -d \
             --name minio-${{ matrix.python-version }} \
             --network minio-net-${{ matrix.python-version }} \
-            -p 9000:9000 \
             -e MINIO_ROOT_USER=minioadmin \
             -e MINIO_ROOT_PASSWORD=minioadmin \
             minio/minio:latest \
