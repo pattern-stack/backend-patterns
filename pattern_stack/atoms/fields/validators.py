@@ -28,11 +28,14 @@ from __future__ import annotations
 import re
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 from uuid import UUID
 
 from pattern_stack.atoms.fields.types import FieldType
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 class FieldValidationError(Exception):
@@ -93,25 +96,10 @@ def validate_field_value(
             raise FieldValidationError(field_name, "Field is required")
         return None
 
-    # Type-specific validation
-    validators = {
-        FieldType.TEXT: _validate_text,
-        FieldType.TEXTAREA: _validate_text,
-        FieldType.NUMBER: _validate_number,
-        FieldType.BOOLEAN: _validate_boolean,
-        FieldType.DATE: _validate_date,
-        FieldType.DATETIME: _validate_datetime,
-        FieldType.EMAIL: _validate_email,
-        FieldType.URL: _validate_url,
-        FieldType.PHONE: _validate_text,  # Basic validation for now
-        FieldType.CURRENCY: _validate_currency,
-        FieldType.PERCENTAGE: _validate_percentage,
-        FieldType.SELECT: _validate_select,
-        FieldType.MULTISELECT: _validate_multiselect,
-        FieldType.REFERENCE: _validate_reference,
-    }
-
-    validator = validators.get(field_type, _validate_text)
+    # Use module-level constant instead of recreating dict
+    validator: Callable[[str, Any, list[str] | None, dict[str, Any] | None], Any] = (
+        _TYPE_VALIDATORS.get(field_type, _validate_text)
+    )
     return validator(field_name, value, choices, validation_rules)
 
 
@@ -381,3 +369,26 @@ def _validate_reference(
         return str(value)
     except ValueError as e:
         raise FieldValidationError(field_name, "Must be a valid UUID", value) from e
+
+
+# Module-level constant - created once at import time for performance
+# Avoids recreating the dispatch dictionary on every validate_field_value() call
+_TYPE_VALIDATORS: dict[
+    FieldType,
+    Callable[[str, Any, list[str] | None, dict[str, Any] | None], Any],
+] = {
+    FieldType.TEXT: _validate_text,
+    FieldType.TEXTAREA: _validate_text,
+    FieldType.NUMBER: _validate_number,
+    FieldType.BOOLEAN: _validate_boolean,
+    FieldType.DATE: _validate_date,
+    FieldType.DATETIME: _validate_datetime,
+    FieldType.EMAIL: _validate_email,
+    FieldType.URL: _validate_url,
+    FieldType.PHONE: _validate_text,  # Basic validation for now
+    FieldType.CURRENCY: _validate_currency,
+    FieldType.PERCENTAGE: _validate_percentage,
+    FieldType.SELECT: _validate_select,
+    FieldType.MULTISELECT: _validate_multiselect,
+    FieldType.REFERENCE: _validate_reference,
+}
