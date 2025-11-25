@@ -29,8 +29,41 @@ jobs:
       matrix:
         python-version: ["3.11", "3.12"]
 
+    services:
+      minio:
+        image: minio/minio:latest
+        env:
+          MINIO_ROOT_USER: minioadmin
+          MINIO_ROOT_PASSWORD: minioadmin
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd "curl -sf http://localhost:9000/minio/health/live || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+          --health-start-period 10s
+
     steps:
       - uses: actions/checkout@v6
+
+      - name: Start MinIO server
+        run: |
+          # GitHub Actions services start the container but MinIO needs the server command
+          # The service container is accessible via the service name 'minio' or localhost
+          # Start minio server in the existing container
+          docker exec ${{ job.services.minio.id }} minio server /data --console-address ":9001" &
+
+          # Wait for MinIO to be ready
+          echo "Waiting for MinIO to be ready..."
+          for i in {1..30}; do
+            if curl -sf http://localhost:9000/minio/health/live >/dev/null 2>&1; then
+              echo "MinIO is ready!"
+              break
+            fi
+            echo "Waiting... ($i/30)"
+            sleep 2
+          done
 
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v6
@@ -62,11 +95,33 @@ jobs:
         run: |
           uv sync --all-groups --all-extras
 
-      - name: Run tests with coverage
+      - name: Initialize MinIO buckets
         if: steps.check-python.outputs.has-python == 'true'
         run: |
-          # Skip MinIO tests in CI - self-hosted runner has Docker networking issues
-          # MinIO tests run locally with 'make test-minio'
+          # Install MinIO client
+          curl -sLo mc https://dl.min.io/client/mc/release/linux-amd64/mc
+          chmod +x mc
+
+          # Configure MinIO client
+          echo "Configuring MinIO client..."
+          ./mc alias set local http://localhost:9000 minioadmin minioadmin
+
+          # Create required buckets
+          echo "Creating MinIO buckets..."
+          ./mc mb local/uploads --ignore-existing || true
+          ./mc mb local/sales-patterns --ignore-existing || true
+          ./mc mb local/test-data --ignore-existing || true
+
+          echo "MinIO buckets created:"
+          ./mc ls local/
+
+      - name: Run tests with coverage
+        if: steps.check-python.outputs.has-python == 'true'
+        env:
+          MINIO_URL: http://localhost:9000
+          MINIO_ACCESS_KEY: minioadmin
+          MINIO_SECRET_KEY: minioadmin
+        run: |
           make test-ci
 
       - name: Upload coverage data
