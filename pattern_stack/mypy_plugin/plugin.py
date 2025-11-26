@@ -15,6 +15,7 @@ from mypy.plugin import (
 )
 from mypy.types import Type
 
+from pattern_stack.mypy_plugin.init_hook import InitSignatureGenerator
 from pattern_stack.mypy_plugin.transformer import FieldTransformer
 
 # Base pattern classes that trigger field transformation
@@ -98,6 +99,10 @@ class PatternStackPlugin(Plugin):
         # Apply field transformation
         transformer = FieldTransformer(ctx, self)
         transformer.transform()
+
+        # Generate __init__ signature
+        init_generator = InitSignatureGenerator(ctx, self)
+        init_generator.generate()
 
     def _is_pattern_class(self, info: TypeInfo) -> bool:
         """Check if a TypeInfo represents a Pattern class.
