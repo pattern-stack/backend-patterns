@@ -30,43 +30,18 @@ jobs:
         python-version: ["3.11", "3.12"]
 
     steps:
+      - name: Pre-cleanup (remove root-owned files from previous runs)
+        run: |
+          # Docker containers run as root, leaving files the runner can't clean up
+          # Pattern from: sales-patterns/docs/UPSTREAM_CANDIDATES.md
+          docker run --rm -v "$(pwd)":/workspace alpine sh -c "find /workspace -user root -delete 2>/dev/null || true"
+          rm -f ~/.gitconfig.lock 2>/dev/null || true
+
       - uses: actions/checkout@v6
 
-      - name: Start MinIO
-        run: |
-          # Start MinIO using Docker with proper network for self-hosted runners
-          # Create a dedicated network for this job
-          docker network create minio-net-${{ matrix.python-version }} 2>/dev/null || true
-
-          # Clean up any existing container
-          docker rm -f minio-${{ matrix.python-version }} 2>/dev/null || true
-
-          # Start MinIO container (no port mapping needed - we use container IP)
-          docker run -d \
-            --name minio-${{ matrix.python-version }} \
-            --network minio-net-${{ matrix.python-version }} \
-            -e MINIO_ROOT_USER=minioadmin \
-            -e MINIO_ROOT_PASSWORD=minioadmin \
-            minio/minio:latest \
-            server /data
-
-          # Get container IP for the runner to access
-          MINIO_IP=$(docker inspect -f '{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}' minio-${{ matrix.python-version }})
-          echo "MinIO container IP: $MINIO_IP"
-
-          # Wait for MinIO to be ready (use container IP)
-          echo "Waiting for MinIO to be ready..."
-          for i in {1..30}; do
-            if docker exec minio-${{ matrix.python-version }} curl -sf http://localhost:9000/minio/health/live >/dev/null 2>&1; then
-              echo "MinIO is ready!"
-              break
-            fi
-            echo "Waiting... ($i/30)"
-            sleep 2
-          done
-
-          # Export IP for later steps
-          echo "MINIO_IP=$MINIO_IP" >> $GITHUB_ENV
+      # MinIO tests are optional and marked with @pytest.mark.minio
+      # Run locally with: make services-up && make test-minio
+      # TODO: Implement docker-compose test runner pattern from sales-patterns PR #199
 
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v6
@@ -98,34 +73,20 @@ jobs:
         run: |
           uv sync --all-groups --all-extras
 
-      - name: Initialize MinIO buckets
-        if: steps.check-python.outputs.has-python == 'true'
-        run: |
-          # Install MinIO client
-          curl -sLo mc https://dl.min.io/client/mc/release/linux-amd64/mc
-          chmod +x mc
-
-          # Configure MinIO client using container IP
-          echo "Configuring MinIO client for $MINIO_IP..."
-          ./mc alias set local http://$MINIO_IP:9000 minioadmin minioadmin
-
-          # Create required buckets
-          echo "Creating MinIO buckets..."
-          ./mc mb local/uploads --ignore-existing || true
-          ./mc mb local/sales-patterns --ignore-existing || true
-          ./mc mb local/test-data --ignore-existing || true
-
-          echo "MinIO buckets created:"
-          ./mc ls local/
-
       - name: Run tests with coverage
         if: steps.check-python.outputs.has-python == 'true'
-        env:
-          MINIO_URL: http://${{ env.MINIO_IP }}:9000
-          MINIO_ACCESS_KEY: minioadmin
-          MINIO_SECRET_KEY: minioadmin
         run: |
-          make test-ci
+          # Phase 1: Parallel tests (excluding benchmarks, minio, and pattern integration)
+          # MinIO tests require object storage - run locally with: make services-up && make test-minio
+          uv run pytest -n auto --dist loadscope -m "not benchmark and not minio" \
+            --ignore=pattern_stack/__tests__/atoms/patterns/test_base_pattern_changes_integration.py \
+            --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html --cov-fail-under=80
+          # Phase 2: Pattern integration tests (single thread due to shared state)
+          uv run pytest pattern_stack/__tests__/atoms/patterns/test_base_pattern_changes_integration.py \
+            --cov=pattern_stack --cov-append --cov-report=xml --cov-report=term --cov-report=html
+          # Phase 3: Benchmark collection (no actual benchmarking, just coverage)
+          uv run pytest -m "benchmark" \
+            --cov=pattern_stack --cov-append --cov-report=xml --cov-report=term --cov-report=html
 
       - name: Upload coverage data
         if: matrix.python-version == '3.11' && steps.check-python.outputs.has-python == 'true'
@@ -185,6 +146,11 @@ jobs:
     timeout-minutes: 10
 
     steps:
+      - name: Pre-cleanup (remove root-owned files from previous runs)
+        run: |
+          docker run --rm -v "$(pwd)":/workspace alpine sh -c "find /workspace -user root -delete 2>/dev/null || true"
+          rm -f ~/.gitconfig.lock 2>/dev/null || true
+
       - uses: actions/checkout@v6
 
       - name: Set up Python
@@ -217,6 +183,11 @@ jobs:
     timeout-minutes: 10
 
     steps:
+      - name: Pre-cleanup (remove root-owned files from previous runs)
+        run: |
+          docker run --rm -v "$(pwd)":/workspace alpine sh -c "find /workspace -user root -delete 2>/dev/null || true"
+          rm -f ~/.gitconfig.lock 2>/dev/null || true
+
       - uses: actions/checkout@v6
 
       - name: Set up Python
@@ -259,6 +230,11 @@ jobs:
     timeout-minutes: 10
 
     steps:
+      - name: Pre-cleanup (remove root-owned files from previous runs)
+        run: |
+          docker run --rm -v "$(pwd)":/workspace alpine sh -c "find /workspace -user root -delete 2>/dev/null || true"
+          rm -f ~/.gitconfig.lock 2>/dev/null || true
+
       - uses: actions/checkout@v6
 
       - name: Set up Python
@@ -303,6 +279,11 @@ jobs:
     if: github.event_name == 'pull_request'
 
     steps:
+      - name: Pre-cleanup (remove root-owned files from previous runs)
+        run: |
+          docker run --rm -v "$(pwd)":/workspace alpine sh -c "find /workspace -user root -delete 2>/dev/null || true"
+          rm -f ~/.gitconfig.lock 2>/dev/null || true
+
       - uses: actions/checkout@v6
 
       - name: Fix Docker permissions for benchmarks
