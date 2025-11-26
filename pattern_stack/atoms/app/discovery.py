@@ -104,10 +104,9 @@ def discover_extensible_models(
         )
 
     logger.info(
-        "Discovered %d models with ExtensibleFieldsMixin: %s",
-        len(extensible_models),
-        [m.__name__ for m in extensible_models],
+        "Discovered %d models with ExtensibleFieldsMixin", len(extensible_models)
     )
+    logger.debug("Extensible models: %s", [m.__name__ for m in extensible_models])
 
     return extensible_models
 
@@ -171,10 +170,7 @@ def create_field_routers_for_models(
             tablename,
         )
 
-    logger.info(
-        "Created %d field routers for models: %s",
-        len(routers),
-        [m.__name__ for m in models],
-    )
+    logger.info("Created %d field routers", len(routers))
+    logger.debug("Field routers created for models: %s", [m.__name__ for m in models])
 
     return routers

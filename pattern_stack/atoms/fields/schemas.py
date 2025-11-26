@@ -20,7 +20,7 @@ from enum import Enum
 from typing import Any
 from uuid import UUID  # noqa: TC003 - Required at runtime for Pydantic
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from pattern_stack.atoms.fields.types import (
     ConflictResolution,
@@ -123,7 +123,7 @@ class UIMetadataSchema(BaseModel):
         default=None, description="Placeholder text for inputs"
     )
 
-    model_config = {"extra": "forbid"}  # Reject unknown keys
+    model_config = ConfigDict(extra="forbid")  # Reject unknown keys
 
 
 class FieldDefinitionCreate(BaseModel):

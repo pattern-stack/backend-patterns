@@ -211,9 +211,9 @@ def create_field_router(
     ) -> ExtendedColumnMetadataResponse:
         """Get extended column metadata including custom fields.
 
-        Uses FieldRegistry to aggregate system + custom fields. When model_class
-        was provided to create_field_router(), this endpoint includes system fields
-        from column.info['ui'] metadata.
+        Uses FieldRegistry to aggregate system fields and custom field definitions.
+        System field introspection (from column.info['ui'] metadata) is only available
+        when a model_class was provided during router creation via create_field_router().
 
         Args:
             source_id: Organization ID (required)
@@ -434,13 +434,8 @@ def create_field_router(
         # Update only provided fields
         update_data = data.model_dump(exclude_unset=True)
         for field, value in update_data.items():
-            # Convert UIMetadataSchema to dict if present
-            if field == "ui_metadata" and value is not None:
-                # value is already a dict from model_dump, but need to handle nested schema
-                # The UIMetadataSchema is serialized to dict by model_dump
-                setattr(field_def, field, value)
-            else:
-                setattr(field_def, field, value)
+            # UIMetadataSchema is already serialized to dict by model_dump
+            setattr(field_def, field, value)
 
         await db.commit()
         await db.refresh(field_def)
