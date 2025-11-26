@@ -41,8 +41,8 @@ class TestInitSignatureGeneration:
             # Should work - all required params provided
             product1 = Product(name="Widget", sku="WDG-001")
 
-            # Should fail - missing required parameter
-            product2 = Product(name="Widget")  # type: ignore
+            # Should fail - missing required parameter 'sku'
+            product2 = Product(name="Widget")
             ''')
         )
 
@@ -233,8 +233,8 @@ class TestInitSignatureGeneration:
                 stock=10
             )
 
-            # Should fail - missing parent required param
-            product3 = ExtendedProduct(category="Tools")  # type: ignore
+            # Should fail - missing parent required params 'name' and 'sku'
+            product3 = ExtendedProduct(category="Tools")
             ''')
         )
 
@@ -483,7 +483,7 @@ class TestInitEdgeCases:
             child1 = ChildPattern(name="Test")
 
             # Should fail - name is required in child
-            child2 = ChildPattern()  # type: ignore
+            child2 = ChildPattern()
             ''')
         )
 

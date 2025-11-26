@@ -100,8 +100,8 @@ class InitSignatureGenerator:
                 if name.startswith("_"):
                     continue
 
-                # Skip known non-field class attributes
-                if name in ("metadata", "registry", "id"):
+                # Skip known non-field class attributes and auto-managed fields
+                if name in ("metadata", "registry", "id", "created_at", "updated_at"):
                     continue
 
                 # Only process Var nodes (field definitions)
@@ -114,8 +114,8 @@ class InitSignatureGenerator:
             if name.startswith("_"):
                 continue
 
-            # Skip known non-field class attributes
-            if name in ("metadata", "registry", "id"):
+            # Skip known non-field class attributes and auto-managed fields
+            if name in ("metadata", "registry", "id", "created_at", "updated_at"):
                 continue
 
             # Only process Var nodes (field definitions)
@@ -140,8 +140,8 @@ class InitSignatureGenerator:
         optional_fields: list[tuple[str, Var]] = []
 
         for name, var in fields.items():
-            # Determine if field is required by checking runtime metadata
-            is_required = self._is_required_field(name)
+            # Determine if field is required by checking the var's type
+            is_required = self._is_required_field(name, var)
 
             if is_required:
                 required_fields.append((name, var))
@@ -174,7 +174,7 @@ class InitSignatureGenerator:
 
         return arguments
 
-    def _is_required_field(self, field_name: str) -> bool:
+    def _is_required_field(self, field_name: str, var: Var) -> bool:
         """Check if a field is required.
 
         A field is required if:
@@ -187,23 +187,21 @@ class InitSignatureGenerator:
 
         Args:
             field_name: Name of the field
+            var: Variable node for the field
 
         Returns:
             True if the field is required
         """
-        if field_name in self.info.names:
-            sym = self.info.names[field_name]
-            if sym.node is not None and isinstance(sym.node, Var):
-                var_type = sym.node.type
-                if var_type is not None:
-                    # If type contains None, it's nullable/optional
-                    if isinstance(var_type, UnionType):
-                        # Check if None is in the union
-                        for item in var_type.items:
-                            if isinstance(item, NoneType):
-                                return False
-                    # Non-union types without None are required
-                    return True
+        var_type = var.type
+        if var_type is not None:
+            # If type contains None, it's nullable/optional
+            if isinstance(var_type, UnionType):
+                # Check if None is in the union
+                for item in var_type.items:
+                    if isinstance(item, NoneType):
+                        return False
+            # Non-union types without None are required
+            return True
 
         # Default to optional (safe fallback)
         return False
