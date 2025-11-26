@@ -265,7 +265,8 @@ exclude = [
 ]
 
 # Plugins for better type checking
-plugins = ["pydantic.mypy", "sqlalchemy.ext.mypy.plugin"]
+# pattern_stack.mypy_plugin: Transforms Field[T] → T for type inference
+plugins = ["pydantic.mypy", "sqlalchemy.ext.mypy.plugin", "pattern_stack.mypy_plugin"]
 
 
 # Third-party library settings
