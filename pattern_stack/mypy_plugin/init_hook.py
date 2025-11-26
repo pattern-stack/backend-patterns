@@ -1,0 +1,224 @@
+"""Constructor signature generation for Pattern Stack models.
+
+This module generates proper __init__ signatures for Pattern classes
+based on their Field definitions.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from mypy.nodes import ARG_NAMED, ARG_NAMED_OPT, Argument, Var
+from mypy.plugins.common import add_method_to_class
+from mypy.types import AnyType, NoneType, Type, TypeOfAny, UnionType
+
+if TYPE_CHECKING:
+    from mypy.plugin import ClassDefContext
+
+    from pattern_stack.mypy_plugin.plugin import PatternStackPlugin
+
+
+class InitSignatureGenerator:
+    """Generates __init__ method signatures for Pattern classes.
+
+    This generator:
+    1. Collects all fields from the class and its parents (MRO)
+    2. Determines parameter types based on field metadata
+    3. Handles required vs optional parameters
+    4. Handles nullable fields (T | None)
+    5. Generates and adds the __init__ method to the class
+    """
+
+    def __init__(self, ctx: ClassDefContext, plugin: PatternStackPlugin) -> None:
+        """Initialize the generator.
+
+        Args:
+            ctx: Class definition context from mypy
+            plugin: The PatternStackPlugin instance
+        """
+        self.ctx = ctx
+        self.plugin = plugin
+        self.api = ctx.api
+        self.cls = ctx.cls
+        self.info = ctx.cls.info
+
+    def generate(self) -> None:
+        """Generate and add the __init__ method signature.
+
+        This is the main entry point that collects fields and creates
+        the __init__ method.
+        """
+        # Collect all fields from this class and parents
+        fields = self._collect_fields()
+
+        # Build arguments for __init__
+        arguments = self._build_arguments(fields)
+
+        # Add the __init__ method to the class
+        # Return type is None for __init__
+        return_type = NoneType()
+
+        add_method_to_class(
+            self.api,
+            self.cls,
+            name="__init__",
+            args=arguments,
+            return_type=return_type,
+        )
+
+    def _collect_fields(self) -> dict[str, Var]:
+        """Collect all fields from the class and its parent classes.
+
+        Collects fields from:
+        1. Current class (from self.info.names directly)
+        2. Parent classes (from MRO)
+
+        Child fields override parent fields of the same name.
+
+        Returns:
+            Dictionary mapping field name to Var node
+        """
+        fields: dict[str, Var] = {}
+
+        # First, collect from parent classes (walk MRO in reverse order)
+        for base in reversed(self.info.mro):
+            # Skip the current class (we'll handle it separately)
+            if base == self.info:
+                continue
+
+            # Skip object and other built-in classes
+            if base.fullname == "builtins.object":
+                continue
+
+            # Skip SQLAlchemy base classes (they have their own fields like metadata)
+            if base.fullname.startswith("sqlalchemy."):
+                continue
+
+            # Check each name in the base class
+            for name, sym in base.names.items():
+                # Skip special attributes and class-level metadata
+                if name.startswith("_"):
+                    continue
+
+                # Skip known non-field class attributes
+                if name in ("metadata", "registry", "id"):
+                    continue
+
+                # Only process Var nodes (field definitions)
+                if sym.node is not None and isinstance(sym.node, Var):
+                    fields[name] = sym.node
+
+        # Then add current class fields (these override parent fields)
+        for name, sym in self.info.names.items():
+            # Skip special attributes
+            if name.startswith("_"):
+                continue
+
+            # Skip known non-field class attributes
+            if name in ("metadata", "registry", "id"):
+                continue
+
+            # Only process Var nodes (field definitions)
+            if sym.node is not None and isinstance(sym.node, Var):
+                fields[name] = sym.node
+
+        return fields
+
+    def _build_arguments(self, fields: dict[str, Var]) -> list[Argument]:
+        """Build the argument list for __init__.
+
+        Args:
+            fields: Dictionary of field name to Var node
+
+        Returns:
+            List of Argument objects for the __init__ signature
+        """
+        arguments: list[Argument] = []
+
+        # Separate required and optional fields
+        required_fields: list[tuple[str, Var]] = []
+        optional_fields: list[tuple[str, Var]] = []
+
+        for name, var in fields.items():
+            # Determine if field is required by checking runtime metadata
+            is_required = self._is_required_field(name)
+
+            if is_required:
+                required_fields.append((name, var))
+            else:
+                optional_fields.append((name, var))
+
+        # Add required fields first
+        for name, var in required_fields:
+            arg_type = self._get_argument_type(var)
+            arguments.append(
+                Argument(
+                    variable=Var(name, arg_type),
+                    type_annotation=arg_type,
+                    initializer=None,
+                    kind=ARG_NAMED,
+                )
+            )
+
+        # Add optional fields (with defaults)
+        for name, var in optional_fields:
+            arg_type = self._get_argument_type(var)
+            arguments.append(
+                Argument(
+                    variable=Var(name, arg_type),
+                    type_annotation=arg_type,
+                    initializer=None,  # Actual default value not needed for type checking
+                    kind=ARG_NAMED_OPT,
+                )
+            )
+
+        return arguments
+
+    def _is_required_field(self, field_name: str) -> bool:
+        """Check if a field is required.
+
+        A field is required if:
+        1. It has required=True in the Field() call, OR
+        2. It doesn't have a default value AND isn't nullable
+
+        For Phase 2, we use a simplified heuristic:
+        - If the type is NOT a Union with None, treat as required
+        - If the type IS a Union with None, treat as optional
+
+        Args:
+            field_name: Name of the field
+
+        Returns:
+            True if the field is required
+        """
+        if field_name in self.info.names:
+            sym = self.info.names[field_name]
+            if sym.node is not None and isinstance(sym.node, Var):
+                var_type = sym.node.type
+                if var_type is not None:
+                    # If type contains None, it's nullable/optional
+                    if isinstance(var_type, UnionType):
+                        # Check if None is in the union
+                        for item in var_type.items:
+                            if isinstance(item, NoneType):
+                                return False
+                    # Non-union types without None are required
+                    return True
+
+        # Default to optional (safe fallback)
+        return False
+
+    def _get_argument_type(self, var: Var) -> Type:
+        """Get the type annotation for an __init__ argument.
+
+        Args:
+            var: Variable node for the field
+
+        Returns:
+            Type to use for the parameter
+        """
+        if var.type is not None:
+            return var.type
+
+        # Fallback to Any
+        return AnyType(TypeOfAny.unannotated)
