@@ -104,8 +104,14 @@ class InitSignatureGenerator:
                 if name in ("metadata", "registry", "id", "created_at", "updated_at"):
                     continue
 
-                # Only process Var nodes (field definitions)
-                if sym.node is not None and isinstance(sym.node, Var):
+                # Only process Var nodes that are Fields (have a type from transformer)
+                # Only include vars with types (Field definitions get types from transformer)
+                # Class constants like CONSTANT = "value" won't have a type set
+                if (
+                    sym.node is not None
+                    and isinstance(sym.node, Var)
+                    and sym.node.type is not None
+                ):
                     fields[name] = sym.node
 
         # Then add current class fields (these override parent fields)
@@ -118,8 +124,16 @@ class InitSignatureGenerator:
             if name in ("metadata", "registry", "id", "created_at", "updated_at"):
                 continue
 
-            # Only process Var nodes (field definitions)
-            if sym.node is not None and isinstance(sym.node, Var):
+            # Only process Var nodes that are Fields (have a type from transformer)
+            # Only include vars with types (Field definitions get types from transformer)
+            # Class constants like CONSTANT = "value" won't have a type set
+            # Skip all-caps names (conventional class constants)
+            if (
+                not name.isupper()
+                and sym.node is not None
+                and isinstance(sym.node, Var)
+                and sym.node.type is not None
+            ):
                 fields[name] = sym.node
 
         return fields

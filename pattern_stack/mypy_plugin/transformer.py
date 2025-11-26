@@ -11,8 +11,10 @@ from typing import TYPE_CHECKING
 from mypy.nodes import (
     AssignmentStmt,
     CallExpr,
+    IndexExpr,
     MemberExpr,
     NameExpr,
+    OpExpr,
     SymbolTableNode,
     TypeInfo,
     Var,
@@ -25,6 +27,8 @@ from mypy.types import (
     TypeOfAny,
     UnionType,
 )
+
+from pattern_stack.mypy_plugin.validators import FieldValidator
 
 if TYPE_CHECKING:
     from mypy.plugin import ClassDefContext
@@ -106,6 +110,10 @@ class FieldTransformer:
 
         field_name = lvalue.name
 
+        # Validate the Field definition (Phase 5)
+        validator = FieldValidator(self.ctx, field_name, call)
+        validator.validate()
+
         # Extract the type from Field(type, ...)
         field_type = self._extract_field_type(call)
         if field_type is None:
@@ -151,6 +159,13 @@ class FieldTransformer:
     def _extract_field_type(self, call: CallExpr) -> Type | None:
         """Extract the type argument from Field(type, ...).
 
+        Supports:
+        - Simple types: Field(str, ...)
+        - Member types: Field(uuid.UUID, ...)
+        - Union types: Field(str | None, ...)
+        - Generic types: Field(list[str], ...), Field(dict[str, Any], ...)
+        - Literal types: Field(Literal["a", "b"], ...)
+
         Args:
             call: Field call expression
 
@@ -170,6 +185,14 @@ class FieldTransformer:
         # Handle MemberExpr (e.g., Field(uuid.UUID, ...))
         if isinstance(type_arg, MemberExpr):
             return self._resolve_member_type(type_arg)
+
+        # Handle OpExpr (e.g., Field(str | None, ...)) - union type with | syntax
+        if isinstance(type_arg, OpExpr):
+            return self._resolve_union_type(type_arg)
+
+        # Handle IndexExpr (e.g., Field(list[str], ...), Field(Literal["a", "b"], ...))
+        if isinstance(type_arg, IndexExpr):
+            return self._resolve_generic_type(type_arg)
 
         # Fallback to Any
         return AnyType(TypeOfAny.unannotated)
@@ -237,6 +260,125 @@ class FieldTransformer:
                 pass
 
         return AnyType(TypeOfAny.unannotated)
+
+    def _resolve_union_type(self, expr: OpExpr) -> Type | None:
+        """Resolve a union type expression like str | None.
+
+        Args:
+            expr: OpExpr representing the union (e.g., str | None)
+
+        Returns:
+            UnionType with the resolved types, or None
+        """
+        # OpExpr with | operator represents union types in Python 3.10+
+        if expr.op != "|":
+            return AnyType(TypeOfAny.unannotated)
+
+        # Recursively resolve left and right sides
+        left_type = None
+        right_type = None
+
+        if isinstance(expr.left, NameExpr):
+            left_type = self._resolve_type_name(expr.left)
+        elif isinstance(expr.left, MemberExpr):
+            left_type = self._resolve_member_type(expr.left)
+        elif isinstance(expr.left, OpExpr):
+            left_type = self._resolve_union_type(expr.left)
+        elif isinstance(expr.left, IndexExpr):
+            left_type = self._resolve_generic_type(expr.left)
+
+        if isinstance(expr.right, NameExpr):
+            right_type = self._resolve_type_name(expr.right)
+        elif isinstance(expr.right, MemberExpr):
+            right_type = self._resolve_member_type(expr.right)
+        elif isinstance(expr.right, OpExpr):
+            right_type = self._resolve_union_type(expr.right)
+        elif isinstance(expr.right, IndexExpr):
+            right_type = self._resolve_generic_type(expr.right)
+
+        if left_type is None or right_type is None:
+            return AnyType(TypeOfAny.unannotated)
+
+        # Create union type - flatten if either side is already a union
+        items = []
+        if isinstance(left_type, UnionType):
+            items.extend(left_type.items)
+        else:
+            items.append(left_type)
+
+        if isinstance(right_type, UnionType):
+            items.extend(right_type.items)
+        else:
+            items.append(right_type)
+
+        return UnionType(items)
+
+    def _resolve_generic_type(self, expr: IndexExpr) -> Type | None:
+        """Resolve a generic type expression like list[str] or dict[str, Any].
+
+        Args:
+            expr: IndexExpr representing the generic type
+
+        Returns:
+            Instance with type arguments, or None
+        """
+        # Get the base type (e.g., list, dict, Literal)
+        base = expr.base
+        base_type = None
+
+        if isinstance(base, NameExpr):
+            base_type = self._resolve_type_name(base)
+        elif isinstance(base, MemberExpr):
+            base_type = self._resolve_member_type(base)
+
+        if base_type is None or not isinstance(base_type, Instance):
+            # For Literal types and other special forms, return Any for now
+            # Full Literal support would require more complex handling
+            return AnyType(TypeOfAny.unannotated)
+
+        # Get type arguments from the index
+        # expr.index can be a single type or a TupleExpr for multiple args
+        type_args: list[Type] = []
+
+        # Import TupleExpr here to avoid circular imports
+        from mypy.nodes import TupleExpr
+
+        if isinstance(expr.index, TupleExpr):
+            # Multiple type arguments like dict[str, int]
+            for item in expr.index.items:
+                arg_type = None
+                if isinstance(item, NameExpr):
+                    arg_type = self._resolve_type_name(item)
+                elif isinstance(item, MemberExpr):
+                    arg_type = self._resolve_member_type(item)
+                elif isinstance(item, OpExpr):
+                    arg_type = self._resolve_union_type(item)
+                elif isinstance(item, IndexExpr):
+                    arg_type = self._resolve_generic_type(item)
+
+                if arg_type is not None:
+                    type_args.append(arg_type)
+                else:
+                    type_args.append(AnyType(TypeOfAny.unannotated))
+        else:
+            # Single type argument like list[str]
+            arg_type = None
+            if isinstance(expr.index, NameExpr):
+                arg_type = self._resolve_type_name(expr.index)
+            elif isinstance(expr.index, MemberExpr):
+                arg_type = self._resolve_member_type(expr.index)
+            elif isinstance(expr.index, OpExpr):
+                arg_type = self._resolve_union_type(expr.index)
+            elif isinstance(expr.index, IndexExpr):
+                arg_type = self._resolve_generic_type(expr.index)
+
+            if arg_type is not None:
+                type_args.append(arg_type)
+            else:
+                type_args.append(AnyType(TypeOfAny.unannotated))
+
+        # Create Instance with type arguments
+        return Instance(base_type.type, type_args)
 
     def _is_nullable_field(self, call: CallExpr) -> bool:
         """Determine if a Field is nullable.
