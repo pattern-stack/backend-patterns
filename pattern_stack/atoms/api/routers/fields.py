@@ -170,12 +170,14 @@ def create_field_router(
         try:
             await db.commit()
             await db.refresh(field_def)
-        except IntegrityError as e:
+        except IntegrityError:
             await db.rollback()
+            # Sanitize error - don't expose SQL details to clients
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Field definition already exists or constraint violated: {e}",
-            ) from e
+                detail=f"A field named '{data.field_name}' already exists for entity "
+                f"'{entity_type}' with the same source",
+            ) from None
 
         return FieldDefinitionResponse.model_validate(field_def)
 
