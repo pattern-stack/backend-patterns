@@ -15,6 +15,7 @@ from mypy.plugin import (
 )
 from mypy.types import Type
 
+from pattern_stack.mypy_plugin.attribute_hook import resolve_pattern_attribute
 from pattern_stack.mypy_plugin.init_hook import InitSignatureGenerator
 from pattern_stack.mypy_plugin.transformer import FieldTransformer
 
@@ -95,9 +96,22 @@ class PatternStackPlugin(Plugin):
         Returns:
             Callback to resolve attribute type, or None
         """
-        # Phase 3 will implement class vs instance attribute access
-        # For now, rely on the descriptor protocol in fields.pyi stub
-        del fullname  # Unused until Phase 3
+        # Check if the attribute's class is a Pattern class
+        # fullname format: "module.path.ClassName.attribute_name"
+        parts = fullname.rsplit(".", 1)
+        if len(parts) != 2:
+            return None
+
+        class_fullname = parts[0]
+
+        # Check if this class is in our processed classes
+        # or if it's a known Pattern base class
+        if (
+            class_fullname in self._processed_classes
+            or class_fullname in PATTERN_BASE_CLASSES
+        ):
+            return resolve_pattern_attribute
+
         return None
 
     def _transform_pattern_class(self, ctx: ClassDefContext) -> None:
