@@ -203,16 +203,34 @@ class TestUIMetadataSchema:
     def test_rejects_invalid_importance(self) -> None:
         """Test that invalid importance values are rejected."""
         with pytest.raises(ValidationError) as exc_info:
-            UIMetadataSchema(importance="critical")  # type: ignore[arg-type]
+            UIMetadataSchema(importance="invalid")  # type: ignore[arg-type]
         assert "importance" in str(exc_info.value)
 
         with pytest.raises(ValidationError) as exc_info:
-            UIMetadataSchema(importance="high")  # type: ignore[arg-type]
+            UIMetadataSchema(importance="super")  # type: ignore[arg-type]
         assert "importance" in str(exc_info.value)
 
         with pytest.raises(ValidationError) as exc_info:
-            UIMetadataSchema(importance="medium")  # type: ignore[arg-type]
+            UIMetadataSchema(importance="urgent")  # type: ignore[arg-type]
         assert "importance" in str(exc_info.value)
+
+    def test_accepts_backward_compatible_importance(self) -> None:
+        """Test that severity-based importance values are accepted for backward compatibility."""
+        # These were the old severity-based values
+        metadata = UIMetadataSchema(importance="critical")  # type: ignore[arg-type]
+        assert metadata.importance == SemanticImportance.CRITICAL
+
+        metadata = UIMetadataSchema(importance="high")  # type: ignore[arg-type]
+        assert metadata.importance == SemanticImportance.HIGH
+
+        metadata = UIMetadataSchema(importance="medium")  # type: ignore[arg-type]
+        assert metadata.importance == SemanticImportance.MEDIUM
+
+        metadata = UIMetadataSchema(importance="low")  # type: ignore[arg-type]
+        assert metadata.importance == SemanticImportance.LOW
+
+        metadata = UIMetadataSchema(importance="minimal")  # type: ignore[arg-type]
+        assert metadata.importance == SemanticImportance.MINIMAL
 
     def test_rejects_unknown_keys(self) -> None:
         """Test that unknown keys are rejected."""

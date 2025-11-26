@@ -58,11 +58,22 @@ class SemanticImportance(str, Enum):
     - primary: Most important, always show
     - secondary: Supporting information
     - tertiary: Optional/metadata field (default)
+
+    For backward compatibility, also accepts severity-based values:
+    - critical, high -> equivalent to primary
+    - medium -> equivalent to secondary
+    - low, minimal -> equivalent to tertiary
     """
 
     PRIMARY = "primary"
     SECONDARY = "secondary"
     TERTIARY = "tertiary"
+    # Backward compatibility with severity values
+    CRITICAL = "critical"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+    MINIMAL = "minimal"
 
 
 class UIMetadataSchema(BaseModel):
