@@ -15,6 +15,12 @@ class BasePattern(UUIDMixin, Base):
     __abstract__: bool
     __allow_unmapped__: bool
 
+    # Field metadata for mypy plugin (populated during __init_subclass__)
+    # Maps field names to their Python types for type inference
+    __pattern_field_types__: ClassVar[dict[str, type]]
+    # Maps field names to full field info (type, required, nullable, default, etc.)
+    __pattern_field_info__: ClassVar[dict[str, dict[str, Any]]]
+
     # Registry of all pattern subclasses
     _registry: ClassVar[dict[str, type[BasePattern]]]
     _services: ClassVar[dict[str, Any]]
