@@ -77,7 +77,13 @@ class ArchitectureValidator:
             # Skip certain directories
             if any(
                 part in str(py_file)
-                for part in ["__pycache__", "migrations", "__tests__", ".git"]
+                for part in [
+                    "__pycache__",
+                    "migrations",
+                    "__tests__",
+                    ".git",
+                    "mypy_plugin",
+                ]
             ):
                 continue
 
@@ -264,6 +270,7 @@ class ArchitectureValidator:
                     "testing",
                     "core",
                     "cli",
+                    "mypy_plugin",
                 ]:
                     violations.append(
                         f"{file_path} - File not in recognized layer structure"
