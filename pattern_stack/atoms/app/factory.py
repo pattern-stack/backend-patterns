@@ -1,7 +1,10 @@
 """FastAPI application factory for Pattern Stack."""
 
+from __future__ import annotations
+
 import asyncio
-from typing import Any
+from collections.abc import AsyncGenerator, Callable
+from typing import TYPE_CHECKING, Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -21,14 +24,34 @@ from pattern_stack.atoms.app.middleware import LoggingMiddleware
 from pattern_stack.atoms.config.settings import Settings, get_settings
 from pattern_stack.atoms.shared.logging import get_logger
 
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import DeclarativeBase
+
+# Type alias for database dependency
+DbDependency = Callable[[], AsyncGenerator["AsyncSession", None]]
+
 logger = get_logger(__name__)
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    *,
+    auto_register_field_routers: bool = False,
+    field_router_prefix: str = "/api/v1",
+    field_router_db_dependency: DbDependency | None = None,
+    base_class: type[DeclarativeBase] | None = None,
+) -> FastAPI:
     """Create and configure FastAPI application.
 
     Args:
         settings: Optional settings instance. If not provided, uses default settings.
+        auto_register_field_routers: If True, automatically register field routers
+            for all models with ExtensibleFieldsMixin. Requires base_class.
+        field_router_prefix: API prefix for auto-registered field routers (default: "/api/v1").
+        field_router_db_dependency: Optional custom db dependency for field routers.
+        base_class: SQLAlchemy Base class for model discovery. Required if
+            auto_register_field_routers=True.
 
     Returns:
         Configured FastAPI application instance with:
@@ -36,6 +59,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         - Request logging middleware
         - Exception handlers
         - Health and readiness endpoints
+        - Optional auto-registered field routers
+
+    Example:
+        >>> from pattern_stack.atoms.app import create_app
+        >>> from my_app.database import Base
+        >>>
+        >>> # Basic usage
+        >>> app = create_app()
+        >>>
+        >>> # With auto-registered field routers
+        >>> app = create_app(
+        ...     auto_register_field_routers=True,
+        ...     base_class=Base,
+        ...     field_router_prefix="/api/v1",
+        ... )
     """
     if settings is None:
         settings = get_settings()
@@ -269,5 +307,39 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Example: metrics.record_health_check(checks)
 
         return response_data
+
+    # Auto-register field routers if enabled
+    if auto_register_field_routers:
+        if base_class is None:
+            logger.warning(
+                "auto_register_field_routers=True but base_class not provided. "
+                "Skipping auto-registration. Pass base_class= to enable auto-discovery."
+            )
+        else:
+            from pattern_stack.atoms.app.discovery import (
+                create_field_routers_for_models,
+                discover_extensible_models,
+            )
+
+            models = discover_extensible_models(base_class)
+            if models:
+                routers = create_field_routers_for_models(
+                    models,
+                    api_prefix=field_router_prefix,
+                    db_dependency=field_router_db_dependency,
+                )
+
+                for router in routers:
+                    app.include_router(router)
+
+                logger.info(
+                    "Auto-registered %d field routers for models: %s",
+                    len(routers),
+                    [m.__name__ for m in models],
+                )
+            else:
+                logger.info(
+                    "No models with ExtensibleFieldsMixin found for auto-registration"
+                )
 
     return app

@@ -12,6 +12,8 @@ from pattern_stack.atoms.fields.schemas import (
     FieldDefinitionResponse,
     FieldDefinitionUpdate,
     FieldValueUpdate,
+    SemanticImportance,
+    UIMetadataSchema,
 )
 from pattern_stack.atoms.fields.types import (
     ConflictResolution,
@@ -49,7 +51,9 @@ class TestFieldDefinitionCreate:
             entity_type="account",
             field_name="sf_score",
             field_type=FieldType.NUMBER,
-            ui_metadata={"label": "Salesforce Score", "importance": "high"},
+            ui_metadata=UIMetadataSchema(
+                label="Salesforce Score", importance=SemanticImportance.PRIMARY
+            ),
             required=True,
             validation_rules={"min": 0, "max": 100},
             default_value=50,
@@ -62,6 +66,9 @@ class TestFieldDefinitionCreate:
         assert data.required is True
         assert data.external_field_id == "Score__c"
         assert data.sync_direction == SyncDirection.INBOUND
+        assert data.ui_metadata is not None
+        assert data.ui_metadata.label == "Salesforce Score"
+        assert data.ui_metadata.importance == SemanticImportance.PRIMARY
 
     def test_field_name_pattern(self) -> None:
         """Test field name must be snake_case."""
@@ -166,6 +173,155 @@ class TestFieldDefinitionCreate:
             assert data.field_name == name
 
 
+class TestUIMetadataSchema:
+    """Tests for UIMetadataSchema validation."""
+
+    def test_valid_metadata(self) -> None:
+        """Test valid metadata is accepted."""
+        metadata = UIMetadataSchema(
+            label="Sales Region",
+            importance=SemanticImportance.PRIMARY,
+            group="custom",
+            help="Select the sales region",
+        )
+        assert metadata.label == "Sales Region"
+        assert metadata.importance == SemanticImportance.PRIMARY
+        assert metadata.group == "custom"
+        assert metadata.help == "Select the sales region"
+
+    def test_valid_metadata_with_string_importance(self) -> None:
+        """Test that string importance values work."""
+        metadata = UIMetadataSchema(importance="primary")  # type: ignore[arg-type]
+        assert metadata.importance == SemanticImportance.PRIMARY
+
+        metadata = UIMetadataSchema(importance="secondary")  # type: ignore[arg-type]
+        assert metadata.importance == SemanticImportance.SECONDARY
+
+        metadata = UIMetadataSchema(importance="tertiary")  # type: ignore[arg-type]
+        assert metadata.importance == SemanticImportance.TERTIARY
+
+    def test_rejects_invalid_importance(self) -> None:
+        """Test that invalid importance values are rejected."""
+        with pytest.raises(ValidationError) as exc_info:
+            UIMetadataSchema(importance="critical")  # type: ignore[arg-type]
+        assert "importance" in str(exc_info.value)
+
+        with pytest.raises(ValidationError) as exc_info:
+            UIMetadataSchema(importance="high")  # type: ignore[arg-type]
+        assert "importance" in str(exc_info.value)
+
+        with pytest.raises(ValidationError) as exc_info:
+            UIMetadataSchema(importance="medium")  # type: ignore[arg-type]
+        assert "importance" in str(exc_info.value)
+
+    def test_rejects_unknown_keys(self) -> None:
+        """Test that unknown keys are rejected."""
+        with pytest.raises(ValidationError) as exc_info:
+            UIMetadataSchema(section="custom")  # type: ignore[call-arg]
+        # Check for 'extra' validation error
+        assert (
+            "section" in str(exc_info.value) or "extra" in str(exc_info.value).lower()
+        )
+
+    def test_all_fields_optional(self) -> None:
+        """Test that all fields are optional."""
+        metadata = UIMetadataSchema()
+        assert metadata.label is None
+        assert metadata.importance is None
+        assert metadata.group is None
+        assert metadata.help is None
+        assert metadata.placeholder is None
+        assert metadata.type is None
+        assert metadata.sortable is None
+        assert metadata.filterable is None
+        assert metadata.format is None
+        assert metadata.visible is None
+
+    def test_valid_importance_values(self) -> None:
+        """Test all valid importance values."""
+        for importance in [
+            SemanticImportance.PRIMARY,
+            SemanticImportance.SECONDARY,
+            SemanticImportance.TERTIARY,
+        ]:
+            metadata = UIMetadataSchema(importance=importance)
+            assert metadata.importance == importance
+
+    def test_format_dict(self) -> None:
+        """Test format dict is preserved."""
+        format_config = {"currency": "USD", "decimals": 2}
+        metadata = UIMetadataSchema(format=format_config)
+        assert metadata.format == format_config
+
+    def test_boolean_fields(self) -> None:
+        """Test boolean fields work correctly."""
+        metadata = UIMetadataSchema(sortable=True, filterable=False, visible=False)
+        assert metadata.sortable is True
+        assert metadata.filterable is False
+        assert metadata.visible is False
+
+
+class TestFieldDefinitionCreateWithUIMetadata:
+    """Test FieldDefinitionCreate with UIMetadataSchema."""
+
+    def test_accepts_valid_ui_metadata(self) -> None:
+        """Test that valid ui_metadata is accepted."""
+        data = FieldDefinitionCreate(
+            source_type=SourceType.ORG,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="region",
+            field_type=FieldType.SELECT,
+            ui_metadata=UIMetadataSchema(
+                label="Region",
+                importance=SemanticImportance.PRIMARY,
+            ),
+            choices=["West", "East"],
+        )
+        assert data.ui_metadata is not None
+        assert data.ui_metadata.label == "Region"
+        assert data.ui_metadata.importance == SemanticImportance.PRIMARY
+
+    def test_accepts_none_ui_metadata(self) -> None:
+        """Test that None ui_metadata is accepted."""
+        data = FieldDefinitionCreate(
+            source_type=SourceType.ORG,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="region",
+            field_type=FieldType.SELECT,
+            ui_metadata=None,
+            choices=["West", "East"],
+        )
+        assert data.ui_metadata is None
+
+    def test_accepts_empty_ui_metadata(self) -> None:
+        """Test that empty UIMetadataSchema is accepted."""
+        data = FieldDefinitionCreate(
+            source_type=SourceType.ORG,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="region",
+            field_type=FieldType.SELECT,
+            ui_metadata=UIMetadataSchema(),  # Empty but valid
+            choices=["West", "East"],
+        )
+        assert data.ui_metadata is not None
+        assert data.ui_metadata.label is None
+
+    def test_rejects_invalid_ui_metadata_dict(self) -> None:
+        """Test that plain dicts are not accepted for ui_metadata."""
+        with pytest.raises(ValidationError):
+            FieldDefinitionCreate(
+                source_type=SourceType.ORG,
+                source_id=uuid4(),
+                entity_type="account",
+                field_name="region",
+                field_type=FieldType.SELECT,
+                ui_metadata={"section": "custom"},  # type: ignore[arg-type]
+            )
+
+
 class TestFieldDefinitionUpdate:
     """Tests for FieldDefinitionUpdate schema."""
 
@@ -178,17 +334,18 @@ class TestFieldDefinitionUpdate:
     def test_partial_update(self) -> None:
         """Test partial update."""
         data = FieldDefinitionUpdate(
-            ui_metadata={"label": "New Label"},
+            ui_metadata=UIMetadataSchema(label="New Label"),
             required=True,
         )
-        assert data.ui_metadata == {"label": "New Label"}
+        assert data.ui_metadata is not None
+        assert data.ui_metadata.label == "New Label"
         assert data.required is True
         assert data.choices is None  # Not provided
 
     def test_update_all_fields(self) -> None:
         """Test updating all fields."""
         data = FieldDefinitionUpdate(
-            ui_metadata={"label": "Updated"},
+            ui_metadata=UIMetadataSchema(label="Updated"),
             required=True,
             choices=["A", "B"],
             validation_rules={"min": 0},
@@ -199,6 +356,8 @@ class TestFieldDefinitionUpdate:
         )
         assert data.is_active is False
         assert data.visibility == "owner_only"
+        assert data.ui_metadata is not None
+        assert data.ui_metadata.label == "Updated"
 
 
 class TestFieldDefinitionResponse:

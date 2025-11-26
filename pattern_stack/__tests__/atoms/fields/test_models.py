@@ -225,9 +225,161 @@ class TestFieldDefinition:
         assert metadata["field"] == "simple_text"
         assert metadata["label"] == "simple_text"  # Default to field_name
         assert metadata["type"] == UIType.TEXT
-        assert metadata["importance"] == UIImportance.MEDIUM  # Default
+        # Default importance is "tertiary" which maps to LOW
+        assert metadata["importance"] == UIImportance.LOW
         assert metadata["required"] is False
         assert metadata["visible"] is True
+
+
+class TestToColumnMetadataImportanceMapping:
+    """Test importance mapping in to_column_metadata()."""
+
+    def test_semantic_primary_maps_to_high(self) -> None:
+        """Test that 'primary' maps to UIImportance.HIGH."""
+        field_def = FieldDefinition(
+            source_type=SourceType.ORG,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="region",
+            field_type=FieldType.SELECT,
+            ui_metadata={"importance": "primary"},
+        )
+        metadata = field_def.to_column_metadata()
+        assert metadata["importance"] == UIImportance.HIGH
+
+    def test_semantic_secondary_maps_to_medium(self) -> None:
+        """Test that 'secondary' maps to UIImportance.MEDIUM."""
+        field_def = FieldDefinition(
+            source_type=SourceType.ORG,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="notes",
+            field_type=FieldType.TEXTAREA,
+            ui_metadata={"importance": "secondary"},
+        )
+        metadata = field_def.to_column_metadata()
+        assert metadata["importance"] == UIImportance.MEDIUM
+
+    def test_semantic_tertiary_maps_to_low(self) -> None:
+        """Test that 'tertiary' maps to UIImportance.LOW."""
+        field_def = FieldDefinition(
+            source_type=SourceType.ORG,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="internal",
+            field_type=FieldType.TEXT,
+            ui_metadata={"importance": "tertiary"},
+        )
+        metadata = field_def.to_column_metadata()
+        assert metadata["importance"] == UIImportance.LOW
+
+    def test_help_maps_to_description(self) -> None:
+        """Test that 'help' maps to 'description' in output."""
+        field_def = FieldDefinition(
+            source_type=SourceType.ORG,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="region",
+            field_type=FieldType.SELECT,
+            ui_metadata={"help": "Select the sales region"},
+        )
+        metadata = field_def.to_column_metadata()
+        assert metadata["description"] == "Select the sales region"
+
+    def test_backward_compatible_severity_values(self) -> None:
+        """Test that severity values still work for backward compatibility."""
+        # critical -> CRITICAL
+        field_def = FieldDefinition(
+            source_type=SourceType.ORG,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="critical_field",
+            field_type=FieldType.TEXT,
+            ui_metadata={"importance": "critical"},
+        )
+        metadata = field_def.to_column_metadata()
+        assert metadata["importance"] == UIImportance.CRITICAL
+
+        # high -> HIGH
+        field_def = FieldDefinition(
+            source_type=SourceType.ORG,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="high_field",
+            field_type=FieldType.TEXT,
+            ui_metadata={"importance": "high"},
+        )
+        metadata = field_def.to_column_metadata()
+        assert metadata["importance"] == UIImportance.HIGH
+
+        # medium -> MEDIUM
+        field_def = FieldDefinition(
+            source_type=SourceType.ORG,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="medium_field",
+            field_type=FieldType.TEXT,
+            ui_metadata={"importance": "medium"},
+        )
+        metadata = field_def.to_column_metadata()
+        assert metadata["importance"] == UIImportance.MEDIUM
+
+        # low -> LOW
+        field_def = FieldDefinition(
+            source_type=SourceType.ORG,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="low_field",
+            field_type=FieldType.TEXT,
+            ui_metadata={"importance": "low"},
+        )
+        metadata = field_def.to_column_metadata()
+        assert metadata["importance"] == UIImportance.LOW
+
+        # minimal -> MINIMAL
+        field_def = FieldDefinition(
+            source_type=SourceType.ORG,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="minimal_field",
+            field_type=FieldType.TEXT,
+            ui_metadata={"importance": "minimal"},
+        )
+        metadata = field_def.to_column_metadata()
+        assert metadata["importance"] == UIImportance.MINIMAL
+
+    def test_description_backward_compatibility(self) -> None:
+        """Test that 'description' is still accepted for backward compatibility."""
+        field_def = FieldDefinition(
+            source_type=SourceType.ORG,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="region",
+            field_type=FieldType.SELECT,
+            ui_metadata={"description": "Old style description"},
+        )
+        metadata = field_def.to_column_metadata()
+        assert metadata["description"] == "Old style description"
+
+    def test_help_takes_precedence_over_description(self) -> None:
+        """Test that 'help' takes precedence when both are provided."""
+        field_def = FieldDefinition(
+            source_type=SourceType.ORG,
+            source_id=uuid4(),
+            entity_type="account",
+            field_name="region",
+            field_type=FieldType.SELECT,
+            ui_metadata={
+                "help": "New help text",
+                "description": "Old description",
+            },
+        )
+        metadata = field_def.to_column_metadata()
+        assert metadata["description"] == "New help text"
+
+
+class TestFieldTypeChoicesValidation:
+    """Tests for field_type validation."""
 
     def test_field_type_choices_validation(self) -> None:
         """Test that field_type is validated via enum choices."""
