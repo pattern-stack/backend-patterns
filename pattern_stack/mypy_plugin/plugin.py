@@ -1,0 +1,115 @@
+"""Main Pattern Stack mypy plugin implementation.
+
+This module contains the PatternStackPlugin class that hooks into mypy's
+type checking process to transform Field definitions.
+"""
+
+from collections.abc import Callable
+
+from mypy.nodes import TypeInfo
+from mypy.options import Options
+from mypy.plugin import (
+    AttributeContext,
+    ClassDefContext,
+    Plugin,
+)
+from mypy.types import Type
+
+from pattern_stack.mypy_plugin.transformer import FieldTransformer
+
+# Base pattern classes that trigger field transformation
+PATTERN_BASE_CLASSES = frozenset(
+    {
+        "pattern_stack.atoms.patterns.base.BasePattern",
+        "pattern_stack.atoms.patterns.catalog.CatalogPattern",
+        "pattern_stack.atoms.patterns.actor.ActorPattern",
+        "pattern_stack.atoms.patterns.event.EventPattern",
+        "pattern_stack.atoms.patterns.categorical.CategoricalPattern",
+        "pattern_stack.atoms.patterns.relational.RelationalPattern",
+    }
+)
+
+
+class PatternStackPlugin(Plugin):
+    """Mypy plugin for Pattern Stack Field abstraction.
+
+    This plugin:
+    1. Transforms Field[T] class attributes to T instance attributes
+    2. Generates proper __init__ signatures
+    3. Returns InstrumentedAttribute[T] for class-level access (queries)
+    """
+
+    def __init__(self, options: Options) -> None:
+        super().__init__(options)
+        # Cache for processed classes to avoid reprocessing
+        self._processed_classes: set[str] = set()
+
+    def get_base_class_hook(
+        self, fullname: str
+    ) -> Callable[[ClassDefContext], None] | None:
+        """Hook into classes inheriting from Pattern base classes.
+
+        Args:
+            fullname: Fully qualified name of the base class
+
+        Returns:
+            Callback to transform the class, or None if not a Pattern
+        """
+        if fullname in PATTERN_BASE_CLASSES:
+            return self._transform_pattern_class
+        return None
+
+    def get_attribute_hook(
+        self, fullname: str
+    ) -> Callable[[AttributeContext], Type] | None:
+        """Hook into attribute access on Pattern classes.
+
+        This enables returning different types for:
+        - Class access: Model.field -> InstrumentedAttribute[T]
+        - Instance access: model.field -> T
+
+        Args:
+            fullname: Fully qualified name of the attribute
+
+        Returns:
+            Callback to resolve attribute type, or None
+        """
+        # Phase 3 will implement class vs instance attribute access
+        # For now, rely on the descriptor protocol in fields.pyi stub
+        del fullname  # Unused until Phase 3
+        return None
+
+    def _transform_pattern_class(self, ctx: ClassDefContext) -> None:
+        """Transform Field[T] attributes to T on instances.
+
+        This is called when mypy processes a class that inherits from
+        a Pattern base class.
+
+        Args:
+            ctx: Class definition context from mypy
+        """
+        fullname = ctx.cls.fullname
+
+        # Avoid reprocessing
+        if fullname in self._processed_classes:
+            return
+        self._processed_classes.add(fullname)
+
+        # Apply field transformation
+        transformer = FieldTransformer(ctx, self)
+        transformer.transform()
+
+    def _is_pattern_class(self, info: TypeInfo) -> bool:
+        """Check if a TypeInfo represents a Pattern class.
+
+        Args:
+            info: TypeInfo to check
+
+        Returns:
+            True if this is a Pattern class
+        """
+        if info.fullname in PATTERN_BASE_CLASSES:
+            return True
+
+        # Check MRO for Pattern base classes
+        return any(base.fullname in PATTERN_BASE_CLASSES for base in info.mro)

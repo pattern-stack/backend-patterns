@@ -199,6 +199,21 @@ class BasePattern(UUIDMixin, Base):
         enables proper type inference: when you write `name: str = Field(str)`, mypy
         understands that accessing `instance.name` returns a `str` value.
         """
+        # Initialize field metadata storage for mypy plugin
+        # This captures field type information BEFORE transformation to Columns
+        # The mypy plugin reads this to provide type inference without stub files
+        if not hasattr(cls, "__pattern_field_types__"):
+            cls.__pattern_field_types__: dict[str, type] = {}
+        else:
+            # Copy parent's field types to allow inheritance
+            cls.__pattern_field_types__ = dict(cls.__pattern_field_types__)
+
+        if not hasattr(cls, "__pattern_field_info__"):
+            cls.__pattern_field_info__: dict[str, dict[str, Any]] = {}
+        else:
+            # Copy parent's field info to allow inheritance
+            cls.__pattern_field_info__ = dict(cls.__pattern_field_info__)
+
         # Transform Field instances to Columns BEFORE calling super()
         # This ensures columns exist when SQLAlchemy processes __table_args__
         # Check both class-defined and inherited attributes
@@ -219,6 +234,20 @@ class BasePattern(UUIDMixin, Base):
                 continue
 
             if isinstance(attr_value, Field):
+                # Capture field type metadata BEFORE transformation
+                # This is used by the mypy plugin for type inference
+                cls.__pattern_field_types__[attr_name] = attr_value.field_type
+                cls.__pattern_field_info__[attr_name] = {
+                    "type": attr_value.field_type,
+                    "required": attr_value.required,
+                    "nullable": attr_value.nullable,
+                    "default": attr_value.default,
+                    "unique": attr_value.unique,
+                    "index": attr_value.index,
+                    "foreign_key": attr_value.foreign_key,
+                    "choices": attr_value.choices,
+                }
+
                 # Transform Field to Column and set it
                 column = attr_value.to_column(attr_name)
                 setattr(cls, attr_name, column)
