@@ -50,14 +50,34 @@ class PatternStackPlugin(Plugin):
     ) -> Callable[[ClassDefContext], None] | None:
         """Hook into classes inheriting from Pattern base classes.
 
+        This handles both direct and indirect inheritance:
+        - Direct: class Product(BasePattern)
+        - Indirect: class ExtendedProduct(Product) where Product inherits from BasePattern
+
         Args:
             fullname: Fully qualified name of the base class
 
         Returns:
             Callback to transform the class, or None if not a Pattern
         """
+        # Direct Pattern base class
         if fullname in PATTERN_BASE_CLASSES:
             return self._transform_pattern_class
+
+        # Check if the base class itself inherits from a Pattern base
+        # This handles indirect inheritance chains
+        try:
+            sym = self.lookup_fully_qualified(fullname)
+            if sym and sym.node and isinstance(sym.node, TypeInfo):
+                base_info = sym.node
+                # Check if any class in MRO is a Pattern base
+                for ancestor in base_info.mro:
+                    if ancestor.fullname in PATTERN_BASE_CLASSES:
+                        return self._transform_pattern_class
+        except (KeyError, AssertionError):
+            # Class not yet fully analyzed, skip
+            pass
+
         return None
 
     def get_attribute_hook(
