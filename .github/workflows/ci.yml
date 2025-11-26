@@ -30,12 +30,15 @@ jobs:
         python-version: ["3.11", "3.12"]
 
     steps:
-      - name: Pre-cleanup (remove root-owned files from previous runs)
+      - name: Pre-cleanup (remove root-owned files and stale caches)
         run: |
           # Docker containers run as root, leaving files the runner can't clean up
           # Pattern from: sales-patterns/docs/UPSTREAM_CANDIDATES.md
           docker run --rm -v "$(pwd)":/workspace alpine sh -c "find /workspace -user root -delete 2>/dev/null || true"
           rm -f ~/.gitconfig.lock 2>/dev/null || true
+          # Clear UV cache to prevent stale/corrupted cache issues
+          rm -rf ~/.cache/uv 2>/dev/null || true
+          rm -rf /tmp/.uv-cache 2>/dev/null || true
 
       - uses: actions/checkout@v6
 
@@ -146,10 +149,12 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - name: Pre-cleanup (remove root-owned files from previous runs)
+      - name: Pre-cleanup (remove root-owned files and stale caches)
         run: |
           docker run --rm -v "$(pwd)":/workspace alpine sh -c "find /workspace -user root -delete 2>/dev/null || true"
           rm -f ~/.gitconfig.lock 2>/dev/null || true
+          rm -rf ~/.cache/uv 2>/dev/null || true
+          rm -rf /tmp/.uv-cache 2>/dev/null || true
 
       - uses: actions/checkout@v6
 
@@ -183,10 +188,12 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - name: Pre-cleanup (remove root-owned files from previous runs)
+      - name: Pre-cleanup (remove root-owned files and stale caches)
         run: |
           docker run --rm -v "$(pwd)":/workspace alpine sh -c "find /workspace -user root -delete 2>/dev/null || true"
           rm -f ~/.gitconfig.lock 2>/dev/null || true
+          rm -rf ~/.cache/uv 2>/dev/null || true
+          rm -rf /tmp/.uv-cache 2>/dev/null || true
 
       - uses: actions/checkout@v6
 
@@ -230,10 +237,12 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - name: Pre-cleanup (remove root-owned files from previous runs)
+      - name: Pre-cleanup (remove root-owned files and stale caches)
         run: |
           docker run --rm -v "$(pwd)":/workspace alpine sh -c "find /workspace -user root -delete 2>/dev/null || true"
           rm -f ~/.gitconfig.lock 2>/dev/null || true
+          rm -rf ~/.cache/uv 2>/dev/null || true
+          rm -rf /tmp/.uv-cache 2>/dev/null || true
 
       - uses: actions/checkout@v6
 
@@ -279,10 +288,12 @@ jobs:
     if: github.event_name == 'pull_request'
 
     steps:
-      - name: Pre-cleanup (remove root-owned files from previous runs)
+      - name: Pre-cleanup (remove root-owned files and stale caches)
         run: |
           docker run --rm -v "$(pwd)":/workspace alpine sh -c "find /workspace -user root -delete 2>/dev/null || true"
           rm -f ~/.gitconfig.lock 2>/dev/null || true
+          rm -rf ~/.cache/uv 2>/dev/null || true
+          rm -rf /tmp/.uv-cache 2>/dev/null || true
 
       - uses: actions/checkout@v6
 
