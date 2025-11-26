@@ -14,19 +14,24 @@ from pattern_stack.atoms.fields.types import FieldType, SourceType
 
 @pytest.fixture
 def app(db: AsyncSession) -> FastAPI:
-    """Create FastAPI app with field router for testing."""
+    """Create FastAPI app with field router for testing.
+
+    This demonstrates using db_dependency parameter for clean injection,
+    which is the preferred approach for testcontainers and custom setups.
+    """
     app = FastAPI()
 
-    # Create router for "account" entity type
-    router = create_field_router("account", prefix="/accounts/fields")
-
-    # Override the get_db dependency to use our test database
-    from pattern_stack.atoms.data.session import get_db
-
-    async def override_get_db():
+    # Create a custom db dependency that yields our test session
+    async def test_get_db():
         yield db
 
-    app.dependency_overrides[get_db] = override_get_db
+    # Create router with custom db_dependency - no need for dependency_overrides!
+    router = create_field_router(
+        "account",
+        prefix="/accounts/fields",
+        db_dependency=test_get_db,
+    )
+
     app.include_router(router)
 
     return app
@@ -100,6 +105,32 @@ class TestCreateFieldRouter:
             "/fields/metadata",  # Get metadata
         }
         assert expected_paths.issubset(route_paths)
+
+    def test_router_accepts_custom_db_dependency(self) -> None:
+        """Test router accepts custom db_dependency parameter.
+
+        This is essential for testcontainers and custom database setups
+        where consumers can't rely on DATABASE_URL environment variable.
+        """
+
+        async def custom_get_db():
+            # This would yield a custom session in real usage
+            yield None
+
+        router = create_field_router(
+            "account",
+            prefix="/fields",
+            db_dependency=custom_get_db,
+        )
+        assert router is not None
+        # Router should have routes configured
+        assert len(router.routes) > 0
+
+    def test_router_uses_default_get_db_when_not_provided(self) -> None:
+        """Test router uses Pattern Stack's get_db when db_dependency is None."""
+        # This should not raise - uses default get_db
+        router = create_field_router("account", prefix="/fields")
+        assert router is not None
 
 
 @pytest.mark.integration
