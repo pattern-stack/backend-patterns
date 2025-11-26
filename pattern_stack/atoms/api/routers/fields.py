@@ -26,8 +26,8 @@ from pattern_stack.atoms.fields.schemas import (
     FieldDefinitionUpdate,
 )
 
-# Type alias for database dependency
-DbDependency = Callable[[], AsyncGenerator[AsyncSession, None]]
+# Type alias for database dependency - uses ... to allow dependencies with optional params
+DbDependency = Callable[..., AsyncGenerator[AsyncSession, None]]
 
 
 def create_field_router(
