@@ -5,6 +5,11 @@ from uuid import uuid4
 
 import pytest
 
+from pattern_stack.features.auth.exceptions import (
+    EmailAlreadyRegisteredError,
+    InvalidRefreshTokenError,
+    WeakPasswordError,
+)
 from pattern_stack.features.auth.schemas import (
     AuthResult,
     LoginRequest,
@@ -218,7 +223,7 @@ class TestAuthAPIRegister:
         api: AuthAPI,
         mock_db: AsyncMock,
     ) -> None:
-        """register should raise ValueError for weak password."""
+        """register should raise WeakPasswordError for weak password."""
         mock_validate.return_value = (False, ["Too short"])
 
         data = RegisterRequest(
@@ -228,7 +233,7 @@ class TestAuthAPIRegister:
             password="weak1234",
         )
 
-        with pytest.raises(ValueError, match="Password too weak"):
+        with pytest.raises(WeakPasswordError, match="Password too weak"):
             await api.register(mock_db, data)
 
     @patch("pattern_stack.molecules.apis.auth.validate_password_strength")
@@ -238,7 +243,7 @@ class TestAuthAPIRegister:
         api: AuthAPI,
         mock_db: AsyncMock,
     ) -> None:
-        """register should raise ValueError if email exists."""
+        """register should raise EmailAlreadyRegisteredError if email exists."""
         mock_validate.return_value = (True, [])
         api.user_service.get_by_email = AsyncMock(return_value=MagicMock(spec=User))
 
@@ -249,7 +254,9 @@ class TestAuthAPIRegister:
             password="securepassword123",
         )
 
-        with pytest.raises(ValueError, match="Email already registered"):
+        with pytest.raises(
+            EmailAlreadyRegisteredError, match="Email already registered"
+        ):
             await api.register(mock_db, data)
 
 
@@ -259,8 +266,14 @@ class TestAuthAPIRefreshTokens:
 
     @pytest.fixture
     def api(self) -> AuthAPI:
-        """Create AuthAPI instance."""
-        return AuthAPI()
+        """Create AuthAPI with mocked user service."""
+        user_service = MagicMock(spec=UserService)
+        return AuthAPI(user_service=user_service)
+
+    @pytest.fixture
+    def mock_db(self) -> AsyncMock:
+        """Create mock database session."""
+        return AsyncMock()
 
     @patch("pattern_stack.molecules.apis.auth.decode_token")
     @patch("pattern_stack.molecules.apis.auth.create_access_token")
@@ -269,51 +282,94 @@ class TestAuthAPIRefreshTokens:
         mock_create: MagicMock,
         mock_decode: MagicMock,
         api: AuthAPI,
+        mock_db: AsyncMock,
     ) -> None:
         """refresh_tokens should return new access token."""
-        mock_decode.return_value = {"sub": "user-123", "type": "refresh"}
-        mock_create.return_value = "new_access_token"
+        user_id = uuid4()
+        mock_user = MagicMock(spec=User)
+        mock_user.is_active = True
 
-        result = await api.refresh_tokens("valid.refresh.token")
+        mock_decode.return_value = {"sub": str(user_id), "type": "refresh"}
+        mock_create.return_value = "new_access_token"
+        api.user_service.get = AsyncMock(return_value=mock_user)
+
+        result = await api.refresh_tokens(mock_db, "valid.refresh.token")
 
         assert isinstance(result, RefreshResult)
         assert result.access_token == "new_access_token"
+        api.user_service.get.assert_called_once_with(mock_db, user_id)
 
     @patch("pattern_stack.molecules.apis.auth.decode_token")
     async def test_refresh_tokens_invalid_token(
         self,
         mock_decode: MagicMock,
         api: AuthAPI,
+        mock_db: AsyncMock,
     ) -> None:
         """refresh_tokens should raise for invalid token."""
         mock_decode.return_value = None
 
-        with pytest.raises(ValueError, match="Invalid or expired"):
-            await api.refresh_tokens("invalid.token")
+        with pytest.raises(InvalidRefreshTokenError, match="Invalid or expired"):
+            await api.refresh_tokens(mock_db, "invalid.token")
 
     @patch("pattern_stack.molecules.apis.auth.decode_token")
     async def test_refresh_tokens_wrong_type(
         self,
         mock_decode: MagicMock,
         api: AuthAPI,
+        mock_db: AsyncMock,
     ) -> None:
         """refresh_tokens should raise for access token (wrong type)."""
         mock_decode.return_value = {"sub": "user-123", "type": "access"}
 
-        with pytest.raises(ValueError, match="Not a refresh token"):
-            await api.refresh_tokens("access.token.used.as.refresh")
+        with pytest.raises(InvalidRefreshTokenError, match="Not a refresh token"):
+            await api.refresh_tokens(mock_db, "access.token.used.as.refresh")
 
     @patch("pattern_stack.molecules.apis.auth.decode_token")
     async def test_refresh_tokens_no_subject(
         self,
         mock_decode: MagicMock,
         api: AuthAPI,
+        mock_db: AsyncMock,
     ) -> None:
         """refresh_tokens should raise when token has no subject."""
         mock_decode.return_value = {"type": "refresh"}
 
-        with pytest.raises(ValueError, match="Invalid token payload"):
-            await api.refresh_tokens("token.without.sub")
+        with pytest.raises(InvalidRefreshTokenError, match="Invalid token payload"):
+            await api.refresh_tokens(mock_db, "token.without.sub")
+
+    @patch("pattern_stack.molecules.apis.auth.decode_token")
+    async def test_refresh_tokens_user_not_found(
+        self,
+        mock_decode: MagicMock,
+        api: AuthAPI,
+        mock_db: AsyncMock,
+    ) -> None:
+        """refresh_tokens should raise when user not found."""
+        user_id = uuid4()
+        mock_decode.return_value = {"sub": str(user_id), "type": "refresh"}
+        api.user_service.get = AsyncMock(return_value=None)
+
+        with pytest.raises(InvalidRefreshTokenError, match="User not found"):
+            await api.refresh_tokens(mock_db, "valid.token")
+
+    @patch("pattern_stack.molecules.apis.auth.decode_token")
+    async def test_refresh_tokens_inactive_user(
+        self,
+        mock_decode: MagicMock,
+        api: AuthAPI,
+        mock_db: AsyncMock,
+    ) -> None:
+        """refresh_tokens should raise when user is inactive."""
+        user_id = uuid4()
+        mock_user = MagicMock(spec=User)
+        mock_user.is_active = False
+
+        mock_decode.return_value = {"sub": str(user_id), "type": "refresh"}
+        api.user_service.get = AsyncMock(return_value=mock_user)
+
+        with pytest.raises(InvalidRefreshTokenError, match="User is not active"):
+            await api.refresh_tokens(mock_db, "valid.token")
 
 
 @pytest.mark.unit

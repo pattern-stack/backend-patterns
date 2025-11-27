@@ -21,6 +21,11 @@ from pattern_stack.atoms.security import (
     validate_password_strength,
     verify_password,
 )
+from pattern_stack.features.auth.exceptions import (
+    EmailAlreadyRegisteredError,
+    InvalidRefreshTokenError,
+    WeakPasswordError,
+)
 from pattern_stack.features.auth.schemas import (
     AuthResult,
     LoginRequest,
@@ -112,17 +117,18 @@ class AuthAPI:
             AuthResult with tokens for the new user
 
         Raises:
-            ValueError: If password is too weak or email already exists
+            WeakPasswordError: If password is too weak
+            EmailAlreadyRegisteredError: If email already exists
         """
         # Validate password strength
         is_valid, errors = validate_password_strength(data.password)
         if not is_valid:
-            raise ValueError(f"Password too weak: {', '.join(errors)}")
+            raise WeakPasswordError(errors)
 
         # Check if email already exists
         existing = await self.user_service.get_by_email(db, data.email)
         if existing:
-            raise ValueError("Email already registered")
+            raise EmailAlreadyRegisteredError(data.email)
 
         # Hash password
         password_hash = get_password_hash(data.password)
@@ -142,36 +148,55 @@ class AuthAPI:
 
     async def refresh_tokens(
         self,
+        db: "AsyncSession",
         refresh_token: str,
     ) -> RefreshResult:
         """Generate new access token from refresh token.
 
         Args:
+            db: Database session
             refresh_token: Valid refresh token
 
         Returns:
             RefreshResult with new access token
 
         Raises:
-            ValueError: If refresh token is invalid or expired
+            InvalidRefreshTokenError: If refresh token is invalid, expired, user not found, or user is inactive
         """
+        from uuid import UUID
+
         # Decode and validate refresh token
         payload = decode_token(refresh_token)
 
         if not payload:
-            raise ValueError("Invalid or expired refresh token")
+            raise InvalidRefreshTokenError("Invalid or expired refresh token")
 
         # Check token type
         if payload.get("type") != "refresh":
-            raise ValueError("Not a refresh token")
+            raise InvalidRefreshTokenError("Not a refresh token")
 
         # Get user ID from token
-        user_id = payload.get("sub")
-        if not user_id:
-            raise ValueError("Invalid token payload")
+        user_id_str = payload.get("sub")
+        if not user_id_str:
+            raise InvalidRefreshTokenError("Invalid token payload")
+
+        # Convert user_id to UUID
+        try:
+            user_id = UUID(user_id_str)
+        except ValueError as e:
+            raise InvalidRefreshTokenError("Invalid token payload") from e
+
+        # Verify user exists and is active
+        user = await self.user_service.get(db, user_id)
+
+        if not user:
+            raise InvalidRefreshTokenError("User not found")
+
+        if not user.is_active:
+            raise InvalidRefreshTokenError("User is not active")
 
         # Generate new access token
-        access_token = create_access_token(user_id)
+        access_token = create_access_token(user_id_str)
 
         return RefreshResult(access_token=access_token)
 

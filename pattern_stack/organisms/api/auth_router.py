@@ -28,6 +28,22 @@ Example:
     >>> # POST /auth/register - Create new account
     >>> # POST /auth/refresh  - Refresh access token
     >>> # GET  /auth/me       - Get current user
+
+Security Notes:
+    Rate limiting is NOT included in this router. Authentication endpoints
+    are common targets for brute-force attacks. Consumers MUST implement
+    rate limiting at the application or infrastructure level.
+
+    Recommended limits:
+    - /login: 5 attempts per minute per IP
+    - /register: 3 attempts per minute per IP
+    - /refresh: 10 requests per minute per user
+
+    Example using slowapi:
+        >>> from slowapi import Limiter
+        >>> from slowapi.util import get_remote_address
+        >>> limiter = Limiter(key_func=get_remote_address)
+        >>> # Apply to individual routes after including router
 """
 
 from collections.abc import AsyncGenerator, Callable, Sequence
@@ -37,6 +53,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from pattern_stack.features.auth.exceptions import (
+    EmailAlreadyRegisteredError,
+    InvalidRefreshTokenError,
+    WeakPasswordError,
+)
 from pattern_stack.features.auth.schemas import (
     LoginRequest,
     RefreshRequest,
@@ -49,7 +70,7 @@ from pattern_stack.molecules.apis.auth import AuthAPI
 
 
 def create_auth_router(
-    get_session: Callable[[], AsyncGenerator[AsyncSession, None]],
+    get_session: Callable[..., AsyncGenerator[AsyncSession, None]],
     prefix: str = "/auth",
     tags: Sequence[str] | None = None,
     auth_api: AuthAPI | None = None,
@@ -59,6 +80,12 @@ def create_auth_router(
     Creates an APIRouter with login, register, refresh, and me endpoints.
     The router uses AuthAPI for business logic and can be customized with
     different prefixes and tags.
+
+    Warning:
+        This router does NOT include rate limiting. Authentication endpoints
+        should be rate-limited to prevent brute-force attacks. Implement
+        rate limiting at the application level using middleware like slowapi
+        or at the infrastructure level (nginx, API gateway, etc.).
 
     Args:
         get_session: FastAPI dependency function that yields AsyncSession
@@ -128,16 +155,15 @@ def create_auth_router(
         try:
             result = await api.register(db, data)
             return result.to_token_response()
-        except ValueError as e:
-            error_message = str(e)
-            if "Email already registered" in error_message:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Email already registered",
-                ) from e
+        except EmailAlreadyRegisteredError as e:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Email already registered",
+            ) from e
+        except WeakPasswordError as e:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=error_message,
+                detail=str(e),
             ) from e
 
     @router.post(
@@ -152,11 +178,12 @@ def create_auth_router(
     )
     async def refresh(
         request: RefreshRequest,
+        db: Annotated[AsyncSession, Depends(get_session)],
     ) -> RefreshResult:
         """Refresh access token using refresh token."""
         try:
-            return await api.refresh_tokens(request.refresh_token)
-        except ValueError as e:
+            return await api.refresh_tokens(db, request.refresh_token)
+        except InvalidRefreshTokenError as e:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail=str(e),
