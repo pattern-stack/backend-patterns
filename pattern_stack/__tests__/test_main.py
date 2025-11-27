@@ -643,7 +643,9 @@ class TestReadyEndpointAdvanced:
 
         monkeypatch.setattr(builtins, "__import__", mock_import)
 
-        app = create_app()
+        # Disable field router auto-registration since it requires database module
+        # This test is specifically about /ready endpoint's database import handling
+        app = create_app(auto_register_field_routers=False)
         client = TestClient(app)
 
         response = client.get("/ready")

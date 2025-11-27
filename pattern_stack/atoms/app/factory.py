@@ -37,7 +37,7 @@ logger = get_logger(__name__)
 def create_app(
     settings: Settings | None = None,
     *,
-    auto_register_field_routers: bool = False,
+    auto_register_field_routers: bool = True,
     field_router_prefix: str = "/api/v1",
     field_router_db_dependency: DbDependency | None = None,
     base_class: type[DeclarativeBase] | None = None,
@@ -46,12 +46,12 @@ def create_app(
 
     Args:
         settings: Optional settings instance. If not provided, uses default settings.
-        auto_register_field_routers: If True, automatically register field routers
-            for all models with ExtensibleFieldsMixin. Requires base_class.
-        field_router_prefix: API prefix for auto-registered field routers (default: "/api/v1").
+        auto_register_field_routers: Automatically register field routers for models
+            with ExtensibleFieldsMixin (default: True). Set to False to disable.
+        field_router_prefix: API prefix for field routers (default: "/api/v1").
         field_router_db_dependency: Optional custom db dependency for field routers.
-        base_class: SQLAlchemy Base class for model discovery. Required if
-            auto_register_field_routers=True.
+        base_class: SQLAlchemy Base class for model discovery. If None, uses the
+            framework's Base class from pattern_stack.atoms.data.database.
 
     Returns:
         Configured FastAPI application instance with:
@@ -59,21 +59,22 @@ def create_app(
         - Request logging middleware
         - Exception handlers
         - Health and readiness endpoints
-        - Optional auto-registered field routers
+        - Auto-registered field routers (unless disabled)
 
     Example:
         >>> from pattern_stack.atoms.app import create_app
-        >>> from my_app.database import Base
         >>>
-        >>> # Basic usage
+        >>> # Zero-config - auto-registers field routers for ExtensibleFieldsMixin models
         >>> app = create_app()
         >>>
-        >>> # With auto-registered field routers
-        >>> app = create_app(
-        ...     auto_register_field_routers=True,
-        ...     base_class=Base,
-        ...     field_router_prefix="/api/v1",
-        ... )
+        >>> # Custom prefix
+        >>> app = create_app(field_router_prefix="/v2")
+        >>>
+        >>> # Explicit opt-out
+        >>> app = create_app(auto_register_field_routers=False)
+        >>>
+        >>> # Custom Base class (advanced, for multi-database setups)
+        >>> app = create_app(base_class=MyCustomBase)
     """
     if settings is None:
         settings = get_settings()
@@ -308,21 +309,26 @@ def create_app(
 
         return response_data
 
-    # Auto-register field routers if enabled
-    if auto_register_field_routers:
-        if base_class is None:
-            logger.warning(
-                "auto_register_field_routers=True but base_class not provided. "
-                "Skipping auto-registration. Pass base_class= to enable auto-discovery."
-            )
-        else:
-            from pattern_stack.atoms.app.discovery import (
-                create_field_routers_for_models,
-                discover_extensible_models,
-            )
+    # Field router discovery and registration
+    # Wrapped in try-except since database module may not be configured
+    try:
+        from pattern_stack.atoms.app.discovery import discover_extensible_models
 
-            models = discover_extensible_models(base_class)
+        # Use framework's Base if none provided
+        discovery_base = base_class
+        if discovery_base is None:
+            from pattern_stack.atoms.data.database import Base
+
+            discovery_base = Base
+
+        models = discover_extensible_models(discovery_base)
+
+        if auto_register_field_routers:
             if models:
+                from pattern_stack.atoms.app.discovery import (
+                    create_field_routers_for_models,
+                )
+
                 routers = create_field_routers_for_models(
                     models,
                     api_prefix=field_router_prefix,
@@ -338,8 +344,21 @@ def create_app(
                     [m.__name__ for m in models],
                 )
             else:
-                logger.info(
+                logger.debug(
                     "No models with ExtensibleFieldsMixin found for auto-registration"
                 )
+        elif models:
+            # User explicitly opted out - log if they have extensible models
+            # This helps users understand they have models that could use field routers
+            logger.info(
+                "Field router auto-registration disabled. "
+                "Found %d models with ExtensibleFieldsMixin: %s. "
+                "Remove auto_register_field_routers=False to enable.",
+                len(models),
+                [m.__name__ for m in models],
+            )
+    except ImportError:
+        # Database module not available, skip field router registration
+        pass
 
     return app
