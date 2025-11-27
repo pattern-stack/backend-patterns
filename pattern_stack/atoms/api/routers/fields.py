@@ -35,6 +35,7 @@ def create_field_router(
     prefix: str = "/fields",
     tags: Sequence[str] | None = None,
     db_dependency: DbDependency | None = None,
+    model_class: type | None = None,
 ) -> APIRouter:
     """Create a field definition router for an entity type.
 
@@ -56,6 +57,14 @@ def create_field_router(
         >>> # With custom database dependency (for testcontainers, multi-tenant, etc.):
         >>> from my_app.database import get_db as my_get_db
         >>> router = create_field_router("account", db_dependency=my_get_db)
+        >>>
+        >>> # With model_class for static field introspection:
+        >>> from my_app.features.accounts.models import Account
+        >>> router = create_field_router(
+        ...     "account",
+        ...     prefix="/accounts/fields",
+        ...     model_class=Account,  # Enables system field metadata
+        ... )
 
     Args:
         entity_type: The entity type these fields apply to (e.g., "account")
@@ -65,12 +74,17 @@ def create_field_router(
             uses Pattern Stack's default get_db which reads from DATABASE_URL env var.
             Useful for applications with custom database configuration, testcontainers,
             or multi-tenant setups.
+        model_class: Optional model class for static field introspection. When provided,
+            the /metadata endpoint will include system fields from column.info['ui']
+            metadata in addition to custom field definitions.
 
     Returns:
         Configured FastAPI router
     """
     # Use provided dependency or fall back to Pattern Stack's default
     _get_db = db_dependency if db_dependency is not None else get_db
+    # Capture model_class in closure for use in metadata endpoint
+    _model_class = model_class
     # Convert Sequence to list for APIRouter
     # Cast is safe since str is a subtype of str | Enum
     router_tags: list[str | Enum] = (
@@ -146,6 +160,13 @@ def create_field_router(
                 detail=f"entity_type must be '{entity_type}', got '{data.entity_type}'",
             )
 
+        # Convert UIMetadataSchema to dict for storage, excluding None values
+        ui_metadata_dict = (
+            data.ui_metadata.model_dump(exclude_none=True)
+            if data.ui_metadata is not None
+            else {}
+        )
+
         # Create field definition
         field_def = FieldDefinition(
             source_type=data.source_type.value,
@@ -153,7 +174,7 @@ def create_field_router(
             entity_type=data.entity_type,
             field_name=data.field_name,
             field_type=data.field_type.value,
-            ui_metadata=data.ui_metadata,
+            ui_metadata=ui_metadata_dict,
             required=data.required,
             choices=data.choices,
             validation_rules=data.validation_rules,
@@ -185,7 +206,6 @@ def create_field_router(
     @router.get("/metadata", response_model=ExtendedColumnMetadataResponse)
     async def get_extended_metadata(
         source_id: str,
-        model_class: Any | None = None,
         user_id: str | None = None,
         integration_types: str | None = None,
         view: str = "list",
@@ -193,11 +213,12 @@ def create_field_router(
     ) -> ExtendedColumnMetadataResponse:
         """Get extended column metadata including custom fields.
 
-        Uses FieldRegistry to aggregate system + custom fields.
+        Uses FieldRegistry to aggregate system fields and custom field definitions.
+        System field introspection (from column.info['ui'] metadata) is only available
+        when a model_class was provided during router creation via create_field_router().
 
         Args:
             source_id: Organization ID (required)
-            model_class: Model class to introspect (optional, must be passed by caller)
             user_id: User ID for user-specific fields (optional)
             integration_types: Comma-separated list of integration types (optional)
             view: View context (default: "list")
@@ -237,10 +258,9 @@ def create_field_router(
         # Create registry and get effective fields
         registry = FieldRegistry(db)
 
-        # Note: This endpoint requires model_class to be passed in by the caller
-        # through dependency injection or router customization. For now, we'll
-        # return a basic response if model_class is not provided.
-        if model_class is None:
+        # Use _model_class from closure (captured from create_field_router args)
+        # If not provided, we can only return custom fields
+        if _model_class is None:
             # Without model_class, we can only return custom fields
             result: dict[str, Any] = {
                 "columns": [],
@@ -318,9 +338,9 @@ def create_field_router(
 
             return ExtendedColumnMetadataResponse(**result)
 
-        # If model_class is provided, use the registry
+        # If _model_class is provided, use the registry for unified metadata
         metadata = await registry.get_effective_fields(
-            model_class=model_class,
+            model_class=_model_class,
             source_id=source_uuid,
             user_id=user_uuid,
             integration_types=integration_list,
@@ -416,6 +436,7 @@ def create_field_router(
         # Update only provided fields
         update_data = data.model_dump(exclude_unset=True)
         for field, value in update_data.items():
+            # UIMetadataSchema is already serialized to dict by model_dump
             setattr(field_def, field, value)
 
         await db.commit()

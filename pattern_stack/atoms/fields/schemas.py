@@ -9,15 +9,18 @@ Key Schemas:
     - FieldDefinitionResponse: API response for field definitions
     - FieldValueUpdate: Update custom field values on an entity
     - ExtendedColumnMetadataResponse: Extended metadata with custom fields
+    - UIMetadataSchema: Validated schema for ui_metadata field
+    - SemanticImportance: Importance levels matching Field() ui_importance
 """
 
 from __future__ import annotations
 
 import keyword
+from enum import Enum
 from typing import Any
 from uuid import UUID  # noqa: TC003 - Required at runtime for Pydantic
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from pattern_stack.atoms.fields.types import (
     ConflictResolution,
@@ -46,6 +49,81 @@ RESERVED_FIELD_NAMES: set[str] = {
     # Python keywords (from keyword module)
     *keyword.kwlist,
 }
+
+
+class SemanticImportance(str, Enum):
+    """Semantic importance levels matching Field() ui_importance.
+
+    These values align with Field() definition in atoms/patterns/fields.py:
+    - primary: Most important, always show
+    - secondary: Supporting information
+    - tertiary: Optional/metadata field (default)
+
+    For backward compatibility, also accepts severity-based values:
+    - critical, high -> equivalent to primary
+    - medium -> equivalent to secondary
+    - low, minimal -> equivalent to tertiary
+    """
+
+    PRIMARY = "primary"
+    SECONDARY = "secondary"
+    TERTIARY = "tertiary"
+    # Backward compatibility with severity values
+    CRITICAL = "critical"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+    MINIMAL = "minimal"
+
+
+class UIMetadataSchema(BaseModel):
+    """Validated schema for ui_metadata field in FieldDefinition API.
+
+    Attributes match Field() ui_* parameters (without ui_ prefix):
+    - label: Display label (ui_label)
+    - type: Semantic UI type (ui_type)
+    - importance: Business importance (ui_importance)
+    - group: Field grouping (ui_group)
+    - sortable: Whether sortable (ui_sortable)
+    - filterable: Whether filterable (ui_filterable)
+    - format: Format hints dict (ui_format)
+    - visible: Whether visible (ui_visible)
+    - help: Help text (ui_help)
+    - placeholder: Placeholder text (ui_placeholder)
+
+    Example:
+        >>> metadata = UIMetadataSchema(
+        ...     label="Sales Region",
+        ...     importance="primary",
+        ...     group="custom",
+        ...     help="Select the region for this account"
+        ... )
+    """
+
+    label: str | None = Field(default=None, description="Display label for the field")
+    type: str | None = Field(
+        default=None, description="Semantic UI type (text, select, etc.)"
+    )
+    importance: SemanticImportance | None = Field(
+        default=None, description="Business importance: primary, secondary, tertiary"
+    )
+    group: str | None = Field(default=None, description="Logical grouping for forms")
+    sortable: bool | None = Field(
+        default=None, description="Whether field can be sorted"
+    )
+    filterable: bool | None = Field(
+        default=None, description="Whether field can be filtered"
+    )
+    format: dict[str, Any] | None = Field(
+        default=None, description="Format hints (e.g., {currency: 'USD', decimals: 2})"
+    )
+    visible: bool | None = Field(default=None, description="Whether visible by default")
+    help: str | None = Field(default=None, description="Help text for forms/tooltips")
+    placeholder: str | None = Field(
+        default=None, description="Placeholder text for inputs"
+    )
+
+    model_config = ConfigDict(extra="forbid")  # Reject unknown keys
 
 
 class FieldDefinitionCreate(BaseModel):
@@ -79,10 +157,10 @@ class FieldDefinitionCreate(BaseModel):
     )
     field_type: FieldType = Field(..., description="Data type for validation")
 
-    # UI Metadata
-    ui_metadata: dict[str, Any] = Field(
-        default_factory=dict,
-        description="UI hints: label, importance, group, etc.",
+    # UI Metadata - validated schema matching Field() ui_* attributes
+    ui_metadata: UIMetadataSchema | None = Field(
+        default=None,
+        description="UI hints: label, importance, group, help, etc.",
     )
 
     # Validation
@@ -133,12 +211,12 @@ class FieldDefinitionUpdate(BaseModel):
 
     Example:
         >>> update = FieldDefinitionUpdate(
-        ...     ui_metadata={"label": "Sales Region"},
+        ...     ui_metadata=UIMetadataSchema(label="Sales Region"),
         ...     choices=["West", "East", "Central", "International"],
         ... )
     """
 
-    ui_metadata: dict[str, Any] | None = None
+    ui_metadata: UIMetadataSchema | None = None
     required: bool | None = None
     choices: list[str] | None = None
     validation_rules: dict[str, Any] | None = None

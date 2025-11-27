@@ -257,8 +257,15 @@ class FieldDefinition(BasePattern):
         label: str = cast("str", ui_meta.get("label", self.field_name))
 
         # Map importance from string to UIImportance enum
-        importance_str: str = cast("str", ui_meta.get("importance", "medium"))
+        # Supports both semantic values (primary/secondary/tertiary from Field())
+        # and severity values (critical/high/medium/low/minimal) for backward compat
+        importance_str: str = cast("str", ui_meta.get("importance", "tertiary"))
         importance_mapping = {
+            # Semantic values (Field() style) -> Severity (UIImportance style)
+            "primary": UIImportance.HIGH,
+            "secondary": UIImportance.MEDIUM,
+            "tertiary": UIImportance.LOW,
+            # Severity values for backward compatibility
             "critical": UIImportance.CRITICAL,
             "high": UIImportance.HIGH,
             "medium": UIImportance.MEDIUM,
@@ -298,10 +305,13 @@ class FieldDefinition(BasePattern):
         if format_val:
             metadata["format"] = format_val
 
-        description_val = ui_meta.get("description")
-        if description_val or self.validation_rules:
-            # Use ui_metadata description or generate from validation rules
-            metadata["description"] = description_val
+        # Map 'help' to 'description' for ColumnMetadata compatibility
+        # UIMetadataSchema uses 'help' to match Field() ui_help attribute
+        # Also accept 'description' for backward compatibility
+        help_val = ui_meta.get("help") or ui_meta.get("description")
+        if help_val or self.validation_rules:
+            # Use ui_metadata help/description or generate from validation rules
+            metadata["description"] = help_val
 
         placeholder_val = ui_meta.get("placeholder")
         if placeholder_val:
