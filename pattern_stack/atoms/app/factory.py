@@ -309,12 +309,10 @@ def create_app(
 
         return response_data
 
-    # Auto-register field routers if enabled
-    if auto_register_field_routers:
-        from pattern_stack.atoms.app.discovery import (
-            create_field_routers_for_models,
-            discover_extensible_models,
-        )
+    # Field router discovery and registration
+    # Wrapped in try-except since database module may not be configured
+    try:
+        from pattern_stack.atoms.app.discovery import discover_extensible_models
 
         # Use framework's Base if none provided
         discovery_base = base_class
@@ -324,38 +322,34 @@ def create_app(
             discovery_base = Base
 
         models = discover_extensible_models(discovery_base)
-        if models:
-            routers = create_field_routers_for_models(
-                models,
-                api_prefix=field_router_prefix,
-                db_dependency=field_router_db_dependency,
-            )
 
-            for router in routers:
-                app.include_router(router)
+        if auto_register_field_routers:
+            if models:
+                from pattern_stack.atoms.app.discovery import (
+                    create_field_routers_for_models,
+                )
 
-            logger.info(
-                "Auto-registered %d field routers for models: %s",
-                len(routers),
-                [m.__name__ for m in models],
-            )
-        else:
-            logger.debug(
-                "No models with ExtensibleFieldsMixin found for auto-registration"
-            )
-    else:
-        # User explicitly opted out - log if they have extensible models
-        # This helps users understand they have models that could use field routers
-        from pattern_stack.atoms.app.discovery import discover_extensible_models
+                routers = create_field_routers_for_models(
+                    models,
+                    api_prefix=field_router_prefix,
+                    db_dependency=field_router_db_dependency,
+                )
 
-        discovery_base = base_class
-        if discovery_base is None:
-            from pattern_stack.atoms.data.database import Base
+                for router in routers:
+                    app.include_router(router)
 
-            discovery_base = Base
-
-        models = discover_extensible_models(discovery_base)
-        if models:
+                logger.info(
+                    "Auto-registered %d field routers for models: %s",
+                    len(routers),
+                    [m.__name__ for m in models],
+                )
+            else:
+                logger.debug(
+                    "No models with ExtensibleFieldsMixin found for auto-registration"
+                )
+        elif models:
+            # User explicitly opted out - log if they have extensible models
+            # This helps users understand they have models that could use field routers
             logger.info(
                 "Field router auto-registration disabled. "
                 "Found %d models with ExtensibleFieldsMixin: %s. "
@@ -363,5 +357,8 @@ def create_app(
                 len(models),
                 [m.__name__ for m in models],
             )
+    except ImportError:
+        # Database module not available, skip field router registration
+        pass
 
     return app
