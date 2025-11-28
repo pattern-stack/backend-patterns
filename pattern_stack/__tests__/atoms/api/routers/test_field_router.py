@@ -1,6 +1,6 @@
 """Tests for field definition router factory."""
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi import FastAPI
@@ -541,3 +541,242 @@ class TestGetExtendedMetadata:
         assert "hubspot" in data["by_source"]["external"]
         assert len(data["by_source"]["external"]["salesforce"]) == 1
         assert len(data["by_source"]["external"]["hubspot"]) == 1
+
+
+# Mock user class for testing auth-aware metadata
+class MockAuthUser:
+    """Mock user for auth dependency testing."""
+
+    def __init__(
+        self, user_id: UUID | None = None, org_id: UUID | None = None
+    ) -> None:
+        self.id = user_id or uuid4()
+        self.org_id = org_id if org_id is not None else uuid4()
+
+
+@pytest.fixture
+def app_with_auth(db: AsyncSession) -> FastAPI:
+    """Create FastAPI app with auth-enabled field router."""
+    app = FastAPI()
+    mock_user = MockAuthUser()
+
+    async def test_get_db():
+        yield db
+
+    async def mock_get_current_user() -> MockAuthUser:
+        return mock_user
+
+    # Store mock_user on app for test access
+    app.state.mock_user = mock_user
+
+    router = create_field_router(
+        "account",
+        prefix="/accounts/fields",
+        db_dependency=test_get_db,
+        auth_dependency=mock_get_current_user,
+    )
+
+    app.include_router(router)
+    return app
+
+
+@pytest.fixture
+async def client_with_auth(app_with_auth: FastAPI) -> AsyncClient:
+    """Create async HTTP client for auth-aware testing."""
+    transport = ASGITransport(app=app_with_auth)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client
+
+
+@pytest.mark.integration
+@pytest.mark.postgres
+class TestAuthAwareMetadata:
+    """Test auth-aware metadata endpoint."""
+
+    async def test_metadata_without_params_uses_auth_context(
+        self, app_with_auth: FastAPI, client_with_auth: AsyncClient, db: AsyncSession
+    ) -> None:
+        """Test metadata endpoint resolves user context from auth dependency."""
+        # Get the mock user from app state
+        mock_user = app_with_auth.state.mock_user
+
+        # Create org field for user's org
+        org_field = FieldDefinition(
+            source_type=SourceType.ORG,
+            source_id=mock_user.org_id,
+            entity_type="account",
+            field_name="org_custom_field",
+            field_type=FieldType.TEXT,
+        )
+        db.add(org_field)
+
+        # Create user field for current user
+        user_field = FieldDefinition(
+            source_type=SourceType.USER,
+            source_id=mock_user.id,
+            entity_type="account",
+            field_name="user_custom_field",
+            field_type=FieldType.TEXT,
+        )
+        db.add(user_field)
+        await db.commit()
+
+        # Call metadata without any params - should resolve from auth
+        response = await client_with_auth.get("/accounts/fields/metadata")
+        assert response.status_code == 200
+        data = response.json()
+
+        # Should have org fields from user's org
+        assert len(data["by_source"]["org"]) == 1
+        assert data["by_source"]["org"][0]["field"] == "org_custom_field"
+
+        # Should have user fields from current user
+        assert len(data["by_source"]["user"]) == 1
+        assert data["by_source"]["user"][0]["field"] == "user_custom_field"
+
+    async def test_metadata_explicit_params_override_auth(
+        self, app_with_auth: FastAPI, client_with_auth: AsyncClient, db: AsyncSession
+    ) -> None:
+        """Test explicit params override auth-derived values."""
+        # Get the mock user from app state
+        mock_user = app_with_auth.state.mock_user
+
+        # Create org field for a different org
+        other_org_id = uuid4()
+        other_org_field = FieldDefinition(
+            source_type=SourceType.ORG,
+            source_id=other_org_id,
+            entity_type="account",
+            field_name="other_org_field",
+            field_type=FieldType.TEXT,
+        )
+        db.add(other_org_field)
+
+        # Create org field for user's org
+        user_org_field = FieldDefinition(
+            source_type=SourceType.ORG,
+            source_id=mock_user.org_id,
+            entity_type="account",
+            field_name="user_org_field",
+            field_type=FieldType.TEXT,
+        )
+        db.add(user_org_field)
+        await db.commit()
+
+        # Call with explicit source_id - should override auth context
+        response = await client_with_auth.get(
+            f"/accounts/fields/metadata?source_id={other_org_id}"
+        )
+        assert response.status_code == 200
+        data = response.json()
+
+        # Should have org fields from the explicit source_id, not user's org
+        assert len(data["by_source"]["org"]) == 1
+        assert data["by_source"]["org"][0]["field"] == "other_org_field"
+
+    async def test_metadata_user_without_org_still_gets_user_fields(
+        self, db: AsyncSession
+    ) -> None:
+        """Test user without org_id still gets user-specific fields."""
+        app = FastAPI()
+        # Create user without org_id
+        user_without_org = MockAuthUser(org_id=None)
+
+        async def test_get_db():
+            yield db
+
+        async def mock_get_current_user() -> MockAuthUser:
+            return user_without_org
+
+        router = create_field_router(
+            "account",
+            prefix="/accounts/fields",
+            db_dependency=test_get_db,
+            auth_dependency=mock_get_current_user,
+        )
+        app.include_router(router)
+
+        # Create user field
+        user_field = FieldDefinition(
+            source_type=SourceType.USER,
+            source_id=user_without_org.id,
+            entity_type="account",
+            field_name="personal_field",
+            field_type=FieldType.TEXT,
+        )
+        db.add(user_field)
+        await db.commit()
+
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            response = await client.get("/accounts/fields/metadata")
+            assert response.status_code == 200
+            data = response.json()
+
+            # Should have user fields
+            assert len(data["by_source"]["user"]) == 1
+            assert data["by_source"]["user"][0]["field"] == "personal_field"
+
+            # Should have empty org fields (no org_id)
+            assert len(data["by_source"]["org"]) == 0
+
+
+@pytest.mark.integration
+@pytest.mark.postgres
+class TestMetadataBackwardsCompatibility:
+    """Test backwards compatibility of metadata endpoint."""
+
+    async def test_metadata_requires_source_id_without_auth(
+        self, client: AsyncClient
+    ) -> None:
+        """Test source_id is required when no auth dependency configured."""
+        # The default fixture doesn't have auth_dependency
+        response = await client.get("/accounts/fields/metadata")
+        assert response.status_code == 422  # FastAPI validation error for required param
+
+    async def test_metadata_works_with_explicit_source_id(
+        self, client: AsyncClient, sample_org_field: FieldDefinition
+    ) -> None:
+        """Test original API contract still works."""
+        source_id = str(sample_org_field.source_id)
+
+        response = await client.get(f"/accounts/fields/metadata?source_id={source_id}")
+        assert response.status_code == 200
+        data = response.json()
+
+        assert len(data["by_source"]["org"]) == 1
+        assert data["by_source"]["org"][0]["field"] == "region"
+
+
+@pytest.mark.unit
+class TestCreateFieldRouterWithAuth:
+    """Test create_field_router with auth_dependency parameter."""
+
+    def test_router_accepts_auth_dependency(self) -> None:
+        """Test router accepts auth_dependency parameter."""
+
+        async def mock_auth():
+            return MockAuthUser()
+
+        router = create_field_router(
+            "account",
+            prefix="/fields",
+            auth_dependency=mock_auth,
+        )
+        assert router is not None
+        assert len(router.routes) > 0
+
+    def test_router_metadata_endpoint_path_exists_with_auth(self) -> None:
+        """Test metadata endpoint exists when auth is configured."""
+
+        async def mock_auth():
+            return MockAuthUser()
+
+        router = create_field_router(
+            "account",
+            prefix="/fields",
+            auth_dependency=mock_auth,
+        )
+
+        route_paths = {route.path for route in router.routes}
+        assert "/fields/metadata" in route_paths

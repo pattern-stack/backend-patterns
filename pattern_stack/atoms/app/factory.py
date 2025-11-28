@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Callable, Coroutine
 from typing import TYPE_CHECKING, Any
 
 from fastapi import FastAPI, Request
@@ -31,6 +31,9 @@ if TYPE_CHECKING:
 # Type alias for database dependency
 DbDependency = Callable[[], AsyncGenerator["AsyncSession", None]]
 
+# Type alias for auth dependency - returns a user-like object
+AuthDependency = Callable[..., Coroutine[Any, Any, Any]]
+
 logger = get_logger(__name__)
 
 
@@ -40,6 +43,7 @@ def create_app(
     auto_register_field_routers: bool = True,
     field_router_prefix: str = "/api/v1",
     field_router_db_dependency: DbDependency | None = None,
+    field_router_auth_dependency: AuthDependency | None = None,
     base_class: type[DeclarativeBase] | None = None,
 ) -> FastAPI:
     """Create and configure FastAPI application.
@@ -50,6 +54,12 @@ def create_app(
             with ExtensibleFieldsMixin (default: True). Set to False to disable.
         field_router_prefix: API prefix for field routers (default: "/api/v1").
         field_router_db_dependency: Optional custom db dependency for field routers.
+        field_router_auth_dependency: Optional auth dependency for field routers.
+            When provided, the /metadata endpoint will resolve source_id (org_id)
+            and user_id from the authenticated user's context automatically.
+            The user object should have:
+            - id: UUID (required) - used for user-specific fields
+            - org_id: UUID (optional) - used for organization fields
         base_class: SQLAlchemy Base class for model discovery. If None, uses the
             framework's Base class from pattern_stack.atoms.data.database.
 
@@ -75,6 +85,10 @@ def create_app(
         >>>
         >>> # Custom Base class (advanced, for multi-database setups)
         >>> app = create_app(base_class=MyCustomBase)
+        >>>
+        >>> # With auth dependency for auth-aware metadata endpoint
+        >>> from my_app.auth import get_current_user
+        >>> app = create_app(field_router_auth_dependency=get_current_user)
     """
     if settings is None:
         settings = get_settings()
@@ -333,15 +347,17 @@ def create_app(
                     models,
                     api_prefix=field_router_prefix,
                     db_dependency=field_router_db_dependency,
+                    auth_dependency=field_router_auth_dependency,
                 )
 
                 for router in routers:
                     app.include_router(router)
 
                 logger.info(
-                    "Auto-registered %d field routers for models: %s",
+                    "Auto-registered %d field routers for models: %s (auth=%s)",
                     len(routers),
                     [m.__name__ for m in models],
+                    "enabled" if field_router_auth_dependency else "disabled",
                 )
             else:
                 logger.debug(
