@@ -45,10 +45,30 @@ class User(ActorPattern):
 
     # Identity fields
     first_name = Field(
-        str, max_length=100, required=True, description="User's first name"
+        str,
+        max_length=100,
+        required=True,
+        description="User's first name",
+        ui_label="First Name",
+        ui_type="text",
+        ui_importance="primary",
+        ui_group="identity",
+        ui_placeholder="Enter first name...",
+        ui_sortable=True,
+        ui_filterable=True,
     )
     last_name = Field(
-        str, max_length=100, required=True, description="User's last name"
+        str,
+        max_length=100,
+        required=True,
+        description="User's last name",
+        ui_label="Last Name",
+        ui_type="text",
+        ui_importance="primary",
+        ui_group="identity",
+        ui_placeholder="Enter last name...",
+        ui_sortable=True,
+        ui_filterable=True,
     )
 
     # Security fields - nullable for OAuth-only users
@@ -57,6 +77,13 @@ class User(ActorPattern):
         max_length=255,
         nullable=True,
         description="Hashed password (nullable for OAuth-only users)",
+        ui_label="Password",
+        ui_type="password",
+        ui_importance="secondary",
+        ui_group="security",
+        ui_visible=False,
+        ui_sortable=False,
+        ui_filterable=False,
     )
 
     # Status field - for soft deactivation
@@ -66,6 +93,12 @@ class User(ActorPattern):
         required=True,
         index=True,
         description="Whether user is active",
+        ui_label="Active",
+        ui_type="boolean",
+        ui_importance="secondary",
+        ui_group="status",
+        ui_sortable=True,
+        ui_filterable=True,
     )
 
     # OAuth linking support (future)
@@ -74,6 +107,13 @@ class User(ActorPattern):
         default=dict,
         required=True,
         description="OAuth account links (provider -> account_id mapping)",
+        ui_label="OAuth Accounts",
+        ui_type="json",
+        ui_importance="tertiary",
+        ui_group="security",
+        ui_visible=False,
+        ui_sortable=False,
+        ui_filterable=False,
     )
 
     def __init__(self, **kwargs: Any) -> None:
