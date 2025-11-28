@@ -24,6 +24,8 @@ UIType: TypeAlias = Literal[
     "email",
     "url",
     "phone",
+    "password",
+    "json",
 ]
 
 UIImportance: TypeAlias = Literal["primary", "secondary", "tertiary"]
