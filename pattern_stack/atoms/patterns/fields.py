@@ -46,6 +46,8 @@ UIType = Literal[
     "email",  # Email input with validation
     "url",  # URL input with validation
     "phone",  # Phone number input
+    "password",  # Password input (masked)
+    "json",  # JSON object/array display
 ]
 
 UIImportance = Literal[
