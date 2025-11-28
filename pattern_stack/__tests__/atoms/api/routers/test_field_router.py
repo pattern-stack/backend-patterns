@@ -547,9 +547,7 @@ class TestGetExtendedMetadata:
 class MockAuthUser:
     """Mock user for auth dependency testing."""
 
-    def __init__(
-        self, user_id: UUID | None = None, org_id: UUID | None = None
-    ) -> None:
+    def __init__(self, user_id: UUID | None = None, org_id: UUID | None = None) -> None:
         self.id = user_id or uuid4()
         self.org_id = org_id if org_id is not None else uuid4()
 
@@ -732,7 +730,9 @@ class TestMetadataBackwardsCompatibility:
         """Test source_id is required when no auth dependency configured."""
         # The default fixture doesn't have auth_dependency
         response = await client.get("/accounts/fields/metadata")
-        assert response.status_code == 422  # FastAPI validation error for required param
+        assert (
+            response.status_code == 422
+        )  # FastAPI validation error for required param
 
     async def test_metadata_works_with_explicit_source_id(
         self, client: AsyncClient, sample_org_field: FieldDefinition
