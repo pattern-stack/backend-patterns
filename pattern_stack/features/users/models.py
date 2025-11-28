@@ -54,6 +54,7 @@ class User(ActorPattern):
         ui_importance="primary",
         ui_group="identity",
         ui_placeholder="Enter first name...",
+        ui_visible=True,
         ui_sortable=True,
         ui_filterable=True,
     )
@@ -67,6 +68,7 @@ class User(ActorPattern):
         ui_importance="primary",
         ui_group="identity",
         ui_placeholder="Enter last name...",
+        ui_visible=True,
         ui_sortable=True,
         ui_filterable=True,
     )
@@ -97,6 +99,7 @@ class User(ActorPattern):
         ui_type="boolean",
         ui_importance="secondary",
         ui_group="status",
+        ui_visible=True,
         ui_sortable=True,
         ui_filterable=True,
     )

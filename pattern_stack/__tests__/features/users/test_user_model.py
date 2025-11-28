@@ -1,5 +1,7 @@
 """Tests for the User model."""
 
+from typing import Any
+
 import pytest
 
 from pattern_stack.features.users import User
@@ -156,3 +158,107 @@ class TestUserInitialization:
             password_hash="hashed_password_value",
         )
         assert user.password_hash == "hashed_password_value"
+
+
+@pytest.mark.unit
+class TestUserUIMetadata:
+    """Test User model UI metadata for form generation."""
+
+    @staticmethod
+    def _get_column_ui_metadata(field_name: str) -> dict[str, Any]:
+        """Get UI metadata from a User column's info dict."""
+        from sqlalchemy import inspect
+
+        mapper = inspect(User)
+        for col in mapper.columns:
+            if col.name == field_name:
+                return col.info.get("ui", {})
+        return {}
+
+    def test_first_name_ui_metadata(self) -> None:
+        """first_name should have correct UI metadata for form generation."""
+        ui = self._get_column_ui_metadata("first_name")
+        assert ui["ui_label"] == "First Name"
+        assert ui["ui_type"] == "text"
+        assert ui["ui_importance"] == "primary"
+        assert ui["ui_group"] == "identity"
+        assert ui["ui_placeholder"] == "Enter first name..."
+        # ui_visible=True is the default and not stored
+        assert "ui_visible" not in ui
+        assert ui["ui_sortable"] is True
+        assert ui["ui_filterable"] is True
+
+    def test_last_name_ui_metadata(self) -> None:
+        """last_name should have correct UI metadata for form generation."""
+        ui = self._get_column_ui_metadata("last_name")
+        assert ui["ui_label"] == "Last Name"
+        assert ui["ui_type"] == "text"
+        assert ui["ui_importance"] == "primary"
+        assert ui["ui_group"] == "identity"
+        assert ui["ui_placeholder"] == "Enter last name..."
+        # ui_visible=True is the default and not stored
+        assert "ui_visible" not in ui
+        assert ui["ui_sortable"] is True
+        assert ui["ui_filterable"] is True
+
+    def test_password_hash_ui_metadata_hidden(self) -> None:
+        """password_hash should be hidden from UI."""
+        ui = self._get_column_ui_metadata("password_hash")
+        assert ui["ui_label"] == "Password"
+        assert ui["ui_type"] == "password"
+        assert ui["ui_importance"] == "secondary"
+        assert ui["ui_group"] == "security"
+        assert ui["ui_visible"] is False
+        assert ui["ui_sortable"] is False
+        assert ui["ui_filterable"] is False
+
+    def test_is_active_ui_metadata(self) -> None:
+        """is_active should have correct UI metadata."""
+        ui = self._get_column_ui_metadata("is_active")
+        assert ui["ui_label"] == "Active"
+        assert ui["ui_type"] == "boolean"
+        assert ui["ui_importance"] == "secondary"
+        assert ui["ui_group"] == "status"
+        # ui_visible=True is the default and not stored
+        assert "ui_visible" not in ui
+        assert ui["ui_sortable"] is True
+        assert ui["ui_filterable"] is True
+
+    def test_oauth_accounts_ui_metadata_hidden(self) -> None:
+        """oauth_accounts should be hidden from UI."""
+        ui = self._get_column_ui_metadata("oauth_accounts")
+        assert ui["ui_label"] == "OAuth Accounts"
+        assert ui["ui_type"] == "json"
+        # ui_importance="tertiary" is the default and not stored
+        assert "ui_importance" not in ui
+        assert ui["ui_group"] == "security"
+        assert ui["ui_visible"] is False
+        assert ui["ui_sortable"] is False
+        assert ui["ui_filterable"] is False
+
+    def test_visible_fields_are_correctly_exposed(self) -> None:
+        """Only appropriate fields should be visible in UI."""
+        from sqlalchemy import inspect
+
+        mapper = inspect(User)
+
+        visible_fields = []
+        hidden_fields = []
+
+        for col in mapper.columns:
+            ui = col.info.get("ui", {})
+            # ui_visible defaults to True when not in info dict
+            if ui.get("ui_visible", True) is True:
+                if "ui_label" in ui:  # Only fields with UI metadata
+                    visible_fields.append(col.name)
+            else:
+                hidden_fields.append(col.name)
+
+        # Identity and status fields should be visible
+        assert "first_name" in visible_fields
+        assert "last_name" in visible_fields
+        assert "is_active" in visible_fields
+
+        # Security fields should be hidden
+        assert "password_hash" in hidden_fields
+        assert "oauth_accounts" in hidden_fields
