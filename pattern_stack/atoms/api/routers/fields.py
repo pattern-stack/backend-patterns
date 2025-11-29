@@ -25,6 +25,7 @@ from pattern_stack.atoms.fields.schemas import (
     FieldDefinitionResponse,
     FieldDefinitionUpdate,
 )
+from pattern_stack.atoms.metadata.introspection import introspect_model
 
 # Type alias for database dependency - uses ... to allow dependencies with optional params
 DbDependency = Callable[..., AsyncGenerator[AsyncSession, None]]
@@ -382,9 +383,7 @@ def create_field_router(
         if source_uuid is None:
             # Without source_id, we can only return system fields from model_class
             # Return the basic result with just system fields
-            from pattern_stack.atoms.fields.utils import get_system_fields
-
-            system_fields = get_system_fields(_model_class, view=view)
+            system_fields = introspect_model(_model_class, view=view)
             fallback_result: dict[str, Any] = {
                 "columns": system_fields.copy(),
                 "entity": entity_type,
