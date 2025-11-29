@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pattern_stack.atoms.api.routers.fields import create_field_router
 from pattern_stack.atoms.fields.models import FieldDefinition
 from pattern_stack.atoms.fields.types import FieldType, SourceType
+from pattern_stack.atoms.patterns import BasePattern, Field
 
 
 @pytest.fixture
@@ -552,6 +553,16 @@ class MockAuthUser:
         self.org_id = org_id if org_id is not None else uuid4()
 
 
+# Test model for model_class testing (not prefixed with "Test" to avoid pytest collection)
+class AccountFieldsTestModel(BasePattern):
+    """Simple test model for model_class introspection."""
+
+    __tablename__ = "account_fields_test_model"
+
+    name = Field(str, required=True, max_length=255, ui_visible=True)
+    email = Field(str, nullable=True, ui_visible=True)
+
+
 @pytest.fixture
 def app_with_auth(db: AsyncSession) -> FastAPI:
     """Create FastAPI app with auth-enabled field router."""
@@ -780,3 +791,59 @@ class TestCreateFieldRouterWithAuth:
 
         route_paths = {route.path for route in router.routes}
         assert "/fields/metadata" in route_paths
+
+
+@pytest.mark.integration
+@pytest.mark.postgres
+class TestMetadataWithModelClass:
+    """Test metadata endpoint with model_class parameter."""
+
+    async def test_metadata_user_without_org_with_model_class(
+        self, db: AsyncSession
+    ) -> None:
+        """Test user without org_id with model_class still gets system fields.
+
+        This test specifically covers the code path where:
+        - auth_dependency is configured
+        - model_class is provided
+        - User has no org_id (source_uuid is None)
+
+        This triggers introspect_model() to generate system fields without
+        requiring source_id.
+        """
+        app = FastAPI()
+        # Create user without org_id
+        user_without_org = MockAuthUser(org_id=None)
+
+        async def test_get_db():
+            yield db
+
+        async def mock_get_current_user() -> MockAuthUser:
+            return user_without_org
+
+        # Create router WITH model_class - this triggers the code path
+        # that previously had a broken import
+        router = create_field_router(
+            "account",
+            prefix="/accounts/fields",
+            db_dependency=test_get_db,
+            auth_dependency=mock_get_current_user,
+            model_class=AccountFieldsTestModel,
+        )
+        app.include_router(router)
+
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            response = await client.get("/accounts/fields/metadata")
+            assert response.status_code == 200
+            data = response.json()
+
+            # Should have system fields from model_class introspection
+            assert len(data["by_source"]["system"]) > 0
+            system_field_names = [f["field"] for f in data["by_source"]["system"]]
+            # AccountFieldsTestModel has 'name' and 'email' fields (plus inherited 'id')
+            assert "name" in system_field_names
+            assert "email" in system_field_names
+
+            # Should have empty org fields (no org_id)
+            assert len(data["by_source"]["org"]) == 0
