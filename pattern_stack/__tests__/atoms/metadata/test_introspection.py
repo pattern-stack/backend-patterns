@@ -1080,3 +1080,187 @@ class TestMergePriority:
         # From config
         assert name_meta["importance"] == "critical"
         assert name_meta["sortable"] is True
+
+
+@pytest.mark.unit
+class TestMetadataExclude:
+    """Test metadata exclusion functionality for storage columns."""
+
+    def test_default_metadata_exclude_contains_storage_columns(self) -> None:
+        """Test that DEFAULT_METADATA_EXCLUDE contains expected storage columns."""
+        from pattern_stack.atoms.metadata.introspection import DEFAULT_METADATA_EXCLUDE
+
+        # These are the storage columns from ExtensibleFieldsMixin
+        assert "org_fields" in DEFAULT_METADATA_EXCLUDE
+        assert "user_fields" in DEFAULT_METADATA_EXCLUDE
+        assert "external_fields" in DEFAULT_METADATA_EXCLUDE
+        assert "external_ids" in DEFAULT_METADATA_EXCLUDE
+
+    def test_storage_columns_excluded_by_default(self) -> None:
+        """Test that storage columns are excluded from introspection by default."""
+        from pattern_stack.atoms.fields.mixins import ExtensibleFieldsMixin
+
+        class ModelWithExtensibleFields(ExtensibleFieldsMixin, BasePattern):
+            __tablename__ = "model_with_extensible_fields"
+            __table_args__: ClassVar[dict] = {"extend_existing": True}
+            name = Field(str, required=True)
+            description = Field(str)
+
+        metadata = introspect_model(ModelWithExtensibleFields)
+        field_names = {m["field"] for m in metadata}
+
+        # Should have regular fields
+        assert "name" in field_names
+        assert "description" in field_names
+        assert "id" in field_names
+
+        # Should NOT have storage columns
+        assert "org_fields" not in field_names
+        assert "user_fields" not in field_names
+        assert "external_fields" not in field_names
+
+    def test_custom_metadata_exclude_via_pattern_class(self) -> None:
+        """Test custom exclusion via Pattern.metadata_exclude."""
+
+        class ModelWithCustomExclude(BasePattern):
+            __tablename__ = "model_with_custom_exclude"
+            __table_args__: ClassVar[dict] = {"extend_existing": True}
+
+            class Pattern:
+                entity = "custom_exclude"
+                metadata_exclude: ClassVar[list[str]] = [
+                    "secret_field",
+                    "internal_data",
+                ]
+
+            name = Field(str, required=True)
+            secret_field = Field(str)
+            internal_data = Field(str)
+            visible_field = Field(str)
+
+        metadata = introspect_model(ModelWithCustomExclude)
+        field_names = {m["field"] for m in metadata}
+
+        # Should have visible fields
+        assert "name" in field_names
+        assert "visible_field" in field_names
+
+        # Should NOT have excluded fields
+        assert "secret_field" not in field_names
+        assert "internal_data" not in field_names
+
+    def test_explicit_exclude_columns_parameter(self) -> None:
+        """Test explicit exclude_columns parameter overrides defaults."""
+
+        class TestModel(BasePattern):
+            __tablename__ = "test_explicit_exclude"
+            __table_args__: ClassVar[dict] = {"extend_existing": True}
+            name = Field(str)
+            hidden_field = Field(str)
+            another_field = Field(str)
+
+        # Explicitly exclude only 'hidden_field'
+        metadata = introspect_model(TestModel, exclude_columns={"hidden_field"})
+        field_names = {m["field"] for m in metadata}
+
+        # Should have non-excluded fields
+        assert "name" in field_names
+        assert "another_field" in field_names
+
+        # Should NOT have excluded field
+        assert "hidden_field" not in field_names
+
+    def test_empty_exclude_columns_includes_all(self) -> None:
+        """Test that empty exclude_columns includes all fields."""
+        from pattern_stack.atoms.fields.mixins import ExtensibleFieldsMixin
+
+        class ModelWithAllFields(ExtensibleFieldsMixin, BasePattern):
+            __tablename__ = "model_with_all_fields"
+            __table_args__: ClassVar[dict] = {"extend_existing": True}
+            name = Field(str)
+
+        # Pass empty set to include all fields including storage columns
+        metadata = introspect_model(ModelWithAllFields, exclude_columns=set())
+        field_names = {m["field"] for m in metadata}
+
+        # Should now include storage columns since we passed empty exclude
+        assert "name" in field_names
+        assert "org_fields" in field_names
+        assert "user_fields" in field_names
+        assert "external_fields" in field_names
+
+
+@pytest.mark.unit
+class TestSourceAnnotation:
+    """Test source field annotation on introspected metadata."""
+
+    def test_system_fields_have_source_annotation(self) -> None:
+        """Test that all system fields have source='system' annotation."""
+
+        class TestModel(BasePattern):
+            __tablename__ = "test_source_annotation"
+            __table_args__: ClassVar[dict] = {"extend_existing": True}
+            name = Field(str)
+            email = Field(str)
+
+        metadata = introspect_model(TestModel)
+
+        # All fields should have source="system"
+        for field_meta in metadata:
+            assert "source" in field_meta, f"Field {field_meta['field']} missing source"
+            assert field_meta["source"] == "system", (
+                f"Field {field_meta['field']} has wrong source: {field_meta['source']}"
+            )
+
+    def test_computed_fields_have_source_annotation(self) -> None:
+        """Test that computed fields also have source='system' annotation."""
+
+        class TestModel(BasePattern):
+            __tablename__ = "test_computed_source"
+            __table_args__: ClassVar[dict] = {"extend_existing": True}
+            first_name = Field(str)
+            last_name = Field(str)
+
+        config_overrides = {
+            "full_name": {
+                "computed": True,
+                "label": "Full Name",
+                "type": "text",
+            }
+        }
+
+        metadata = introspect_model(TestModel, config_overrides=config_overrides)
+
+        # Find the computed field
+        full_name_meta = next(m for m in metadata if m["field"] == "full_name")
+
+        # Computed field should have source="system"
+        assert "source" in full_name_meta
+        assert full_name_meta["source"] == "system"
+
+    def test_base_pattern_fields_have_source_annotation(self) -> None:
+        """Test that BasePattern inherited fields (id, created_at) have source annotation."""
+
+        class TestModel(BasePattern):
+            __tablename__ = "test_base_pattern_source"
+            __table_args__: ClassVar[dict] = {"extend_existing": True}
+            name = Field(str)
+
+        metadata = introspect_model(TestModel)
+        fields = {m["field"]: m for m in metadata}
+
+        # BasePattern fields should have source="system"
+        assert fields["id"]["source"] == "system"
+        assert fields["created_at"]["source"] == "system"
+        assert fields["updated_at"]["source"] == "system"
+
+    def test_catalog_pattern_fields_have_source_annotation(self) -> None:
+        """Test that CatalogPattern fields have source annotation."""
+        metadata = introspect_model(TestCatalogPattern)
+        fields = {m["field"]: m for m in metadata}
+
+        # All fields should have source="system"
+        for field_name, field_meta in fields.items():
+            assert field_meta["source"] == "system", (
+                f"CatalogPattern field {field_name} missing source annotation"
+            )

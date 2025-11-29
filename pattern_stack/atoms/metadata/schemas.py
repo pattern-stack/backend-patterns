@@ -132,6 +132,9 @@ class ColumnMetadata(BaseModel):
         visible: Whether field is visible by default
         required: Whether field is required (validation hint for forms)
         computed: Whether field is computed/derived (read-only hint)
+        source: Field source - "system" (model introspection), "org" (organization
+            custom fields), "user" (user custom fields), or "external:{type}"
+            (integration fields like "external:salesforce")
 
     Example:
         ```python
@@ -146,7 +149,8 @@ class ColumnMetadata(BaseModel):
             format={"currency": "USD", "decimals": 2},
             description="Total value of the deal in USD",
             required=True,
-            computed=False
+            computed=False,
+            source="system"  # or "org", "user", "external:salesforce"
         )
         ```
     """
@@ -167,6 +171,10 @@ class ColumnMetadata(BaseModel):
     required: bool = Field(default=False, description="Whether field is required")
     computed: bool = Field(
         default=False, description="Whether field is computed/derived (read-only)"
+    )
+    source: str = Field(
+        default="system",
+        description="Field source: 'system' (model), 'org', 'user', or 'external:{type}'",
     )
 
 

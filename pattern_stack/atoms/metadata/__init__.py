@@ -5,6 +5,7 @@ that enable frontends to dynamically render tables, forms, and detail views.
 """
 
 from pattern_stack.atoms.metadata.introspection import (
+    DEFAULT_METADATA_EXCLUDE,
     introspect_model,
     load_ui_config,
 )
@@ -17,6 +18,7 @@ from pattern_stack.atoms.metadata.schemas import (
 )
 
 __all__ = [
+    "DEFAULT_METADATA_EXCLUDE",
     "ColumnMetadata",
     "ColumnMetadataResponse",
     "FieldGroupMetadata",

@@ -54,6 +54,18 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
+# Default columns to exclude from metadata introspection
+# These are typically internal storage columns from ExtensibleFieldsMixin
+# that should not be exposed as individual fields in the UI
+DEFAULT_METADATA_EXCLUDE: frozenset[str] = frozenset(
+    {
+        "org_fields",
+        "user_fields",
+        "external_fields",
+        "external_ids",
+    }
+)
+
 
 def _to_title_case(field_name: str) -> str:
     """Convert snake_case to Title Case for display labels.
@@ -419,10 +431,36 @@ def _load_ui_config_cached(feature_name: str, view: str = "list") -> dict[str, A
         return {}
 
 
+def _get_metadata_exclude(model_class: type[BasePattern]) -> frozenset[str]:
+    """Get the set of fields to exclude from metadata introspection.
+
+    Checks for Pattern.metadata_exclude on the model class, falling back
+    to DEFAULT_METADATA_EXCLUDE.
+
+    Args:
+        model_class: Model class to check for metadata exclusions
+
+    Returns:
+        Frozenset of field names to exclude from metadata
+    """
+    # Check for Pattern.metadata_exclude configuration
+    if hasattr(model_class, "Pattern"):
+        pattern_config = model_class.Pattern
+        if hasattr(pattern_config, "metadata_exclude"):
+            custom_exclude = pattern_config.metadata_exclude
+            if custom_exclude is not None:
+                # Support both list and set
+                return frozenset(custom_exclude)
+
+    # Fall back to default exclusions
+    return DEFAULT_METADATA_EXCLUDE
+
+
 def introspect_model(
     model_class: type[BasePattern],
     config_overrides: dict[str, Any] | None = None,
     view: str = "list",
+    exclude_columns: set[str] | frozenset[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Introspect model and generate column metadata.
 
@@ -432,12 +470,21 @@ def introspect_model(
         model_class: Model class to introspect
         config_overrides: Optional config overrides (highest priority)
         view: View type for context
+        exclude_columns: Optional set of column names to exclude from
+            introspection. If None, uses Pattern.metadata_exclude from
+            the model class or DEFAULT_METADATA_EXCLUDE.
 
     Returns:
-        List of column metadata dicts
+        List of column metadata dicts, each with a 'source' field set to 'system'
     """
     if config_overrides is None:
         config_overrides = {}
+
+    # Get exclusion list - use provided, or get from model/default
+    if exclude_columns is None:
+        exclude_columns = _get_metadata_exclude(model_class)
+    else:
+        exclude_columns = frozenset(exclude_columns)
 
     columns = []
 
@@ -446,6 +493,10 @@ def introspect_model(
 
     # Process each field
     for field_name, field_info in all_fields.items():
+        # Skip excluded columns (e.g., storage columns from ExtensibleFieldsMixin)
+        if field_name in exclude_columns:
+            continue
+
         # Step 1: Infer metadata (lowest priority)
         metadata = _infer_from_field(field_name, field_info)
 
@@ -457,6 +508,9 @@ def introspect_model(
         if field_name in config_overrides:
             field_config = config_overrides[field_name]
             metadata.update(field_config)
+
+        # Add source annotation for system fields
+        metadata["source"] = "system"
 
         columns.append(metadata)
 
@@ -476,6 +530,7 @@ def introspect_model(
                 "sortable": field_config.get("sortable", False),
                 "filterable": field_config.get("filterable", False),
                 "required": False,
+                "source": "system",  # Computed fields are also system fields
             }
             # Merge all config
             computed_metadata.update(field_config)
