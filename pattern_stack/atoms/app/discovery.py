@@ -18,12 +18,19 @@ Example:
     >>> routers = create_field_routers_for_models(models)
     >>> for router in routers:
     ...     app.include_router(router)
+    >>>
+    >>> # Create routers with auth dependency for auth-aware metadata
+    >>> from my_app.auth import get_current_user
+    >>> routers = create_field_routers_for_models(
+    ...     models,
+    ...     auth_dependency=get_current_user,
+    ... )
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Callable, Coroutine
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -33,6 +40,9 @@ if TYPE_CHECKING:
 
 # Type alias for database dependency
 DbDependency = Callable[[], AsyncGenerator["AsyncSession", None]]
+
+# Type alias for auth dependency - returns a user-like object
+AuthDependency = Callable[..., Coroutine[Any, Any, Any]]
 
 logger = logging.getLogger(__name__)
 
@@ -115,6 +125,7 @@ def create_field_routers_for_models(
     models: list[Any],
     api_prefix: str = "/api/v1",
     db_dependency: DbDependency | None = None,
+    auth_dependency: AuthDependency | None = None,
 ) -> list[APIRouter]:
     """Create field routers for a list of models.
 
@@ -123,11 +134,18 @@ def create_field_routers_for_models(
     - prefix: {api_prefix}/{model.__tablename__}/fields
     - tags: based on entity name
     - model_class: the model class for static field introspection
+    - auth_dependency: optional auth dependency for auth-aware metadata
 
     Args:
         models: List of model classes with ExtensibleFieldsMixin
         api_prefix: API prefix for routes (default: "/api/v1")
         db_dependency: Optional custom database dependency
+        auth_dependency: Optional authentication dependency. When provided, the
+            /metadata endpoint will resolve source_id (org_id) and user_id from
+            the authenticated user's context automatically. The user object
+            should have:
+            - id: UUID (required) - used for user-specific fields
+            - org_id: UUID (optional) - used for organization fields
 
     Returns:
         List of configured APIRouter instances
@@ -141,6 +159,13 @@ def create_field_routers_for_models(
         ... )
         >>> for router in routers:
         ...     app.include_router(router)
+        >>>
+        >>> # With auth dependency for automatic user context
+        >>> from my_app.auth import get_current_user
+        >>> routers = create_field_routers_for_models(
+        ...     models,
+        ...     auth_dependency=get_current_user,
+        ... )
     """
     # Import here to avoid circular imports
     from pattern_stack.atoms.api.routers.fields import create_field_router
@@ -160,14 +185,16 @@ def create_field_routers_for_models(
             tags=[tag],
             db_dependency=db_dependency,
             model_class=model_class,
+            auth_dependency=auth_dependency,
         )
         routers.append(router)
 
         logger.debug(
-            "Created field router for %s at %s/%s/fields",
+            "Created field router for %s at %s/%s/fields (auth=%s)",
             model_class.__name__,
             api_prefix,
             tablename,
+            "enabled" if auth_dependency else "disabled",
         )
 
     logger.info("Created %d field routers", len(routers))
