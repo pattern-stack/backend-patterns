@@ -210,6 +210,7 @@ ignore = [
     "S105",  # hardcoded password allowed in tests
     "S106",  # hardcoded password allowed in tests
     "SIM117",  # nested with statements are clearer in test code
+    "RUF012",  # Pattern config dicts are not actual mutable class attributes
 ]
 "pattern_stack/__tests__/*" = [
     "S101",  # asserts allowed in tests

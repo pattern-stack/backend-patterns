@@ -514,4 +514,8 @@ def introspect_model(
             computed_metadata.update(field_config)
             columns.append(computed_metadata)
 
+    # Allow model class to enrich its own field metadata
+    if hasattr(model_class, "_enrich_field_metadata"):
+        columns = model_class._enrich_field_metadata(columns)
+
     return columns
