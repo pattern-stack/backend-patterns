@@ -37,6 +37,7 @@ import importlib
 import importlib.util
 from datetime import date, datetime
 from decimal import Decimal
+from enum import Enum
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
@@ -184,9 +185,9 @@ def _infer_semantic_type(field_info: Any, field_name: str) -> str:
         ):
             return "longtext"
 
-    # Check for choices (enum)
+    # Check for choices (badge - display as hash-colored chip)
     if hasattr(field_info, "choices") and field_info.choices:
-        return "enum"
+        return "badge"
 
     # Fallback to direct mapping or default
     return type_map.get(python_type, "text")
@@ -307,6 +308,16 @@ def _infer_from_field(field_name: str, field_info: Any) -> dict[str, Any]:
     # Only add description if we found actual text (not column name)
     if help_text and help_text != field_name:
         metadata["description"] = help_text
+
+    # Extract choices as options
+    if hasattr(field_info, "choices") and field_info.choices:
+        metadata["options"] = list(field_info.choices)
+
+    # Extract Enum values as options
+    if hasattr(field_info, "field_type"):
+        field_type = field_info.field_type
+        if isinstance(field_type, type) and issubclass(field_type, Enum):
+            metadata["options"] = [e.value for e in field_type]
 
     # Default visibility
     metadata["visible"] = True

@@ -39,53 +39,80 @@ from pydantic import BaseModel, Field
 
 
 class UIType(str, Enum):
-    """Semantic UI types for field rendering.
+    """Display-focused UI types for field rendering.
 
-    This enum provides a controlled vocabulary of semantic field types that
-    guide frontend rendering. Unlike database types (VARCHAR, INTEGER), these
-    represent how data should be displayed and interacted with in the UI.
+    These types define HOW data should be displayed, not how it's
+    stored or what input component to use.
 
     Attributes:
-        TEXT: Plain text input/display (e.g., name, title)
-        TEXTAREA: Multi-line text input (e.g., description, notes)
-        NUMBER: Numeric input/display without special formatting
-        BOOLEAN: Checkbox or toggle switch
-        DATE: Date picker (no time component)
-        DATETIME: Date and time picker
-        EMAIL: Email input with validation hints
-        URL: URL input with validation hints
-        PHONE: Phone number input with formatting
-        CURRENCY: Monetary value with currency symbol
-        PERCENTAGE: Percentage value with % symbol
-        SELECT: Dropdown selection from predefined choices
-        MULTISELECT: Multiple selection from predefined choices
-        REFERENCE: Foreign key reference to another entity
+        TEXT: Plain text display
+        NUMBER: Numeric display without special formatting
+        MONEY: Monetary value with currency formatting
+        PERCENT: Percentage value with % symbol
+        DATE: Date display (no time component)
+        DATETIME: Date and time display
+        EMAIL: Email as interactive link
+        URL: URL as interactive link
+        PHONE: Phone number as interactive link
+        BOOLEAN: Boolean value display (checkbox/toggle)
+        BADGE: Hash-colored chip (categories, tags)
+        STATUS: Semantic-colored chip (states, stages)
+        ENTITY: Icon + name display for entity references
+        USER: Avatar + name display for user references
         JSON: JSON object/array display
-        FILE: File upload input
-        IMAGE: Image upload with preview
-        COLOR: Color picker
-        RATING: Star rating or similar
+        IMAGE: Image preview/display
+        RATING: Star rating or similar visual
+        COLOR: Color swatch display
+        FILE: File attachment display
+        TEXTAREA: Multi-line text input (DEPRECATED - use TEXT)
+        CURRENCY: Monetary value (DEPRECATED - use MONEY)
+        PERCENTAGE: Percentage value (DEPRECATED - use PERCENT)
+        SELECT: Dropdown selection (DEPRECATED - use BADGE or STATUS)
+        MULTISELECT: Multiple selection (DEPRECATED - use BADGE)
+        REFERENCE: Entity reference (DEPRECATED - use ENTITY or USER)
     """
 
+    # Text display
     TEXT = "text"
-    TEXTAREA = "textarea"
+
+    # Formatted values
     NUMBER = "number"
-    BOOLEAN = "boolean"
+    MONEY = "money"
+    PERCENT = "percent"
     DATE = "date"
     DATETIME = "datetime"
+
+    # Interactive links
     EMAIL = "email"
     URL = "url"
     PHONE = "phone"
-    CURRENCY = "currency"
-    PERCENTAGE = "percentage"
-    SELECT = "select"
-    MULTISELECT = "multiselect"
-    REFERENCE = "reference"
+
+    # Boolean
+    BOOLEAN = "boolean"
+
+    # Visual chips/badges
+    BADGE = "badge"  # Hash-colored chip (categories, tags)
+    STATUS = "status"  # Semantic-colored chip (states, stages)
+
+    # Entity references
+    ENTITY = "entity"  # Icon + name display
+    USER = "user"  # Avatar + name display
+
+    # Special displays
     JSON = "json"
-    FILE = "file"
     IMAGE = "image"
-    COLOR = "color"
     RATING = "rating"
+    COLOR = "color"
+    FILE = "file"
+
+    # DEPRECATED - kept for backwards compatibility
+    # These will be removed in a future version
+    TEXTAREA = "textarea"  # Use TEXT instead
+    CURRENCY = "currency"  # Use MONEY instead
+    PERCENTAGE = "percentage"  # Use PERCENT instead
+    SELECT = "select"  # Use BADGE or STATUS instead
+    MULTISELECT = "multiselect"  # Use BADGE instead
+    REFERENCE = "reference"  # Use ENTITY or USER instead
 
 
 class UIImportance(str, Enum):
@@ -175,6 +202,10 @@ class ColumnMetadata(BaseModel):
     source: str = Field(
         default="system",
         description="Field source: 'system' (model), 'org', 'user', or 'external:{type}'",
+    )
+    options: list[str] | None = Field(
+        None,
+        description="Available choices for BADGE/STATUS types (from Field.choices or Enum)",
     )
 
 

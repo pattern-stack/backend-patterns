@@ -190,10 +190,10 @@ class TestInferSemanticType:
         assert _infer_semantic_type(field, "ratio") == "number"
         assert _infer_semantic_type(field, "percentage") == "number"
 
-    def test_enum_type_from_choices(self) -> None:
-        """Test enum detection from Field with choices."""
+    def test_badge_type_from_choices(self) -> None:
+        """Test badge detection from Field with choices."""
         field = Field(str, choices=["active", "inactive", "pending"])
-        assert _infer_semantic_type(field, "status") == "enum"
+        assert _infer_semantic_type(field, "status") == "badge"
 
     def test_fallback_to_text(self) -> None:
         """Test fallback to text for unknown types."""
