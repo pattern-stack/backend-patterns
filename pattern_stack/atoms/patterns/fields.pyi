@@ -10,22 +10,41 @@ from sqlalchemy.orm.attributes import InstrumentedAttribute
 
 _T = TypeVar("_T")
 
-# UI Metadata Types
+# UI Metadata Types - Display-focused types for field rendering
 UIType: TypeAlias = Literal[
+    # Text display
     "text",
-    "longtext",
+    # Formatted values
     "number",
     "money",
+    "percent",
     "date",
     "datetime",
-    "enum",
-    "boolean",
-    "uuid",
+    # Interactive links
     "email",
     "url",
     "phone",
-    "password",
+    # Boolean
+    "boolean",
+    # Visual chips/badges
+    "badge",
+    "status",
+    # Entity references
+    "entity",
+    "user",
+    # Special displays
     "json",
+    "image",
+    "rating",
+    "color",
+    "file",
+    # DEPRECATED - kept for backwards compatibility
+    "textarea",
+    "currency",
+    "percentage",
+    "select",
+    "multiselect",
+    "reference",
 ]
 
 UIImportance: TypeAlias = Literal["primary", "secondary", "tertiary"]
