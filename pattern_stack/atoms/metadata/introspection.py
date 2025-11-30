@@ -113,17 +113,19 @@ def _to_title_case(field_name: str) -> str:
 
 
 def _infer_semantic_type(field_info: Any, field_name: str) -> str:
-    """Infer semantic UI type from field type and name.
+    """Infer basic UI type from Python field type.
 
-    Maps Python types to semantic UI types and uses field name
-    heuristics for special cases.
+    Maps Python types to their natural UI display types. Does NOT
+    use field name heuristics or structural analysis - if you want
+    a specific display type (email, money, phone, etc.), set ui_type
+    explicitly on the Field.
 
     Args:
         field_info: Field instance or Column object
-        field_name: Name of the field
+        field_name: Name of the field (unused, kept for API compatibility)
 
     Returns:
-        UIType string (text, number, money, date, datetime, etc.)
+        UIType string based on Python type only
     """
     # Get Python type from Field or Column
     python_type: type[Any] | None = None
@@ -138,58 +140,23 @@ def _infer_semantic_type(field_info: Any, field_name: str) -> str:
     if python_type is None:
         return "text"  # Default fallback
 
-    # Direct type mappings
-    type_map = {
+    # Direct type mappings only - no heuristics
+    type_map: dict[type[Any], str] = {
         str: "text",
         int: "number",
         float: "number",
         bool: "boolean",
         datetime: "datetime",
         date: "date",
-        UUID: "uuid",
+        UUID: "text",  # UUIDs display as plain text
     }
 
-    # Check for Decimal (special handling for money)
+    # Check for Decimal
     if python_type == Decimal or (
         hasattr(python_type, "__name__") and python_type.__name__ == "Decimal"
     ):
-        # Heuristic: if field name contains money-related keywords
-        money_keywords = [
-            "price",
-            "cost",
-            "value",
-            "amount",
-            "revenue",
-            "acv",
-            "ltv",
-            "mrr",
-        ]
-        if any(keyword in field_name.lower() for keyword in money_keywords):
-            return "money"
-        return "number"
+        return "number"  # Decimal is just a number, not automatically money
 
-    # Check for string subtype heuristics
-    if python_type is str:
-        name_lower = field_name.lower()
-        if "email" in name_lower:
-            return "email"
-        if "url" in name_lower or "website" in name_lower:
-            return "url"
-        if "phone" in name_lower:
-            return "phone"
-        # Check if it's a long text field
-        if (
-            hasattr(field_info, "max_length")
-            and field_info.max_length
-            and field_info.max_length > 500
-        ):
-            return "longtext"
-
-    # Check for choices (badge - display as hash-colored chip)
-    if hasattr(field_info, "choices") and field_info.choices:
-        return "badge"
-
-    # Fallback to direct mapping or default
     return type_map.get(python_type, "text")
 
 

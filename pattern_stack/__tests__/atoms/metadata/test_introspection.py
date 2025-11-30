@@ -106,31 +106,22 @@ class TestInferSemanticType:
         assert _infer_semantic_type(field, "description") == "text"
         assert _infer_semantic_type(field, "name") == "text"
 
-    def test_string_type_email_heuristic(self) -> None:
-        """Test email detection from field name."""
-        field = Field(str)
-        assert _infer_semantic_type(field, "email") == "email"
-        assert _infer_semantic_type(field, "user_email") == "email"
-        assert _infer_semantic_type(field, "contact_email") == "email"
+    def test_string_type_with_explicit_ui_type(self) -> None:
+        """Test that explicit ui_type is required for email/url/phone."""
+        # Without explicit ui_type, string fields are just "text"
+        field_email = Field(str)
+        assert _infer_semantic_type(field_email, "email") == "text"
 
-    def test_string_type_url_heuristic(self) -> None:
-        """Test URL detection from field name."""
-        field = Field(str)
-        assert _infer_semantic_type(field, "website_url") == "url"
-        assert _infer_semantic_type(field, "callback_url") == "url"
-        assert _infer_semantic_type(field, "website") == "url"
+        # Explicit ui_type should be extracted by _extract_ui_metadata instead
+        field_email_explicit = Field(str, ui_type="email")
+        assert _infer_semantic_type(field_email_explicit, "contact_email") == "text"
+        # The ui_type="email" would be extracted by _extract_ui_metadata, not this function
 
-    def test_string_type_phone_heuristic(self) -> None:
-        """Test phone detection from field name."""
-        field = Field(str)
-        assert _infer_semantic_type(field, "phone") == "phone"
-        assert _infer_semantic_type(field, "phone_number") == "phone"
-        assert _infer_semantic_type(field, "mobile_phone") == "phone"
-
-    def test_string_type_longtext(self) -> None:
-        """Test long text detection from max_length."""
+    def test_string_type_no_longtext_inference(self) -> None:
+        """Test that longtext is not inferred from max_length - use explicit ui_type."""
+        # Long strings are still just "text" - need explicit ui_type="longtext"
         field = Field(str, max_length=1000)
-        assert _infer_semantic_type(field, "description") == "longtext"
+        assert _infer_semantic_type(field, "description") == "text"
 
         field_short = Field(str, max_length=100)
         assert _infer_semantic_type(field_short, "description") == "text"
@@ -166,34 +157,32 @@ class TestInferSemanticType:
         assert _infer_semantic_type(field, "start_date") == "date"
 
     def test_uuid_type(self) -> None:
-        """Test UUID type inference."""
+        """Test UUID type inference - maps to text."""
         field = Field(UUID)
-        assert _infer_semantic_type(field, "id") == "uuid"
-        assert _infer_semantic_type(field, "external_id") == "uuid"
+        assert _infer_semantic_type(field, "id") == "text"
+        assert _infer_semantic_type(field, "external_id") == "text"
 
-    def test_decimal_type_with_money_keyword(self) -> None:
-        """Test Decimal type with money-related field names."""
+    def test_decimal_type_no_money_inference(self) -> None:
+        """Test Decimal type without money inference - use explicit ui_type."""
+        # All Decimal fields are just "number" - need explicit ui_type="money"
         field = Field(Decimal)
-        assert _infer_semantic_type(field, "price") == "money"
-        assert _infer_semantic_type(field, "cost") == "money"
-        assert _infer_semantic_type(field, "value") == "money"
-        assert _infer_semantic_type(field, "amount") == "money"
-        assert _infer_semantic_type(field, "revenue") == "money"
-        assert _infer_semantic_type(field, "acv") == "money"
-        assert _infer_semantic_type(field, "ltv") == "money"
-        assert _infer_semantic_type(field, "mrr") == "money"
-
-    def test_decimal_type_without_money_keyword(self) -> None:
-        """Test Decimal type without money-related field names."""
-        field = Field(Decimal)
+        assert _infer_semantic_type(field, "price") == "number"
+        assert _infer_semantic_type(field, "cost") == "number"
+        assert _infer_semantic_type(field, "value") == "number"
+        assert _infer_semantic_type(field, "amount") == "number"
+        assert _infer_semantic_type(field, "revenue") == "number"
+        assert _infer_semantic_type(field, "acv") == "number"
+        assert _infer_semantic_type(field, "ltv") == "number"
+        assert _infer_semantic_type(field, "mrr") == "number"
         assert _infer_semantic_type(field, "weight") == "number"
         assert _infer_semantic_type(field, "ratio") == "number"
         assert _infer_semantic_type(field, "percentage") == "number"
 
-    def test_badge_type_from_choices(self) -> None:
-        """Test badge detection from Field with choices."""
+    def test_no_badge_type_from_choices(self) -> None:
+        """Test that choices don't automatically infer badge - use explicit ui_type."""
+        # Choices no longer infer badge - need explicit ui_type="badge"
         field = Field(str, choices=["active", "inactive", "pending"])
-        assert _infer_semantic_type(field, "status") == "badge"
+        assert _infer_semantic_type(field, "status") == "text"
 
     def test_fallback_to_text(self) -> None:
         """Test fallback to text for unknown types."""
@@ -395,19 +384,17 @@ class TestInferFromField:
         # Should filter out description that's just the field name
         assert "description" not in metadata
 
-    def test_infer_email_type(self) -> None:
-        """Test type inference for email fields."""
+    def test_infer_text_type_no_heuristics(self) -> None:
+        """Test type inference without heuristics - requires explicit ui_type."""
+        # Email field without explicit ui_type is just "text"
         field = Field(str)
         metadata = _infer_from_field("email", field)
+        assert metadata["type"] == "text"
 
-        assert metadata["type"] == "email"
-
-    def test_infer_money_type(self) -> None:
-        """Test type inference for money fields."""
-        field = Field(Decimal)
-        metadata = _infer_from_field("total_price", field)
-
-        assert metadata["type"] == "money"
+        # Decimal field without explicit ui_type is just "number"
+        field_money = Field(Decimal)
+        metadata_money = _infer_from_field("total_price", field_money)
+        assert metadata_money["type"] == "number"
 
     def test_default_values(self) -> None:
         """Test default values are set correctly."""
@@ -808,11 +795,11 @@ class TestInheritedFields:
         metadata = introspect_model(TestCatalogPattern)
         fields = {m["field"]: m for m in metadata}
 
-        # Check specific type inferences
+        # Check specific type inferences (no heuristics, just Python type mappings)
         assert fields["name"]["type"] == "text"
         assert fields["stock_quantity"]["type"] == "number"
-        assert fields["base_price"]["type"] == "money"  # Decimal + "price" keyword
-        assert fields["id"]["type"] == "uuid"
+        assert fields["base_price"]["type"] == "number"  # Decimal is just "number"
+        assert fields["id"]["type"] == "text"  # UUID is just "text"
 
     def test_catalog_pattern_field_labels(self) -> None:
         """Test that CatalogPattern fields have correct labels."""
@@ -985,8 +972,8 @@ class TestMergePriority:
 
         # label from ui_*
         assert email_meta["label"] == "Email Address"
-        # type from inferred (email heuristic)
-        assert email_meta["type"] == "email"
+        # type from inferred (no heuristics, just "text")
+        assert email_meta["type"] == "text"
         # importance from config (highest priority)
         assert email_meta["importance"] == "critical"
 
