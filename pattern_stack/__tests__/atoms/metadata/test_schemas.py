@@ -23,7 +23,12 @@ class TestUIType:
         assert UIType.DATE.value == "date"
         assert UIType.DATETIME.value == "datetime"
         assert UIType.EMAIL.value == "email"
-        assert UIType.CURRENCY.value == "currency"
+        assert UIType.MONEY.value == "money"  # Canonical name
+        assert UIType.PERCENT.value == "percent"
+        assert UIType.BADGE.value == "badge"
+        assert UIType.STATUS.value == "status"
+        assert UIType.ENTITY.value == "entity"
+        assert UIType.USER.value == "user"
 
     def test_uitype_string_serialization(self) -> None:
         """Test UIType serializes as string."""
@@ -88,7 +93,7 @@ class TestColumnMetadata:
         metadata = ColumnMetadata(
             field="deal_value",
             label="Deal Value",
-            type=UIType.CURRENCY,
+            type=UIType.MONEY,  # Canonical name
             importance=UIImportance.HIGH,
             group="Financial",
             sortable=True,
@@ -137,13 +142,13 @@ class TestColumnMetadata:
         metadata = ColumnMetadata(
             field="status",
             label="Status",
-            type=UIType.SELECT,
+            type=UIType.STATUS,  # Canonical name
             importance=UIImportance.HIGH,
         )
 
         json_data = metadata.model_dump(mode="json")
         assert isinstance(json_data["type"], str)
-        assert json_data["type"] == "select"
+        assert json_data["type"] == "status"
 
 
 class TestColumnMetadataResponse:
@@ -288,4 +293,7 @@ class TestOpenAPIGeneration:
         assert "enum" in type_schema
         assert "text" in type_schema["enum"]
         assert "email" in type_schema["enum"]
-        assert "currency" in type_schema["enum"]
+        assert "money" in type_schema["enum"]  # Canonical name
+        assert "percent" in type_schema["enum"]
+        assert "badge" in type_schema["enum"]
+        assert "status" in type_schema["enum"]

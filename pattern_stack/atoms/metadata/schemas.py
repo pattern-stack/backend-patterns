@@ -41,80 +41,70 @@ from pydantic import BaseModel, Field
 class UIType(str, Enum):
     """Display-focused UI types for field rendering.
 
-    These types define HOW data should be displayed, not how it's
-    stored or what input component to use.
+    Canonical UIType vocabulary - 19 display-focused types that frontend
+    consumes directly without translation.
+
+    These types define HOW data should be displayed, not how it's stored
+    or what input component to use.
 
     Attributes:
         TEXT: Plain text display
-        PASSWORD: Password field (masked input)
-        NUMBER: Numeric display without special formatting
-        MONEY: Monetary value with currency formatting
-        PERCENT: Percentage value with % symbol
-        DATE: Date display (no time component)
-        DATETIME: Date and time display
-        EMAIL: Email as interactive link
-        URL: URL as interactive link
-        PHONE: Phone number as interactive link
-        BOOLEAN: Boolean value display (checkbox/toggle)
-        BADGE: Hash-colored chip (categories, tags)
-        STATUS: Semantic-colored chip (states, stages)
-        ENTITY: Icon + name display for entity references
-        USER: Avatar + name display for user references
-        JSON: JSON object/array display
-        IMAGE: Image preview/display
-        RATING: Star rating or similar visual
-        COLOR: Color swatch display
-        FILE: File attachment display
-        TEXTAREA: Multi-line text input (DEPRECATED - use TEXT)
-        CURRENCY: Monetary value (DEPRECATED - use MONEY)
-        PERCENTAGE: Percentage value (DEPRECATED - use PERCENT)
-        SELECT: Dropdown selection (DEPRECATED - use BADGE or STATUS)
-        MULTISELECT: Multiple selection (DEPRECATED - use BADGE)
-        REFERENCE: Entity reference (DEPRECATED - use ENTITY or USER)
+        PASSWORD: Masked text (●●●●●)
+        NUMBER: Numeric display with formatting
+        MONEY: Currency display (format: {currency, decimals})
+        PERCENT: Percentage display (0.45 → "45%")
+        DATE: Date only
+        DATETIME: Date + time
+        EMAIL: mailto: link
+        URL: External link
+        PHONE: tel: link
+        BOOLEAN: Checkbox/Yes/No display
+        BADGE: Colored chip (hash-based color)
+        STATUS: Semantic chip (format: {statusColors})
+        ENTITY: Icon + name, clickable to detail
+        USER: Avatar + name
+        JSON: Pretty-printed JSON
+        IMAGE: Image thumbnail
+        RATING: Star rating display
+        COLOR: Color swatch
+        FILE: File icon + name + size
     """
 
-    # Text display
-    TEXT = "text"
-    PASSWORD = "password"
+    # Text
+    TEXT = "text"  # Plain text display
+    PASSWORD = "password"  # Masked text (●●●●●)
 
-    # Formatted values
-    NUMBER = "number"
-    MONEY = "money"
-    PERCENT = "percent"
-    DATE = "date"
-    DATETIME = "datetime"
+    # Numbers
+    NUMBER = "number"  # Numeric display with formatting
+    MONEY = "money"  # Currency display (format: {currency, decimals})
+    PERCENT = "percent"  # Percentage display (0.45 → "45%")
 
-    # Interactive links
-    EMAIL = "email"
-    URL = "url"
-    PHONE = "phone"
+    # Dates
+    DATE = "date"  # Date only
+    DATETIME = "datetime"  # Date + time
+
+    # Links (clickable)
+    EMAIL = "email"  # mailto: link
+    URL = "url"  # External link
+    PHONE = "phone"  # tel: link
 
     # Boolean
-    BOOLEAN = "boolean"
+    BOOLEAN = "boolean"  # Checkbox/Yes/No display
 
     # Visual chips/badges
-    BADGE = "badge"  # Hash-colored chip (categories, tags)
-    STATUS = "status"  # Semantic-colored chip (states, stages)
+    BADGE = "badge"  # Colored chip (hash-based color)
+    STATUS = "status"  # Semantic chip (format: {statusColors})
 
-    # Entity references
-    ENTITY = "entity"  # Icon + name display
-    USER = "user"  # Avatar + name display
+    # References (entity links)
+    ENTITY = "entity"  # Icon + name, clickable to detail
+    USER = "user"  # Avatar + name
 
     # Special displays
-    JSON = "json"
-    IMAGE = "image"
-    RATING = "rating"
-    COLOR = "color"
-    FILE = "file"
-
-    # DEPRECATED - kept for backwards compatibility
-    # These will be removed in a future version
-    TEXTAREA = "textarea"  # Use TEXT instead
-    CURRENCY = "currency"  # Use MONEY instead
-    PERCENTAGE = "percentage"  # Use PERCENT instead
-    SELECT = "select"  # Use BADGE or STATUS instead
-    MULTISELECT = "multiselect"  # Use BADGE instead
-    REFERENCE = "reference"  # Use ENTITY or USER instead
+    JSON = "json"  # Pretty-printed JSON
+    IMAGE = "image"  # Image thumbnail
+    RATING = "rating"  # Star rating display
+    COLOR = "color"  # Color swatch
+    FILE = "file"  # File icon + name + size
 
 
 class UIImportance(str, Enum):
@@ -170,7 +160,7 @@ class ColumnMetadata(BaseModel):
         ColumnMetadata(
             field="deal_value",
             label="Deal Value",
-            type=UIType.CURRENCY,
+            type=UIType.MONEY,
             importance=UIImportance.HIGH,
             group="Financial",
             sortable=True,
