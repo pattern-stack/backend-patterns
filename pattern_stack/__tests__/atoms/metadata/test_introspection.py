@@ -1251,3 +1251,132 @@ class TestSourceAnnotation:
             assert field_meta["source"] == "system", (
                 f"CatalogPattern field {field_name} missing source annotation"
             )
+
+
+@pytest.mark.unit
+class TestAbstractPatternIntrospection:
+    """Test introspection of abstract patterns (__abstract__ = True).
+
+    Abstract patterns present a special case: SQLAlchemy converts their Field
+    definitions to Column objects during class creation, but because they're
+    abstract, they don't have a __table__ attribute. This means introspection
+    must find Columns directly in the class __dict__, not via __table__.columns.
+    """
+
+    def test_event_pattern_state_field_has_ui_type(self) -> None:
+        """Test that EventPattern's state field preserves ui_type='status'.
+
+        This is the canonical test case - EventPattern defines:
+            state = Field(str, ui_type="status", ...)
+
+        The introspection should return type="status", not type="text".
+        """
+        from pattern_stack.atoms.patterns.event import EventPattern
+
+        # Clear cache to ensure fresh introspection
+        _get_all_fields.cache_clear()
+
+        metadata = introspect_model(EventPattern)
+        state_meta = next((m for m in metadata if m["field"] == "state"), None)
+
+        assert state_meta is not None, "state field not found in EventPattern metadata"
+        assert state_meta["type"] == "status", (
+            f"Expected type='status' but got type='{state_meta['type']}'. "
+            "UI metadata from Field is not being extracted from abstract patterns."
+        )
+
+    def test_event_pattern_state_field_has_all_ui_metadata(self) -> None:
+        """Test that all ui_* attributes from EventPattern.state are preserved."""
+        from pattern_stack.atoms.patterns.event import EventPattern
+
+        _get_all_fields.cache_clear()
+
+        metadata = introspect_model(EventPattern)
+        state_meta = next((m for m in metadata if m["field"] == "state"), None)
+
+        assert state_meta is not None
+        # These come from the Field definition in event.py
+        assert state_meta["label"] == "Status"  # ui_label
+        assert state_meta["type"] == "status"  # ui_type
+        assert state_meta["importance"] == "primary"  # ui_importance
+        assert state_meta["sortable"] is True  # ui_sortable
+        assert state_meta["filterable"] is True  # ui_filterable
+
+    def test_get_all_fields_finds_columns_on_abstract_patterns(self) -> None:
+        """Test that _get_all_fields finds Column objects on abstract patterns.
+
+        Abstract patterns have __abstract__ = True, so they don't have __table__.
+        But their Field definitions still get converted to Columns during class
+        creation. We must find these Columns in __dict__.
+        """
+        from pattern_stack.atoms.patterns.event import EventPattern
+
+        _get_all_fields.cache_clear()
+
+        all_fields = _get_all_fields(EventPattern)
+
+        # EventPattern defines these fields
+        assert "state" in all_fields, "state field not found"
+        assert "deleted_at" in all_fields, "deleted_at field not found"
+        assert "reference_number" in all_fields, "reference_number field not found"
+
+    def test_concrete_model_inherits_abstract_ui_metadata(self) -> None:
+        """Test that concrete models inherit UI metadata from abstract parents.
+
+        When a concrete model extends EventPattern, it should inherit the
+        ui_type='status' on the state field.
+        """
+        from pattern_stack.atoms.patterns.event import EventPattern
+
+        class ConcreteOrder(EventPattern):
+            __tablename__ = "test_concrete_orders"
+            __table_args__: ClassVar[dict] = {"extend_existing": True}
+
+            class Pattern:
+                entity = "order"
+                states: ClassVar[dict] = {
+                    "pending": ["confirmed", "cancelled"],
+                    "confirmed": ["shipped"],
+                    "shipped": ["delivered"],
+                }
+
+            customer_name = Field(str, required=True)
+
+        _get_all_fields.cache_clear()
+
+        metadata = introspect_model(ConcreteOrder)
+        state_meta = next((m for m in metadata if m["field"] == "state"), None)
+
+        assert state_meta is not None
+        assert state_meta["type"] == "status", (
+            "Concrete model should inherit ui_type='status' from EventPattern"
+        )
+
+    def test_column_info_ui_metadata_extraction(self) -> None:
+        """Test that UI metadata in Column.info['ui'] is properly extracted.
+
+        When Fields are converted to Columns, UI metadata is stored in
+        column.info = {"ui": {"ui_type": "...", ...}}. This test verifies
+        that _extract_ui_metadata correctly extracts this data.
+        """
+        from pattern_stack.atoms.patterns.event import EventPattern
+
+        # Get the actual Column object from EventPattern
+        state_column = EventPattern.__dict__.get("state")
+        assert state_column is not None, (
+            "state column not found in EventPattern.__dict__"
+        )
+
+        # Verify the Column has ui metadata in its info dict
+        assert hasattr(state_column, "info"), "Column missing info attribute"
+        assert "ui" in state_column.info, "Column.info missing 'ui' key"
+        assert "ui_type" in state_column.info["ui"], (
+            "Column.info['ui'] missing 'ui_type'"
+        )
+
+        # Test extraction
+        extracted = _extract_ui_metadata(state_column)
+
+        # ui_type should become type after stripping ui_ prefix
+        assert "type" in extracted, "ui_type not extracted as 'type'"
+        assert extracted["type"] == "status"
