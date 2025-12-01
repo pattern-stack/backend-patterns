@@ -31,24 +31,46 @@ from sqlalchemy.dialects.postgresql import UUID as PostgresUUID  # noqa: N811
 if TYPE_CHECKING:
     from sqlalchemy.sql.sqltypes import TypeEngine
 
-
-# UI Metadata Types (for Field annotations)
-UIType = Literal[
-    "text",  # Short text input
-    "longtext",  # Multi-line text area
-    "number",  # Numeric input
-    "money",  # Currency value
-    "date",  # Date picker
-    "datetime",  # Date and time picker
-    "enum",  # Select/dropdown from choices
-    "boolean",  # Checkbox or toggle
-    "uuid",  # UUID display (read-only)
-    "email",  # Email input with validation
-    "url",  # URL input with validation
-    "phone",  # Phone number input
-    "password",  # Password input (masked)
-    "json",  # JSON object/array display
-]
+    from pattern_stack.atoms.metadata.schemas import UIType
+else:
+    # Runtime Literal that matches UIType enum values
+    # Includes all canonical types (non-deprecated + deprecated for backwards compat)
+    UIType = Literal[
+        # Text display
+        "text",
+        "password",
+        # Formatted values
+        "number",
+        "money",
+        "percent",
+        "date",
+        "datetime",
+        # Interactive links
+        "email",
+        "url",
+        "phone",
+        # Boolean
+        "boolean",
+        # Visual chips/badges
+        "badge",
+        "status",
+        # Entity references
+        "entity",
+        "user",
+        # Special displays
+        "json",
+        "image",
+        "rating",
+        "color",
+        "file",
+        # DEPRECATED - kept for backwards compatibility
+        "textarea",
+        "currency",
+        "percentage",
+        "select",
+        "multiselect",
+        "reference",
+    ]
 
 UIImportance = Literal[
     "primary",  # Primary/required business field
@@ -105,7 +127,7 @@ class Field:
         choices: list[Any] | None = None,
         description: str | None = None,
         ui_label: str | None = None,
-        ui_type: UIType | None = None,
+        ui_type: UIType | str | None = None,
         ui_importance: UIImportance = "tertiary",
         ui_group: str | None = None,
         ui_sortable: bool | None = None,

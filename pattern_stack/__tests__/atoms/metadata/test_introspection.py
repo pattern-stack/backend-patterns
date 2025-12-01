@@ -106,31 +106,22 @@ class TestInferSemanticType:
         assert _infer_semantic_type(field, "description") == "text"
         assert _infer_semantic_type(field, "name") == "text"
 
-    def test_string_type_email_heuristic(self) -> None:
-        """Test email detection from field name."""
-        field = Field(str)
-        assert _infer_semantic_type(field, "email") == "email"
-        assert _infer_semantic_type(field, "user_email") == "email"
-        assert _infer_semantic_type(field, "contact_email") == "email"
+    def test_string_type_with_explicit_ui_type(self) -> None:
+        """Test that explicit ui_type is required for email/url/phone."""
+        # Without explicit ui_type, string fields are just "text"
+        field_email = Field(str)
+        assert _infer_semantic_type(field_email, "email") == "text"
 
-    def test_string_type_url_heuristic(self) -> None:
-        """Test URL detection from field name."""
-        field = Field(str)
-        assert _infer_semantic_type(field, "website_url") == "url"
-        assert _infer_semantic_type(field, "callback_url") == "url"
-        assert _infer_semantic_type(field, "website") == "url"
+        # Explicit ui_type should be extracted by _extract_ui_metadata instead
+        field_email_explicit = Field(str, ui_type="email")
+        assert _infer_semantic_type(field_email_explicit, "contact_email") == "text"
+        # The ui_type="email" would be extracted by _extract_ui_metadata, not this function
 
-    def test_string_type_phone_heuristic(self) -> None:
-        """Test phone detection from field name."""
-        field = Field(str)
-        assert _infer_semantic_type(field, "phone") == "phone"
-        assert _infer_semantic_type(field, "phone_number") == "phone"
-        assert _infer_semantic_type(field, "mobile_phone") == "phone"
-
-    def test_string_type_longtext(self) -> None:
-        """Test long text detection from max_length."""
+    def test_string_type_no_longtext_inference(self) -> None:
+        """Test that longtext is not inferred from max_length - use explicit ui_type."""
+        # Long strings are still just "text" - need explicit ui_type="longtext"
         field = Field(str, max_length=1000)
-        assert _infer_semantic_type(field, "description") == "longtext"
+        assert _infer_semantic_type(field, "description") == "text"
 
         field_short = Field(str, max_length=100)
         assert _infer_semantic_type(field_short, "description") == "text"
@@ -166,34 +157,32 @@ class TestInferSemanticType:
         assert _infer_semantic_type(field, "start_date") == "date"
 
     def test_uuid_type(self) -> None:
-        """Test UUID type inference."""
+        """Test UUID type inference - maps to text."""
         field = Field(UUID)
-        assert _infer_semantic_type(field, "id") == "uuid"
-        assert _infer_semantic_type(field, "external_id") == "uuid"
+        assert _infer_semantic_type(field, "id") == "text"
+        assert _infer_semantic_type(field, "external_id") == "text"
 
-    def test_decimal_type_with_money_keyword(self) -> None:
-        """Test Decimal type with money-related field names."""
+    def test_decimal_type_no_money_inference(self) -> None:
+        """Test Decimal type without money inference - use explicit ui_type."""
+        # All Decimal fields are just "number" - need explicit ui_type="money"
         field = Field(Decimal)
-        assert _infer_semantic_type(field, "price") == "money"
-        assert _infer_semantic_type(field, "cost") == "money"
-        assert _infer_semantic_type(field, "value") == "money"
-        assert _infer_semantic_type(field, "amount") == "money"
-        assert _infer_semantic_type(field, "revenue") == "money"
-        assert _infer_semantic_type(field, "acv") == "money"
-        assert _infer_semantic_type(field, "ltv") == "money"
-        assert _infer_semantic_type(field, "mrr") == "money"
-
-    def test_decimal_type_without_money_keyword(self) -> None:
-        """Test Decimal type without money-related field names."""
-        field = Field(Decimal)
+        assert _infer_semantic_type(field, "price") == "number"
+        assert _infer_semantic_type(field, "cost") == "number"
+        assert _infer_semantic_type(field, "value") == "number"
+        assert _infer_semantic_type(field, "amount") == "number"
+        assert _infer_semantic_type(field, "revenue") == "number"
+        assert _infer_semantic_type(field, "acv") == "number"
+        assert _infer_semantic_type(field, "ltv") == "number"
+        assert _infer_semantic_type(field, "mrr") == "number"
         assert _infer_semantic_type(field, "weight") == "number"
         assert _infer_semantic_type(field, "ratio") == "number"
         assert _infer_semantic_type(field, "percentage") == "number"
 
-    def test_enum_type_from_choices(self) -> None:
-        """Test enum detection from Field with choices."""
+    def test_no_badge_type_from_choices(self) -> None:
+        """Test that choices don't automatically infer badge - use explicit ui_type."""
+        # Choices no longer infer badge - need explicit ui_type="badge"
         field = Field(str, choices=["active", "inactive", "pending"])
-        assert _infer_semantic_type(field, "status") == "enum"
+        assert _infer_semantic_type(field, "status") == "text"
 
     def test_fallback_to_text(self) -> None:
         """Test fallback to text for unknown types."""
@@ -395,19 +384,17 @@ class TestInferFromField:
         # Should filter out description that's just the field name
         assert "description" not in metadata
 
-    def test_infer_email_type(self) -> None:
-        """Test type inference for email fields."""
+    def test_infer_text_type_no_heuristics(self) -> None:
+        """Test type inference without heuristics - requires explicit ui_type."""
+        # Email field without explicit ui_type is just "text"
         field = Field(str)
         metadata = _infer_from_field("email", field)
+        assert metadata["type"] == "text"
 
-        assert metadata["type"] == "email"
-
-    def test_infer_money_type(self) -> None:
-        """Test type inference for money fields."""
-        field = Field(Decimal)
-        metadata = _infer_from_field("total_price", field)
-
-        assert metadata["type"] == "money"
+        # Decimal field without explicit ui_type is just "number"
+        field_money = Field(Decimal)
+        metadata_money = _infer_from_field("total_price", field_money)
+        assert metadata_money["type"] == "number"
 
     def test_default_values(self) -> None:
         """Test default values are set correctly."""
@@ -808,11 +795,11 @@ class TestInheritedFields:
         metadata = introspect_model(TestCatalogPattern)
         fields = {m["field"]: m for m in metadata}
 
-        # Check specific type inferences
+        # Check specific type inferences (no heuristics, just Python type mappings)
         assert fields["name"]["type"] == "text"
         assert fields["stock_quantity"]["type"] == "number"
-        assert fields["base_price"]["type"] == "money"  # Decimal + "price" keyword
-        assert fields["id"]["type"] == "uuid"
+        assert fields["base_price"]["type"] == "number"  # Decimal is just "number"
+        assert fields["id"]["type"] == "text"  # UUID is just "text"
 
     def test_catalog_pattern_field_labels(self) -> None:
         """Test that CatalogPattern fields have correct labels."""
@@ -985,8 +972,8 @@ class TestMergePriority:
 
         # label from ui_*
         assert email_meta["label"] == "Email Address"
-        # type from inferred (email heuristic)
-        assert email_meta["type"] == "email"
+        # type from inferred (no heuristics, just "text")
+        assert email_meta["type"] == "text"
         # importance from config (highest priority)
         assert email_meta["importance"] == "critical"
 
@@ -1080,3 +1067,187 @@ class TestMergePriority:
         # From config
         assert name_meta["importance"] == "critical"
         assert name_meta["sortable"] is True
+
+
+@pytest.mark.unit
+class TestMetadataExclude:
+    """Test metadata exclusion functionality for storage columns."""
+
+    def test_default_metadata_exclude_contains_storage_columns(self) -> None:
+        """Test that DEFAULT_METADATA_EXCLUDE contains expected storage columns."""
+        from pattern_stack.atoms.metadata.introspection import DEFAULT_METADATA_EXCLUDE
+
+        # These are the storage columns from ExtensibleFieldsMixin
+        assert "org_fields" in DEFAULT_METADATA_EXCLUDE
+        assert "user_fields" in DEFAULT_METADATA_EXCLUDE
+        assert "external_fields" in DEFAULT_METADATA_EXCLUDE
+        assert "external_ids" in DEFAULT_METADATA_EXCLUDE
+
+    def test_storage_columns_excluded_by_default(self) -> None:
+        """Test that storage columns are excluded from introspection by default."""
+        from pattern_stack.atoms.fields.mixins import ExtensibleFieldsMixin
+
+        class ModelWithExtensibleFields(ExtensibleFieldsMixin, BasePattern):
+            __tablename__ = "model_with_extensible_fields"
+            __table_args__: ClassVar[dict] = {"extend_existing": True}
+            name = Field(str, required=True)
+            description = Field(str)
+
+        metadata = introspect_model(ModelWithExtensibleFields)
+        field_names = {m["field"] for m in metadata}
+
+        # Should have regular fields
+        assert "name" in field_names
+        assert "description" in field_names
+        assert "id" in field_names
+
+        # Should NOT have storage columns
+        assert "org_fields" not in field_names
+        assert "user_fields" not in field_names
+        assert "external_fields" not in field_names
+
+    def test_custom_metadata_exclude_via_pattern_class(self) -> None:
+        """Test custom exclusion via Pattern.metadata_exclude."""
+
+        class ModelWithCustomExclude(BasePattern):
+            __tablename__ = "model_with_custom_exclude"
+            __table_args__: ClassVar[dict] = {"extend_existing": True}
+
+            class Pattern:
+                entity = "custom_exclude"
+                metadata_exclude: ClassVar[list[str]] = [
+                    "secret_field",
+                    "internal_data",
+                ]
+
+            name = Field(str, required=True)
+            secret_field = Field(str)
+            internal_data = Field(str)
+            visible_field = Field(str)
+
+        metadata = introspect_model(ModelWithCustomExclude)
+        field_names = {m["field"] for m in metadata}
+
+        # Should have visible fields
+        assert "name" in field_names
+        assert "visible_field" in field_names
+
+        # Should NOT have excluded fields
+        assert "secret_field" not in field_names
+        assert "internal_data" not in field_names
+
+    def test_explicit_exclude_columns_parameter(self) -> None:
+        """Test explicit exclude_columns parameter overrides defaults."""
+
+        class TestModel(BasePattern):
+            __tablename__ = "test_explicit_exclude"
+            __table_args__: ClassVar[dict] = {"extend_existing": True}
+            name = Field(str)
+            hidden_field = Field(str)
+            another_field = Field(str)
+
+        # Explicitly exclude only 'hidden_field'
+        metadata = introspect_model(TestModel, exclude_columns={"hidden_field"})
+        field_names = {m["field"] for m in metadata}
+
+        # Should have non-excluded fields
+        assert "name" in field_names
+        assert "another_field" in field_names
+
+        # Should NOT have excluded field
+        assert "hidden_field" not in field_names
+
+    def test_empty_exclude_columns_includes_all(self) -> None:
+        """Test that empty exclude_columns includes all fields."""
+        from pattern_stack.atoms.fields.mixins import ExtensibleFieldsMixin
+
+        class ModelWithAllFields(ExtensibleFieldsMixin, BasePattern):
+            __tablename__ = "model_with_all_fields"
+            __table_args__: ClassVar[dict] = {"extend_existing": True}
+            name = Field(str)
+
+        # Pass empty set to include all fields including storage columns
+        metadata = introspect_model(ModelWithAllFields, exclude_columns=set())
+        field_names = {m["field"] for m in metadata}
+
+        # Should now include storage columns since we passed empty exclude
+        assert "name" in field_names
+        assert "org_fields" in field_names
+        assert "user_fields" in field_names
+        assert "external_fields" in field_names
+
+
+@pytest.mark.unit
+class TestSourceAnnotation:
+    """Test source field annotation on introspected metadata."""
+
+    def test_system_fields_have_source_annotation(self) -> None:
+        """Test that all system fields have source='system' annotation."""
+
+        class TestModel(BasePattern):
+            __tablename__ = "test_source_annotation"
+            __table_args__: ClassVar[dict] = {"extend_existing": True}
+            name = Field(str)
+            email = Field(str)
+
+        metadata = introspect_model(TestModel)
+
+        # All fields should have source="system"
+        for field_meta in metadata:
+            assert "source" in field_meta, f"Field {field_meta['field']} missing source"
+            assert field_meta["source"] == "system", (
+                f"Field {field_meta['field']} has wrong source: {field_meta['source']}"
+            )
+
+    def test_computed_fields_have_source_annotation(self) -> None:
+        """Test that computed fields also have source='system' annotation."""
+
+        class TestModel(BasePattern):
+            __tablename__ = "test_computed_source"
+            __table_args__: ClassVar[dict] = {"extend_existing": True}
+            first_name = Field(str)
+            last_name = Field(str)
+
+        config_overrides = {
+            "full_name": {
+                "computed": True,
+                "label": "Full Name",
+                "type": "text",
+            }
+        }
+
+        metadata = introspect_model(TestModel, config_overrides=config_overrides)
+
+        # Find the computed field
+        full_name_meta = next(m for m in metadata if m["field"] == "full_name")
+
+        # Computed field should have source="system"
+        assert "source" in full_name_meta
+        assert full_name_meta["source"] == "system"
+
+    def test_base_pattern_fields_have_source_annotation(self) -> None:
+        """Test that BasePattern inherited fields (id, created_at) have source annotation."""
+
+        class TestModel(BasePattern):
+            __tablename__ = "test_base_pattern_source"
+            __table_args__: ClassVar[dict] = {"extend_existing": True}
+            name = Field(str)
+
+        metadata = introspect_model(TestModel)
+        fields = {m["field"]: m for m in metadata}
+
+        # BasePattern fields should have source="system"
+        assert fields["id"]["source"] == "system"
+        assert fields["created_at"]["source"] == "system"
+        assert fields["updated_at"]["source"] == "system"
+
+    def test_catalog_pattern_fields_have_source_annotation(self) -> None:
+        """Test that CatalogPattern fields have source annotation."""
+        metadata = introspect_model(TestCatalogPattern)
+        fields = {m["field"]: m for m in metadata}
+
+        # All fields should have source="system"
+        for field_name, field_meta in fields.items():
+            assert field_meta["source"] == "system", (
+                f"CatalogPattern field {field_name} missing source annotation"
+            )

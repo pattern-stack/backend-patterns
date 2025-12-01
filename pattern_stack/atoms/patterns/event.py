@@ -16,6 +16,11 @@ from pattern_stack.atoms.patterns.base import BasePattern
 from pattern_stack.atoms.patterns.context import get_current_user_id
 from pattern_stack.atoms.patterns.fields import Field
 from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
+from pattern_stack.atoms.patterns.phases import (
+    DEFAULT_PHASE,
+    PHASE_STATUS_COLORS,
+    StatePhase,
+)
 from pattern_stack.atoms.shared.events import (
     EventCategory,
     EventData,
@@ -94,6 +99,11 @@ class EventPattern(ReferenceNumberMixin, BasePattern):
         required=True,
         index=True,
         description="Current state in the state machine",
+        ui_label="Status",
+        ui_type="status",
+        ui_importance="primary",
+        ui_sortable=True,
+        ui_filterable=True,
     )
 
     deleted_at = Field(
@@ -118,6 +128,33 @@ class EventPattern(ReferenceNumberMixin, BasePattern):
                     kwargs["state"] = "draft"
 
         super().__init__(**kwargs)
+
+    @classmethod
+    def get_state_phase(cls, state: str) -> StatePhase:
+        """Get the semantic phase for a state.
+
+        Looks up phase in Pattern.state_phases config.
+        Falls back to DEFAULT_PHASE if not mapped.
+
+        Args:
+            state: The state to get the phase for
+
+        Returns:
+            StatePhase enum value
+        """
+        pattern_config = getattr(cls, "Pattern", None)
+        if pattern_config:
+            state_phases = getattr(pattern_config, "state_phases", {})
+            if state in state_phases:
+                phase_value = state_phases[state]
+                if isinstance(phase_value, StatePhase):
+                    return phase_value
+                # Handle string values
+                try:
+                    return StatePhase(phase_value)
+                except ValueError:
+                    pass
+        return DEFAULT_PHASE
 
     def transition_to(self, new_state: str) -> None:
         """Transition to a new state with validation and event emission.
@@ -287,6 +324,10 @@ class EventPattern(ReferenceNumberMixin, BasePattern):
             else self.__class__.__name__.lower()
         )
 
+        # Get phases for old and new states
+        phase_from = self.get_state_phase(old_state)
+        phase_to = self.get_state_phase(new_state)
+
         # Build event data
         event_data = EventData(
             event_category=EventCategory.STATE,
@@ -298,6 +339,8 @@ class EventPattern(ReferenceNumberMixin, BasePattern):
             metadata={
                 "allowed_next": self.get_allowed_transitions(),
                 "reference_number": self.reference_number,
+                "phase_from": phase_from.value,
+                "phase_to": phase_to.value,
             },
             user_id=get_current_user_id(),
             timestamp=datetime.now(UTC),
@@ -485,3 +528,49 @@ class EventPattern(ReferenceNumberMixin, BasePattern):
         )
 
         return await event_store.query(filters)
+
+    @classmethod
+    def _enrich_field_metadata(
+        cls, fields: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """Enrich field metadata with phase information.
+
+        Injects statusColors mapping into the state field's format,
+        derived from the state_phases configuration.
+
+        Args:
+            fields: List of field metadata dicts from introspection
+
+        Returns:
+            Enriched field metadata list
+        """
+        pattern_config = getattr(cls, "Pattern", None)
+        if not pattern_config:
+            return fields
+
+        states = getattr(pattern_config, "states", {})
+        state_phases = getattr(pattern_config, "state_phases", {})
+
+        if not states:
+            return fields
+
+        # Build state → color mapping
+        status_colors: dict[str, str] = {}
+        for state_name in states:
+            phase = state_phases.get(state_name, DEFAULT_PHASE)
+            if isinstance(phase, str):
+                try:
+                    phase = StatePhase(phase)
+                except ValueError:
+                    phase = DEFAULT_PHASE
+            status_colors[state_name] = PHASE_STATUS_COLORS[phase]
+
+        # Inject into state field
+        for field in fields:
+            if field.get("field") == "state":
+                if "format" not in field:
+                    field["format"] = {}
+                field["format"]["statusColors"] = status_colors
+                break
+
+        return fields
