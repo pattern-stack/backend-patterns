@@ -46,6 +46,7 @@ class UIType(str, Enum):
 
     Attributes:
         TEXT: Plain text display
+        PASSWORD: Password field (masked input)
         NUMBER: Numeric display without special formatting
         MONEY: Monetary value with currency formatting
         PERCENT: Percentage value with % symbol
@@ -74,6 +75,7 @@ class UIType(str, Enum):
 
     # Text display
     TEXT = "text"
+    PASSWORD = "password"
 
     # Formatted values
     NUMBER = "number"

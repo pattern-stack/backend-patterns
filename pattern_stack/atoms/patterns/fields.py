@@ -38,6 +38,7 @@ else:
     UIType = Literal[
         # Text display
         "text",
+        "password",
         # Formatted values
         "number",
         "money",

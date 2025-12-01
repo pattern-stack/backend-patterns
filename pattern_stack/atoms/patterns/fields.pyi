@@ -14,6 +14,7 @@ _T = TypeVar("_T")
 UIType: TypeAlias = Literal[
     # Text display
     "text",
+    "password",
     # Formatted values
     "number",
     "money",
