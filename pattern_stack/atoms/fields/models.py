@@ -232,12 +232,12 @@ class FieldDefinition(BasePattern):
             >>> field_def = FieldDefinition(field_name="region", field_type=FieldType.SELECT, ...)
             >>> metadata = field_def.to_column_metadata()
             >>> print(metadata["field"])  # "region"
-            >>> print(metadata["type"])   # UIType.SELECT
+            >>> print(metadata["type"])   # UIType.BADGE (SELECT maps to BADGE)
         """
-        # Map FieldType to UIType
+        # Map FieldType to UIType (using canonical UIType values)
         type_mapping = {
             FieldType.TEXT: UIType.TEXT,
-            FieldType.TEXTAREA: UIType.TEXTAREA,
+            FieldType.TEXTAREA: UIType.TEXT,  # TEXTAREA → TEXT
             FieldType.NUMBER: UIType.NUMBER,
             FieldType.BOOLEAN: UIType.BOOLEAN,
             FieldType.DATE: UIType.DATE,
@@ -245,11 +245,11 @@ class FieldDefinition(BasePattern):
             FieldType.EMAIL: UIType.EMAIL,
             FieldType.URL: UIType.URL,
             FieldType.PHONE: UIType.PHONE,
-            FieldType.CURRENCY: UIType.CURRENCY,
-            FieldType.PERCENTAGE: UIType.PERCENTAGE,
-            FieldType.SELECT: UIType.SELECT,
-            FieldType.MULTISELECT: UIType.MULTISELECT,
-            FieldType.REFERENCE: UIType.REFERENCE,
+            FieldType.CURRENCY: UIType.MONEY,  # CURRENCY → MONEY
+            FieldType.PERCENTAGE: UIType.PERCENT,  # PERCENTAGE → PERCENT
+            FieldType.SELECT: UIType.BADGE,  # SELECT → BADGE
+            FieldType.MULTISELECT: UIType.BADGE,  # MULTISELECT → BADGE
+            FieldType.REFERENCE: UIType.ENTITY,  # REFERENCE → ENTITY
         }
 
         # Extract UI metadata with defaults

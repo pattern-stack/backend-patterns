@@ -11,41 +11,36 @@ from sqlalchemy.orm.attributes import InstrumentedAttribute
 _T = TypeVar("_T")
 
 # UI Metadata Types - Display-focused types for field rendering
+# Canonical UIType - 19 display-focused types
 UIType: TypeAlias = Literal[
-    # Text display
-    "text",
-    "password",
-    # Formatted values
-    "number",
-    "money",
-    "percent",
-    "date",
-    "datetime",
-    # Interactive links
-    "email",
-    "url",
-    "phone",
+    # Text
+    "text",  # Plain text display
+    "password",  # Masked text (●●●●●)
+    # Numbers
+    "number",  # Numeric display with formatting
+    "money",  # Currency display (format: {currency, decimals})
+    "percent",  # Percentage display (0.45 → "45%")
+    # Dates
+    "date",  # Date only
+    "datetime",  # Date + time
+    # Links (clickable)
+    "email",  # mailto: link
+    "url",  # External link
+    "phone",  # tel: link
     # Boolean
-    "boolean",
+    "boolean",  # Checkbox/Yes/No display
     # Visual chips/badges
-    "badge",
-    "status",
-    # Entity references
-    "entity",
-    "user",
+    "badge",  # Colored chip (hash-based color)
+    "status",  # Semantic chip (format: {statusColors})
+    # References (entity links)
+    "entity",  # Icon + name, clickable to detail
+    "user",  # Avatar + name
     # Special displays
-    "json",
-    "image",
-    "rating",
-    "color",
-    "file",
-    # DEPRECATED - kept for backwards compatibility
-    "textarea",
-    "currency",
-    "percentage",
-    "select",
-    "multiselect",
-    "reference",
+    "json",  # Pretty-printed JSON
+    "image",  # Image thumbnail
+    "rating",  # Star rating display
+    "color",  # Color swatch
+    "file",  # File icon + name + size
 ]
 
 UIImportance: TypeAlias = Literal["primary", "secondary", "tertiary"]

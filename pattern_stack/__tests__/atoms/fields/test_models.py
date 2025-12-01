@@ -200,7 +200,7 @@ class TestFieldDefinition:
         # Check required ColumnMetadata fields
         assert metadata["field"] == "deal_value"
         assert metadata["label"] == "Deal Value"
-        assert metadata["type"] == UIType.CURRENCY
+        assert metadata["type"] == UIType.MONEY  # FieldType.CURRENCY → UIType.MONEY
         assert metadata["importance"] == UIImportance.HIGH
         assert metadata["required"] is True
         assert metadata["group"] == "Financial"
