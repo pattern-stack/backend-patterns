@@ -132,7 +132,7 @@ class TestFieldRegistryGetEffectiveFields:
         # Verify field metadata structure
         region_field = next(f for f in org_fields if f["field"] == "region")
         assert region_field["label"] == "Sales Region"
-        assert region_field["type"].value == "select"
+        assert region_field["type"].value == "badge"  # SELECT maps to BADGE UIType
         assert region_field["source"] == "org"
 
         # Verify org fields are in columns list
