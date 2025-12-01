@@ -42,7 +42,7 @@ from functools import lru_cache
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-from sqlalchemy import inspect as sa_inspect  # noqa: F401 - Will be used in Phase 2
+from sqlalchemy import Column
 from sqlalchemy.orm import ColumnProperty  # noqa: F401 - Will be used in Phase 2
 
 from pattern_stack.atoms.patterns.fields import (
@@ -319,9 +319,11 @@ def _get_all_fields(model_class: type[BasePattern]) -> dict[str, Any]:
         if cls is object:
             break
 
-        # Get Field instances from class dict
+        # Get Field instances and Column objects from class dict
+        # Note: Fields are converted to Columns during class creation,
+        # so abstract models have Columns directly in __dict__
         for attr_name, attr_value in cls.__dict__.items():
-            if isinstance(attr_value, Field) and attr_name not in fields:
+            if isinstance(attr_value, (Field, Column)) and attr_name not in fields:
                 # Only add if not already present (child overrides parent)
                 fields[attr_name] = attr_value
 
