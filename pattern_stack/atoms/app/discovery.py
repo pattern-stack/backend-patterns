@@ -98,7 +98,14 @@ def discover_extensible_models(
             continue
 
         # At this point mypy knows model_class is type[BasePattern]
-        # and BasePattern has Pattern class with entity attribute
+        # Check that model_class has Pattern class with entity attribute
+        if not hasattr(model_class, "Pattern"):
+            logger.debug(
+                "Model %s does not have Pattern class, skipping",
+                model_class.__name__,
+            )
+            continue
+
         if not hasattr(model_class.Pattern, "entity"):
             logger.debug(
                 "Model %s has Pattern class but no 'entity' attribute, skipping",
