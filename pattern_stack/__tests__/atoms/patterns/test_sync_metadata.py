@@ -193,12 +193,9 @@ class TestCompleteModelWithSyncAndRBAC:
         assert Contact.Pattern.role_permissions["owner"] == ["basic", "financial"]
 
         # Verify Field metadata in columns
+        assert Contact.__table__.columns["local_notes"].info["sync"]["exclude"] is True
         assert (
-            Contact.__table__.columns["local_notes"].info["sync"]["exclude"] is True
-        )
-        assert (
-            Contact.__table__.columns["credit_limit"].info["rbac"]["owner_only"]
-            is True
+            Contact.__table__.columns["credit_limit"].info["rbac"]["owner_only"] is True
         )
 
     def test_model_with_only_sync_config(self) -> None:
@@ -302,6 +299,4 @@ class TestFieldGroupsFieldValidation:
             email = Field(str, required=True)
 
         # Should not log any warnings about field_groups
-        assert not any(
-            "unknown field" in record.message for record in caplog.records
-        )
+        assert not any("unknown field" in record.message for record in caplog.records)
