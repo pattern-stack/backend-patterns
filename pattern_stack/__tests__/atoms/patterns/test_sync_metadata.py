@@ -1,302 +1,316 @@
-"""Tests for sync metadata configuration on Pattern and Field classes.
+"""Tests for sync metadata configuration in Pattern models.
 
-Tests SYNC-001 implementation: sync_exclude, owner_only, local_first,
-field_groups, and role_permissions configuration.
+This module tests the sync metadata fields (local_first, sync_exclude) that
+are used by sync-patterns to determine how entities should be synchronized.
 """
-
-from decimal import Decimal
-from typing import ClassVar
 
 import pytest
 
+from pattern_stack.atoms.api.openapi import get_sync_metadata
 from pattern_stack.atoms.patterns.base import BasePattern
 from pattern_stack.atoms.patterns.fields import Field
 
 
-class TestFieldSyncMetadata:
-    """Test sync metadata on Field class."""
+@pytest.mark.unit
+class TestSyncMetadataConfiguration:
+    """Tests for sync metadata in Pattern configuration."""
 
-    def test_field_sync_exclude_stored_in_column_info(self) -> None:
-        """sync_exclude=True should appear in Column.info."""
-        field = Field(str, sync_exclude=True)
-        column = field.to_column("notes")
-        assert column.info.get("sync", {}).get("exclude") is True
+    def test_pattern_without_sync_metadata(self) -> None:
+        """Test that patterns without sync metadata work normally."""
 
-    def test_field_owner_only_stored_in_column_info(self) -> None:
-        """owner_only=True should appear in Column.info."""
-        field = Field(Decimal, owner_only=True)
-        column = field.to_column("credit_limit")
-        assert column.info.get("rbac", {}).get("owner_only") is True
+        class BasicPattern(BasePattern):
+            """Pattern without sync configuration."""
 
-    def test_field_defaults_no_sync_metadata(self) -> None:
-        """Default field should have no sync/rbac metadata."""
-        field = Field(str)
-        column = field.to_column("name")
-        assert "sync" not in column.info
-        assert "rbac" not in column.info
+            __tablename__ = "test_basic_patterns"
 
-    def test_field_both_sync_and_rbac_metadata(self) -> None:
-        """Field can have both sync and rbac metadata."""
-        field = Field(str, sync_exclude=True, owner_only=True)
-        column = field.to_column("secret_field")
-        assert column.info.get("sync", {}).get("exclude") is True
-        assert column.info.get("rbac", {}).get("owner_only") is True
+            class Pattern:
+                """Pattern config without sync."""
 
-    def test_field_sync_metadata_with_ui_metadata(self) -> None:
-        """Sync metadata coexists with UI metadata."""
-        field = Field(str, sync_exclude=True, ui_label="Test Field")
-        column = field.to_column("test")
-        assert column.info.get("sync", {}).get("exclude") is True
-        assert column.info.get("ui", {}).get("ui_label") == "Test Field"
+                entity = "basic_pattern"
 
+            name = Field(str, required=True)
 
-class TestPatternConfigValidation:
-    """Test Pattern inner class validation for sync configuration."""
+        # Should work without sync metadata
+        pattern = BasicPattern(name="Test")
+        assert pattern.name == "Test"
 
-    def test_local_first_must_be_bool(self) -> None:
-        """local_first must be boolean."""
-        with pytest.raises(ValueError, match="must be bool"):
+        # get_sync_metadata should return None
+        sync_metadata = get_sync_metadata(BasicPattern)
+        assert sync_metadata is None
 
-            class Bad(BasePattern):
-                __tablename__ = "bad_local_first"
+    def test_pattern_with_local_first_true(self) -> None:
+        """Test pattern with local_first=True (optimistic mode)."""
+
+        class OptimisticPattern(BasePattern):
+            """Pattern with optimistic sync."""
+
+            __tablename__ = "test_optimistic_patterns"
+
+            class Pattern:
+                """Pattern config with optimistic sync."""
+
+                entity = "optimistic_pattern"
+                local_first = True  # Optimistic mode
+
+            name = Field(str, required=True)
+
+        # Should work with local_first
+        pattern = OptimisticPattern(name="Test")
+        assert pattern.name == "Test"
+
+        # get_sync_metadata should return the config
+        sync_metadata = get_sync_metadata(OptimisticPattern)
+        assert sync_metadata is not None
+        assert sync_metadata["local_first"] is True
+        assert sync_metadata["sync_exclude"] is False
+
+    def test_pattern_with_sync_exclude_true(self) -> None:
+        """Test pattern with sync_exclude=True (server-only)."""
+
+        class ServerOnlyPattern(BasePattern):
+            """Pattern that is never synced to clients."""
+
+            __tablename__ = "test_server_only_patterns"
+
+            class Pattern:
+                """Pattern config for server-only entity."""
+
+                entity = "server_only_pattern"
+                sync_exclude = True  # Server-only
+
+            secret_key = Field(str, required=True)
+
+        # Should work with sync_exclude
+        pattern = ServerOnlyPattern(secret_key="secret123")
+        assert pattern.secret_key == "secret123"
+
+        # get_sync_metadata should return the config
+        sync_metadata = get_sync_metadata(ServerOnlyPattern)
+        assert sync_metadata is not None
+        assert sync_metadata["local_first"] is False
+        assert sync_metadata["sync_exclude"] is True
+
+    def test_pattern_with_both_sync_flags(self) -> None:
+        """Test pattern with both local_first and sync_exclude."""
+
+        class BothFlagsPattern(BasePattern):
+            """Pattern with both sync flags set."""
+
+            __tablename__ = "test_both_flags_patterns"
+
+            class Pattern:
+                """Pattern config with both flags."""
+
+                entity = "both_flags_pattern"
+                local_first = True
+                sync_exclude = True
+
+            name = Field(str, required=True)
+
+        # Should work with both flags
+        pattern = BothFlagsPattern(name="Test")
+        assert pattern.name == "Test"
+
+        # get_sync_metadata should return both values
+        sync_metadata = get_sync_metadata(BothFlagsPattern)
+        assert sync_metadata is not None
+        assert sync_metadata["local_first"] is True
+        assert sync_metadata["sync_exclude"] is True
+
+    def test_pattern_with_local_first_false_explicit(self) -> None:
+        """Test pattern with explicit local_first=False (confirmed mode)."""
+
+        class ConfirmedPattern(BasePattern):
+            """Pattern with confirmed sync."""
+
+            __tablename__ = "test_confirmed_patterns"
+
+            class Pattern:
+                """Pattern config with confirmed sync."""
+
+                entity = "confirmed_pattern"
+                local_first = False  # Explicit confirmed mode
+
+            name = Field(str, required=True)
+
+        # Should work with explicit local_first=False
+        pattern = ConfirmedPattern(name="Test")
+        assert pattern.name == "Test"
+
+        # get_sync_metadata should return None for default values
+        sync_metadata = get_sync_metadata(ConfirmedPattern)
+        assert sync_metadata is None  # All defaults, so None returned
+
+    def test_invalid_local_first_type_raises_error(self) -> None:
+        """Test that non-boolean local_first raises ValueError."""
+
+        with pytest.raises(ValueError) as exc_info:
+
+            class InvalidLocalFirstPattern(BasePattern):
+                """Pattern with invalid local_first type."""
+
+                __tablename__ = "test_invalid_local_first"
 
                 class Pattern:
-                    entity = "bad"
-                    local_first = "yes"  # Wrong type
+                    """Pattern config with invalid local_first."""
 
-    def test_local_first_accepts_true(self) -> None:
-        """local_first=True is valid."""
+                    entity = "invalid_local_first"
+                    local_first = "true"  # String instead of bool
 
-        class Good(BasePattern):
-            __tablename__ = "good_local_first_true"
+                name = Field(str, required=True)
+
+        assert "local_first must be a boolean" in str(exc_info.value)
+
+    def test_invalid_sync_exclude_type_raises_error(self) -> None:
+        """Test that non-boolean sync_exclude raises ValueError."""
+
+        with pytest.raises(ValueError) as exc_info:
+
+            class InvalidSyncExcludePattern(BasePattern):
+                """Pattern with invalid sync_exclude type."""
+
+                __tablename__ = "test_invalid_sync_exclude"
+
+                class Pattern:
+                    """Pattern config with invalid sync_exclude."""
+
+                    entity = "invalid_sync_exclude"
+                    sync_exclude = 1  # Integer instead of bool
+
+                name = Field(str, required=True)
+
+        assert "sync_exclude must be a boolean" in str(exc_info.value)
+
+    def test_pattern_inheritance_with_sync_metadata(self) -> None:
+        """Test that sync metadata is read from each class's own Pattern config."""
+
+        class ParentPattern(BasePattern):
+            """Parent pattern with sync config."""
+
+            __tablename__ = "test_parent_patterns_inherit"
 
             class Pattern:
-                entity = "good"
+                """Parent pattern config."""
+
+                entity = "parent_pattern"
                 local_first = True
 
-        assert Good.Pattern.local_first is True
+            name = Field(str, required=True)
 
-    def test_local_first_accepts_false(self) -> None:
-        """local_first=False is valid (default safe mode)."""
+        class ChildPattern(BasePattern):
+            """Child pattern with different sync config."""
 
-        class Good(BasePattern):
-            __tablename__ = "good_local_first_false"
+            __tablename__ = "test_child_patterns_inherit"
 
             class Pattern:
-                entity = "good"
+                """Child pattern config with different sync settings."""
+
+                entity = "child_pattern"
+                sync_exclude = True  # Different from parent
+
+            name = Field(str, required=True)
+            age = Field(int, required=True)
+
+        # Both should work independently
+        parent = ParentPattern(name="Parent")
+        child = ChildPattern(name="Child", age=25)
+        assert parent.name == "Parent"
+        assert child.name == "Child"
+        assert child.age == 25
+
+        # Each class has its own sync metadata
+        parent_metadata = get_sync_metadata(ParentPattern)
+        assert parent_metadata is not None
+        assert parent_metadata["local_first"] is True
+        assert parent_metadata["sync_exclude"] is False
+
+        child_metadata = get_sync_metadata(ChildPattern)
+        assert child_metadata is not None
+        assert child_metadata["local_first"] is False
+        assert child_metadata["sync_exclude"] is True
+
+
+@pytest.mark.unit
+class TestGetSyncMetadata:
+    """Tests for get_sync_metadata() utility function."""
+
+    def test_get_sync_metadata_no_pattern_class(self) -> None:
+        """Test get_sync_metadata with class that has no Pattern config."""
+
+        class NoPatternClass:
+            """Class without Pattern configuration."""
+
+
+        result = get_sync_metadata(NoPatternClass)
+        assert result is None
+
+    def test_get_sync_metadata_with_defaults(self) -> None:
+        """Test that default values (both False) return None."""
+
+        class DefaultsPattern(BasePattern):
+            """Pattern with default sync values."""
+
+            __tablename__ = "test_defaults_pattern"
+
+            class Pattern:
+                """Pattern with defaults."""
+
+                entity = "defaults_pattern"
                 local_first = False
+                sync_exclude = False
 
-        assert Good.Pattern.local_first is False
+            name = Field(str, required=True)
 
-    def test_field_groups_validates_structure(self) -> None:
-        """field_groups must be dict[str, list[str]]."""
-        with pytest.raises(ValueError):
+        result = get_sync_metadata(DefaultsPattern)
+        # Should return None when all values are defaults
+        assert result is None
 
-            class BadFieldGroupsType(BasePattern):
-                __tablename__ = "bad_field_groups_type"
+    def test_get_sync_metadata_returns_dict(self) -> None:
+        """Test that get_sync_metadata returns expected dictionary structure."""
 
-                class Pattern:
-                    entity = "bad_field_groups_type"
-                    field_groups = ["not", "a", "dict"]  # noqa: RUF012
+        class SyncPattern(BasePattern):
+            """Pattern with sync configuration."""
 
-    def test_field_groups_validates_list_values(self) -> None:
-        """field_groups values must be lists."""
-        with pytest.raises(ValueError, match="must be a list"):
-
-            class BadFieldGroupsListValues(BasePattern):
-                __tablename__ = "bad_field_groups_list_values"
-
-                class Pattern:
-                    entity = "bad_field_groups_list_values"
-                    field_groups = {"basic": "not a list"}  # noqa: RUF012
-
-    def test_field_groups_validates_string_field_names(self) -> None:
-        """Field names in field_groups must be strings."""
-        with pytest.raises(ValueError, match="must be strings"):
-
-            class BadFieldGroupsStrings(BasePattern):
-                __tablename__ = "bad_field_groups_strings"
-
-                class Pattern:
-                    entity = "bad_field_groups_strings"
-                    field_groups = {"basic": [123, 456]}  # noqa: RUF012
-
-    def test_role_permissions_references_valid_groups(self) -> None:
-        """role_permissions must reference existing field_groups."""
-        with pytest.raises(ValueError, match="unknown field_group"):
-
-            class BadRolePermsRef(BasePattern):
-                __tablename__ = "bad_role_perms_ref"
-
-                class Pattern:
-                    entity = "bad_role_perms_ref"
-                    field_groups = {"basic": ["name"]}  # noqa: RUF012
-                    role_permissions = {"editor": ["nonexistent"]}  # noqa: RUF012
-
-    def test_role_permissions_validates_structure(self) -> None:
-        """role_permissions must be dict[str, list[str]]."""
-        with pytest.raises(ValueError):
-
-            class BadRolePermsStructure(BasePattern):
-                __tablename__ = "bad_role_perms_structure"
-
-                class Pattern:
-                    entity = "bad_role_perms_structure"
-                    role_permissions = "not a dict"
-
-    def test_role_permissions_values_must_be_lists(self) -> None:
-        """role_permissions values must be lists."""
-        with pytest.raises(ValueError, match="must be a list"):
-
-            class BadRolePermsValues(BasePattern):
-                __tablename__ = "bad_role_perms_values"
-
-                class Pattern:
-                    entity = "bad_role_perms_values"
-                    field_groups = {"basic": ["name"]}  # noqa: RUF012
-                    role_permissions = {"editor": "basic"}  # noqa: RUF012  # Should be list
-
-
-class TestCompleteModelWithSyncAndRBAC:
-    """Test complete model definition with all new features."""
-
-    def test_complete_model_with_sync_and_rbac(self) -> None:
-        """Full model definition with all new features."""
-
-        class Contact(BasePattern):
-            __tablename__ = "test_contacts_complete"
+            __tablename__ = "test_sync_pattern"
 
             class Pattern:
-                entity = "contact"
+                """Pattern with sync."""
+
+                entity = "sync_pattern"
                 local_first = True
-                field_groups: ClassVar[dict[str, list[str]]] = {
-                    "basic": ["first_name", "last_name"],
-                    "financial": ["credit_limit"],
-                }
-                role_permissions: ClassVar[dict[str, list[str]]] = {
-                    "viewer": [],
-                    "editor": ["basic"],
-                    "owner": ["basic", "financial"],
-                }
-
-            first_name = Field(str, required=True)
-            last_name = Field(str, required=True)
-            credit_limit = Field(Decimal, owner_only=True)
-            local_notes = Field(str, sync_exclude=True)
-
-        # Verify Pattern config
-        assert Contact.Pattern.local_first is True
-        assert "basic" in Contact.Pattern.field_groups
-        assert "financial" in Contact.Pattern.field_groups
-        assert Contact.Pattern.role_permissions["viewer"] == []
-        assert Contact.Pattern.role_permissions["editor"] == ["basic"]
-        assert Contact.Pattern.role_permissions["owner"] == ["basic", "financial"]
-
-        # Verify Field metadata in columns
-        assert Contact.__table__.columns["local_notes"].info["sync"]["exclude"] is True
-        assert (
-            Contact.__table__.columns["credit_limit"].info["rbac"]["owner_only"] is True
-        )
-
-    def test_model_with_only_sync_config(self) -> None:
-        """Model with only sync configuration (no RBAC)."""
-
-        class SimpleSync(BasePattern):
-            __tablename__ = "test_simple_sync"
-
-            class Pattern:
-                entity = "simple_sync"
-                local_first = True
-
-            name = Field(str, required=True)
-            notes = Field(str, sync_exclude=True)
-
-        assert SimpleSync.Pattern.local_first is True
-        assert SimpleSync.__table__.columns["notes"].info["sync"]["exclude"] is True
-
-    def test_model_with_only_rbac_config(self) -> None:
-        """Model with only RBAC configuration (no sync)."""
-
-        class SimpleRBAC(BasePattern):
-            __tablename__ = "test_simple_rbac"
-
-            class Pattern:
-                entity = "simple_rbac"
-                field_groups: ClassVar[dict[str, list[str]]] = {
-                    "basic": ["name"],
-                    "sensitive": ["ssn"],
-                }
-                role_permissions: ClassVar[dict[str, list[str]]] = {
-                    "viewer": [],
-                    "owner": ["basic", "sensitive"],
-                }
-
-            name = Field(str, required=True)
-            ssn = Field(str, owner_only=True)
-
-        assert "basic" in SimpleRBAC.Pattern.field_groups
-        assert SimpleRBAC.__table__.columns["ssn"].info["rbac"]["owner_only"] is True
-
-    def test_model_without_sync_or_rbac(self) -> None:
-        """Model without any sync/RBAC config (backward compatible)."""
-
-        class Legacy(BasePattern):
-            __tablename__ = "test_legacy"
-
-            class Pattern:
-                entity = "legacy"
+                sync_exclude = False
 
             name = Field(str, required=True)
 
-        # Should work without errors
-        assert Legacy.Pattern.entity == "legacy"
-        # No sync/RBAC metadata
-        assert "sync" not in Legacy.__table__.columns["name"].info
-        assert "rbac" not in Legacy.__table__.columns["name"].info
+        result = get_sync_metadata(SyncPattern)
+        assert isinstance(result, dict)
+        assert "local_first" in result
+        assert "sync_exclude" in result
+        assert result["local_first"] is True
+        assert result["sync_exclude"] is False
 
 
-class TestFieldGroupsFieldValidation:
-    """Test that field_groups references are validated against actual fields."""
+@pytest.mark.unit
+class TestSyncMetadataDocumentation:
+    """Tests to verify sync metadata is properly documented."""
 
-    def test_unknown_field_in_field_groups_logs_warning(
-        self, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        """Unknown fields in field_groups should log a warning."""
+    def test_basepattern_docstring_mentions_sync(self) -> None:
+        """Test that BasePattern docstring documents sync metadata."""
+        from pattern_stack.atoms.patterns.base import BasePattern
 
-        class WithWarning(BasePattern):
-            __tablename__ = "test_field_groups_warning"
+        docstring = BasePattern.__doc__
+        assert docstring is not None
+        assert "Sync Metadata" in docstring or "sync" in docstring.lower()
+        assert "local_first" in docstring
+        assert "sync_exclude" in docstring
 
-            class Pattern:
-                entity = "with_warning"
-                field_groups: ClassVar[dict[str, list[str]]] = {
-                    "basic": ["name", "nonexistent_field"],
-                }
+    def test_sync_metadata_example_in_docstring(self) -> None:
+        """Test that BasePattern docstring includes sync example."""
+        from pattern_stack.atoms.patterns.base import BasePattern
 
-            name = Field(str, required=True)
-
-        # Should log warning about unknown field
-        assert any(
-            "unknown field 'nonexistent_field'" in record.message
-            for record in caplog.records
-        )
-
-    def test_valid_field_groups_no_warning(
-        self, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        """Valid field_groups should not log warnings."""
-        caplog.clear()
-
-        class NoWarning(BasePattern):
-            __tablename__ = "test_field_groups_no_warning"
-
-            class Pattern:
-                entity = "no_warning"
-                field_groups: ClassVar[dict[str, list[str]]] = {
-                    "basic": ["name", "email"],
-                }
-
-            name = Field(str, required=True)
-            email = Field(str, required=True)
-
-        # Should not log any warnings about field_groups
-        assert not any("unknown field" in record.message for record in caplog.records)
+        docstring = BasePattern.__doc__
+        assert docstring is not None
+        # Should have example showing how to use sync metadata
+        assert "class Pattern:" in docstring
+        # Check for explanation of optimistic vs confirmed mode
+        assert "optimistic" in docstring.lower() or "local_first" in docstring
