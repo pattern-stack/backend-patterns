@@ -21,6 +21,7 @@ from pattern_stack.atoms.api.exceptions import (
 )
 from pattern_stack.atoms.app.lifecycle import lifespan
 from pattern_stack.atoms.app.middleware import LoggingMiddleware
+from pattern_stack.atoms.app.openapi import get_sync_openapi_schema
 from pattern_stack.atoms.config.settings import Settings, get_settings
 from pattern_stack.atoms.shared.logging import get_logger
 
@@ -117,6 +118,9 @@ def create_app(
 
     # Add logging middleware
     app.add_middleware(LoggingMiddleware)
+
+    # Set up custom OpenAPI schema with sync extensions
+    app.openapi = lambda: get_sync_openapi_schema(app)  # type: ignore[method-assign]
 
     # Register exception handlers
     @app.exception_handler(APIException)

@@ -130,6 +130,8 @@ class Field:
         ui_visible: bool = True,
         ui_help: str | None = None,
         ui_placeholder: str | None = None,
+        sync_exclude: bool = False,
+        owner_only: bool = False,
     ):
         """Initialize a Field with configuration.
 
@@ -159,6 +161,8 @@ class Field:
             ui_visible: Whether field is visible in UI (default: True)
             ui_help: Help text for the field (auto-detected from description if not set)
             ui_placeholder: Placeholder text for input fields
+            sync_exclude: Never sync this field to client (local-only data)
+            owner_only: Only sync to record owner (Phase 2 enforcement)
         """
         self.field_type = field_type
         self.required = required
@@ -220,6 +224,10 @@ class Field:
         self.ui_help = ui_help if ui_help is not None else description
 
         self.ui_placeholder = ui_placeholder
+
+        # Store sync metadata
+        self.sync_exclude = sync_exclude
+        self.owner_only = owner_only
 
     def to_column(self, name: str) -> Column[Any]:
         """Transform this Field into a SQLAlchemy Column.
@@ -340,9 +348,24 @@ class Field:
         if self.ui_placeholder is not None:
             ui_metadata["ui_placeholder"] = self.ui_placeholder
 
-        # Add to column_kwargs if we have UI metadata
+        # Build info dict for metadata
+        info: dict[str, Any] = {}
+
+        # Add UI metadata if present
         if ui_metadata:
-            column_kwargs["info"] = {"ui": ui_metadata}
+            info["ui"] = ui_metadata
+
+        # Add sync metadata if present
+        if self.sync_exclude:
+            info["sync"] = {"exclude": True}
+
+        # Add RBAC metadata if present
+        if self.owner_only:
+            info["rbac"] = {"owner_only": True}
+
+        # Add to column_kwargs if we have any metadata
+        if info:
+            column_kwargs["info"] = info
 
         # Add default (Python-side)
         if self.default is not None:

@@ -732,6 +732,62 @@ class BasePattern(UUIDMixin, Base):
                             f"for {cls.__name__}. Available fields (including inherited): {available_fields}"
                         )
 
+        # Validate local_first if present (sync configuration)
+        if hasattr(pattern_config, "local_first") and not isinstance(
+            pattern_config.local_first, bool
+        ):
+            raise ValueError(
+                f"Pattern.local_first must be bool, got {type(pattern_config.local_first).__name__}"
+            )
+
+        # Validate field_groups if present (RBAC metadata)
+        if hasattr(pattern_config, "field_groups"):
+            field_groups = pattern_config.field_groups
+            if not isinstance(field_groups, dict):
+                raise ValueError("Pattern.field_groups must be dict[str, list[str]]")
+
+            for group_name, fields in field_groups.items():
+                if not isinstance(fields, (list, tuple)):
+                    raise ValueError(
+                        f"Pattern.field_groups['{group_name}'] must be a list"
+                    )
+                for field_name in fields:
+                    if not isinstance(field_name, str):
+                        raise ValueError("Field names in field_groups must be strings")
+
+            # Warn about unknown fields (don't error - fields might be inherited)
+            if hasattr(cls, "__table__"):
+                known_fields = set(cls.__table__.columns.keys())
+                for group_name, fields in field_groups.items():
+                    for field_name in fields:
+                        if field_name not in known_fields:
+                            logger.warning(
+                                f"Pattern.field_groups references unknown field '{field_name}' "
+                                f"in group '{group_name}' for {cls.__name__}"
+                            )
+
+        # Validate role_permissions if present (RBAC metadata)
+        if hasattr(pattern_config, "role_permissions"):
+            role_permissions = pattern_config.role_permissions
+            if not isinstance(role_permissions, dict):
+                raise ValueError(
+                    "Pattern.role_permissions must be dict[str, list[str]]"
+                )
+
+            # Validate references to field_groups
+            field_groups = getattr(pattern_config, "field_groups", {})
+            for role, groups in role_permissions.items():
+                if not isinstance(groups, (list, tuple)):
+                    raise ValueError(
+                        f"Pattern.role_permissions['{role}'] must be a list"
+                    )
+                for group in groups:
+                    if group not in field_groups:
+                        raise ValueError(
+                            f"Pattern.role_permissions['{role}'] references unknown "
+                            f"field_group '{group}'. Available: {list(field_groups.keys())}"
+                        )
+
     @property
     def pattern_type(self) -> str:
         """Return the pattern type name (e.g., 'event', 'catalog')."""
