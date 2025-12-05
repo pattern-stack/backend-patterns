@@ -1,7 +1,12 @@
 """Tests for sync metadata configuration in Pattern models.
 
-This module tests the sync metadata fields (local_first, sync_exclude) that
+This module tests the sync metadata fields (sync_mode, sync_exclude) that
 are used by sync-patterns to determine how entities should be synchronized.
+
+sync_mode options:
+- "api": Server-first with TanStack Query (traditional REST, default)
+- "local_first": TanStack DB + Electric (sub-ms UI, in-memory sync)
+- "offline": RxDB + IndexedDB (survives refresh, works offline)
 """
 
 import pytest
@@ -39,7 +44,7 @@ class TestSyncMetadataConfiguration:
         assert sync_metadata is None
 
     def test_pattern_with_local_first_true(self) -> None:
-        """Test pattern with local_first=True (optimistic mode)."""
+        """Test pattern with local_first=True (backward compat, maps to sync_mode='local_first')."""
 
         class OptimisticPattern(BasePattern):
             """Pattern with optimistic sync."""
@@ -50,7 +55,7 @@ class TestSyncMetadataConfiguration:
                 """Pattern config with optimistic sync."""
 
                 entity = "optimistic_pattern"
-                local_first = True  # Optimistic mode
+                local_first = True  # Deprecated, maps to sync_mode="local_first"
 
             name = Field(str, required=True)
 
@@ -58,10 +63,10 @@ class TestSyncMetadataConfiguration:
         pattern = OptimisticPattern(name="Test")
         assert pattern.name == "Test"
 
-        # get_sync_metadata should return the config
+        # get_sync_metadata should return the config with sync_mode
         sync_metadata = get_sync_metadata(OptimisticPattern)
         assert sync_metadata is not None
-        assert sync_metadata["local_first"] is True
+        assert sync_metadata["sync_mode"] == "local_first"  # Mapped from local_first=True
         assert sync_metadata["sync_exclude"] is False
 
     def test_pattern_with_sync_exclude_true(self) -> None:
@@ -87,11 +92,11 @@ class TestSyncMetadataConfiguration:
         # get_sync_metadata should return the config
         sync_metadata = get_sync_metadata(ServerOnlyPattern)
         assert sync_metadata is not None
-        assert sync_metadata["local_first"] is False
+        assert sync_metadata["sync_mode"] == "api"  # Default mode
         assert sync_metadata["sync_exclude"] is True
 
     def test_pattern_with_both_sync_flags(self) -> None:
-        """Test pattern with both local_first and sync_exclude."""
+        """Test pattern with both local_first (deprecated) and sync_exclude."""
 
         class BothFlagsPattern(BasePattern):
             """Pattern with both sync flags set."""
@@ -102,7 +107,7 @@ class TestSyncMetadataConfiguration:
                 """Pattern config with both flags."""
 
                 entity = "both_flags_pattern"
-                local_first = True
+                local_first = True  # Deprecated, maps to sync_mode="local_first"
                 sync_exclude = True
 
             name = Field(str, required=True)
@@ -114,7 +119,7 @@ class TestSyncMetadataConfiguration:
         # get_sync_metadata should return both values
         sync_metadata = get_sync_metadata(BothFlagsPattern)
         assert sync_metadata is not None
-        assert sync_metadata["local_first"] is True
+        assert sync_metadata["sync_mode"] == "local_first"  # Mapped from local_first=True
         assert sync_metadata["sync_exclude"] is True
 
     def test_pattern_with_local_first_false_explicit(self) -> None:
@@ -181,6 +186,123 @@ class TestSyncMetadataConfiguration:
 
         assert "sync_exclude must be a boolean" in str(exc_info.value)
 
+    def test_pattern_with_sync_mode_offline(self) -> None:
+        """Test pattern with sync_mode='offline' for RxDB/IndexedDB persistence."""
+
+        class OfflinePattern(BasePattern):
+            """Pattern with offline sync mode."""
+
+            __tablename__ = "test_offline_patterns"
+
+            class Pattern:
+                """Pattern config with offline sync."""
+
+                entity = "offline_pattern"
+                sync_mode = "offline"
+
+            name = Field(str, required=True)
+
+        # Should work with sync_mode
+        pattern = OfflinePattern(name="Test")
+        assert pattern.name == "Test"
+
+        # get_sync_metadata should return the config
+        sync_metadata = get_sync_metadata(OfflinePattern)
+        assert sync_metadata is not None
+        assert sync_metadata["sync_mode"] == "offline"
+        assert sync_metadata["sync_exclude"] is False
+
+    def test_pattern_with_sync_mode_local_first(self) -> None:
+        """Test pattern with sync_mode='local_first' for Electric real-time sync."""
+
+        class RealtimePattern(BasePattern):
+            """Pattern with local_first sync mode."""
+
+            __tablename__ = "test_realtime_patterns"
+
+            class Pattern:
+                """Pattern config with local_first sync."""
+
+                entity = "realtime_pattern"
+                sync_mode = "local_first"
+
+            name = Field(str, required=True)
+
+        # Should work with sync_mode
+        pattern = RealtimePattern(name="Test")
+        assert pattern.name == "Test"
+
+        # get_sync_metadata should return the config
+        sync_metadata = get_sync_metadata(RealtimePattern)
+        assert sync_metadata is not None
+        assert sync_metadata["sync_mode"] == "local_first"
+
+    def test_pattern_with_sync_mode_api(self) -> None:
+        """Test pattern with sync_mode='api' for traditional REST."""
+
+        class ApiPattern(BasePattern):
+            """Pattern with api sync mode."""
+
+            __tablename__ = "test_api_patterns"
+
+            class Pattern:
+                """Pattern config with api sync."""
+
+                entity = "api_pattern"
+                sync_mode = "api"
+
+            name = Field(str, required=True)
+
+        # Should work with sync_mode
+        pattern = ApiPattern(name="Test")
+        assert pattern.name == "Test"
+
+        # get_sync_metadata should return None for default api mode
+        sync_metadata = get_sync_metadata(ApiPattern)
+        # Default mode = api, so no special metadata
+        assert sync_metadata is None
+
+    def test_invalid_sync_mode_value_raises_error(self) -> None:
+        """Test that invalid sync_mode value raises ValueError."""
+
+        with pytest.raises(ValueError) as exc_info:
+
+            class InvalidSyncModePattern(BasePattern):
+                """Pattern with invalid sync_mode value."""
+
+                __tablename__ = "test_invalid_sync_mode"
+
+                class Pattern:
+                    """Pattern config with invalid sync_mode."""
+
+                    entity = "invalid_sync_mode"
+                    sync_mode = "realtime"  # Invalid - should be "local_first"
+
+                name = Field(str, required=True)
+
+        assert "sync_mode must be one of" in str(exc_info.value)
+        assert "'realtime'" in str(exc_info.value)
+
+    def test_invalid_sync_mode_type_raises_error(self) -> None:
+        """Test that non-string sync_mode raises ValueError."""
+
+        with pytest.raises(ValueError) as exc_info:
+
+            class InvalidSyncModeTypePattern(BasePattern):
+                """Pattern with invalid sync_mode type."""
+
+                __tablename__ = "test_invalid_sync_mode_type"
+
+                class Pattern:
+                    """Pattern config with invalid sync_mode type."""
+
+                    entity = "invalid_sync_mode_type"
+                    sync_mode = True  # Boolean instead of string
+
+                name = Field(str, required=True)
+
+        assert "sync_mode must be a string" in str(exc_info.value)
+
     def test_pattern_inheritance_with_sync_metadata(self) -> None:
         """Test that sync metadata is read from each class's own Pattern config."""
 
@@ -193,7 +315,7 @@ class TestSyncMetadataConfiguration:
                 """Parent pattern config."""
 
                 entity = "parent_pattern"
-                local_first = True
+                sync_mode = "offline"
 
             name = Field(str, required=True)
 
@@ -221,12 +343,12 @@ class TestSyncMetadataConfiguration:
         # Each class has its own sync metadata
         parent_metadata = get_sync_metadata(ParentPattern)
         assert parent_metadata is not None
-        assert parent_metadata["local_first"] is True
+        assert parent_metadata["sync_mode"] == "offline"
         assert parent_metadata["sync_exclude"] is False
 
         child_metadata = get_sync_metadata(ChildPattern)
         assert child_metadata is not None
-        assert child_metadata["local_first"] is False
+        assert child_metadata["sync_mode"] == "api"  # Default
         assert child_metadata["sync_exclude"] is True
 
 
@@ -276,16 +398,16 @@ class TestGetSyncMetadata:
                 """Pattern with sync."""
 
                 entity = "sync_pattern"
-                local_first = True
+                sync_mode = "offline"
                 sync_exclude = False
 
             name = Field(str, required=True)
 
         result = get_sync_metadata(SyncPattern)
         assert isinstance(result, dict)
-        assert "local_first" in result
+        assert "sync_mode" in result
         assert "sync_exclude" in result
-        assert result["local_first"] is True
+        assert result["sync_mode"] == "offline"
         assert result["sync_exclude"] is False
 
 
@@ -300,7 +422,7 @@ class TestSyncMetadataDocumentation:
         docstring = BasePattern.__doc__
         assert docstring is not None
         assert "Sync Metadata" in docstring or "sync" in docstring.lower()
-        assert "local_first" in docstring
+        assert "sync_mode" in docstring
         assert "sync_exclude" in docstring
 
     def test_sync_metadata_example_in_docstring(self) -> None:

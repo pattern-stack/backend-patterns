@@ -96,17 +96,22 @@ class BasePattern(UUIDMixin, Base):
         >>> class Contact(BasePattern):
         ...     class Pattern:
         ...         entity = "contact"
-        ...         local_first = True  # Optimistic mode (write to local DB, sync later)
+        ...         sync_mode = "offline"  # "api" | "local_first" | "offline"
         ...         sync_exclude = False  # Entity is synced to clients (default)
         ...
         ...     name = Field(str, required=True)
 
         Sync configuration options:
-        - local_first: bool = False - When True, enables optimistic mode (write to local DB,
-          sync later, UI updates instantly). When False, uses confirmed mode (wait for
-          server before UI updates). Exposed as x-sync.local_first in OpenAPI spec.
+        - sync_mode: str = "api" - Controls client-side sync behavior. Options:
+          - "api": Server-first with TanStack Query (traditional REST, default)
+          - "local_first": TanStack DB + Electric (sub-ms UI, in-memory sync)
+          - "offline": RxDB + IndexedDB (survives refresh, works offline)
+          Exposed as x-sync.mode in OpenAPI spec.
         - sync_exclude: bool = False - When True, this entity is never synced to clients
           (server-only). Exposed as x-sync.sync_exclude in OpenAPI spec.
+
+        DEPRECATED: local_first (bool) - Use sync_mode instead. local_first=True maps to
+        sync_mode="local_first" for backward compatibility.
 
     Example:
         >>> class MyPattern(BasePattern):
@@ -717,6 +722,19 @@ class BasePattern(UUIDMixin, Base):
                     )
 
         # Validate sync configuration if present
+        valid_sync_modes = ("api", "local_first", "offline")
+        if hasattr(pattern_config, "sync_mode"):
+            sync_mode = pattern_config.sync_mode
+            if not isinstance(sync_mode, str):
+                raise ValueError(
+                    f"Pattern.sync_mode must be a string, got {type(sync_mode).__name__}"
+                )
+            if sync_mode not in valid_sync_modes:
+                raise ValueError(
+                    f"Pattern.sync_mode must be one of {valid_sync_modes}, got '{sync_mode}'"
+                )
+
+        # Deprecated: local_first boolean (still supported for backward compat)
         if hasattr(pattern_config, "local_first") and not isinstance(
             pattern_config.local_first, bool
         ):

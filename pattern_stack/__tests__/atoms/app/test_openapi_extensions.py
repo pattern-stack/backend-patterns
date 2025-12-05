@@ -139,7 +139,7 @@ class TestPathLevelExtensions:
     def test_x_sync_extension_added_for_local_first_true(
         self, test_pattern_with_sync: type[BasePattern]
     ) -> None:
-        """Path should have x-sync with local_first: true."""
+        """Path should have x-sync with mode: local_first (backward compat)."""
         # Manually inject path for testing (normally done by router registration)
         from pattern_stack.atoms.app.openapi import _inject_path_extensions
 
@@ -148,12 +148,13 @@ class TestPathLevelExtensions:
 
         path_item = schema["paths"]["/api/contacts"]
         assert "x-sync" in path_item
-        assert path_item["x-sync"]["local_first"] is True
+        # local_first=True maps to mode="local_first"
+        assert path_item["x-sync"]["mode"] == "local_first"
 
     def test_x_sync_extension_added_for_local_first_false(
         self, test_pattern_with_rbac: type[BasePattern]
     ) -> None:
-        """Path should have x-sync with local_first: false."""
+        """Path should have x-sync with mode: api (default)."""
         from pattern_stack.atoms.app.openapi import _inject_path_extensions
 
         schema = {"paths": {"/api/accounts": {}}}
@@ -161,7 +162,30 @@ class TestPathLevelExtensions:
 
         path_item = schema["paths"]["/api/accounts"]
         assert "x-sync" in path_item
-        assert path_item["x-sync"]["local_first"] is False
+        # local_first=False maps to mode="api"
+        assert path_item["x-sync"]["mode"] == "api"
+
+    def test_x_sync_extension_with_explicit_sync_mode(self) -> None:
+        """Path should have x-sync with explicit sync_mode value."""
+
+        class TestOfflineEntity(BasePattern):
+            __tablename__ = "test_offline_entity"
+            __table_args__ = {"extend_existing": True}  # noqa: RUF012
+
+            class Pattern:
+                entity = "offline_entity"
+                sync_mode = "offline"
+
+            name = Field(str, required=True)
+
+        from pattern_stack.atoms.app.openapi import _inject_path_extensions
+
+        schema = {"paths": {"/api/offline_entitys": {}}}
+        _inject_path_extensions(schema)
+
+        path_item = schema["paths"]["/api/offline_entitys"]
+        assert "x-sync" in path_item
+        assert path_item["x-sync"]["mode"] == "offline"
 
     def test_x_rbac_extension_added_when_configured(
         self, test_pattern_with_rbac: type[BasePattern]

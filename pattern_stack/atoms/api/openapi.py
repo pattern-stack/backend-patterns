@@ -14,32 +14,43 @@ def get_sync_metadata(model_class: type) -> dict[str, Any] | None:
         model_class: The model class (must have a Pattern inner class)
 
     Returns:
-        Dictionary with sync metadata (local_first, sync_exclude) or None if no sync config
+        Dictionary with sync metadata (sync_mode, sync_exclude) or None if no sync config
+
+    sync_mode options:
+        - "api": Server-first with TanStack Query (traditional REST, default)
+        - "local_first": TanStack DB + Electric (sub-ms UI, in-memory sync)
+        - "offline": RxDB + IndexedDB (survives refresh, works offline)
 
     Example:
         >>> class Contact(BasePattern):
         ...     class Pattern:
         ...         entity = "contact"
-        ...         local_first = True
+        ...         sync_mode = "offline"
         ...         sync_exclude = False
         ...
         >>> get_sync_metadata(Contact)
-        {'local_first': True, 'sync_exclude': False}
+        {'sync_mode': 'offline', 'sync_exclude': False}
     """
     if not hasattr(model_class, "Pattern"):
         return None
 
     pattern_config = model_class.Pattern
 
-    # Get sync configuration with defaults
-    local_first = getattr(pattern_config, "local_first", False)
+    # Get sync configuration
+    # Priority: sync_mode > local_first (deprecated) > default "api"
+    sync_mode = getattr(pattern_config, "sync_mode", None)
+    if sync_mode is None:
+        # Backward compat: local_first=True maps to "local_first" mode
+        local_first = getattr(pattern_config, "local_first", False)
+        sync_mode = "local_first" if local_first else "api"
+
     sync_exclude = getattr(pattern_config, "sync_exclude", False)
 
     # Only return metadata if at least one non-default value is set
     # This keeps the OpenAPI spec clean for models without sync config
-    if local_first or sync_exclude:
+    if sync_mode != "api" or sync_exclude:
         return {
-            "local_first": local_first,
+            "sync_mode": sync_mode,
             "sync_exclude": sync_exclude,
         }
 
