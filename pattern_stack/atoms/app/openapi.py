@@ -67,7 +67,7 @@ def _inject_path_extensions(schema: dict[str, Any]) -> None:
         if not pattern_config:
             continue
 
-        # Inject x-sync with mode
+        # Inject x-sync-mode
         # Priority: sync_mode > local_first (deprecated) > default "api"
         sync_mode = getattr(pattern_config, "sync_mode", None)
         if sync_mode is None:
@@ -75,9 +75,7 @@ def _inject_path_extensions(schema: dict[str, Any]) -> None:
             local_first = getattr(pattern_config, "local_first", False)
             sync_mode = "local_first" if local_first else "api"
 
-        path_item["x-sync"] = {
-            "mode": sync_mode,
-        }
+        path_item["x-sync-mode"] = sync_mode
 
         # Inject x-rbac if configured
         field_groups = getattr(pattern_config, "field_groups", None)
