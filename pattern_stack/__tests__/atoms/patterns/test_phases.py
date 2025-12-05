@@ -1,5 +1,7 @@
 """Tests for semantic phases."""
 
+from typing import ClassVar
+
 from pattern_stack.atoms.patterns import EventPattern
 from pattern_stack.atoms.patterns.phases import (
     DEFAULT_PHASE,
@@ -38,8 +40,8 @@ class TestEventPatternPhases:
 
             class Pattern:
                 entity = "order"
-                states = {"draft": ["submitted"], "submitted": []}
-                state_phases = {
+                states: ClassVar = {"draft": ["submitted"], "submitted": []}
+                state_phases: ClassVar = {
                     "draft": StatePhase.INITIAL,
                     "submitted": StatePhase.ACTIVE,
                 }
@@ -55,7 +57,7 @@ class TestEventPatternPhases:
 
             class Pattern:
                 entity = "order"
-                states = {"draft": ["submitted"], "submitted": []}
+                states: ClassVar = {"draft": ["submitted"], "submitted": []}
                 # No state_phases defined
 
         assert Order.get_state_phase("draft") == DEFAULT_PHASE
@@ -69,8 +71,8 @@ class TestEventPatternPhases:
 
             class Pattern:
                 entity = "order"
-                states = {"draft": []}
-                state_phases = {"draft": "initial"}  # String, not enum
+                states: ClassVar = {"draft": []}
+                state_phases: ClassVar = {"draft": "initial"}  # String, not enum
 
         assert Order.get_state_phase("draft") == StatePhase.INITIAL
 
@@ -82,12 +84,12 @@ class TestEventPatternPhases:
 
             class Pattern:
                 entity = "order"
-                states = {
+                states: ClassVar = {
                     "draft": ["submitted"],
                     "submitted": ["completed"],
                     "completed": [],
                 }
-                state_phases = {
+                state_phases: ClassVar = {
                     "draft": StatePhase.INITIAL,
                     "submitted": StatePhase.ACTIVE,
                     "completed": StatePhase.SUCCESS,
