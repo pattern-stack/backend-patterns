@@ -22,20 +22,20 @@ class TestGetSyncMetadata:
     def test_get_sync_metadata_with_local_first(self) -> None:
         """Test extracting sync metadata from model with local_first=True."""
 
-        class Contact(BasePattern):
+        class SyncTestContact(BasePattern):
             """Contact model with optimistic sync."""
 
-            __tablename__ = "test_contacts"
+            __tablename__ = "test_sync_api_contacts"
 
             class Pattern:
                 """Pattern configuration."""
 
-                entity = "contact"
+                entity = "sync_test_contact"
                 local_first = True
 
             name = Field(str, required=True)
 
-        metadata = get_sync_metadata(Contact)
+        metadata = get_sync_metadata(SyncTestContact)
         assert metadata is not None
         assert metadata["local_first"] is True
         assert metadata["sync_exclude"] is False
@@ -245,7 +245,7 @@ class TestSyncMetadataIntegration:
             class Pattern:
                 """Pattern configuration."""
 
-                entity = "contact"
+                entity = "syncable_contact"
                 local_first = True
                 sync_exclude = False
 
