@@ -240,7 +240,6 @@ class TestGetSyncMetadata:
         class NoPatternClass:
             """Class without Pattern configuration."""
 
-
         result = get_sync_metadata(NoPatternClass)
         assert result is None
 

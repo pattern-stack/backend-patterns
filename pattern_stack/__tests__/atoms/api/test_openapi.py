@@ -128,7 +128,6 @@ class TestGetSyncMetadata:
         class NoPatternModel:
             """Model without Pattern configuration."""
 
-
         metadata = get_sync_metadata(NoPatternModel)
         assert metadata is None
 
