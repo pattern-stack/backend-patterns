@@ -1,5 +1,7 @@
 """Tests for phase metadata enrichment in introspection."""
 
+from typing import ClassVar
+
 from pattern_stack.atoms.metadata.introspection import introspect_model
 from pattern_stack.atoms.patterns import EventPattern, Field
 from pattern_stack.atoms.patterns.phases import StatePhase
@@ -16,8 +18,8 @@ class TestIntrospectionPhaseEnrichment:
 
             class Pattern:
                 entity = "order"
-                states = {"draft": ["done"], "done": []}
-                state_phases = {
+                states: ClassVar = {"draft": ["done"], "done": []}
+                state_phases: ClassVar = {
                     "draft": StatePhase.INITIAL,
                     "done": StatePhase.SUCCESS,
                 }

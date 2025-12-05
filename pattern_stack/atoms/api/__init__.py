@@ -5,6 +5,7 @@ This module provides reusable API components including:
 - Pagination utilities
 - Response formatting
 - API versioning
+- OpenAPI schema extensions
 """
 
 from pattern_stack.atoms.api.exceptions import (
@@ -18,6 +19,11 @@ from pattern_stack.atoms.api.exceptions import (
     UnauthorizedException,
     UnprocessableEntityException,
     ValidationException,
+)
+from pattern_stack.atoms.api.openapi import (
+    add_sync_extensions_to_schema,
+    customize_openapi_schema,
+    get_sync_metadata,
 )
 from pattern_stack.atoms.api.pagination import (
     PaginationParams,
@@ -61,12 +67,15 @@ __all__ = [
     "UnauthorizedException",
     "UnprocessableEntityException",
     "ValidationException",
+    "add_sync_extensions_to_schema",
     "admin_field",
     "agent_field",
     "create_error_response",
     "create_paginated_response",
     "create_success_response",
+    "customize_openapi_schema",
     "get_api_version",
+    "get_sync_metadata",
     "internal_field",
     "owner_field",
     "paginate_query",

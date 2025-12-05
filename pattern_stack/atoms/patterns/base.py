@@ -68,8 +68,9 @@ class BasePattern(UUIDMixin, Base):
         mypy understand that `instance.name` returns a `str` value.
 
     Configuration:
-        The Pattern inner class supports field_defaults to automatically
-        apply default values during instance creation:
+        The Pattern inner class supports various configuration options:
+
+        **Field Defaults** - Automatically apply default values during instance creation:
 
         >>> class MyPattern(BasePattern):
         ...     class Pattern:
@@ -89,6 +90,23 @@ class BasePattern(UUIDMixin, Base):
         - Static values (strings, numbers, booleans)
         - Callable defaults (functions, lambdas) evaluated per instance
         - Inheritance with child defaults overriding parent defaults
+
+        **Sync Metadata** - Configure real-time sync behavior for sync-patterns integration:
+
+        >>> class Contact(BasePattern):
+        ...     class Pattern:
+        ...         entity = "contact"
+        ...         local_first = True  # Optimistic mode (write to local DB, sync later)
+        ...         sync_exclude = False  # Entity is synced to clients (default)
+        ...
+        ...     name = Field(str, required=True)
+
+        Sync configuration options:
+        - local_first: bool = False - When True, enables optimistic mode (write to local DB,
+          sync later, UI updates instantly). When False, uses confirmed mode (wait for
+          server before UI updates). Exposed as x-sync.local_first in OpenAPI spec.
+        - sync_exclude: bool = False - When True, this entity is never synced to clients
+          (server-only). Exposed as x-sync.sync_exclude in OpenAPI spec.
 
     Example:
         >>> class MyPattern(BasePattern):
@@ -697,6 +715,21 @@ class BasePattern(UUIDMixin, Base):
                     raise ValueError(
                         f"Invalid retention format '{retention}'. Must be format like '365d', '90d', '2y', or 'forever'"
                     )
+
+        # Validate sync configuration if present
+        if hasattr(pattern_config, "local_first") and not isinstance(
+            pattern_config.local_first, bool
+        ):
+            raise ValueError(
+                f"Pattern.local_first must be a boolean, got {type(pattern_config.local_first).__name__}"
+            )
+
+        if hasattr(pattern_config, "sync_exclude") and not isinstance(
+            pattern_config.sync_exclude, bool
+        ):
+            raise ValueError(
+                f"Pattern.sync_exclude must be a boolean, got {type(pattern_config.sync_exclude).__name__}"
+            )
 
         # Validate field_defaults if present
         if hasattr(pattern_config, "field_defaults"):
