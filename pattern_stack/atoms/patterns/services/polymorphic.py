@@ -24,22 +24,19 @@ Usage Example:
     ...         return await self.create_typed(db, "voice", data)
 """
 
-# mypy: disable-error-code="type-var,redundant-cast"
-# Note: Disabled mypy errors due to SQLAlchemy BaseService type constraints
-# The BaseService generic constraints conflict with our TypeVar usage pattern
-
-from typing import Any, ClassVar, TypeVar, cast
+from typing import Any, ClassVar
 
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from pattern_stack.atoms.patterns.services import BaseService
-
-ModelT = TypeVar("ModelT")
-CreateSchemaT = TypeVar("CreateSchemaT", bound=BaseModel)
-UpdateSchemaT = TypeVar("UpdateSchemaT", bound=BaseModel)
+from pattern_stack.atoms.patterns.services.base import (
+    BaseService,
+    CreateSchemaT,
+    ModelT,
+    UpdateSchemaT,
+)
 
 
 class PolymorphicService(BaseService[ModelT, CreateSchemaT, UpdateSchemaT]):
@@ -195,7 +192,7 @@ class PolymorphicService(BaseService[ModelT, CreateSchemaT, UpdateSchemaT]):
 
             await self._emit_lifecycle_event(event_data)
 
-        return cast("ModelT", instance)
+        return instance
 
     async def bulk_create_typed(
         self,
@@ -280,7 +277,7 @@ class PolymorphicService(BaseService[ModelT, CreateSchemaT, UpdateSchemaT]):
             if hasattr(instance, "ensure_reference_number"):
                 await instance.ensure_reference_number(db)
 
-            instances.append(cast("ModelT", instance))
+            instances.append(instance)
             type_values.append(type_value)
 
         # Add all instances to session
