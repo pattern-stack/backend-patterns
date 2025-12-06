@@ -421,13 +421,13 @@ class MemoryEventStore(EventStore):
 
                 results.append(event)
 
-            # Sort results
+            # Sort results (type ignore needed for Python 3.11 compatibility)
             if filters.order_by == "timestamp":
-                results.sort(key=lambda e: e.timestamp, reverse=filters.order_desc)  # type: ignore[arg-type, return-value]
+                results.sort(key=lambda e: e.timestamp, reverse=filters.order_desc)  # type: ignore
             elif filters.order_by == "event_type":
-                results.sort(key=lambda e: e.event_type, reverse=filters.order_desc)  # type: ignore[arg-type, return-value]
+                results.sort(key=lambda e: e.event_type, reverse=filters.order_desc)  # type: ignore
             elif filters.order_by == "entity_type":
-                results.sort(key=lambda e: e.entity_type, reverse=filters.order_desc)  # type: ignore[arg-type, return-value]
+                results.sort(key=lambda e: e.entity_type, reverse=filters.order_desc)  # type: ignore
 
             # Apply pagination
             start = filters.offset
@@ -615,8 +615,8 @@ class MemoryEventStore(EventStore):
 
         Removes 10% of oldest events to make room.
         """
-        # Sort events by timestamp
-        sorted_events = sorted(self.events.items(), key=lambda x: x[1].timestamp)  # type: ignore[arg-type, return-value]
+        # Sort events by timestamp (type ignore needed for Python 3.11 compatibility)
+        sorted_events = sorted(self.events.items(), key=lambda x: x[1].timestamp)  # type: ignore
 
         # Remove oldest 10%
         to_remove = max(1, len(sorted_events) // 10)

@@ -273,8 +273,8 @@ class EventService:
             events = await self.store.query(filters)
             all_events.extend(events)
 
-        # Sort combined results by timestamp
-        all_events.sort(key=lambda e: e.timestamp, reverse=True)  # type: ignore[arg-type, return-value]
+        # Sort combined results by timestamp (type ignore needed for Python 3.11 compatibility)
+        all_events.sort(key=lambda e: e.timestamp, reverse=True)  # type: ignore
 
         # Return up to limit events
         return all_events[:limit]

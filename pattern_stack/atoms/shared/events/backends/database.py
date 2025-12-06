@@ -548,7 +548,7 @@ class DatabaseEventStore(EventStore):
 
             await session.commit()
 
-            deleted_count = result.rowcount
+            deleted_count: int = result.rowcount  # type: ignore
 
             if deleted_count > 0:
                 logger.info(f"Cleaned up {deleted_count} expired events")
@@ -577,7 +577,7 @@ class DatabaseEventStore(EventStore):
 
             await session.commit()
 
-            deleted_count = result.rowcount
+            deleted_count: int = result.rowcount  # type: ignore
 
             if deleted_count > 0:
                 logger.info(
