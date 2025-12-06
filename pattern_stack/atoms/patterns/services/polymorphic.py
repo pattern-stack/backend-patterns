@@ -123,7 +123,9 @@ class PolymorphicService(BaseService[ModelT, CreateSchemaT, UpdateSchemaT]):
                 )
             validated_data = data
         else:
-            raise TypeError(f"Expected dict or {schema_class.__name__}, got {type(data).__name__}")
+            raise TypeError(
+                f"Expected dict or {schema_class.__name__}, got {type(data).__name__}"
+            )
 
         # Convert to dict for model creation
         model_data = validated_data.model_dump()
@@ -155,7 +157,9 @@ class PolymorphicService(BaseService[ModelT, CreateSchemaT, UpdateSchemaT]):
             # Handle common constraint violations
             error_msg = str(e).lower()
             if "reference_number" in error_msg:
-                raise ValueError("Failed to generate unique reference number. Please retry.") from e
+                raise ValueError(
+                    "Failed to generate unique reference number. Please retry."
+                ) from e
             if "unique" in error_msg or "duplicate" in error_msg:
                 raise ValueError(
                     f"A {self.model.__name__} with these values already exists."
@@ -254,7 +258,9 @@ class PolymorphicService(BaseService[ModelT, CreateSchemaT, UpdateSchemaT]):
                     )
                 validated_data = data
             else:
-                raise TypeError(f"Expected dict or {schema_class.__name__}, got {type(data).__name__}")
+                raise TypeError(
+                    f"Expected dict or {schema_class.__name__}, got {type(data).__name__}"
+                )
 
             # Convert to dict for model creation
             model_data = validated_data.model_dump()
@@ -368,8 +374,10 @@ class PolymorphicService(BaseService[ModelT, CreateSchemaT, UpdateSchemaT]):
         query = select(self.model).where(
             getattr(self.model, self.type_field) == type_value
         )
-        count_query = select(func.count()).select_from(self.model).where(
-            getattr(self.model, self.type_field) == type_value
+        count_query = (
+            select(func.count())
+            .select_from(self.model)
+            .where(getattr(self.model, self.type_field) == type_value)
         )
 
         # Apply additional filters
@@ -429,8 +437,10 @@ class PolymorphicService(BaseService[ModelT, CreateSchemaT, UpdateSchemaT]):
                 f"Unknown type '{type_value}'. Supported types: {list(self.type_schemas.keys())}"
             )
 
-        query = select(func.count()).select_from(self.model).where(
-            getattr(self.model, self.type_field) == type_value
+        query = (
+            select(func.count())
+            .select_from(self.model)
+            .where(getattr(self.model, self.type_field) == type_value)
         )
 
         # Apply filters

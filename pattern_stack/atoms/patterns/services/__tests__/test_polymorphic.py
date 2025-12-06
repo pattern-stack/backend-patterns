@@ -518,7 +518,11 @@ class TestBulkCreateTyped:
             ("voice", {"title": "Call 1", "phone_number": "+1111111111"}),
             (
                 "email",
-                {"type": "text", "title": "Email 1", "email_address": "user@example.com"},
+                {
+                    "type": "text",
+                    "title": "Email 1",
+                    "email_address": "user@example.com",
+                },
             ),  # Type mismatch
         ]
 
