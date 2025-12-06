@@ -138,8 +138,11 @@ def _get_model_for_path(path: str) -> type[BasePattern] | None:
             for _name, cls in BasePattern._registry.items():
                 pattern_config = getattr(cls, "Pattern", None)
                 if pattern_config:
-                    entity = getattr(pattern_config, "entity", "").lower()
-                    if entity == resource:
+                    entity = getattr(pattern_config, "entity", "")
+                    # Skip if entity is not a string (defensive check)
+                    if not isinstance(entity, str):
+                        continue
+                    if entity.lower() == resource:
                         return cls
     return None
 
