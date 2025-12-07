@@ -34,8 +34,7 @@ The loader:
 
 from pathlib import Path
 
-import yaml
-
+from pattern_stack.atoms.seeding.loaders._errors import SeedFileError, parse_yaml
 from pattern_stack.atoms.seeding.spec import SeedPlan, SeedSpec, spec_from_dict
 
 # Registry of entity type -> SeedSpec class
@@ -67,6 +66,58 @@ def get_registered_specs() -> dict[str, type[SeedSpec]]:
     return dict(_SPEC_REGISTRY)
 
 
+def _process_entities(
+    data: dict[str, list[dict[str, object]]],
+    specs: dict[str, type[SeedSpec]],
+    plan: SeedPlan,
+    source: str | Path | None = None,
+) -> None:
+    """Process entity types from parsed data into a SeedPlan.
+
+    Args:
+        data: Parsed YAML/JSON data
+        specs: Mapping of entity_type -> SeedSpec class
+        plan: SeedPlan to add specs to
+        source: Optional source file for error messages
+    """
+    source_name = Path(source).name if source else "seed data"
+
+    for entity_type, items in data.items():
+        # Skip metadata section
+        if entity_type.startswith("_"):
+            continue
+
+        if entity_type not in specs:
+            raise SeedFileError(
+                f"Unknown entity type '{entity_type}' in '{source_name}'. "
+                f"Registered types: {list(specs.keys())}. "
+                "Register specs with register_spec() before loading."
+            )
+
+        spec_class = specs[entity_type]
+
+        if not isinstance(items, list):
+            raise SeedFileError(
+                f"Entity type '{entity_type}' in '{source_name}' must be a list, "
+                f"got {type(items).__name__}"
+            )
+
+        for item in items:
+            if not isinstance(item, dict):
+                raise SeedFileError(
+                    f"Each item in '{entity_type}' must be a dict, "
+                    f"got {type(item).__name__}"
+                )
+
+            if "seed_key" not in item:
+                raise SeedFileError(
+                    f"Missing 'seed_key' in '{entity_type}' item: {item}"
+                )
+
+            spec = spec_from_dict(spec_class, item)
+            plan.add(spec)
+
+
 def load_yaml(path: Path) -> SeedPlan:
     """Load a YAML seed file into a SeedPlan.
 
@@ -77,48 +128,13 @@ def load_yaml(path: Path) -> SeedPlan:
         SeedPlan with loaded specs
 
     Raises:
-        ValueError: If entity type not registered or invalid format
+        SeedFileError: If entity type not registered or invalid format
     """
     with open(path, encoding="utf-8") as f:
-        data = yaml.safe_load(f)
-
-    if not isinstance(data, dict):
-        raise ValueError(f"Invalid seed file format: expected dict, got {type(data)}")
+        data = parse_yaml(f.read(), source=path)
 
     plan = SeedPlan(source_file=str(path))
-
-    # Process each entity type in order
-    for entity_type, items in data.items():
-        # Skip metadata section
-        if entity_type.startswith("_"):
-            continue
-
-        if entity_type not in _SPEC_REGISTRY:
-            raise ValueError(
-                f"Unknown entity type: '{entity_type}'. "
-                f"Registered types: {list(_SPEC_REGISTRY.keys())}. "
-                "Register specs with register_spec() before loading."
-            )
-
-        spec_class = _SPEC_REGISTRY[entity_type]
-
-        if not isinstance(items, list):
-            raise ValueError(
-                f"Entity type '{entity_type}' must be a list, got {type(items)}"
-            )
-
-        for item in items:
-            if not isinstance(item, dict):
-                raise ValueError(
-                    f"Each item in '{entity_type}' must be a dict, got {type(item)}"
-                )
-
-            if "seed_key" not in item:
-                raise ValueError(f"Missing 'seed_key' in {entity_type} item: {item}")
-
-            spec = spec_from_dict(spec_class, item)
-            plan.add(spec)
-
+    _process_entities(data, _SPEC_REGISTRY, plan, source=path)
     return plan
 
 
@@ -139,17 +155,12 @@ def load_yaml_with_specs(path: Path, specs: dict[str, type[SeedSpec]]) -> SeedPl
     Returns:
         SeedPlan with loaded specs
     """
-    # Temporarily register specs
-    old_registry = dict(_SPEC_REGISTRY)
-    _SPEC_REGISTRY.clear()
-    _SPEC_REGISTRY.update(specs)
+    with open(path, encoding="utf-8") as f:
+        data = parse_yaml(f.read(), source=path)
 
-    try:
-        return load_yaml(path)
-    finally:
-        # Restore original registry
-        _SPEC_REGISTRY.clear()
-        _SPEC_REGISTRY.update(old_registry)
+    plan = SeedPlan(source_file=str(path))
+    _process_entities(data, specs, plan, source=path)
+    return plan
 
 
 def parse_yaml_string(content: str, specs: dict[str, type[SeedSpec]]) -> SeedPlan:
@@ -164,28 +175,7 @@ def parse_yaml_string(content: str, specs: dict[str, type[SeedSpec]]) -> SeedPla
     Returns:
         SeedPlan with parsed specs
     """
-    data = yaml.safe_load(content)
-
-    if not isinstance(data, dict):
-        raise ValueError(f"Invalid seed format: expected dict, got {type(data)}")
-
+    data = parse_yaml(content)
     plan = SeedPlan()
-
-    for entity_type, items in data.items():
-        if entity_type.startswith("_"):
-            continue
-
-        if entity_type not in specs:
-            raise ValueError(f"Unknown entity type: '{entity_type}'")
-
-        spec_class = specs[entity_type]
-
-        if not isinstance(items, list):
-            continue
-
-        for item in items:
-            if isinstance(item, dict) and "seed_key" in item:
-                spec = spec_from_dict(spec_class, item)
-                plan.add(spec)
-
+    _process_entities(data, specs, plan)
     return plan

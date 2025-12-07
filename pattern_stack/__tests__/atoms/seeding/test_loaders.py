@@ -356,7 +356,7 @@ class TestLoaderErrors:
 
         specs = {"products": ProductSeed}
 
-        with pytest.raises(ValueError, match="Invalid seed file format"):
+        with pytest.raises(ValueError, match="Invalid format.*expected a mapping"):
             load_yaml_with_specs(yaml_file, specs)
 
     def test_json_invalid_format_raises(self, temp_seed_dir):
@@ -369,7 +369,7 @@ class TestLoaderErrors:
 
         specs = {"products": ProductSeed}
 
-        with pytest.raises(ValueError, match="Invalid seed file format"):
+        with pytest.raises(ValueError, match="Invalid format.*expected an object"):
             load_json_with_specs(json_file, specs)
 
     def test_yaml_items_not_list_raises(self, temp_seed_dir):

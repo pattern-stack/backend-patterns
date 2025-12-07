@@ -12,11 +12,13 @@ Usage:
 Supported formats:
 - YAML (.yaml, .yml): Hierarchical seed definitions
 - JSON (.json): Same structure as YAML
-- CSV (.csv): Flat table format for single entity types
+- CSV (.csv): Flat table format for single entity types (one entity type per file)
 """
 
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+from pattern_stack.atoms.seeding.loaders._errors import SeedFileError
 
 if TYPE_CHECKING:
     from pattern_stack.atoms.seeding.spec import SeedPlan
@@ -65,4 +67,4 @@ def load_seed_file(path: str | Path) -> "SeedPlan":
     )
 
 
-__all__ = ["load_seed_file"]
+__all__ = ["SeedFileError", "load_seed_file"]
