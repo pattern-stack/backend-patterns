@@ -1,19 +1,25 @@
 #!/usr/bin/env python
 """
-Broadcast Demo - Run in 3 terminals to see it in action!
+Broadcast Demo - Visualize the broadcast subsystem in action!
 
-Terminal 1:  python demo_broadcast.py monitor
-Terminal 2:  python demo_broadcast.py subscribe
-Terminal 3:  python demo_broadcast.py send
+EASY MODE (requires tmux):
+  python demo_broadcast.py tmux
+
+MANUAL MODE (3 separate terminals):
+  Terminal 1:  python demo_broadcast.py monitor
+  Terminal 2:  python demo_broadcast.py subscribe
+  Terminal 3:  python demo_broadcast.py send
 """
 
 import asyncio
+import os
 import sys
 import subprocess
 
 
 REDIS_URL = "redis://localhost:6379/0"
 CHANNEL_PREFIX = "demo"
+SCRIPT_PATH = os.path.abspath(__file__)
 
 
 async def monitor():
@@ -84,10 +90,69 @@ async def send():
     print("👋 Done!")
 
 
+def launch_tmux():
+    """Launch all three panes in tmux."""
+    import shutil
+
+    # Check if tmux is available
+    if not shutil.which("tmux"):
+        print("❌ tmux not found. Install with: brew install tmux")
+        sys.exit(1)
+
+    session_name = "broadcast-demo"
+    working_dir = os.path.dirname(SCRIPT_PATH)
+
+    # Kill existing session if it exists
+    subprocess.run(
+        ["tmux", "kill-session", "-t", session_name],
+        capture_output=True
+    )
+
+    # Create new session with monitor pane
+    subprocess.run([
+        "tmux", "new-session", "-d", "-s", session_name,
+        "-c", working_dir,
+        "-n", "broadcast",
+        f"python {SCRIPT_PATH} monitor"
+    ])
+
+    # Split horizontally and run subscriber
+    subprocess.run([
+        "tmux", "split-window", "-h", "-t", session_name,
+        "-c", working_dir,
+        f"python {SCRIPT_PATH} subscribe"
+    ])
+
+    # Split the right pane vertically and run sender
+    subprocess.run([
+        "tmux", "split-window", "-v", "-t", session_name,
+        "-c", working_dir,
+        f"python {SCRIPT_PATH} send"
+    ])
+
+    # Make panes more even
+    subprocess.run(["tmux", "select-layout", "-t", session_name, "main-vertical"])
+
+    # Add pane titles (tmux 3.0+)
+    subprocess.run(["tmux", "select-pane", "-t", f"{session_name}:0.0", "-T", "REDIS MONITOR"])
+    subprocess.run(["tmux", "select-pane", "-t", f"{session_name}:0.1", "-T", "SUBSCRIBER"])
+    subprocess.run(["tmux", "select-pane", "-t", f"{session_name}:0.2", "-T", "SENDER"])
+
+    # Focus on sender pane
+    subprocess.run(["tmux", "select-pane", "-t", f"{session_name}:0.2"])
+
+    # Attach to session
+    print("🚀 Launching tmux session...")
+    print("   Tip: Press Ctrl+B then D to detach, 'tmux attach -t broadcast-demo' to reattach")
+    print()
+    os.execvp("tmux", ["tmux", "attach", "-t", session_name])
+
+
 def main():
     if len(sys.argv) < 2:
         print(__doc__)
         print("Commands:")
+        print("  tmux       - Launch all 3 panes in tmux (easiest!)")
         print("  monitor    - Watch raw Redis commands")
         print("  subscribe  - Listen for broadcast events")
         print("  send       - Interactively send events")
@@ -96,7 +161,9 @@ def main():
 
     cmd = sys.argv[1].lower()
 
-    if cmd == "monitor":
+    if cmd == "tmux":
+        launch_tmux()
+    elif cmd == "monitor":
         asyncio.run(monitor())
     elif cmd == "subscribe":
         asyncio.run(subscribe())
@@ -104,7 +171,7 @@ def main():
         asyncio.run(send())
     else:
         print(f"Unknown command: {cmd}")
-        print("Use: monitor, subscribe, or send")
+        print("Use: tmux, monitor, subscribe, or send")
         sys.exit(1)
 
 
