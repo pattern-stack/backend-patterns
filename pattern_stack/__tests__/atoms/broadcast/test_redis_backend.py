@@ -86,7 +86,7 @@ async def test_redis_broadcast_and_subscribe(redis_backend) -> None:
     # Wait for message or timeout
     try:
         await asyncio.wait_for(receive_event.wait(), timeout=2.0)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         pytest.fail("Did not receive message within timeout")
 
     assert len(received) == 1
