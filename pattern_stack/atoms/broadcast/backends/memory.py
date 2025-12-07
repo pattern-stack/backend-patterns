@@ -50,7 +50,9 @@ class MemoryBroadcastBackend(BroadcastBackend):
             except Exception as e:
                 logger.error(f"Error in broadcast handler for {channel}: {e}")
 
-        logger.debug(f"Broadcasted {event_type} to {len(handlers)} subscriber(s) on {channel}")
+        logger.debug(
+            f"Broadcasted {event_type} to {len(handlers)} subscriber(s) on {channel}"
+        )
 
     async def subscribe(
         self,

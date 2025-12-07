@@ -26,7 +26,9 @@ async def monitor():
     print("👁️  REDIS MONITOR - Watching all Redis commands...")
     print("=" * 50)
     print()
-    subprocess.run(["docker", "exec", "-it", "pattern-stack-redis", "redis-cli", "MONITOR"])
+    subprocess.run(
+        ["docker", "exec", "-it", "pattern-stack-redis", "redis-cli", "MONITOR"]
+    )
 
 
 async def subscribe():
@@ -93,7 +95,9 @@ async def send():
 
     # Kill tmux session if running inside one
     if os.environ.get("TMUX"):
-        subprocess.run(["tmux", "kill-session", "-t", "broadcast-demo"], capture_output=True)
+        subprocess.run(
+            ["tmux", "kill-session", "-t", "broadcast-demo"], capture_output=True
+        )
 
 
 def launch_tmux():
@@ -109,39 +113,62 @@ def launch_tmux():
     working_dir = os.path.dirname(SCRIPT_PATH)
 
     # Kill existing session if it exists
-    subprocess.run(
-        ["tmux", "kill-session", "-t", session_name],
-        capture_output=True
-    )
+    subprocess.run(["tmux", "kill-session", "-t", session_name], capture_output=True)
 
     # Create new session with monitor pane
-    subprocess.run([
-        "tmux", "new-session", "-d", "-s", session_name,
-        "-c", working_dir,
-        "-n", "broadcast",
-        f"python {SCRIPT_PATH} monitor"
-    ])
+    subprocess.run(
+        [
+            "tmux",
+            "new-session",
+            "-d",
+            "-s",
+            session_name,
+            "-c",
+            working_dir,
+            "-n",
+            "broadcast",
+            f"python {SCRIPT_PATH} monitor",
+        ]
+    )
 
     # Split horizontally and run subscriber
-    subprocess.run([
-        "tmux", "split-window", "-h", "-t", session_name,
-        "-c", working_dir,
-        f"python {SCRIPT_PATH} subscribe"
-    ])
+    subprocess.run(
+        [
+            "tmux",
+            "split-window",
+            "-h",
+            "-t",
+            session_name,
+            "-c",
+            working_dir,
+            f"python {SCRIPT_PATH} subscribe",
+        ]
+    )
 
     # Split the right pane vertically and run sender
-    subprocess.run([
-        "tmux", "split-window", "-v", "-t", session_name,
-        "-c", working_dir,
-        f"python {SCRIPT_PATH} send"
-    ])
+    subprocess.run(
+        [
+            "tmux",
+            "split-window",
+            "-v",
+            "-t",
+            session_name,
+            "-c",
+            working_dir,
+            f"python {SCRIPT_PATH} send",
+        ]
+    )
 
     # Make panes more even
     subprocess.run(["tmux", "select-layout", "-t", session_name, "main-vertical"])
 
     # Add pane titles (tmux 3.0+)
-    subprocess.run(["tmux", "select-pane", "-t", f"{session_name}:0.0", "-T", "REDIS MONITOR"])
-    subprocess.run(["tmux", "select-pane", "-t", f"{session_name}:0.1", "-T", "SUBSCRIBER"])
+    subprocess.run(
+        ["tmux", "select-pane", "-t", f"{session_name}:0.0", "-T", "REDIS MONITOR"]
+    )
+    subprocess.run(
+        ["tmux", "select-pane", "-t", f"{session_name}:0.1", "-T", "SUBSCRIBER"]
+    )
     subprocess.run(["tmux", "select-pane", "-t", f"{session_name}:0.2", "-T", "SENDER"])
 
     # Focus on sender pane
@@ -149,7 +176,9 @@ def launch_tmux():
 
     # Attach to session
     print("🚀 Launching tmux session...")
-    print("   Tip: Press Ctrl+B then D to detach, 'tmux attach -t broadcast-demo' to reattach")
+    print(
+        "   Tip: Press Ctrl+B then D to detach, 'tmux attach -t broadcast-demo' to reattach"
+    )
     print()
     os.execvp("tmux", ["tmux", "attach", "-t", session_name])
 

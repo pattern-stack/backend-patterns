@@ -102,10 +102,12 @@ class RedisBroadcastBackend(BroadcastBackend):
         """
         redis = await self._ensure_connected()
 
-        message = json.dumps({
-            "type": event_type,
-            "payload": payload,
-        })
+        message = json.dumps(
+            {
+                "type": event_type,
+                "payload": payload,
+            }
+        )
 
         channel_name = self._make_channel_name(channel)
         await redis.publish(channel_name, message)

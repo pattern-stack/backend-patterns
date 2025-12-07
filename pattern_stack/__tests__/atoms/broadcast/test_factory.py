@@ -34,9 +34,7 @@ def test_default_backend_is_memory() -> None:
 
 def test_noop_backend_when_configured() -> None:
     """Test that noop backend is used when configured."""
-    with patch(
-        "pattern_stack.atoms.broadcast.factory.get_settings"
-    ) as mock_settings:
+    with patch("pattern_stack.atoms.broadcast.factory.get_settings") as mock_settings:
         mock_settings.return_value.BROADCAST_BACKEND = "noop"
         mock_settings.return_value.REDIS_URL = None
         mock_settings.return_value.BROADCAST_CHANNEL_PREFIX = "sync"
@@ -48,9 +46,7 @@ def test_noop_backend_when_configured() -> None:
 
 def test_memory_fallback_when_redis_url_missing() -> None:
     """Test that memory backend is used when Redis requested but URL missing."""
-    with patch(
-        "pattern_stack.atoms.broadcast.factory.get_settings"
-    ) as mock_settings:
+    with patch("pattern_stack.atoms.broadcast.factory.get_settings") as mock_settings:
         mock_settings.return_value.BROADCAST_BACKEND = "redis"
         mock_settings.return_value.REDIS_URL = None  # No URL
         mock_settings.return_value.BROADCAST_CHANNEL_PREFIX = "sync"
