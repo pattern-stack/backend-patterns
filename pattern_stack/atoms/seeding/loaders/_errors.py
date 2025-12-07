@@ -6,9 +6,12 @@ Provides consistent, user-friendly error messages across all loader formats.
 import csv
 import json
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, TYPE_CHECKING, Any
 
 import yaml
+
+if TYPE_CHECKING:
+    from csv import DictReader
 
 
 class SeedFileError(ValueError):
@@ -85,7 +88,7 @@ def parse_json(content: str, source: str | Path | None = None) -> dict[str, Any]
 
 def parse_csv_reader(
     file_handle: IO[str], source: str | Path | None = None
-) -> tuple[csv.DictReader[str], list[str]]:
+) -> "tuple[DictReader[str], list[str]]":
     """Create a CSV DictReader with error handling.
 
     Args:

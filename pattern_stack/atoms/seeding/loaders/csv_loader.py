@@ -20,9 +20,9 @@ gas-jan-7,joint-checking,-45.00,Shell Gas Station,transportation,personal
 ```
 """
 
-import csv
 import io
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from pattern_stack.atoms.seeding.loaders._errors import (
     SeedFileError,
@@ -34,9 +34,12 @@ from pattern_stack.atoms.seeding.loaders.yaml_loader import (
 )
 from pattern_stack.atoms.seeding.spec import SeedPlan, SeedSpec, spec_from_dict
 
+if TYPE_CHECKING:
+    from csv import DictReader
+
 
 def _process_csv_rows(
-    reader: csv.DictReader[str],
+    reader: "DictReader[str]",
     spec_class: type[SeedSpec],
     plan: SeedPlan,
     source: str | Path | None = None,
