@@ -215,6 +215,8 @@ ignore = [
 "pattern_stack/__tests__/*" = [
     "S101",  # asserts allowed in tests
     "SIM117",  # nested with statements are clearer in test code
+    "RUF012",  # Pattern config dicts are not actual mutable class attributes
+    "N806",  # Model variable names are intentional in test factories
 ]
 "migrations/*" = [
     "E501",  # line too long allowed in migrations

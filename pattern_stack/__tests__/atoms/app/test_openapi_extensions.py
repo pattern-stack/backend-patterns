@@ -26,7 +26,7 @@ def test_pattern_with_sync() -> type[BasePattern]:
 
     class TestContact(BasePattern):
         __tablename__ = "test_contacts_openapi_sync"
-        __table_args__ = {"extend_existing": True}  # noqa: RUF012
+        __table_args__ = {"extend_existing": True}
 
         class Pattern:
             entity = "contact"
@@ -45,7 +45,7 @@ def test_pattern_with_rbac() -> type[BasePattern]:
 
     class TestAccount(BasePattern):
         __tablename__ = "test_accounts_openapi_rbac"
-        __table_args__ = {"extend_existing": True}  # noqa: RUF012
+        __table_args__ = {"extend_existing": True}
 
         class Pattern:
             entity = "account"

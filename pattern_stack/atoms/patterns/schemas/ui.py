@@ -78,7 +78,11 @@ class UISchemaBase(BaseModel):
             cls._field_ui = cls.Config.field_ui
         elif hasattr(cls, "model_config") and isinstance(cls.model_config, dict):
             # Support Pydantic v2 style model_config dict
-            cls._field_ui = cls.model_config.get("field_ui", {})
+            field_ui_value = cls.model_config.get("field_ui")
+            if isinstance(field_ui_value, dict):
+                cls._field_ui = field_ui_value
+            else:
+                cls._field_ui = {}
         else:
             # Inherit from parent or default to empty
             cls._field_ui = getattr(cls, "_field_ui", {})
@@ -112,13 +116,12 @@ class UISchemaBase(BaseModel):
                 return {}
             if isinstance(config, FieldUIConfig):
                 return config.to_dict()
-            elif isinstance(config, dict):
-                # Normalize dict keys to have ui_ prefix
-                return {
-                    f"ui_{k}" if not k.startswith("ui_") else k: v
-                    for k, v in config.items()
-                }
-            return {}
+            # Must be dict since _field_ui is dict[str, FieldUIConfig | dict[str, Any]]
+            # Normalize dict keys to have ui_ prefix
+            return {
+                f"ui_{k}" if not k.startswith("ui_") else k: v
+                for k, v in config.items()
+            }
 
         # Get all field configs
         result: dict[str, Any] = {}
@@ -148,18 +151,17 @@ class UISchemaBase(BaseModel):
             return None
         if isinstance(config, FieldUIConfig):
             return config
-        elif isinstance(config, dict):
-            # Convert dict to FieldUIConfig
-            return FieldUIConfig(
-                label=config.get("label"),
-                type=config.get("type"),
-                importance=config.get("importance", "tertiary"),
-                group=config.get("group"),
-                sortable=config.get("sortable"),
-                filterable=config.get("filterable"),
-                format=config.get("format"),
-                visible=config.get("visible", True),
-                help=config.get("help"),
-                placeholder=config.get("placeholder"),
-            )
-        return None
+        # Must be dict since _field_ui is dict[str, FieldUIConfig | dict[str, Any]]
+        # Convert dict to FieldUIConfig
+        return FieldUIConfig(
+            label=config.get("label"),
+            type=config.get("type"),
+            importance=config.get("importance", "tertiary"),
+            group=config.get("group"),
+            sortable=config.get("sortable"),
+            filterable=config.get("filterable"),
+            format=config.get("format"),
+            visible=config.get("visible", True),
+            help=config.get("help"),
+            placeholder=config.get("placeholder"),
+        )

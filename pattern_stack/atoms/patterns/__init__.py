@@ -28,7 +28,6 @@ from pattern_stack.atoms.patterns.event import (
 )
 from pattern_stack.atoms.patterns.fields import Field
 from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
-from pattern_stack.atoms.patterns.ui_config import FieldUIConfig
 from pattern_stack.atoms.patterns.phases import (
     DEFAULT_PHASE,
     PHASE_LABELS,
@@ -37,6 +36,7 @@ from pattern_stack.atoms.patterns.phases import (
 )
 from pattern_stack.atoms.patterns.relational import RelationalPattern
 from pattern_stack.atoms.patterns.schemas.ui import UISchemaBase
+from pattern_stack.atoms.patterns.ui_config import FieldUIConfig
 
 __all__ = [
     "DEFAULT_PHASE",

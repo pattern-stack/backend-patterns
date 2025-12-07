@@ -79,7 +79,7 @@ class TestPatternConfigValidation:
 
                 class Pattern:
                     entity = "test"
-                    features = ["validation", 123]  # noqa: RUF012  # Invalid: contains non-string
+                    features = ["validation", 123]  # Invalid: contains non-string
 
                 def validate(self) -> None:
                     pass
@@ -93,7 +93,7 @@ class TestPatternConfigValidation:
 
             class Pattern:
                 entity = "test"
-                features = ["validation", "audit"]  # noqa: RUF012
+                features = ["validation", "audit"]
 
             def validate(self) -> None:
                 pass
@@ -247,7 +247,7 @@ class TestEventPatternValidation:
 
             class Pattern:
                 entity = "test"
-                states = {  # noqa: RUF012
+                states = {
                     "draft": ["submitted"],
                     "submitted": ["approved", "rejected"],
                     "approved": [],
@@ -269,7 +269,7 @@ class TestEventPatternValidation:
 
             class Pattern:
                 entity = "test"
-                states = {  # noqa: RUF012
+                states = {
                     "draft": ["submitted"],
                     "submitted": ["approved"],
                     "approved": [],
@@ -293,7 +293,7 @@ class TestEventPatternValidation:
 
             class Pattern:
                 entity = "test"
-                states = {  # noqa: RUF012
+                states = {
                     "submitted": ["approved"],
                     "approved": [],
                 }
@@ -332,7 +332,7 @@ class TestEventPatternValidation:
 
             class Pattern:
                 entity = "test"
-                states = {}  # noqa: RUF012  # Empty states dict
+                states = {}  # Empty states dict
 
             name = Field(str, required=True)
 

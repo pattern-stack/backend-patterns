@@ -12,12 +12,10 @@ Tests cover:
 - Both inline and schema-level styles working together
 """
 
-import pytest
 from decimal import Decimal
-from typing import Any, ClassVar
-from uuid import UUID
+from typing import Any
 
-from sqlalchemy import inspect
+import pytest
 
 from pattern_stack.atoms.patterns import BasePattern, Field, FieldUIConfig
 
@@ -194,16 +192,11 @@ class TestPatternFieldUI:
                 "entity": "test",
                 "field_ui": {
                     "name": FieldUIConfig(
-                        label="Product Name",
-                        type="text",
-                        importance="primary"
+                        label="Product Name", type="text", importance="primary"
                     ),
-                    "price": FieldUIConfig(
-                        type="money",
-                        format={"currency": "USD"}
-                    )
-                }
-            }
+                    "price": FieldUIConfig(type="money", format={"currency": "USD"}),
+                },
+            },
         )
 
         # Check name column
@@ -229,13 +222,8 @@ class TestPatternFieldUI:
             },
             pattern_config={
                 "entity": "test",
-                "field_ui": {
-                    "name": FieldUIConfig(
-                        label="Schema Label",
-                        type="text"
-                    )
-                }
-            }
+                "field_ui": {"name": FieldUIConfig(label="Schema Label", type="text")},
+            },
         )
 
         name_col = Model.__table__.columns["name"]
@@ -253,13 +241,8 @@ class TestPatternFieldUI:
             },
             pattern_config={
                 "entity": "test",
-                "field_ui": {
-                    "amount": {
-                        "label": "Amount",
-                        "type": "money"
-                    }
-                }
-            }
+                "field_ui": {"amount": {"label": "Amount", "type": "money"}},
+            },
         )
 
         amount_col = Model.__table__.columns["amount"]
@@ -276,10 +259,8 @@ class TestPatternFieldUI:
             },
             pattern_config={
                 "entity": "test",
-                "field_ui": {
-                    "nonexistent": FieldUIConfig(label="Ghost")
-                }
-            }
+                "field_ui": {"nonexistent": FieldUIConfig(label="Ghost")},
+            },
         )
 
         # Should emit warning but not error
@@ -295,10 +276,7 @@ class TestPatternFieldUI:
             fields={
                 "name": Field(str),
             },
-            pattern_config={
-                "entity": "test",
-                "field_ui": {}
-            }
+            pattern_config={"entity": "test", "field_ui": {}},
         )
 
         # Should create successfully
@@ -321,27 +299,20 @@ class TestPatternFieldUI:
                 "entity": "test",
                 "field_ui": {
                     "name": FieldUIConfig(
-                        label="Product Name",
-                        type="text",
-                        importance="primary"
+                        label="Product Name", type="text", importance="primary"
                     ),
                     "email": FieldUIConfig(
-                        label="Contact Email",
-                        type="email",
-                        importance="secondary"
+                        label="Contact Email", type="email", importance="secondary"
                     ),
                     "price": FieldUIConfig(
                         label="Price",
                         type="money",
                         importance="primary",
-                        format={"currency": "USD", "decimals": 2}
+                        format={"currency": "USD", "decimals": 2},
                     ),
-                    "status": FieldUIConfig(
-                        type="status",
-                        importance="secondary"
-                    )
-                }
-            }
+                    "status": FieldUIConfig(type="status", importance="secondary"),
+                },
+            },
         )
 
         # Verify all fields have their UI config
@@ -371,10 +342,7 @@ class TestPatternFieldUIValidation:
             pattern_factory(
                 "TestInvalidFieldUI",
                 fields={"name": Field(str)},
-                pattern_config={
-                    "entity": "test",
-                    "field_ui": "not a dict"
-                }
+                pattern_config={"entity": "test", "field_ui": "not a dict"},
             )
 
     def test_field_ui_keys_must_be_strings(self, pattern_factory):
@@ -385,10 +353,8 @@ class TestPatternFieldUIValidation:
                 fields={"name": Field(str)},
                 pattern_config={
                     "entity": "test",
-                    "field_ui": {
-                        123: FieldUIConfig(label="Bad Key")
-                    }
-                }
+                    "field_ui": {123: FieldUIConfig(label="Bad Key")},
+                },
             )
 
     def test_field_ui_values_must_be_config_or_dict(self, pattern_factory):
@@ -397,12 +363,7 @@ class TestPatternFieldUIValidation:
             pattern_factory(
                 "TestInvalidValues",
                 fields={"name": Field(str)},
-                pattern_config={
-                    "entity": "test",
-                    "field_ui": {
-                        "name": "not a config"
-                    }
-                }
+                pattern_config={"entity": "test", "field_ui": {"name": "not a config"}},
             )
 
     def test_field_ui_dict_values_converted(self, pattern_factory):
@@ -412,10 +373,8 @@ class TestPatternFieldUIValidation:
             fields={"name": Field(str)},
             pattern_config={
                 "entity": "test",
-                "field_ui": {
-                    "name": {"label": "Name", "type": "text"}
-                }
-            }
+                "field_ui": {"name": {"label": "Name", "type": "text"}},
+            },
         )
 
         name_col = Model.__table__.columns["name"]
@@ -440,15 +399,10 @@ class TestFieldUIIntrospection:
             pattern_config={
                 "entity": "test",
                 "field_ui": {
-                    "name": FieldUIConfig(
-                        label="Product Name",
-                        importance="primary"
-                    ),
-                    "price": FieldUIConfig(
-                        type="money"
-                    )
-                }
-            }
+                    "name": FieldUIConfig(label="Product Name", importance="primary"),
+                    "price": FieldUIConfig(type="money"),
+                },
+            },
         )
 
         metadata = introspect_model(Model)
@@ -471,15 +425,12 @@ class TestFieldUIIntrospection:
             },
             pattern_config={
                 "entity": "test",
-                "field_ui": {
-                    "name": FieldUIConfig(label="Schema Label")
-                }
-            }
+                "field_ui": {"name": FieldUIConfig(label="Schema Label")},
+            },
         )
 
         metadata = introspect_model(
-            Model,
-            config_overrides={"name": {"label": "Override Label"}}
+            Model, config_overrides={"name": {"label": "Override Label"}}
         )
 
         name_meta = next(m for m in metadata if m["field"] == "name")
@@ -501,17 +452,14 @@ class TestFieldUIIntrospection:
                     "email": FieldUIConfig(
                         label="Email Address",
                         type="text",  # Should be overridden by inline
-                        importance="primary"
+                        importance="primary",
                     )
-                }
-            }
+                },
+            },
         )
 
         metadata = introspect_model(
-            Model,
-            config_overrides={
-                "email": {"help": "Your email address"}
-            }
+            Model, config_overrides={"email": {"help": "Your email address"}}
         )
 
         email_meta = next(m for m in metadata if m["field"] == "email")
@@ -535,8 +483,13 @@ class TestBothStylesWork:
             "TestMixedStyles",
             fields={
                 # Fully inline
-                "name": Field(str, required=True,
-                            ui_label="Name", ui_type="text", ui_importance="primary"),
+                "name": Field(
+                    str,
+                    required=True,
+                    ui_label="Name",
+                    ui_type="text",
+                    ui_importance="primary",
+                ),
                 # Partially inline (type inline, rest from schema)
                 "email": Field(str, ui_type="email"),
                 # Fully from schema
@@ -546,16 +499,13 @@ class TestBothStylesWork:
                 "entity": "test",
                 "field_ui": {
                     "email": FieldUIConfig(
-                        label="Email Address",
-                        importance="secondary"
+                        label="Email Address", importance="secondary"
                     ),
                     "phone": FieldUIConfig(
-                        label="Phone Number",
-                        type="phone",
-                        importance="secondary"
-                    )
-                }
-            }
+                        label="Phone Number", type="phone", importance="secondary"
+                    ),
+                },
+            },
         )
 
         # name: all inline
@@ -586,7 +536,7 @@ class TestBothStylesWork:
                     ui_label="Inline Label",
                     ui_type="text",
                     ui_importance="primary",
-                    ui_group="Inline Group"
+                    ui_group="Inline Group",
                 ),
             },
             pattern_config={
@@ -596,10 +546,10 @@ class TestBothStylesWork:
                         label="Schema Label",
                         type="longtext",
                         importance="secondary",
-                        group="Schema Group"
+                        group="Schema Group",
                     )
-                }
-            }
+                },
+            },
         )
 
         name_col = Model.__table__.columns["name"]
@@ -621,12 +571,10 @@ class TestBothStylesWork:
                 "entity": "test",
                 "field_ui": {
                     "name": FieldUIConfig(
-                        type="text",
-                        importance="primary",
-                        group="Basic Info"
+                        type="text", importance="primary", group="Basic Info"
                     )
-                }
-            }
+                },
+            },
         )
 
         name_col = Model.__table__.columns["name"]
@@ -646,13 +594,13 @@ class TestBothStylesWork:
                     str,
                     ui_label="Product Name",
                     ui_type="text",
-                    ui_importance="primary"
+                    ui_importance="primary",
                 ),
             },
             pattern_config={
                 "entity": "test"
                 # No field_ui
-            }
+            },
         )
 
         name_col = Model.__table__.columns["name"]
@@ -672,12 +620,10 @@ class TestBothStylesWork:
                 "entity": "test",
                 "field_ui": {
                     "name": FieldUIConfig(
-                        label="Product Name",
-                        type="text",
-                        importance="primary"
+                        label="Product Name", type="text", importance="primary"
                     )
-                }
-            }
+                },
+            },
         )
 
         name_col = Model.__table__.columns["name"]
@@ -710,10 +656,10 @@ class TestFieldUIEdgeCases:
                         format={"validation": "email"},
                         visible=True,
                         help="Your contact email",
-                        placeholder="user@example.com"
+                        placeholder="user@example.com",
                     )
-                }
-            }
+                },
+            },
         )
 
         email_col = Model.__table__.columns["email"]
@@ -739,10 +685,8 @@ class TestFieldUIEdgeCases:
             },
             pattern_config={
                 "entity": "test",
-                "field_ui": {
-                    "name": FieldUIConfig(label="Name")
-                }
-            }
+                "field_ui": {"name": FieldUIConfig(label="Name")},
+            },
         )
 
         name_col = Model.__table__.columns["name"]
@@ -761,14 +705,10 @@ class TestFieldUIEdgeCases:
             pattern_config={
                 "entity": "test",
                 "field_ui": {
-                    "price": FieldUIConfig(
-                        format={"currency": "USD", "decimals": 2}
-                    ),
-                    "tax": FieldUIConfig(
-                        format={"currency": "USD", "decimals": 2}
-                    )
-                }
-            }
+                    "price": FieldUIConfig(format={"currency": "USD", "decimals": 2}),
+                    "tax": FieldUIConfig(format={"currency": "USD", "decimals": 2}),
+                },
+            },
         )
 
         price_col = Model.__table__.columns["price"]
@@ -789,7 +729,7 @@ class TestFieldUIEdgeCases:
             pattern_config={
                 "entity": "test"
                 # No field_ui
-            }
+            },
         )
 
         # Should create successfully
@@ -812,7 +752,7 @@ class TestFieldUIEdgeCases:
             {
                 "__tablename__": table_name,
                 "name": Field(str, required=True, ui_label="Name"),
-            }
+            },
         )
 
         # Should create successfully

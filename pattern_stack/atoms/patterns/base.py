@@ -916,10 +916,14 @@ class BasePattern(UUIDMixin, Base):
 
             # Import here to avoid circular dependency
             try:
-                from pattern_stack.atoms.patterns.ui_config import FieldUIConfig
+                from pattern_stack.atoms.patterns.ui_config import (
+                    FieldUIConfig as FieldUIConfigClass,
+                )
+
+                field_ui_config_cls: type | None = FieldUIConfigClass
             except ImportError:
                 # FieldUIConfig not yet available, skip type validation
-                FieldUIConfig = None  # type: ignore[misc,assignment]
+                field_ui_config_cls = None
 
             for field_name, ui_config in field_ui.items():
                 if not isinstance(field_name, str):
@@ -928,8 +932,8 @@ class BasePattern(UUIDMixin, Base):
                     )
 
                 # Validate value type if FieldUIConfig is available
-                if FieldUIConfig is not None:
-                    if not isinstance(ui_config, (FieldUIConfig, dict)):
+                if field_ui_config_cls is not None:
+                    if not isinstance(ui_config, (field_ui_config_cls, dict)):
                         raise ValueError(
                             f"Pattern.field_ui['{field_name}'] must be FieldUIConfig or dict, "
                             f"got {type(ui_config).__name__}"

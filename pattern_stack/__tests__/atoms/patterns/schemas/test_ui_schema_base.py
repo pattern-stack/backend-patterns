@@ -5,11 +5,9 @@ to define UI metadata via Config.field_ui, similar to Pattern.field_ui
 on SQLAlchemy models.
 """
 
-import pytest
 from decimal import Decimal
-from typing import Any
 
-from pydantic import BaseModel
+import pytest
 
 from pattern_stack.atoms.patterns import FieldUIConfig, UISchemaBase
 
@@ -188,7 +186,7 @@ class TestUISchemaBase:
         assert instance.count == 5
 
         # Validation errors work
-        with pytest.raises(Exception):  # Pydantic validation error
+        with pytest.raises(ValueError):  # Pydantic validation error
             ValidatedSchema(name="test", count="not an int")
 
     def test_model_dump_excludes_internal(self):

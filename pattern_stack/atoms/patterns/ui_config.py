@@ -28,10 +28,26 @@ from typing import Any, Literal
 
 # Match UIType and UIImportance from fields.py
 UIType = Literal[
-    "text", "password", "number", "money", "percent",
-    "date", "datetime", "email", "url", "phone",
-    "boolean", "badge", "status", "entity", "user",
-    "json", "image", "rating", "color", "file"
+    "text",
+    "password",
+    "number",
+    "money",
+    "percent",
+    "date",
+    "datetime",
+    "email",
+    "url",
+    "phone",
+    "boolean",
+    "badge",
+    "status",
+    "entity",
+    "user",
+    "json",
+    "image",
+    "rating",
+    "color",
+    "file",
 ]
 
 UIImportance = Literal["primary", "secondary", "tertiary"]
@@ -56,6 +72,7 @@ class FieldUIConfig:
         help: Help text for the field
         placeholder: Placeholder text for input fields
     """
+
     label: str | None = None
     type: UIType | str | None = None
     importance: UIImportance | str = "tertiary"
@@ -78,7 +95,7 @@ class FieldUIConfig:
         Only includes non-None/non-default values.
         Maps 'help' to 'ui_help' for consistency with Field attributes.
         """
-        result = {}
+        result: dict[str, Any] = {}
         if self.label is not None:
             result["ui_label"] = self.label
         if self.type is not None:
