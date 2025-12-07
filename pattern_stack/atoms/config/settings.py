@@ -136,6 +136,16 @@ class Settings(BaseSettings):
         ),
     )
 
+    # Broadcast Subsystem Settings
+    BROADCAST_BACKEND: Literal["memory", "redis", "noop"] = Field(
+        default="memory",
+        description="Broadcast backend type for event broadcasting",
+    )
+    BROADCAST_CHANNEL_PREFIX: str = Field(
+        default="sync",
+        description="Prefix for broadcast channel names (used by Redis pub/sub)",
+    )
+
     # Storage Subsystem Settings
     STORAGE_BACKEND: Literal["s3"] = Field(
         default="s3", description="Storage backend type"
