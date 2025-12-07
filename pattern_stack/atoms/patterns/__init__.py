@@ -28,6 +28,7 @@ from pattern_stack.atoms.patterns.event import (
 )
 from pattern_stack.atoms.patterns.fields import Field
 from pattern_stack.atoms.patterns.mixins import ReferenceNumberMixin
+from pattern_stack.atoms.patterns.ui_config import FieldUIConfig
 from pattern_stack.atoms.patterns.phases import (
     DEFAULT_PHASE,
     PHASE_LABELS,
@@ -48,6 +49,7 @@ __all__ = [
     "ContextManager",
     "EventPattern",
     "Field",
+    "FieldUIConfig",
     "InvalidStateTransitionError",
     "ReferenceNumberMixin",
     "RelationalPattern",
