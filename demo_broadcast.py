@@ -26,6 +26,19 @@ async def monitor():
     print("👁️  REDIS MONITOR - Watching all Redis commands...")
     print("=" * 50)
     print()
+
+    # Check if Redis container is running
+    result = subprocess.run(
+        ["docker", "inspect", "-f", "{{.State.Running}}", "pattern-stack-redis"],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0 or result.stdout.strip() != "true":
+        print("❌ Redis container 'pattern-stack-redis' is not running.")
+        print("   Start it with: make services-up")
+        print()
+        sys.exit(1)
+
     subprocess.run(
         ["docker", "exec", "-it", "pattern-stack-redis", "redis-cli", "MONITOR"]
     )

@@ -135,7 +135,14 @@ class RedisBroadcastBackend(BroadcastBackend):
         self._subscriptions[channel] = handler
 
         # Start listener task if not running
-        if self._listener_task is None or self._listener_task.done():
+        if self._listener_task is None:
+            self._listener_task = asyncio.create_task(self._listen())
+        elif self._listener_task.done():
+            # Check if the previous task failed and log it
+            try:
+                self._listener_task.result()
+            except Exception as e:
+                logger.warning(f"Previous listener task failed, restarting: {e}")
             self._listener_task = asyncio.create_task(self._listen())
 
         logger.info(f"Subscribed to channel {channel_name}")

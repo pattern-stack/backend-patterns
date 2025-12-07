@@ -61,9 +61,15 @@ class MemoryBroadcastBackend(BroadcastBackend):
     ) -> None:
         """Subscribe handler to channel.
 
+        Multiple handlers can be subscribed to the same channel.
+        All handlers will receive broadcasts to that channel.
+
         Args:
             channel: Channel name to subscribe to
             handler: Async function to call on events
+
+        Note:
+            Use unsubscribe() to remove ALL handlers for a channel.
         """
         if channel not in self._subscriptions:
             self._subscriptions[channel] = []
@@ -71,7 +77,10 @@ class MemoryBroadcastBackend(BroadcastBackend):
         logger.debug(f"Subscribed to channel {channel}")
 
     async def unsubscribe(self, channel: str) -> None:
-        """Remove all handlers for channel.
+        """Remove ALL handlers for a channel.
+
+        This removes every handler subscribed to the channel, not just
+        a specific one. To stop receiving events, call this once per channel.
 
         Args:
             channel: Channel name to unsubscribe from
