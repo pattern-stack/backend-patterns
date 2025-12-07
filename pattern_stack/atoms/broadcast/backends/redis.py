@@ -219,7 +219,12 @@ class RedisBroadcastBackend(BroadcastBackend):
         """
         try:
             redis = await self._ensure_connected()
-            result = await redis.ping()
+            ping_result = redis.ping()
+            # Handle both sync and async ping responses
+            if hasattr(ping_result, "__await__"):
+                result = await ping_result
+            else:
+                result = ping_result
             return bool(result)
         except Exception as e:
             logger.error(f"Redis health check failed: {e}")
