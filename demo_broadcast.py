@@ -74,20 +74,27 @@ async def send():
     ]
 
     i = 0
-    while True:
-        event_type, payload = events[i % len(events)]
-        print(f"Next event: {event_type}")
-        user_input = input("Press Enter to send (or 'q' to quit): ")
+    try:
+        while True:
+            event_type, payload = events[i % len(events)]
+            print(f"Next event: {event_type}")
+            user_input = input("Press Enter to send (or 'q' to quit): ")
 
-        if user_input.lower() == 'q':
-            break
+            if user_input.lower() == 'q':
+                break
 
-        await backend.broadcast("orders", event_type, payload)
-        print(f"✅ Sent: {event_type} -> {payload}\n")
-        i += 1
+            await backend.broadcast("orders", event_type, payload)
+            print(f"✅ Sent: {event_type} -> {payload}\n")
+            i += 1
+    except (KeyboardInterrupt, EOFError):
+        pass
 
     await backend.close()
     print("👋 Done!")
+
+    # Kill tmux session if running inside one
+    if os.environ.get("TMUX"):
+        subprocess.run(["tmux", "kill-session", "-t", "broadcast-demo"], capture_output=True)
 
 
 def launch_tmux():
