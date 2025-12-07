@@ -222,7 +222,9 @@ class TestJSONLoader:
 
         json_content = {
             "categories": [{"seed_key": "category:books", "name": "Books"}],
-            "products": [{"seed_key": "product:novel", "name": "Novel", "price": "12.99"}],
+            "products": [
+                {"seed_key": "product:novel", "name": "Novel", "price": "12.99"}
+            ],
         }
         json_file = temp_seed_dir / "mixed.json"
         json_file.write_text(json.dumps(json_content))

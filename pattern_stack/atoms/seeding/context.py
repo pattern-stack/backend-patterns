@@ -19,7 +19,6 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 
-
 # Well-known service account UUID
 # This is a recognized identity, not a bypass mechanism
 # API facades can check for this and grant elevated permissions

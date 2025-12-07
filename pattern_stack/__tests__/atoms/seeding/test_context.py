@@ -119,9 +119,7 @@ class TestSeedContext:
                 await good_spec.resolve(ctx)
 
                 # Then create a failing entity
-                bad_spec = FailingEntitySeed(
-                    seed_key="test:bad", name="Bad"
-                )
+                bad_spec = FailingEntitySeed(seed_key="test:bad", name="Bad")
                 await bad_spec.resolve(ctx)
 
         # The good entity should have been rolled back too

@@ -256,7 +256,9 @@ def coerce_value(value: Any, target_type: type) -> Any:
     # Handle Union types
     import types
 
-    if origin is types.UnionType or (origin is not None and str(origin) == "typing.Union"):
+    if origin is types.UnionType or (
+        origin is not None and str(origin) == "typing.Union"
+    ):
         args = getattr(target_type, "__args__", ())
         # Filter out NoneType
         inner_types = [a for a in args if a is not type(None)]
