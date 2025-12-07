@@ -26,12 +26,29 @@ from pattern_stack.core.types import (
     LayerType,
     ValidationResult,
 )
+from pattern_stack.core.layout import (
+    FeatureInfo,
+    LayoutConfig,
+    ModelInfo,
+    PatternStackLayout,
+    ProjectLayout,
+    detect_layout,
+    register_layout,
+)
 from pattern_stack.core.validator import (
     ArchitectureValidator,
     assert_follows_atomic_architecture,
 )
 
 __all__ = [
+    # Layout
+    "detect_layout",
+    "FeatureInfo",
+    "LayoutConfig",
+    "ModelInfo",
+    "PatternStackLayout",
+    "ProjectLayout",
+    "register_layout",
     "ArchitectureValidator",
     "AtomicLoader",
     "ComponentMetadata",
