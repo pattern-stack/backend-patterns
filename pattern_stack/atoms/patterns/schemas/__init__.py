@@ -17,6 +17,7 @@ from pattern_stack.atoms.patterns.schemas.profiles import (
     OrganizationProfile,
     UserProfile,
 )
+from pattern_stack.atoms.patterns.schemas.ui import UISchemaBase
 
 __all__ = [
     "PROFILE_TYPES",
@@ -29,5 +30,6 @@ __all__ = [
     "OrganizationProfile",
     # Base classes
     "TypedJSONSchema",
+    "UISchemaBase",
     "UserProfile",
 ]
