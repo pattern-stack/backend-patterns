@@ -301,6 +301,16 @@ module = [
 ]
 ignore_missing_imports = true
 
+# Event system files have type ignores that are needed for Python 3.11
+# but not for Python 3.13, so we disable unused-ignore warnings for them
+[[tool.mypy.overrides]]
+module = [
+    "pattern_stack.atoms.shared.events.backends.memory",
+    "pattern_stack.atoms.shared.events.backends.database",
+    "pattern_stack.atoms.shared.events.service",
+]
+warn_unused_ignores = false
+
 [dependency-groups]
 dev = [
     "asyncpg>=0.30.0",

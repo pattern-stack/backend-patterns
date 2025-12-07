@@ -617,6 +617,7 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
         offset: int = 0,
         limit: int = 100,
         filters: dict[str, Any] | None = None,
+        order_by: list[str] | None = None,
         exclude_deleted: bool = True,
     ) -> tuple[list[ModelT], int]:
         """List entities with pagination and filtering.
@@ -626,6 +627,8 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
             offset: Number of records to skip
             limit: Maximum records to return
             filters: Optional filter criteria as field:value pairs
+            order_by: Optional list of field names for ordering. Prefix with "-" for DESC.
+                     Examples: ["name"], ["-created_at"], ["sort_order", "name"]
             exclude_deleted: Whether to exclude soft-deleted records
 
         Returns:
@@ -653,8 +656,24 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
         # Note: JSON field soft delete is problematic with PostgreSQL
         # TODO: Implement proper soft delete support (BE-61)
 
-        # Default ordering - newest first if created_at exists
-        if hasattr(self.model, "created_at"):
+        # Apply ordering
+        if order_by:
+            order_clauses = []
+            for field in order_by:
+                desc = field.startswith("-")
+                field_name = field[1:] if desc else field
+
+                if not hasattr(self.model, field_name):
+                    raise ValueError(
+                        f"{self.model.__name__} has no field '{field_name}'"
+                    )
+
+                column = getattr(self.model, field_name)
+                order_clauses.append(column.desc() if desc else column.asc())
+
+            query = query.order_by(*order_clauses)
+        elif hasattr(self.model, "created_at"):
+            # Default ordering - newest first if created_at exists
             created_at = self.model.created_at  # type: ignore[attr-defined]
             query = query.order_by(created_at.desc())
 
