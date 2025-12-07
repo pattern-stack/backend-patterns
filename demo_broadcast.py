@@ -13,9 +13,8 @@ MANUAL MODE (3 separate terminals):
 
 import asyncio
 import os
-import sys
 import subprocess
-
+import sys
 
 REDIS_URL = "redis://localhost:6379/0"
 CHANNEL_PREFIX = "demo"
@@ -80,7 +79,7 @@ async def send():
             print(f"Next event: {event_type}")
             user_input = input("Press Enter to send (or 'q' to quit): ")
 
-            if user_input.lower() == 'q':
+            if user_input.lower() == "q":
                 break
 
             await backend.broadcast("orders", event_type, payload)
