@@ -35,6 +35,8 @@ from pattern_stack.atoms.patterns.phases import (
     StatePhase,
 )
 from pattern_stack.atoms.patterns.relational import RelationalPattern
+from pattern_stack.atoms.patterns.schemas.ui import UISchemaBase
+from pattern_stack.atoms.patterns.ui_config import FieldUIConfig
 
 __all__ = [
     "DEFAULT_PHASE",
@@ -48,11 +50,13 @@ __all__ = [
     "ContextManager",
     "EventPattern",
     "Field",
+    "FieldUIConfig",
     "InvalidStateTransitionError",
     "ReferenceNumberMixin",
     "RelationalPattern",
     "StatePhase",
     "StateTransitionHookError",
+    "UISchemaBase",
     "activity_trigger",
     "add_activity_monitoring_hook",
     "get_activity_metrics",

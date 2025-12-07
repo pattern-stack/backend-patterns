@@ -282,6 +282,9 @@ class BasePattern(UUIDMixin, Base):
         # Now call super() which triggers SQLAlchemy's declarative machinery
         super().__init_subclass__(**kwargs)
 
+        # Process Pattern.field_ui if present (after SQLAlchemy processes columns)
+        cls._process_pattern_field_ui()
+
         # Process field defaults even for abstract classes (needed for inheritance)
         cls._process_field_defaults()
 
@@ -363,6 +366,87 @@ class BasePattern(UUIDMixin, Base):
         else:
             # No defaults at all
             cls._field_defaults = {}
+
+    @classmethod
+    def _process_pattern_field_ui(cls) -> None:
+        """Process Pattern.field_ui and merge into Column.info["ui"].
+
+        Pattern.field_ui provides schema-level UI configuration as an
+        alternative to inline ui_* parameters on Field. The merge priority is:
+
+        1. Pattern.field_ui (lowest - schema level)
+        2. Field.ui_* (higher - inline overrides schema)
+
+        This allows Pattern.field_ui to set defaults that can be overridden
+        by inline ui_* on specific fields.
+        """
+        if not hasattr(cls, "Pattern"):
+            return
+
+        pattern_config = cls.Pattern
+        field_ui = getattr(pattern_config, "field_ui", None)
+
+        if not field_ui:
+            return
+
+        # Early validation: field_ui must be a dict
+        if not isinstance(field_ui, dict):
+            raise ValueError(
+                f"Pattern.field_ui must be a dictionary, got {type(field_ui).__name__}"
+            )
+
+        # Import here to avoid circular dependency
+        try:
+            from pattern_stack.atoms.patterns.ui_config import FieldUIConfig
+        except ImportError:
+            # FieldUIConfig not yet available, skip processing
+            logger.debug(
+                f"FieldUIConfig not available for {cls.__name__}, skipping field_ui processing"
+            )
+            return
+
+        # Get table columns
+        if not hasattr(cls, "__table__"):
+            return
+
+        for field_name, ui_config in field_ui.items():
+            # Validate key is a string
+            if not isinstance(field_name, str):
+                raise ValueError(
+                    f"Pattern.field_ui keys must be strings, got {type(field_name).__name__}"
+                )
+
+            # Get the column
+            if field_name not in cls.__table__.columns:
+                continue
+
+            column = cls.__table__.columns[field_name]
+
+            # Convert FieldUIConfig to dict if needed
+            if isinstance(ui_config, FieldUIConfig):
+                schema_ui = ui_config.to_dict()
+            elif isinstance(ui_config, dict):
+                # Support raw dict format too
+                schema_ui = {
+                    f"ui_{k}" if not k.startswith("ui_") else k: v
+                    for k, v in ui_config.items()
+                }
+            else:
+                raise ValueError(
+                    f"Pattern.field_ui['{field_name}'] must be FieldUIConfig or dict, "
+                    f"got {type(ui_config).__name__}"
+                )
+
+            # Get existing ui metadata from Column.info (from Field.ui_*)
+            existing_ui = column.info.get("ui", {}) if column.info else {}
+
+            # Merge: schema_ui first, then existing_ui on top (inline overrides schema)
+            merged_ui = {**schema_ui, **existing_ui}
+
+            # Update column.info
+            if column.info is None:
+                column.info = {}
+            column.info["ui"] = merged_ui
 
     @classmethod
     def _setup_typed_json_fields(cls) -> None:
@@ -819,6 +903,57 @@ class BasePattern(UUIDMixin, Base):
                         raise ValueError(
                             f"Pattern.role_permissions['{role}'] references unknown "
                             f"field_group '{group}'. Available: {list(field_groups.keys())}"
+                        )
+
+        # Validate field_ui if present
+        if hasattr(pattern_config, "field_ui"):
+            field_ui = pattern_config.field_ui
+
+            if not isinstance(field_ui, dict):
+                raise ValueError(
+                    f"Pattern.field_ui must be a dictionary, got {type(field_ui).__name__}"
+                )
+
+            # Import here to avoid circular dependency
+            try:
+                from pattern_stack.atoms.patterns.ui_config import (
+                    FieldUIConfig as FieldUIConfigClass,
+                )
+
+                field_ui_config_cls: type | None = FieldUIConfigClass
+            except ImportError:
+                # FieldUIConfig not yet available, skip type validation
+                field_ui_config_cls = None
+
+            for field_name, ui_config in field_ui.items():
+                if not isinstance(field_name, str):
+                    raise ValueError(
+                        f"Pattern.field_ui keys must be strings, got {type(field_name).__name__}"
+                    )
+
+                # Validate value type if FieldUIConfig is available
+                if field_ui_config_cls is not None:
+                    if not isinstance(ui_config, (field_ui_config_cls, dict)):
+                        raise ValueError(
+                            f"Pattern.field_ui['{field_name}'] must be FieldUIConfig or dict, "
+                            f"got {type(ui_config).__name__}"
+                        )
+                else:
+                    # Just validate it's a dict if FieldUIConfig not available
+                    if not isinstance(ui_config, dict):
+                        raise ValueError(
+                            f"Pattern.field_ui['{field_name}'] must be a dict, "
+                            f"got {type(ui_config).__name__}"
+                        )
+
+            # Warn about unknown field names (if table exists)
+            if hasattr(cls, "__table__"):
+                valid_columns = set(cls.__table__.columns.keys())
+                for field_name in field_ui:
+                    if field_name not in valid_columns:
+                        logger.warning(
+                            f"Pattern.field_ui references unknown field '{field_name}' "
+                            f"for {cls.__name__}. Available fields: {', '.join(sorted(valid_columns))}"
                         )
 
     @property

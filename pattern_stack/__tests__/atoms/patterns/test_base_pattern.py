@@ -222,7 +222,7 @@ class TestBasePattern:
 
             class Pattern:
                 entity = "test"
-                features = ["validation"]  # noqa: RUF012
+                features = ["validation"]
 
             name = Field(str, required=True)
 
