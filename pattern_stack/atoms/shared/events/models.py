@@ -1,9 +1,14 @@
 """Event models for the Pattern Stack events infrastructure subsystem.
 
 This module defines the SystemEvent model for unified event storage, handling:
-- Change events: Field-level changes (from BasePattern)
-- State events: State machine transitions (from EventPattern)
-- Business events: Domain events (from EventPattern)
+- Lifecycle events: Entity existence (created, deleted, started, ended)
+- Activity events: Actions during execution (tool calls, API requests)
+- Business events: Domain-specific events (payment.authorized)
+- State events: State machine transitions
+- Change events: Field-level audit trail
+- UI events: Ephemeral broadcast-only events (never persisted here)
+
+See specs/event-category-semantics.md for detailed category definitions.
 """
 
 from typing import Any
@@ -17,15 +22,20 @@ from pattern_stack.atoms.data.database import Base
 class SystemEvent(Base):
     """Unified event storage for all Pattern Stack events.
 
-    Stores three categories of events:
-    - Change events: Field-level changes with old/new values
-    - State events: State machine transitions between states
-    - Business events: Domain-specific business events
+    Stores six categories of events (UI events are broadcast-only, never persisted):
+    - Lifecycle: Entity existence events (created, deleted, started, ended)
+    - Activity: Actions during execution (tool calls, API requests)
+    - Business: Domain-specific events (payment.authorized, order.shipped)
+    - State: State machine transitions between defined states
+    - Change: Field-level changes with old/new values (audit trail)
+
+    See specs/event-category-semantics.md for when to use each category.
 
     Attributes:
         id: Unique event identifier
-        event_category: Type of event ('change', 'state', 'business')
-        event_type: Specific event type (e.g., 'user.updated', 'rental.confirmed')
+        event_category: Type of event ('lifecycle', 'activity', 'business',
+            'state', 'change'). UI events are not persisted.
+        event_type: Specific event type (e.g., 'user.created', 'rental.confirmed')
         entity_type: Type of entity this event relates to (e.g., 'User', 'Rental')
         entity_id: ID of the specific entity instance
         field_name: For change events, the field that changed
@@ -54,7 +64,7 @@ class SystemEvent(Base):
     event_category = Column(
         String(20),
         nullable=False,
-        comment="Event category: 'change', 'state', or 'business'",
+        comment="Event category: 'lifecycle', 'activity', 'business', 'state', 'change'",
     )
     event_type = Column(
         String(100),

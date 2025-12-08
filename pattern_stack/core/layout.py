@@ -16,7 +16,6 @@ from __future__ import annotations
 import ast
 import importlib
 import sys
-from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
@@ -97,7 +96,7 @@ class LayoutConfig(Protocol):
         """Check if this layout matches the given project."""
         ...
 
-    def build_layout(self, project_root: Path) -> "ProjectLayout":
+    def build_layout(self, project_root: Path) -> ProjectLayout:
         """Build a ProjectLayout instance for this project."""
         ...
 
@@ -133,7 +132,7 @@ class PatternStackLayout:
     description = "Pattern Stack atomic architecture (aloevera-style)"
 
     # Detection patterns
-    app_root_candidates = ["app", "src", "application"]
+    app_root_candidates = ["app", "src", "application"]  # noqa: RUF012
     backend_dir = "backend"
     frontend_dir = "frontend"
 
@@ -160,7 +159,7 @@ class PatternStackLayout:
 
         return False
 
-    def build_layout(self, project_root: Path) -> "ProjectLayout":
+    def build_layout(self, project_root: Path) -> ProjectLayout:
         """Build ProjectLayout for Pattern Stack project."""
         # Find the app root
         app_root = None
@@ -197,7 +196,7 @@ class PatternStackLayout:
 # Registry of available layout configurations
 # Add new layouts here as they are implemented
 LAYOUT_CONFIGS: list[LayoutConfig] = [
-    PatternStackLayout(),  # type: ignore[list-item]
+    PatternStackLayout(),
 ]
 
 
@@ -223,7 +222,7 @@ class ProjectLayout:
     """
 
     # The config that created this layout
-    config: LayoutConfig  # type: ignore[type-arg]
+    config: LayoutConfig
 
     # Discovered paths
     project_root: Path
@@ -240,7 +239,7 @@ class ProjectLayout:
     # =========================================================================
 
     @classmethod
-    def detect(cls, project_root: Path | None = None) -> "ProjectLayout | None":
+    def detect(cls, project_root: Path | None = None) -> ProjectLayout | None:
         """Auto-detect project layout from registered configurations.
 
         Tries each registered LayoutConfig in order and returns the first
@@ -264,7 +263,7 @@ class ProjectLayout:
         return None
 
     @classmethod
-    def from_config(cls, project_root: Path, config_name: str) -> "ProjectLayout":
+    def from_config(cls, project_root: Path, config_name: str) -> ProjectLayout:
         """Create layout from a specific named configuration.
 
         Args:
@@ -329,10 +328,9 @@ class ProjectLayout:
 
             classes = []
             for node in ast.walk(tree):
-                if isinstance(node, ast.ClassDef):
+                if isinstance(node, ast.ClassDef) and not node.name.startswith("_"):
                     # Skip private classes and base classes
-                    if not node.name.startswith("_"):
-                        classes.append(node.name)
+                    classes.append(node.name)
 
             return classes
         except (SyntaxError, OSError):
@@ -425,7 +423,7 @@ class ProjectLayout:
     # Validation
     # =========================================================================
 
-    def validate_structure(self) -> "ValidationResult":
+    def validate_structure(self) -> ValidationResult:
         """Validate project follows the expected structure.
 
         Returns:
