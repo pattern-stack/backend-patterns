@@ -281,7 +281,9 @@ class ProjectLayout:
                 return config.build_layout(project_root)
 
         available = [c.name for c in LAYOUT_CONFIGS]
-        raise ValueError(f"Unknown layout config: {config_name}. Available: {available}")
+        raise ValueError(
+            f"Unknown layout config: {config_name}. Available: {available}"
+        )
 
     # =========================================================================
     # Feature Discovery
@@ -350,7 +352,9 @@ class ProjectLayout:
 
         for feature in self.discover_features():
             if feature.has_models:
-                module_path = self._path_to_module(feature.path / self.config.feature_model_file)
+                module_path = self._path_to_module(
+                    feature.path / self.config.feature_model_file
+                )
 
                 for class_name in feature.model_classes:
                     models.append(
@@ -383,7 +387,9 @@ class ProjectLayout:
 
         for feature in self.discover_features():
             if feature.has_models:
-                module_path = self._path_to_module(feature.path / self.config.feature_model_file)
+                module_path = self._path_to_module(
+                    feature.path / self.config.feature_model_file
+                )
 
                 try:
                     importlib.import_module(module_path)
