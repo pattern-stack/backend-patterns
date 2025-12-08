@@ -14,20 +14,47 @@ from uuid import UUID
 class EventCategory(str, Enum):
     """Categories of events that can be stored.
 
+    Each category has distinct semantics and default persistence/broadcast behavior.
+    See specs/event-category-semantics.md for detailed definitions.
+
     Attributes:
-        CHANGE: Field-level changes tracking old/new values
-        STATE: State machine transitions between states
-        BUSINESS: Domain-specific business events
-        ACTIVITY: Actor activity tracking events
-        LIFECYCLE: CRUD operation tracking (create/update/delete)
-        UI: User interface events (ephemeral, broadcast-only)
+        LIFECYCLE: Entity existence events (created, deleted, archived, started, ended).
+            Tracks when entities come into being, are removed, or reach execution
+            boundaries. Always persisted, usually broadcast.
+            Examples: conversation.created, role.deprecated, context_package.archived
+
+        ACTIVITY: Action events performed during entity execution.
+            Tracks significant actions BY or ON behalf of an entity during its
+            active lifecycle. These are "doing" events, not "being" events.
+            Always persisted, usually broadcast.
+            Examples: conversation.tool_call_started, agent.thought_logged
+
+        BUSINESS: Domain-specific business events with semantic meaning.
+            Events that have meaning beyond CRUD or execution - requires domain
+            knowledge to interpret. Always persisted, broadcast based on importance.
+            Examples: payment.authorized, rental.damage_reported, order.shipped
+
+        STATE: State machine transitions between defined states.
+            Tracks state changes within a defined state machine. Always persisted
+            and broadcast.
+            Examples: order.state_changed (draft → confirmed)
+
+        CHANGE: Field-level changes tracking old/new values.
+            Audit trail of field modifications. Always persisted, not broadcast
+            by default (high-frequency).
+            Examples: user.field_changed (email: old → new)
+
+        UI: Ephemeral user interface events (never persisted).
+            Real-time UI updates that don't need persistence. Never stored,
+            always broadcast. High-frequency, ephemeral.
+            Examples: conversation.message_chunk, upload.progress, user.typing
     """
 
-    CHANGE = "change"
-    STATE = "state"
-    BUSINESS = "business"
-    ACTIVITY = "activity"
     LIFECYCLE = "lifecycle"
+    ACTIVITY = "activity"
+    BUSINESS = "business"
+    STATE = "state"
+    CHANGE = "change"
     UI = "ui"
 
 
@@ -39,9 +66,10 @@ class EventData:
     converted to a SystemEvent model for persistence.
 
     Attributes:
-        event_category: Type of event (change/state/business)
-        event_type: Specific event identifier (e.g., 'user.updated')
-        entity_type: Type of entity (e.g., 'User')
+        event_category: Event category (lifecycle/activity/business/state/change/ui).
+            See EventCategory for semantic definitions.
+        event_type: Specific event identifier (e.g., 'user.created', 'order.shipped')
+        entity_type: Type of entity (e.g., 'User', 'Order')
         entity_id: ID of the entity instance
         field_name: For change events, the field that changed
         old_value: For change events, the previous value

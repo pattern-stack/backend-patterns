@@ -192,7 +192,7 @@ atomic-lint:
 	@echo "This target is reserved for future atomic architecture linting tools"
 
 validate:
-	$(PYTHON) -m pattern_stack.atoms.cli.validate --verbose
+	uv run pts validate --verbose
 
 pre-commit-install:
 	$(PYTHON) -m pre_commit install
@@ -218,7 +218,7 @@ quality-check:
 	@echo ""
 	@echo "🎉 All quality checks passed!"
 
-ci: lint type-check validate test
+ci: lint type-check test
 	@echo "All CI checks passed!"
 
 clean:
@@ -403,14 +403,10 @@ ci-docker-run:
 	@uv run mypy pattern_stack
 	@echo "✓ Type checking passed"
 	@echo ""
-	@echo "3. Architecture Validation..."
-	@uv run python -m pattern_stack.atoms.cli.validate --verbose
-	@echo "✓ Architecture validation passed"
-	@echo ""
-	@echo "4. Running Tests with Coverage..."
+	@echo "3. Running Tests with Coverage..."
 	@uv run pytest --cov=pattern_stack --cov-report=xml --cov-report=term --cov-report=html
 	@echo ""
-	@echo "5. Generating Coverage Summary..."
+	@echo "4. Generating Coverage Summary..."
 	@uv run coverage report
 	@echo ""
 	@echo "=== All CI checks passed! ==="

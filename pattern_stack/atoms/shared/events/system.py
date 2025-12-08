@@ -72,11 +72,13 @@ class EventSystem:
         EventSystem._cached_behavior.cache_clear()
 
     # Global defaults by event category
+    # See specs/event-category-semantics.md for detailed category definitions
     GLOBAL_DEFAULTS: ClassVar[dict[EventCategory, dict[str, bool]]] = {
-        EventCategory.STATE: {"persist": True, "broadcast": True},
+        EventCategory.LIFECYCLE: {"persist": True, "broadcast": True},
+        EventCategory.ACTIVITY: {"persist": True, "broadcast": True},
         EventCategory.BUSINESS: {"persist": True, "broadcast": True},
+        EventCategory.STATE: {"persist": True, "broadcast": True},
         EventCategory.CHANGE: {"persist": True, "broadcast": False},
-        EventCategory.ACTIVITY: {"persist": True, "broadcast": False},
         EventCategory.UI: {"persist": False, "broadcast": True},
     }
 

@@ -72,16 +72,7 @@ else
     FAILED=1
 fi
 
-# 4. Architecture Check Job
-print_section "Running Architecture Validation"
-if uv run python -m pattern_stack.cli.validate --verbose; then
-    print_success "Architecture validation passed"
-else
-    print_error "Architecture validation failed"
-    FAILED=1
-fi
-
-# 5. Performance Benchmarks (only if requested)
+# 4. Performance Benchmarks (only if requested)
 if [ "$RUN_BENCHMARKS" = "true" ]; then
     print_section "Running Performance Benchmarks"
     if uv run pytest tests/test_performance_benchmarks.py -v --benchmark-only --benchmark-json=benchmark_results.json; then

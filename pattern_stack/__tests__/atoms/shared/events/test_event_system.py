@@ -166,13 +166,23 @@ class TestEventSystemHierarchicalResolution:
     async def test_global_defaults_as_fallback(
         self, event_system, mock_event_store, mock_event_bus
     ):
-        """Test that global defaults are used when no overrides exist."""
+        """Test that global defaults are used when no overrides exist.
+
+        Default behaviors per category (see specs/event-category-semantics.md):
+        - LIFECYCLE: persist=True, broadcast=True (entity existence events)
+        - ACTIVITY: persist=True, broadcast=True (execution actions)
+        - BUSINESS: persist=True, broadcast=True (domain events)
+        - STATE: persist=True, broadcast=True (state transitions)
+        - CHANGE: persist=True, broadcast=False (field audit trail)
+        - UI: persist=False, broadcast=True (ephemeral notifications)
+        """
         # Test each category's global defaults
         test_cases = [
-            (EventCategory.STATE, True, True, {"state_from": "old", "state_to": "new"}),
+            (EventCategory.LIFECYCLE, True, True, {}),
+            (EventCategory.ACTIVITY, True, True, {}),
             (EventCategory.BUSINESS, True, True, {}),
+            (EventCategory.STATE, True, True, {"state_from": "old", "state_to": "new"}),
             (EventCategory.CHANGE, True, False, {"field_name": "test_field"}),
-            (EventCategory.ACTIVITY, True, False, {}),
             (EventCategory.UI, False, True, {}),
         ]
 
@@ -190,11 +200,13 @@ class TestEventSystemHierarchicalResolution:
 
             await event_system.emit(event_data)
 
+            # Verify persistence behavior
             if should_persist:
                 mock_event_store.emit.assert_called_once()
             else:
                 mock_event_store.emit.assert_not_called()
 
+            # Verify broadcast behavior
             if should_broadcast:
                 mock_event_bus.publish.assert_called_once()
             else:

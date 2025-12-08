@@ -70,15 +70,17 @@ app = create_app()
 
 ### Event Categories
 
-Events are automatically categorized for appropriate handling:
+Events are automatically categorized for appropriate handling.
+See `specs/event-category-semantics.md` for detailed definitions.
 
 | Category | Default Behavior | Use Case |
 |----------|-----------------|----------|
-| **STATE** | Store + Broadcast | State transitions, workflow events |
-| **BUSINESS** | Store + Broadcast | Important business events |
+| **LIFECYCLE** | Store + Broadcast | Entity existence (created, deleted, started, ended) |
+| **ACTIVITY** | Store + Broadcast | Actions during execution (tool calls, API requests) |
+| **BUSINESS** | Store + Broadcast | Domain-specific events (payment.authorized) |
+| **STATE** | Store + Broadcast | State machine transitions |
 | **CHANGE** | Store Only | Field changes, audit trail |
-| **ACTIVITY** | Store Only | Activity tracking, analytics |
-| **UI** | Broadcast Only | UI notifications, alerts |
+| **UI** | Broadcast Only | Ephemeral UI notifications (never persisted) |
 
 ### Intent Methods
 

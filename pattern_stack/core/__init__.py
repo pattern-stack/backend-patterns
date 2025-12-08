@@ -12,6 +12,15 @@ from pattern_stack.core.exceptions import (
     RegistryError,
     ValidationError,
 )
+from pattern_stack.core.layout import (
+    FeatureInfo,
+    LayoutConfig,
+    ModelInfo,
+    PatternStackLayout,
+    ProjectLayout,
+    detect_layout,
+    register_layout,
+)
 from pattern_stack.core.loader import AtomicLoader
 from pattern_stack.core.reference_numbers import (
     ensure_pg_sequence,
@@ -39,15 +48,22 @@ __all__ = [
     "DomainConfig",
     "DomainConflictError",
     "DomainRegistry",
+    "FeatureInfo",
     "InvalidLayerError",
     "LayerType",
+    "LayoutConfig",
     "LoaderError",
+    "ModelInfo",
+    "PatternStackLayout",
+    "ProjectLayout",
     "RegistryError",
     "ValidationError",
     "ValidationResult",
     "assert_follows_atomic_architecture",
+    "detect_layout",
     "ensure_pg_sequence",
     "format_reference",
     "next_pg_value",
     "next_reference_number",
+    "register_layout",
 ]

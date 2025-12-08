@@ -279,7 +279,7 @@ jobs:
       - name: Run architecture validation
         if: steps.check-python.outputs.has-python == 'true'
         run: |
-          uv run python -m pattern_stack.atoms.cli.validate --verbose
+          uv run pts validate --verbose
 
   benchmark:
     name: Performance Benchmarks
