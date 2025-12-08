@@ -1,4 +1,4 @@
-# Event Category Semantics: LIFECYCLE vs ACTIVITY vs BUSINESS
+X# Event Category Semantics: LIFECYCLE vs ACTIVITY vs BUSINESS
 
 ## Overview
 
