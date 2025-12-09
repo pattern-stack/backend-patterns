@@ -7,6 +7,7 @@ Now includes automatic change tracking for all patterns.
 
 from pattern_stack.atoms.patterns.actor import ActorPattern
 from pattern_stack.atoms.patterns.base import BasePattern
+from pattern_stack.atoms.patterns.broadcast import BroadcastConfig
 from pattern_stack.atoms.patterns.catalog import CatalogPattern
 from pattern_stack.atoms.patterns.categorical import CategoricalPattern
 from pattern_stack.atoms.patterns.context import (
@@ -45,6 +46,7 @@ __all__ = [
     "ActivityTrackingError",
     "ActorPattern",
     "BasePattern",
+    "BroadcastConfig",
     "CatalogPattern",
     "CategoricalPattern",
     "ContextManager",
