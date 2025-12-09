@@ -40,7 +40,6 @@ class InvalidChannelNameError(ValueError):
     """Raised when a channel name contains invalid characters."""
 
 
-
 @dataclass(frozen=True)
 class Channel:
     """A named broadcast channel.
