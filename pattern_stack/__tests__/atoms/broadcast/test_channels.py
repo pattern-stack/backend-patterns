@@ -298,3 +298,130 @@ async def test_channel_with_real_backend_publish_subscribe_flow() -> None:
         assert received_events[0][0] == "order.created"
         assert received_events[1][0] == "order.updated"
         assert received_events[2][0] == "order.shipped"
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_channel_with_injected_backend() -> None:
+    """Test that channels work with injected backend (no global dependency)."""
+    # Create isolated backend
+    test_backend = MemoryBroadcastBackend()
+
+    # Create channel with injected backend - no patching needed!
+    ch = channel("test", backend=test_backend)
+
+    # Track received events
+    received_events: list[tuple[str, dict[str, Any]]] = []
+
+    async def handler(event_type: str, payload: dict[str, Any]) -> None:
+        received_events.append((event_type, payload))
+
+    # Subscribe and publish
+    await ch.subscribe(handler)
+    await ch.publish("test.event", {"value": 42})
+
+    # Verify
+    assert len(received_events) == 1
+    assert received_events[0] == ("test.event", {"value": 42})
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_channel_injected_backend_isolation() -> None:
+    """Test that injected backends are truly isolated from each other."""
+    # Create two separate backends
+    backend1 = MemoryBroadcastBackend()
+    backend2 = MemoryBroadcastBackend()
+
+    # Create channels with different backends
+    ch1 = channel("events", backend=backend1)
+    ch2 = channel("events", backend=backend2)  # Same name, different backend
+
+    # Track events for each
+    events1: list[str] = []
+    events2: list[str] = []
+
+    async def handler1(event_type: str, payload: dict[str, Any]) -> None:
+        events1.append(event_type)
+
+    async def handler2(event_type: str, payload: dict[str, Any]) -> None:
+        events2.append(event_type)
+
+    await ch1.subscribe(handler1)
+    await ch2.subscribe(handler2)
+
+    # Publish to ch1 only
+    await ch1.publish("event.a", {})
+
+    # Publish to ch2 only
+    await ch2.publish("event.b", {})
+
+    # Verify isolation
+    assert events1 == ["event.a"]
+    assert events2 == ["event.b"]
+
+
+@pytest.mark.unit
+def test_channel_equality_ignores_backend() -> None:
+    """Test that channel equality is based on name only, not backend."""
+    backend1 = MemoryBroadcastBackend()
+    backend2 = MemoryBroadcastBackend()
+
+    ch1 = channel("agent", backend=backend1)
+    ch2 = channel("agent", backend=backend2)
+    ch3 = channel("agent")  # No backend
+
+    # All should be equal (compare=False on _backend field)
+    assert ch1 == ch2
+    assert ch2 == ch3
+    assert ch1 == ch3
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_channel_broadcast_config_integration() -> None:
+    """Integration test: Channel + BroadcastConfig working together.
+
+    Demonstrates the intended usage pattern where:
+    - BroadcastConfig provides metadata about what events a pattern emits
+    - Channel handles the actual routing
+    - Service layer ties them together
+    """
+    from pattern_stack.atoms.patterns.broadcast import BroadcastConfig
+
+    # Simulate a Pattern's BroadcastConfig
+    config = BroadcastConfig(
+        channel="orders",
+        events=["created", "completed", "cancelled"],
+        enabled=True,
+    )
+
+    # Create isolated backend for testing
+    test_backend = MemoryBroadcastBackend()
+
+    # Service layer uses config to determine channel
+    ch = channel(config.get_channel_name("Order"), backend=test_backend)
+
+    # Track received events
+    received: list[tuple[str, dict[str, Any]]] = []
+
+    async def handler(event_type: str, payload: dict[str, Any]) -> None:
+        received.append((event_type, payload))
+
+    await ch.subscribe(handler)
+
+    # Service layer publishes events (checking config first)
+    if config.enabled and config.has_event("created"):
+        await ch.publish("created", {"order_id": "123"})
+
+    if config.enabled and config.has_event("completed"):
+        await ch.publish("completed", {"order_id": "123"})
+
+    # Try to publish an undeclared event (service layer would normally skip)
+    if config.enabled and config.has_event("archived"):
+        await ch.publish("archived", {"order_id": "123"})  # Won't run
+
+    # Verify only declared events were published
+    assert len(received) == 2
+    assert received[0] == ("created", {"order_id": "123"})
+    assert received[1] == ("completed", {"order_id": "123"})

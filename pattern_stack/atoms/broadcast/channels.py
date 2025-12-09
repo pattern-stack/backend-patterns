@@ -1,8 +1,21 @@
 """Channel abstraction for named, isolated event channels.
 
-Channels are lightweight wrappers that route events through the global
-broadcast backend using channel names. They provide isolated event namespaces
+Channels are lightweight wrappers that route events through a broadcast
+backend using channel names. They provide isolated event namespaces
 within an application.
+
+Thread Safety:
+    Channel objects are immutable (frozen dataclass) and safe to share across
+    threads. The publish() and subscribe() methods delegate to the underlying
+    broadcast backend, which handles its own thread/async safety.
+
+Design:
+    This module is part of the broadcast subsystem alongside:
+    - BroadcastConfig: Declarative metadata for pattern broadcasting
+    - EventSystem: Unified facade with dependency injection for bus/store
+
+    Channels handle the "where" (routing), BroadcastConfig handles the "what"
+    (metadata), and EventSystem handles the "how" (persistence + broadcast).
 
 Example:
     # Create domain-specific channels
@@ -20,14 +33,22 @@ Example:
             print(f"Done: {payload['conversation_id']}")
 
     await agent_channel.subscribe(on_agent_event)
+
+    # With custom backend (for testing or isolation)
+    from pattern_stack.atoms.broadcast import InMemoryBroadcastBackend
+    test_backend = InMemoryBroadcastBackend()
+    test_channel = channel("test", backend=test_backend)
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
-from typing import Any
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from pattern_stack.atoms.broadcast.base import BroadcastBackend
 
 BroadcastHandler = Callable[[str, dict[str, Any]], Awaitable[None]]
 
@@ -45,18 +66,31 @@ class Channel:
     """A named broadcast channel.
 
     Channels are lightweight, ephemeral wrappers that route events through
-    the global broadcast backend using the channel name. Multiple calls to
-    channel() with the same name create equivalent Channel objects that
-    route to the same logical channel.
+    a broadcast backend using the channel name. By default, channels use
+    the global broadcast backend, but a custom backend can be injected
+    for testing or isolation.
+
+    Multiple calls to channel() with the same name and backend create
+    equivalent Channel objects that route to the same logical channel.
 
     Channels are frozen dataclasses, so two channels with the same name
     are equal: channel("agent") == channel("agent")
 
     Attributes:
         name: Channel identifier used for routing events.
+        _backend: Optional injected backend. If None, uses global singleton.
     """
 
     name: str
+    _backend: BroadcastBackend | None = field(default=None, repr=False, compare=False)
+
+    def _get_backend(self) -> BroadcastBackend:
+        """Get the backend to use (injected or global singleton)."""
+        if self._backend is not None:
+            return self._backend
+        from pattern_stack.atoms.broadcast import get_broadcast
+
+        return get_broadcast()
 
     async def publish(self, event_type: str, payload: dict[str, Any]) -> None:
         """Publish an event to this channel.
@@ -72,9 +106,7 @@ class Channel:
         Raises:
             BroadcastError: If publishing fails
         """
-        from pattern_stack.atoms.broadcast import get_broadcast
-
-        backend = get_broadcast()
+        backend = self._get_backend()
         await backend.broadcast(self.name, event_type, payload)
 
     async def subscribe(self, handler: BroadcastHandler) -> None:
@@ -87,13 +119,15 @@ class Channel:
             handler: Async function(event_type: str, payload: dict) called
                 for each event on this channel.
         """
-        from pattern_stack.atoms.broadcast import get_broadcast
-
-        backend = get_broadcast()
+        backend = self._get_backend()
         await backend.subscribe(self.name, handler)
 
 
-def channel(name: str) -> Channel:
+def channel(
+    name: str,
+    *,
+    backend: BroadcastBackend | None = None,
+) -> Channel:
     """Create a named channel for event publishing and subscribing.
 
     Channels provide isolated event namespaces within an application.
@@ -125,8 +159,14 @@ def channel(name: str) -> Channel:
         # Channels with same name are equal
         assert channel("agent") == channel("agent")  # True
 
+        # With custom backend (for testing or isolation)
+        from pattern_stack.atoms.broadcast import InMemoryBroadcastBackend
+        test_backend = InMemoryBroadcastBackend()
+        test_channel = channel("test", backend=test_backend)
+
     Args:
         name: Channel identifier (e.g., "agent", "trading", "system")
+        backend: Optional broadcast backend. If None, uses global singleton.
 
     Returns:
         Channel instance for publishing and subscribing.
@@ -140,4 +180,4 @@ def channel(name: str) -> Channel:
             f"and contain only alphanumeric characters, underscores, hyphens, or dots. "
             f"Colons are reserved for future use."
         )
-    return Channel(name=name)
+    return Channel(name=name, _backend=backend)
