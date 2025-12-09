@@ -649,7 +649,7 @@ class TestEventSystemDependencyInjection:
         bus2 = EventBus()
 
         system1 = EventSystem(bus=bus1)
-        system2 = EventSystem(bus=bus2)
+        _system2 = EventSystem(bus=bus2)
 
         # Subscribe handlers to each bus
         handler1_called = []
