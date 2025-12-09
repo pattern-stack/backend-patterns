@@ -30,6 +30,11 @@ from pattern_stack.atoms.broadcast.base import (
     BroadcastBackend,
     BroadcastHandler,
 )
+from pattern_stack.atoms.broadcast.channels import (
+    Channel,
+    InvalidChannelNameError,
+    channel,
+)
 from pattern_stack.atoms.broadcast.factory import (
     get_broadcast,
     reset_broadcast,
@@ -55,7 +60,10 @@ async def broadcast(
 __all__ = [
     "BroadcastBackend",
     "BroadcastHandler",
+    "Channel",
+    "InvalidChannelNameError",
     "broadcast",
+    "channel",
     "get_broadcast",
     "reset_broadcast",
 ]

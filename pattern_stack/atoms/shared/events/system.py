@@ -41,10 +41,30 @@ class EventNotification(Event):
 
 
 class EventSystem:
-    """Unified event system with hierarchical control.
+    """Unified event facade with optional dependency injection.
 
-    Provides both explicit intent methods and flexible emission with
-    hierarchical configuration resolution.
+    EventSystem provides a unified interface for event persistence (store)
+    and real-time broadcasting (bus). By default, it uses global singletons,
+    but custom instances can be injected for isolated subsystems.
+
+    Args:
+        bus: Optional EventBus instance. If None, uses global singleton.
+        store: Optional EventStore instance. If None, uses global singleton.
+
+    Examples:
+        # Default usage (global singletons)
+        system = EventSystem()
+        await system.emit(event)
+
+        # Isolated subsystem with custom bus
+        trading_bus = EventBus()
+        trading_system = EventSystem(bus=trading_bus)
+        await trading_system.emit(order_event)  # Uses trading_bus
+
+        # Fully custom system
+        custom_bus = EventBus()
+        custom_store = get_event_store(backend="memory")
+        isolated_system = EventSystem(bus=custom_bus, store=custom_store)
     """
 
     # Small cache for pattern behavior lookups to avoid repeated getattr/dict ops
@@ -82,27 +102,40 @@ class EventSystem:
         EventCategory.UI: {"persist": False, "broadcast": True},
     }
 
-    def __init__(self) -> None:
-        """Initialize the event system with store and bus."""
-        # Don't cache store - use property to always get current instance
-        # This ensures test isolation when stores are reset
+    def __init__(
+        self,
+        bus: EventBus | None = None,
+        store: EventStore | None = None,
+    ) -> None:
+        """Initialize the event system with optional dependency injection.
+
+        Args:
+            bus: Optional EventBus instance. If None, uses global singleton.
+            store: Optional EventStore instance. If None, uses global singleton.
+        """
+        self._bus = bus
+        self._store = store
         self._executor = ThreadPoolExecutor(max_workers=1)
 
     @property
     def store(self) -> EventStore:
-        """Get the current event store instance.
+        """Get the event store (injected or global singleton).
 
         Using a property instead of caching ensures we always use
         the current store, which is important for test isolation.
         """
+        if self._store is not None:
+            return self._store
         return get_event_store()
 
     @property
     def bus(self) -> EventBus:
-        """Get the current event bus instance.
+        """Get the event bus (injected or global singleton).
 
         Using a property for consistency with store property.
         """
+        if self._bus is not None:
+            return self._bus
         return get_event_bus()
 
     # ===== EXPLICIT INTENT METHODS =====
