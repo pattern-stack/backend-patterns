@@ -37,6 +37,7 @@ class TestEventPatternPhases:
 
         class Order(EventPattern):
             __tablename__ = "test_order"
+            __table_args__ = {"extend_existing": True}
 
             class Pattern:
                 entity = "order"
@@ -54,6 +55,7 @@ class TestEventPatternPhases:
 
         class Order(EventPattern):
             __tablename__ = "test_order_unmapped"
+            __table_args__ = {"extend_existing": True}
 
             class Pattern:
                 entity = "order"
@@ -68,6 +70,7 @@ class TestEventPatternPhases:
 
         class Order(EventPattern):
             __tablename__ = "test_order_string"
+            __table_args__ = {"extend_existing": True}
 
             class Pattern:
                 entity = "order"
@@ -81,6 +84,7 @@ class TestEventPatternPhases:
 
         class Order(EventPattern):
             __tablename__ = "test_order_enrich"
+            __table_args__ = {"extend_existing": True}
 
             class Pattern:
                 entity = "order"
