@@ -36,7 +36,7 @@ class TestEventPatternPhases:
         """States with explicit phase mapping return correct phase."""
 
         class Order(EventPattern):
-            __tablename__ = "test_order"
+            __tablename__ = "test_phases_order"
             __table_args__ = {"extend_existing": True}
 
             class Pattern:
@@ -54,7 +54,7 @@ class TestEventPatternPhases:
         """States without mapping return DEFAULT_PHASE."""
 
         class Order(EventPattern):
-            __tablename__ = "test_order_unmapped"
+            __tablename__ = "test_phases_order_unmapped"
             __table_args__ = {"extend_existing": True}
 
             class Pattern:
@@ -69,7 +69,7 @@ class TestEventPatternPhases:
         """String phase values are converted to StatePhase."""
 
         class Order(EventPattern):
-            __tablename__ = "test_order_string"
+            __tablename__ = "test_phases_order_string"
             __table_args__ = {"extend_existing": True}
 
             class Pattern:
@@ -83,7 +83,7 @@ class TestEventPatternPhases:
         """_enrich_field_metadata injects statusColors into state field."""
 
         class Order(EventPattern):
-            __tablename__ = "test_order_enrich"
+            __tablename__ = "test_phases_order_enrich"
             __table_args__ = {"extend_existing": True}
 
             class Pattern:
