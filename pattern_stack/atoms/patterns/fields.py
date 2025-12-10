@@ -27,6 +27,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import UUID as PostgresUUID  # noqa: N811
+from sqlalchemy.ext.mutable import MutableDict, MutableList
 
 if TYPE_CHECKING:
     from sqlalchemy.sql.sqltypes import TypeEngine
@@ -91,6 +92,8 @@ class Field:
     """
 
     # Type mapping from Python types to SQLAlchemy types
+    # Note: dict and list use MutableDict/MutableList to enable SQLAlchemy
+    # mutation tracking for in-place modifications (e.g., dict[key] = value)
     TYPE_MAP: ClassVar[dict[type, type]] = {
         str: String,
         int: Integer,
@@ -98,8 +101,8 @@ class Field:
         float: Numeric,
         Decimal: Numeric,
         UUID: PostgresUUID,
-        dict: JSON,
-        list: JSON,
+        dict: JSON,  # Wrapped with MutableDict in to_column()
+        list: JSON,  # Wrapped with MutableList in to_column()
     }
 
     def __init__(
@@ -248,6 +251,16 @@ class Field:
                 column_type = Numeric(10, 2)
             elif self.field_type == UUID:
                 column_type = PostgresUUID(as_uuid=True)
+            elif self.field_type is dict:
+                # Use MutableDict to enable SQLAlchemy mutation tracking
+                # Without this, in-place dict mutations (dict[key] = value) are not
+                # detected by SQLAlchemy and won't be persisted on commit
+                column_type = MutableDict.as_mutable(JSON)
+            elif self.field_type is list:
+                # Use MutableList to enable SQLAlchemy mutation tracking
+                # Without this, in-place list mutations (list.append()) are not
+                # detected by SQLAlchemy and won't be persisted on commit
+                column_type = MutableList.as_mutable(JSON)
             else:
                 column_type = self.TYPE_MAP[self.field_type]()
         else:

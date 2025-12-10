@@ -366,6 +366,44 @@ class TestExtensibleFieldsMixin:
         assert refetched is not None
         assert refetched.org_fields == {"region": "West"}
 
+    async def test_set_field_value_persists_after_reload(
+        self, async_session: AsyncSession
+    ) -> None:
+        """Test that set_field_value mutations persist after commit and reload.
+
+        This is the critical test that catches the SQLAlchemy JSON mutation tracking bug.
+        In-place dict mutations (dict[key] = value) are not detected by SQLAlchemy
+        unless the column uses MutableDict or flag_modified() is called.
+        """
+        from sqlalchemy import select
+
+        # Create and persist initial entity
+        account = AccountWithCustomFields(name="Test")
+        async_session.add(account)
+        await async_session.commit()
+        account_id = account.id
+
+        # Mutate via set_field_value (this is the bug scenario)
+        account.set_field_value("region", "East", source="org")
+        account.set_field_value("segment", "SMB", source="org")
+        account.set_field_value("my_notes", "Important", source="user")
+        account.set_field_value("SF_Score", 85, source="external:salesforce")
+        await async_session.commit()
+
+        # CRITICAL: Reload from database to verify persistence
+        # This is what the original tests were missing
+        async_session.expire_all()  # Synchronous method
+        stmt = select(AccountWithCustomFields).where(
+            AccountWithCustomFields.id == account_id
+        )
+        result = await async_session.execute(stmt)
+        reloaded = result.scalar_one()
+
+        # These assertions will FAIL without MutableDict fix
+        assert reloaded.org_fields == {"region": "East", "segment": "SMB"}
+        assert reloaded.user_fields == {"my_notes": "Important"}
+        assert reloaded.external_fields == {"salesforce": {"SF_Score": 85}}
+
     async def test_invalid_source_type(self, async_session: AsyncSession) -> None:
         """Test that invalid source types return None."""
         account = AccountWithCustomFields(
