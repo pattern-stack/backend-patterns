@@ -116,10 +116,8 @@ class AccountService(BaseService[Account, AccountCreate, AccountUpdate]):
             if account.profile_data is None:
                 account.profile_data = {}
             account.profile_data["freeze_reason"] = reason
-            # Mark the field as modified for SQLAlchemy
-            from sqlalchemy.orm import attributes
-
-            attributes.flag_modified(account, "profile_data")
+            # Note: No need for flag_modified() - Field(dict) uses MutableDict
+            # which automatically tracks in-place mutations
 
         await db.commit()
         await db.refresh(account)
@@ -152,10 +150,8 @@ class AccountService(BaseService[Account, AccountCreate, AccountUpdate]):
         # Clear freeze reason from profile_data
         if account.profile_data and "freeze_reason" in account.profile_data:
             del account.profile_data["freeze_reason"]
-            # Mark the field as modified for SQLAlchemy
-            from sqlalchemy.orm import attributes
-
-            attributes.flag_modified(account, "profile_data")
+            # Note: No need for flag_modified() - Field(dict) uses MutableDict
+            # which automatically tracks in-place mutations
 
         await db.commit()
         await db.refresh(account)
