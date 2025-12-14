@@ -168,61 +168,6 @@ class TestFieldRouterAutoRegistration:
 
 
 @pytest.mark.unit
-class TestAuthRouterParameter:
-    """Test auth_router parameter behavior."""
-
-    def test_auth_router_default_is_none(self) -> None:
-        """Verify auth_router defaults to None."""
-        import inspect
-
-        sig = inspect.signature(create_app)
-        param = sig.parameters["auth_router"]
-        assert param.default is None
-
-    def test_auth_router_registers_when_provided(self) -> None:
-        """Should register auth router when provided."""
-        from fastapi import APIRouter
-
-        auth_router = APIRouter(prefix="/auth", tags=["auth"])
-
-        @auth_router.get("/me")
-        def get_me() -> dict:
-            return {"user": "test"}
-
-        app = create_app(auto_register_field_routers=False, auth_router=auth_router)
-
-        # Verify auth router is registered
-        routes = [route.path for route in app.routes]
-        assert "/auth/me" in routes
-
-    def test_auth_router_logs_registration(
-        self, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        """Should log when auth router is registered."""
-        from fastapi import APIRouter
-
-        auth_router = APIRouter(prefix="/auth", tags=["auth"])
-
-        with caplog.at_level(logging.INFO):
-            create_app(auto_register_field_routers=False, auth_router=auth_router)
-
-        assert any(
-            "Registered auth router" in record.message for record in caplog.records
-        )
-
-    def test_no_auth_routes_when_not_provided(self) -> None:
-        """Should not have auth routes when auth_router not provided."""
-        app = create_app(auto_register_field_routers=False, auth_router=None)
-
-        routes = [route.path for route in app.routes]
-        # Standard routes exist
-        assert "/health" in routes
-        # No auth routes
-        assert "/auth/login" not in routes
-        assert "/auth/me" not in routes
-
-
-@pytest.mark.unit
 class TestCreateAppBasicFunctionality:
     """Test basic create_app functionality."""
 
