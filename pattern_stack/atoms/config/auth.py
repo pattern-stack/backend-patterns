@@ -149,6 +149,17 @@ class PasswordConfig(BaseModel):
         default=1, description="Argon2 parallelism parameter"
     )
 
+    # Scrypt settings (if using scrypt)
+    scrypt_n: int = Field(
+        default=2**14,
+        description="Scrypt CPU/memory cost parameter (must be power of 2)",
+    )
+    scrypt_r: int = Field(default=8, description="Scrypt block size parameter")
+    scrypt_p: int = Field(default=1, description="Scrypt parallelization parameter")
+    scrypt_dklen: int = Field(
+        default=64, description="Scrypt derived key length in bytes"
+    )
+
     # Password History
     remember_password_history: int = Field(
         default=5, description="Number of previous passwords to remember"
@@ -181,6 +192,19 @@ class PasswordConfig(BaseModel):
         """Validate BCrypt rounds."""
         if not 4 <= v <= 20:
             raise ValueError("BCrypt rounds must be between 4 and 20")
+        return v
+
+    @field_validator("scrypt_n")
+    @classmethod
+    def validate_scrypt_n(cls, v: int) -> int:
+        """Validate scrypt N parameter (must be power of 2)."""
+        if v < 2:
+            raise ValueError("Scrypt N must be at least 2")
+        if v > 2**20:
+            raise ValueError("Scrypt N should not exceed 2^20")
+        # Check if power of 2: (n & (n-1)) == 0
+        if (v & (v - 1)) != 0:
+            raise ValueError("Scrypt N must be a power of 2")
         return v
 
     def get_password_requirements(self) -> dict[str, Any]:

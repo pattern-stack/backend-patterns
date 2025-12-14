@@ -1,42 +1,52 @@
-"""Password hashing and validation utilities."""
+"""Password hashing and validation utilities.
 
+Uses bcrypt directly instead of passlib (which is unmaintained since 2020).
+
+Supported Algorithms:
+    - bcrypt (default): Battle-tested, widely supported. 72-byte password limit.
+    - scrypt: Memory-hard, good for high-security applications.
+    - argon2: Not yet implemented. Requires argon2-cffi package.
+
+Algorithm Recommendations:
+    - bcrypt: Good default choice, excellent library support, fast enough for
+      most applications. Use bcrypt_rounds=12+ for production.
+    - scrypt: Better memory-hardness than bcrypt, built into Python stdlib.
+      Good choice when you need stronger resistance to GPU/ASIC attacks.
+    - argon2: Recommended by OWASP as the preferred algorithm for new systems.
+      Will be supported in a future release when argon2-cffi is added as a
+      dependency. Migration path: existing bcrypt/scrypt hashes will continue
+      to verify correctly alongside new argon2 hashes.
+
+bcrypt version prefixes:
+    - $2a$ - Original bcrypt (has rare security edge case with non-ASCII)
+    - $2b$ - Fixed bcrypt implementation (recommended, what Python bcrypt uses)
+    - $2x$ - Compatibility mode for buggy PHP implementations
+    - $2y$ - PHP's bcrypt implementation
+
+Note: bcrypt truncates passwords to 72 bytes. Longer passwords are accepted
+but only the first 72 bytes are used in the hash. This is a known limitation
+of the algorithm and is generally acceptable for reasonable password lengths.
+
+Error Handling:
+    verify_password() returns False for any verification failure, including
+    malformed hashes, invalid base64, or unknown formats. This is intentional
+    to avoid leaking information about why verification failed (security best
+    practice). Enable DEBUG logging for troubleshooting hash verification issues.
+"""
+
+import base64
+import hashlib
+import hmac
+import logging
+import os
 import re
 from typing import Any
 
-from passlib.context import CryptContext
+import bcrypt
 
 from pattern_stack.atoms.config.auth import get_cached_auth_config
 
-# Initialize password context once at module level
-_pwd_context: CryptContext | None = None
-
-
-def _get_password_context() -> CryptContext:
-    """Get configured password context, creating it if needed."""
-    global _pwd_context
-
-    if _pwd_context is None:
-        config = get_cached_auth_config().password
-
-        # Configure context based on algorithm
-        if config.hash_algorithm == "bcrypt":
-            _pwd_context = CryptContext(
-                schemes=["bcrypt"],
-                deprecated="auto",
-                bcrypt__rounds=config.bcrypt_rounds,
-            )
-        elif config.hash_algorithm == "argon2":
-            _pwd_context = CryptContext(
-                schemes=["argon2"],
-                deprecated="auto",
-                argon2__time_cost=config.argon2_time_cost,
-                argon2__memory_cost=config.argon2_memory_cost,
-                argon2__parallelism=config.argon2_parallelism,
-            )
-        else:  # scrypt
-            _pwd_context = CryptContext(schemes=["scrypt"], deprecated="auto")
-
-    return _pwd_context
+logger = logging.getLogger(__name__)
 
 
 def get_password_hash(password: str) -> str:
@@ -52,9 +62,34 @@ def get_password_hash(password: str) -> str:
     Performance:
         Target: <200ms per operation
     """
-    pwd_context = _get_password_context()
-    hashed: str = pwd_context.hash(password)
-    return hashed
+    config = get_cached_auth_config().password
+
+    if config.hash_algorithm == "bcrypt":
+        salt = bcrypt.gensalt(rounds=config.bcrypt_rounds)
+        hashed = bcrypt.hashpw(password.encode("utf-8"), salt)
+        return hashed.decode("utf-8")
+
+    if config.hash_algorithm == "argon2":
+        # Argon2 requires argon2-cffi package
+        raise NotImplementedError(
+            "Argon2 requires argon2-cffi package. Use bcrypt or scrypt instead."
+        )
+
+    # scrypt
+    salt = os.urandom(16)
+    # Use Python's built-in scrypt with configured parameters
+    derived = hashlib.scrypt(
+        password.encode("utf-8"),
+        salt=salt,
+        n=config.scrypt_n,
+        r=config.scrypt_r,
+        p=config.scrypt_p,
+        dklen=config.scrypt_dklen,
+    )
+    # Format: $scrypt$n$r$p$dklen$salt$hash (base64 encoded, params embedded)
+    salt_b64 = base64.b64encode(salt).decode("utf-8")
+    hash_b64 = base64.b64encode(derived).decode("utf-8")
+    return f"$scrypt${config.scrypt_n}${config.scrypt_r}${config.scrypt_p}${config.scrypt_dklen}${salt_b64}${hash_b64}"
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -68,9 +103,61 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     Returns:
         True if password matches, False otherwise
     """
-    pwd_context = _get_password_context()
-    result: bool = pwd_context.verify(plain_password, hashed_password)
-    return result
+    # Detect hash type by prefix
+    if hashed_password.startswith("$2"):
+        # bcrypt hash (starts with $2a$, $2b$, $2x$, or $2y$)
+        try:
+            return bcrypt.checkpw(
+                plain_password.encode("utf-8"), hashed_password.encode("utf-8")
+            )
+        except (ValueError, TypeError) as e:
+            logger.debug("bcrypt verification failed: %s", e)
+            return False
+
+    elif hashed_password.startswith("$scrypt$"):
+        # scrypt hash - supports both new format (with params) and legacy format
+        try:
+            parts = hashed_password.split("$")
+            if len(parts) == 8:
+                # New format: $scrypt$n$r$p$dklen$salt$hash
+                n = int(parts[2])
+                r = int(parts[3])
+                p = int(parts[4])
+                dklen = int(parts[5])
+                salt = base64.b64decode(parts[6])
+                stored_hash = base64.b64decode(parts[7])
+            elif len(parts) == 4:
+                # Legacy format: $scrypt$salt$hash (uses default params)
+                n, r, p, dklen = 2**14, 8, 1, 64
+                salt = base64.b64decode(parts[2])
+                stored_hash = base64.b64decode(parts[3])
+            else:
+                logger.debug(
+                    "scrypt hash has invalid format: expected 4 or 8 parts, got %d",
+                    len(parts),
+                )
+                return False
+
+            derived = hashlib.scrypt(
+                plain_password.encode("utf-8"),
+                salt=salt,
+                n=n,
+                r=r,
+                p=p,
+                dklen=dklen,
+            )
+            # Constant-time comparison
+            return hmac.compare_digest(derived, stored_hash)
+        except (ValueError, TypeError) as e:
+            logger.debug("scrypt verification failed: %s", e)
+            return False
+
+    else:
+        # Unknown hash format
+        logger.debug(
+            "Unknown hash format: does not start with '$2' (bcrypt) or '$scrypt$'"
+        )
+        return False
 
 
 def validate_password_strength(password: str) -> tuple[bool, list[str]]:
