@@ -2,6 +2,21 @@
 
 Uses bcrypt directly instead of passlib (which is unmaintained since 2020).
 
+Supported Algorithms:
+    - bcrypt (default): Battle-tested, widely supported. 72-byte password limit.
+    - scrypt: Memory-hard, good for high-security applications.
+    - argon2: Not yet implemented. Requires argon2-cffi package.
+
+Algorithm Recommendations:
+    - bcrypt: Good default choice, excellent library support, fast enough for
+      most applications. Use bcrypt_rounds=12+ for production.
+    - scrypt: Better memory-hardness than bcrypt, built into Python stdlib.
+      Good choice when you need stronger resistance to GPU/ASIC attacks.
+    - argon2: Recommended by OWASP as the preferred algorithm for new systems.
+      Will be supported in a future release when argon2-cffi is added as a
+      dependency. Migration path: existing bcrypt/scrypt hashes will continue
+      to verify correctly alongside new argon2 hashes.
+
 bcrypt version prefixes:
     - $2a$ - Original bcrypt (has rare security edge case with non-ASCII)
     - $2b$ - Fixed bcrypt implementation (recommended, what Python bcrypt uses)
@@ -11,11 +26,18 @@ bcrypt version prefixes:
 Note: bcrypt truncates passwords to 72 bytes. Longer passwords are accepted
 but only the first 72 bytes are used in the hash. This is a known limitation
 of the algorithm and is generally acceptable for reasonable password lengths.
+
+Error Handling:
+    verify_password() returns False for any verification failure, including
+    malformed hashes, invalid base64, or unknown formats. This is intentional
+    to avoid leaking information about why verification failed (security best
+    practice). Enable DEBUG logging for troubleshooting hash verification issues.
 """
 
 import base64
 import hashlib
 import hmac
+import logging
 import os
 import re
 from typing import Any
@@ -23,6 +45,8 @@ from typing import Any
 import bcrypt
 
 from pattern_stack.atoms.config.auth import get_cached_auth_config
+
+logger = logging.getLogger(__name__)
 
 
 def get_password_hash(password: str) -> str:
@@ -81,12 +105,13 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     """
     # Detect hash type by prefix
     if hashed_password.startswith("$2"):
-        # bcrypt hash (starts with $2a$, $2b$, or $2y$)
+        # bcrypt hash (starts with $2a$, $2b$, $2x$, or $2y$)
         try:
             return bcrypt.checkpw(
                 plain_password.encode("utf-8"), hashed_password.encode("utf-8")
             )
-        except (ValueError, TypeError):
+        except (ValueError, TypeError) as e:
+            logger.debug("bcrypt verification failed: %s", e)
             return False
 
     elif hashed_password.startswith("$scrypt$"):
@@ -107,6 +132,10 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
                 salt = base64.b64decode(parts[2])
                 stored_hash = base64.b64decode(parts[3])
             else:
+                logger.debug(
+                    "scrypt hash has invalid format: expected 4 or 8 parts, got %d",
+                    len(parts),
+                )
                 return False
 
             derived = hashlib.scrypt(
@@ -119,11 +148,15 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
             )
             # Constant-time comparison
             return hmac.compare_digest(derived, stored_hash)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError) as e:
+            logger.debug("scrypt verification failed: %s", e)
             return False
 
     else:
         # Unknown hash format
+        logger.debug(
+            "Unknown hash format: does not start with '$2' (bcrypt) or '$scrypt$'"
+        )
         return False
 
 
