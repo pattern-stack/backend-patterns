@@ -41,6 +41,9 @@ logger = get_logger(__name__)
 def create_app(
     settings: Settings | None = None,
     *,
+    auto_register_auth_router: bool = False,
+    auth_router_prefix: str = "/auth",
+    auth_router_db_dependency: DbDependency | None = None,
     auto_register_field_routers: bool = True,
     field_router_prefix: str = "/api/v1",
     field_router_db_dependency: DbDependency | None = None,
@@ -51,6 +54,11 @@ def create_app(
 
     Args:
         settings: Optional settings instance. If not provided, uses default settings.
+        auto_register_auth_router: Automatically register authentication router with
+            login, register, refresh, and me endpoints (default: False).
+        auth_router_prefix: URL prefix for auth endpoints (default: "/auth").
+        auth_router_db_dependency: Optional custom db dependency for auth router.
+            If not provided, uses pattern_stack.atoms.data.session.get_db.
         auto_register_field_routers: Automatically register field routers for models
             with ExtensibleFieldsMixin (default: True). Set to False to disable.
         field_router_prefix: API prefix for field routers (default: "/api/v1").
@@ -70,6 +78,7 @@ def create_app(
         - Request logging middleware
         - Exception handlers
         - Health and readiness endpoints
+        - Auto-registered auth router (if enabled)
         - Auto-registered field routers (unless disabled)
 
     Example:
@@ -78,10 +87,16 @@ def create_app(
         >>> # Zero-config - auto-registers field routers for ExtensibleFieldsMixin models
         >>> app = create_app()
         >>>
-        >>> # Custom prefix
+        >>> # Enable auth router with default /auth prefix
+        >>> app = create_app(auto_register_auth_router=True)
+        >>>
+        >>> # Auth router with custom prefix
+        >>> app = create_app(auto_register_auth_router=True, auth_router_prefix="/api/auth")
+        >>>
+        >>> # Custom field router prefix
         >>> app = create_app(field_router_prefix="/v2")
         >>>
-        >>> # Explicit opt-out
+        >>> # Explicit opt-out of field routers
         >>> app = create_app(auto_register_field_routers=False)
         >>>
         >>> # Custom Base class (advanced, for multi-database setups)
@@ -326,6 +341,36 @@ def create_app(
         # Example: metrics.record_health_check(checks)
 
         return response_data
+
+    # Auth router registration
+    if auto_register_auth_router:
+        try:
+            from pattern_stack.organisms.api.auth_router import create_auth_router
+
+            # Use provided db dependency or default to pattern_stack's get_db
+            auth_db_dep = auth_router_db_dependency
+            if auth_db_dep is None:
+                from pattern_stack.atoms.data.session import get_db
+
+                auth_db_dep = get_db
+
+            auth_router = create_auth_router(
+                get_session=auth_db_dep,
+                prefix=auth_router_prefix,
+                tags=["auth"],
+            )
+            app.include_router(auth_router)
+
+            logger.info(
+                "Auto-registered auth router at %s (endpoints: login, register, refresh, me)",
+                auth_router_prefix,
+            )
+        except ImportError as e:
+            logger.warning(
+                "Could not register auth router: %s. "
+                "Ensure pattern_stack auth modules are available.",
+                e,
+            )
 
     # Field router discovery and registration
     # Wrapped in try-except since database module may not be configured
