@@ -26,6 +26,7 @@ from pattern_stack.atoms.config.settings import Settings, get_settings
 from pattern_stack.atoms.shared.logging import get_logger
 
 if TYPE_CHECKING:
+    from fastapi import APIRouter
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import DeclarativeBase
 
@@ -46,6 +47,7 @@ def create_app(
     field_router_db_dependency: DbDependency | None = None,
     field_router_auth_dependency: AuthDependency | None = None,
     base_class: type[DeclarativeBase] | None = None,
+    auth_router: APIRouter | None = None,
 ) -> FastAPI:
     """Create and configure FastAPI application.
 
@@ -63,6 +65,17 @@ def create_app(
             - org_id: UUID (optional) - used for organization fields
         base_class: SQLAlchemy Base class for model discovery. If None, uses the
             framework's Base class from pattern_stack.atoms.data.database.
+        auth_router: Optional pre-configured authentication router to include.
+            Create using `pattern_stack.organisms.api.create_auth_router()`.
+            This pattern maintains proper layer separation (atoms doesn't import
+            from organisms - instead the router is passed in from higher layers).
+
+            WARNING: Authentication endpoints are targets for brute-force attacks.
+            Rate limiting is NOT included. Implement rate limiting at the application
+            or infrastructure level. Recommended limits:
+            - /login: 5 attempts per minute per IP
+            - /register: 3 attempts per minute per IP
+            - /refresh: 10 requests per minute per user
 
     Returns:
         Configured FastAPI application instance with:
@@ -70,6 +83,7 @@ def create_app(
         - Request logging middleware
         - Exception handlers
         - Health and readiness endpoints
+        - Auth router (if provided)
         - Auto-registered field routers (unless disabled)
 
     Example:
@@ -78,10 +92,10 @@ def create_app(
         >>> # Zero-config - auto-registers field routers for ExtensibleFieldsMixin models
         >>> app = create_app()
         >>>
-        >>> # Custom prefix
+        >>> # Custom field router prefix
         >>> app = create_app(field_router_prefix="/v2")
         >>>
-        >>> # Explicit opt-out
+        >>> # Explicit opt-out of field routers
         >>> app = create_app(auto_register_field_routers=False)
         >>>
         >>> # Custom Base class (advanced, for multi-database setups)
@@ -90,6 +104,12 @@ def create_app(
         >>> # With auth dependency for auth-aware metadata endpoint
         >>> from my_app.auth import get_current_user
         >>> app = create_app(field_router_auth_dependency=get_current_user)
+        >>>
+        >>> # With authentication router (created at organisms layer, passed in)
+        >>> from pattern_stack.organisms.api import create_auth_router
+        >>> from my_app.database import get_db
+        >>> auth_router = create_auth_router(get_session=get_db)
+        >>> app = create_app(auth_router=auth_router)
     """
     if settings is None:
         settings = get_settings()
@@ -326,6 +346,16 @@ def create_app(
         # Example: metrics.record_health_check(checks)
 
         return response_data
+
+    # Register auth router if provided
+    # Note: The auth_router is created at the organisms layer and passed in
+    # to maintain proper layer separation (atoms doesn't import from organisms)
+    if auth_router is not None:
+        app.include_router(auth_router)
+        logger.info(
+            "Registered auth router at %s (endpoints: login, register, refresh, me)",
+            auth_router.prefix or "/auth",
+        )
 
     # Field router discovery and registration
     # Wrapped in try-except since database module may not be configured
