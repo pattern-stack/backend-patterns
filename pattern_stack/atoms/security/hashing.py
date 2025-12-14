@@ -1,42 +1,18 @@
-"""Password hashing and validation utilities."""
+"""Password hashing and validation utilities.
 
+Uses bcrypt directly instead of passlib (which is unmaintained since 2020).
+"""
+
+import base64
+import hashlib
+import hmac
+import os
 import re
 from typing import Any
 
-from passlib.context import CryptContext
+import bcrypt
 
 from pattern_stack.atoms.config.auth import get_cached_auth_config
-
-# Initialize password context once at module level
-_pwd_context: CryptContext | None = None
-
-
-def _get_password_context() -> CryptContext:
-    """Get configured password context, creating it if needed."""
-    global _pwd_context
-
-    if _pwd_context is None:
-        config = get_cached_auth_config().password
-
-        # Configure context based on algorithm
-        if config.hash_algorithm == "bcrypt":
-            _pwd_context = CryptContext(
-                schemes=["bcrypt"],
-                deprecated="auto",
-                bcrypt__rounds=config.bcrypt_rounds,
-            )
-        elif config.hash_algorithm == "argon2":
-            _pwd_context = CryptContext(
-                schemes=["argon2"],
-                deprecated="auto",
-                argon2__time_cost=config.argon2_time_cost,
-                argon2__memory_cost=config.argon2_memory_cost,
-                argon2__parallelism=config.argon2_parallelism,
-            )
-        else:  # scrypt
-            _pwd_context = CryptContext(schemes=["scrypt"], deprecated="auto")
-
-    return _pwd_context
 
 
 def get_password_hash(password: str) -> str:
@@ -52,9 +28,34 @@ def get_password_hash(password: str) -> str:
     Performance:
         Target: <200ms per operation
     """
-    pwd_context = _get_password_context()
-    hashed: str = pwd_context.hash(password)
-    return hashed
+    config = get_cached_auth_config().password
+
+    if config.hash_algorithm == "bcrypt":
+        salt = bcrypt.gensalt(rounds=config.bcrypt_rounds)
+        hashed = bcrypt.hashpw(password.encode("utf-8"), salt)
+        return hashed.decode("utf-8")
+
+    elif config.hash_algorithm == "argon2":
+        # Argon2 requires argon2-cffi package
+        raise NotImplementedError(
+            "Argon2 requires argon2-cffi package. Use bcrypt or scrypt instead."
+        )
+
+    else:  # scrypt
+        salt = os.urandom(16)
+        # Use Python's built-in scrypt
+        derived = hashlib.scrypt(
+            password.encode("utf-8"),
+            salt=salt,
+            n=2**14,  # CPU/memory cost
+            r=8,  # Block size
+            p=1,  # Parallelization
+            dklen=64,
+        )
+        # Format: $scrypt$salt$hash (base64 encoded)
+        salt_b64 = base64.b64encode(salt).decode("utf-8")
+        hash_b64 = base64.b64encode(derived).decode("utf-8")
+        return f"$scrypt${salt_b64}${hash_b64}"
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -68,9 +69,40 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     Returns:
         True if password matches, False otherwise
     """
-    pwd_context = _get_password_context()
-    result: bool = pwd_context.verify(plain_password, hashed_password)
-    return result
+    # Detect hash type by prefix
+    if hashed_password.startswith("$2"):
+        # bcrypt hash (starts with $2a$, $2b$, or $2y$)
+        try:
+            return bcrypt.checkpw(
+                plain_password.encode("utf-8"), hashed_password.encode("utf-8")
+            )
+        except (ValueError, TypeError):
+            return False
+
+    elif hashed_password.startswith("$scrypt$"):
+        # scrypt hash
+        try:
+            parts = hashed_password.split("$")
+            if len(parts) != 4:
+                return False
+            salt = base64.b64decode(parts[2])
+            stored_hash = base64.b64decode(parts[3])
+            derived = hashlib.scrypt(
+                plain_password.encode("utf-8"),
+                salt=salt,
+                n=2**14,
+                r=8,
+                p=1,
+                dklen=64,
+            )
+            # Constant-time comparison
+            return hmac.compare_digest(derived, stored_hash)
+        except (ValueError, TypeError):
+            return False
+
+    else:
+        # Unknown hash format
+        return False
 
 
 def validate_password_strength(password: str) -> tuple[bool, list[str]]:

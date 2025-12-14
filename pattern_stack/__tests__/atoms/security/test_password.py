@@ -1,5 +1,6 @@
 """Tests for password hashing and validation utilities."""
 
+import pytest
 from unittest.mock import MagicMock, patch
 
 from pattern_stack.atoms.security.hashing import (
@@ -13,64 +14,41 @@ from pattern_stack.atoms.security.hashing import (
 class TestPasswordHashing:
     """Test password hashing and verification."""
 
-    @patch("pattern_stack.atoms.security.hashing.CryptContext")
     @patch("pattern_stack.atoms.security.hashing.get_cached_auth_config")
-    @patch("pattern_stack.atoms.security.hashing._pwd_context", None)  # Reset global
-    def test_get_password_hash_with_argon2(self, mock_config, mock_crypt_context):
-        """Test password hashing with Argon2 algorithm."""
+    def test_get_password_hash_with_argon2_raises(self, mock_config):
+        """Test that argon2 algorithm raises NotImplementedError."""
         mock_password_config = MagicMock()
         mock_password_config.hash_algorithm = "argon2"
-        mock_password_config.argon2_time_cost = 2
-        mock_password_config.argon2_memory_cost = 65536
-        mock_password_config.argon2_parallelism = 1
-        mock_password_config.bcrypt_rounds = 12
 
         mock_config.return_value.password = mock_password_config
 
-        # Mock the CryptContext instance
-        mock_ctx_instance = MagicMock()
-        mock_ctx_instance.hash.return_value = "$argon2$hashed"
-        mock_crypt_context.return_value = mock_ctx_instance
+        with pytest.raises(NotImplementedError, match="Argon2 requires argon2-cffi"):
+            get_password_hash("test_password")
 
-        password = "test_password_123"
-        hashed = get_password_hash(password)
-
-        # Verify CryptContext was created with argon2 settings
-        mock_crypt_context.assert_called_once_with(
-            schemes=["argon2"],
-            deprecated="auto",
-            argon2__time_cost=2,
-            argon2__memory_cost=65536,
-            argon2__parallelism=1,
-        )
-        mock_ctx_instance.hash.assert_called_once_with(password)
-        assert hashed == "$argon2$hashed"
-
-    @patch("pattern_stack.atoms.security.hashing.CryptContext")
     @patch("pattern_stack.atoms.security.hashing.get_cached_auth_config")
-    @patch("pattern_stack.atoms.security.hashing._pwd_context", None)  # Reset global
-    def test_get_password_hash_with_scrypt(self, mock_config, mock_crypt_context):
+    def test_get_password_hash_with_scrypt(self, mock_config):
         """Test password hashing with scrypt algorithm."""
         mock_password_config = MagicMock()
         mock_password_config.hash_algorithm = "scrypt"
-        mock_password_config.bcrypt_rounds = 12
 
         mock_config.return_value.password = mock_password_config
-
-        # Mock the CryptContext instance
-        mock_ctx_instance = MagicMock()
-        mock_ctx_instance.hash.return_value = "$scrypt$hashed"
-        mock_crypt_context.return_value = mock_ctx_instance
 
         password = "test_password_123"
         hashed = get_password_hash(password)
 
-        # Verify CryptContext was created with scrypt settings
-        mock_crypt_context.assert_called_once_with(
-            schemes=["scrypt"], deprecated="auto"
-        )
-        mock_ctx_instance.hash.assert_called_once_with(password)
-        assert hashed == "$scrypt$hashed"
+        # Verify scrypt hash format
+        assert hashed.startswith("$scrypt$")
+        parts = hashed.split("$")
+        assert len(parts) == 4  # Empty, "scrypt", salt, hash
+
+        # Verify round-trip works
+        assert verify_password(password, hashed)
+        assert not verify_password("wrong_password", hashed)
+
+    def test_verify_password_unknown_format_returns_false(self):
+        """Test that unknown hash formats return False."""
+        assert verify_password("password", "unknown_hash_format") is False
+        assert verify_password("password", "$unknown$hash") is False
 
     def test_get_password_hash_returns_hash(self):
         """Test that password hashing returns a hash string."""
