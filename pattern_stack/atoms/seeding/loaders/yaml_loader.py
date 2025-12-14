@@ -8,6 +8,11 @@ _meta:
   version: "1.0"
   description: "Demo seed data"
 
+# Optional: include other seed files (processed in order)
+_includes:
+  - 01-users.yaml
+  - 02-accounts.yaml
+
 households:
   - seed_key: demo-household
     display_name: "Demo Household"
@@ -27,9 +32,10 @@ transactions:
 
 The loader:
 1. Parses the YAML file
-2. Looks up registered SeedSpec classes by entity type
-3. Creates SeedSpec instances with type coercion
-4. Returns a SeedPlan with specs in dependency order
+2. Processes `_includes` files recursively (relative to parent file)
+3. Looks up registered SeedSpec classes by entity type
+4. Creates SeedSpec instances with type coercion
+5. Returns a SeedPlan with specs in dependency order
 """
 
 from pathlib import Path
@@ -118,8 +124,77 @@ def _process_entities(
             plan.add(spec)
 
 
+def _process_includes(
+    data: dict[str, object],
+    base_path: Path,
+    specs: dict[str, type[SeedSpec]],
+    plan: SeedPlan,
+    visited: set[Path] | None = None,
+) -> None:
+    """Process _includes directive, loading included files recursively.
+
+    Args:
+        data: Parsed YAML data that may contain _includes
+        base_path: Directory to resolve relative include paths from
+        specs: Mapping of entity_type -> SeedSpec class
+        plan: SeedPlan to add specs to
+        visited: Set of already-visited paths (for cycle detection)
+    """
+    if visited is None:
+        visited = set()
+
+    includes = data.get("_includes", [])
+    if not includes:
+        return
+
+    if not isinstance(includes, list):
+        raise SeedFileError(f"_includes must be a list, got {type(includes).__name__}")
+
+    for include_file in includes:
+        if not isinstance(include_file, str):
+            raise SeedFileError(
+                f"_includes items must be strings, got {type(include_file).__name__}"
+            )
+
+        include_path = (base_path / include_file).resolve()
+
+        # Check for circular includes
+        if include_path in visited:
+            raise SeedFileError(
+                f"Circular include detected: {include_file} already included"
+            )
+
+        if not include_path.exists():
+            raise SeedFileError(
+                f"Included file not found: {include_file} (resolved to {include_path})"
+            )
+
+        visited.add(include_path)
+
+        # Load and process the included file
+        with open(include_path, encoding="utf-8") as f:
+            include_data = parse_yaml(f.read(), source=include_path)
+
+        # Recursively process any nested includes first
+        _process_includes(include_data, include_path.parent, specs, plan, visited)
+
+        # Then process entities from this included file
+        _process_entities(include_data, specs, plan, source=include_path)
+
+
 def load_yaml(path: Path) -> SeedPlan:
     """Load a YAML seed file into a SeedPlan.
+
+    Supports `_includes` directive to compose multiple seed files:
+
+    ```yaml
+    _includes:
+      - 01-users.yaml
+      - 02-accounts.yaml
+    ```
+
+    Included files are resolved relative to the parent file's directory
+    and processed in order. Circular includes are detected and rejected.
 
     Args:
         path: Path to the YAML file
@@ -130,11 +205,20 @@ def load_yaml(path: Path) -> SeedPlan:
     Raises:
         SeedFileError: If entity type not registered or invalid format
     """
+    path = Path(path).resolve()
+
     with open(path, encoding="utf-8") as f:
         data = parse_yaml(f.read(), source=path)
 
     plan = SeedPlan(source_file=str(path))
+    visited: set[Path] = {path}
+
+    # Process includes first (they come before entities in the main file)
+    _process_includes(data, path.parent, _SPEC_REGISTRY, plan, visited)
+
+    # Then process entities in the main file
     _process_entities(data, _SPEC_REGISTRY, plan, source=path)
+
     return plan
 
 
