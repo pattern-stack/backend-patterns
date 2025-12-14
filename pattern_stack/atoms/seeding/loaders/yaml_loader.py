@@ -148,9 +148,7 @@ def _process_includes(
         return
 
     if not isinstance(includes, list):
-        raise SeedFileError(
-            f"_includes must be a list, got {type(includes).__name__}"
-        )
+        raise SeedFileError(f"_includes must be a list, got {type(includes).__name__}")
 
     for include_file in includes:
         if not isinstance(include_file, str):
@@ -168,8 +166,7 @@ def _process_includes(
 
         if not include_path.exists():
             raise SeedFileError(
-                f"Included file not found: {include_file} "
-                f"(resolved to {include_path})"
+                f"Included file not found: {include_file} (resolved to {include_path})"
             )
 
         visited.add(include_path)
@@ -179,9 +176,7 @@ def _process_includes(
             include_data = parse_yaml(f.read(), source=include_path)
 
         # Recursively process any nested includes first
-        _process_includes(
-            include_data, include_path.parent, specs, plan, visited
-        )
+        _process_includes(include_data, include_path.parent, specs, plan, visited)
 
         # Then process entities from this included file
         _process_entities(include_data, specs, plan, source=include_path)
