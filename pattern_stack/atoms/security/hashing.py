@@ -1,6 +1,16 @@
 """Password hashing and validation utilities.
 
 Uses bcrypt directly instead of passlib (which is unmaintained since 2020).
+
+bcrypt version prefixes:
+    - $2a$ - Original bcrypt (has rare security edge case with non-ASCII)
+    - $2b$ - Fixed bcrypt implementation (recommended, what Python bcrypt uses)
+    - $2x$ - Compatibility mode for buggy PHP implementations
+    - $2y$ - PHP's bcrypt implementation
+
+Note: bcrypt truncates passwords to 72 bytes. Longer passwords are accepted
+but only the first 72 bytes are used in the hash. This is a known limitation
+of the algorithm and is generally acceptable for reasonable password lengths.
 """
 
 import base64
@@ -35,27 +45,27 @@ def get_password_hash(password: str) -> str:
         hashed = bcrypt.hashpw(password.encode("utf-8"), salt)
         return hashed.decode("utf-8")
 
-    elif config.hash_algorithm == "argon2":
+    if config.hash_algorithm == "argon2":
         # Argon2 requires argon2-cffi package
         raise NotImplementedError(
             "Argon2 requires argon2-cffi package. Use bcrypt or scrypt instead."
         )
 
-    else:  # scrypt
-        salt = os.urandom(16)
-        # Use Python's built-in scrypt
-        derived = hashlib.scrypt(
-            password.encode("utf-8"),
-            salt=salt,
-            n=2**14,  # CPU/memory cost
-            r=8,  # Block size
-            p=1,  # Parallelization
-            dklen=64,
-        )
-        # Format: $scrypt$salt$hash (base64 encoded)
-        salt_b64 = base64.b64encode(salt).decode("utf-8")
-        hash_b64 = base64.b64encode(derived).decode("utf-8")
-        return f"$scrypt${salt_b64}${hash_b64}"
+    # scrypt
+    salt = os.urandom(16)
+    # Use Python's built-in scrypt with configured parameters
+    derived = hashlib.scrypt(
+        password.encode("utf-8"),
+        salt=salt,
+        n=config.scrypt_n,
+        r=config.scrypt_r,
+        p=config.scrypt_p,
+        dklen=config.scrypt_dklen,
+    )
+    # Format: $scrypt$n$r$p$dklen$salt$hash (base64 encoded, params embedded)
+    salt_b64 = base64.b64encode(salt).decode("utf-8")
+    hash_b64 = base64.b64encode(derived).decode("utf-8")
+    return f"$scrypt${config.scrypt_n}${config.scrypt_r}${config.scrypt_p}${config.scrypt_dklen}${salt_b64}${hash_b64}"
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -80,20 +90,32 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
             return False
 
     elif hashed_password.startswith("$scrypt$"):
-        # scrypt hash
+        # scrypt hash - supports both new format (with params) and legacy format
         try:
             parts = hashed_password.split("$")
-            if len(parts) != 4:
+            if len(parts) == 8:
+                # New format: $scrypt$n$r$p$dklen$salt$hash
+                n = int(parts[2])
+                r = int(parts[3])
+                p = int(parts[4])
+                dklen = int(parts[5])
+                salt = base64.b64decode(parts[6])
+                stored_hash = base64.b64decode(parts[7])
+            elif len(parts) == 4:
+                # Legacy format: $scrypt$salt$hash (uses default params)
+                n, r, p, dklen = 2**14, 8, 1, 64
+                salt = base64.b64decode(parts[2])
+                stored_hash = base64.b64decode(parts[3])
+            else:
                 return False
-            salt = base64.b64decode(parts[2])
-            stored_hash = base64.b64decode(parts[3])
+
             derived = hashlib.scrypt(
                 plain_password.encode("utf-8"),
                 salt=salt,
-                n=2**14,
-                r=8,
-                p=1,
-                dklen=64,
+                n=n,
+                r=r,
+                p=p,
+                dklen=dklen,
             )
             # Constant-time comparison
             return hmac.compare_digest(derived, stored_hash)

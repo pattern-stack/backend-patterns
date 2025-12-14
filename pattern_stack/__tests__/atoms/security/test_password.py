@@ -1,7 +1,8 @@
 """Tests for password hashing and validation utilities."""
 
-import pytest
 from unittest.mock import MagicMock, patch
+
+import pytest
 
 from pattern_stack.atoms.security.hashing import (
     get_password_hash,
@@ -30,16 +31,20 @@ class TestPasswordHashing:
         """Test password hashing with scrypt algorithm."""
         mock_password_config = MagicMock()
         mock_password_config.hash_algorithm = "scrypt"
+        mock_password_config.scrypt_n = 2**14
+        mock_password_config.scrypt_r = 8
+        mock_password_config.scrypt_p = 1
+        mock_password_config.scrypt_dklen = 64
 
         mock_config.return_value.password = mock_password_config
 
         password = "test_password_123"
         hashed = get_password_hash(password)
 
-        # Verify scrypt hash format
+        # Verify new scrypt hash format includes parameters
         assert hashed.startswith("$scrypt$")
         parts = hashed.split("$")
-        assert len(parts) == 4  # Empty, "scrypt", salt, hash
+        assert len(parts) == 8  # Empty, "scrypt", n, r, p, dklen, salt, hash
 
         # Verify round-trip works
         assert verify_password(password, hashed)
@@ -145,6 +150,97 @@ class TestPasswordHashing:
             hashed = get_password_hash(password)
             # bcrypt hashes should be 60 characters long
             assert len(hashed) == 60, f"Hash length incorrect for password: {password}"
+
+    def test_verify_password_malformed_scrypt_wrong_parts(self):
+        """Test that malformed scrypt hashes with wrong number of parts return False."""
+        # Too few parts
+        assert verify_password("password", "$scrypt$") is False
+        assert verify_password("password", "$scrypt$salt") is False
+        assert verify_password("password", "$scrypt$16384$8") is False
+        # 5 parts (missing some params)
+        assert verify_password("password", "$scrypt$16384$8$1$salt") is False
+
+    def test_verify_password_malformed_scrypt_non_integer_params(self):
+        """Test that scrypt hashes with non-integer params return False."""
+        import base64
+
+        salt_b64 = base64.b64encode(b"0123456789abcdef").decode()
+        hash_b64 = base64.b64encode(b"x" * 64).decode()
+
+        # Non-integer n parameter
+        assert (
+            verify_password(
+                "password", f"$scrypt$not_a_number$8$1$64${salt_b64}${hash_b64}"
+            )
+            is False
+        )
+        # Non-integer r parameter
+        assert (
+            verify_password("password", f"$scrypt$16384$abc$1$64${salt_b64}${hash_b64}")
+            is False
+        )
+
+    def test_verify_password_malformed_scrypt_invalid_base64(self):
+        """Test that scrypt hashes with invalid base64 return False."""
+        # Invalid base64 in salt (new format)
+        assert (
+            verify_password("password", "$scrypt$16384$8$1$64$!!!invalid!!$validhash==")
+            is False
+        )
+        # Invalid base64 in hash (legacy format)
+        assert (
+            verify_password("password", "$scrypt$dmFsaWRzYWx0$!!!invalid!!!") is False
+        )
+
+    def test_verify_password_bcrypt_long_password_72_byte_limit(self):
+        """Test bcrypt's 72-byte password truncation behavior.
+
+        bcrypt only uses the first 72 bytes of a password. Passwords that share
+        the same first 72 bytes will hash to the same value.
+        """
+        # Create a password exactly 72 bytes
+        base_password = "A" * 72
+
+        # Create longer passwords with same first 72 bytes
+        password_73_bytes = base_password + "B"
+        password_100_bytes = base_password + "C" * 28
+
+        # Hash the base password
+        hashed = get_password_hash(base_password)
+
+        # Due to bcrypt's 72-byte limit, all these should verify as True
+        assert verify_password(base_password, hashed) is True
+        assert verify_password(password_73_bytes, hashed) is True
+        assert verify_password(password_100_bytes, hashed) is True
+
+        # But a password with different first 72 bytes should not match
+        different_password = "B" * 72
+        assert verify_password(different_password, hashed) is False
+
+    def test_verify_password_scrypt_legacy_format(self):
+        """Test that legacy scrypt format (without embedded params) still works."""
+        import base64
+
+        # Manually create a legacy format hash
+        password = "test_password"
+        salt = b"0123456789abcdef"
+        import hashlib
+
+        derived = hashlib.scrypt(
+            password.encode("utf-8"),
+            salt=salt,
+            n=2**14,
+            r=8,
+            p=1,
+            dklen=64,
+        )
+        salt_b64 = base64.b64encode(salt).decode("utf-8")
+        hash_b64 = base64.b64encode(derived).decode("utf-8")
+        legacy_hash = f"$scrypt${salt_b64}${hash_b64}"
+
+        # Should verify correctly with legacy format
+        assert verify_password(password, legacy_hash) is True
+        assert verify_password("wrong_password", legacy_hash) is False
 
 
 class TestPasswordValidation:
