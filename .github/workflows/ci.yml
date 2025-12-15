@@ -93,7 +93,7 @@ jobs:
 
       - name: Upload coverage data
         if: matrix.python-version == '3.11' && steps.check-python.outputs.has-python == 'true'
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: coverage-data
           path: coverage.xml
@@ -127,7 +127,7 @@ jobs:
 
       - name: Upload coverage reports
         if: steps.check-python.outputs.has-python == 'true'
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: coverage-${{ matrix.python-version }}
           path: htmlcov/
@@ -385,7 +385,7 @@ jobs:
 
       - name: Upload benchmark results
         if: steps.check-benchmarks.outputs.has-benchmarks == 'true'
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: benchmark-results
           path: benchmark_results.json
