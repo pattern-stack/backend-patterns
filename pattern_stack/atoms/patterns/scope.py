@@ -21,17 +21,16 @@ Example:
     household_ids = get_scope("household_ids")  # Returns list[UUID]
 """
 
+import threading
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
-from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
+from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, overload
 from uuid import UUID
 
 from pattern_stack.atoms.shared.logging import get_logger
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
-
-    from pattern_stack.features.users import User
 
 logger = get_logger(__name__)
 
@@ -56,6 +55,8 @@ class ScopeRegistry:
     """
 
     _loaders: ClassVar[dict[str, ScopeLoader]] = {}
+    _lock: ClassVar[threading.Lock] = threading.Lock()
+    _failed_scopes: ClassVar[set[str]] = set()  # Track scopes that failed to load
 
     @classmethod
     def register(cls, name: str) -> Callable[[ScopeLoader], ScopeLoader]:
@@ -74,16 +75,21 @@ class ScopeRegistry:
         """
 
         def decorator(fn: ScopeLoader) -> ScopeLoader:
-            if name in cls._loaders:
-                logger.warning(f"Scope '{name}' is being re-registered, overwriting previous loader")
-            cls._loaders[name] = fn
-            logger.debug(f"Registered scope loader: {name}")
+            with cls._lock:
+                if name in cls._loaders:
+                    logger.warning(
+                        f"Scope '{name}' is being re-registered, overwriting previous loader"
+                    )
+                cls._loaders[name] = fn
+                logger.debug(f"Registered scope loader: {name}")
             return fn
 
         return decorator
 
     @classmethod
-    async def load_all(cls, db: "AsyncSession", user_id: UUID) -> dict[str, Any]:
+    async def load_all(
+        cls, db: "AsyncSession", user_id: UUID, *, strict: bool = False
+    ) -> dict[str, Any]:
         """Load all registered scopes for a user.
 
         Called during session initialization after authentication.
@@ -91,18 +97,26 @@ class ScopeRegistry:
         Args:
             db: Database session
             user_id: Authenticated user's ID
+            strict: If True, raise exception on any loader failure. Default False.
 
         Returns:
             Dictionary of scope_name -> loaded_value
+
+        Raises:
+            RuntimeError: If strict=True and any scope fails to load
         """
         scopes: dict[str, Any] = {}
+        cls._failed_scopes.clear()  # Reset for this load cycle
 
         for name, loader in cls._loaders.items():
             try:
                 scopes[name] = await loader(db, user_id)
                 logger.debug(f"Loaded scope '{name}': {scopes[name]}")
             except Exception as e:
-                logger.error(f"Failed to load scope '{name}': {e}")
+                cls._failed_scopes.add(name)
+                logger.error(f"Failed to load scope '{name}' for user {user_id}: {e}")
+                if strict:
+                    raise RuntimeError(f"Scope '{name}' failed to load: {e}") from e
                 scopes[name] = None  # Don't fail auth, but scope is unavailable
 
         return scopes
@@ -119,9 +133,22 @@ class ScopeRegistry:
         return list(cls._loaders.keys())
 
     @classmethod
+    def get_failed_scopes(cls) -> set[str]:
+        """Get names of scopes that failed to load in the last load_all() call.
+
+        Useful for debugging and monitoring.
+
+        Returns:
+            Set of scope names that failed to load
+        """
+        return cls._failed_scopes.copy()
+
+    @classmethod
     def clear(cls) -> None:
         """Clear all registered loaders. Primarily for testing."""
-        cls._loaders.clear()
+        with cls._lock:
+            cls._loaders.clear()
+            cls._failed_scopes.clear()
 
 
 def set_scopes(scopes: dict[str, Any]) -> None:
@@ -135,20 +162,35 @@ def set_scopes(scopes: dict[str, Any]) -> None:
     _scopes.set(scopes)
 
 
+@overload
+def get_scope(name: str) -> Any | None: ...
+
+
+@overload
+def get_scope(name: str, default: T) -> T | Any: ...
+
+
 def get_scope(name: str, default: T | None = None) -> T | Any | None:
     """Get a specific scope value from context.
 
     Args:
         name: Scope name (e.g., "household_ids")
-        default: Default value if scope not found
+        default: Default value if scope not found. When provided, the return
+            type includes the default's type for better type inference.
 
     Returns:
         The scope value, or default if not found
 
     Example:
+        # Without default - may return None
+        household_ids = get_scope("household_ids")
+        if household_ids is None:
+            raise PermissionError("No household context")
+
+        # With default - returns list type
         household_ids = get_scope("household_ids", [])
-        if not household_ids:
-            raise PermissionError("User has no household access")
+        for hid in household_ids:  # Type checker knows this is iterable
+            ...
     """
     scopes = _scopes.get()
     if scopes is None:
@@ -171,7 +213,13 @@ def clear_scopes() -> None:
     _scopes.set(None)
 
 
-async def initialize_session(db: "AsyncSession", user: "User", user_id: UUID | None = None) -> None:
+async def initialize_session(
+    db: "AsyncSession",
+    user: Any = None,
+    user_id: UUID | None = None,
+    *,
+    strict: bool = False,
+) -> None:
     """Initialize session context after authentication.
 
     This is THE entry point for setting up request context. Call this after
@@ -183,8 +231,10 @@ async def initialize_session(db: "AsyncSession", user: "User", user_id: UUID | N
 
     Args:
         db: Database session
-        user: Authenticated User object (or None if using user_id directly)
+        user: Any object with an 'id' attribute (e.g., User model). Can be None
+            if using user_id directly.
         user_id: User ID (alternative to passing user object)
+        strict: If True, raise exception on any scope loader failure
 
     Example:
         # In REST dependency
@@ -194,6 +244,9 @@ async def initialize_session(db: "AsyncSession", user: "User", user_id: UUID | N
         # In CLI command
         user = await get_user_from_config()
         await initialize_session(db, user)
+
+        # Using user_id directly
+        await initialize_session(db, user_id=current_user_id)
     """
     from pattern_stack.atoms.patterns.context import set_current_user_id
 
@@ -208,10 +261,12 @@ async def initialize_session(db: "AsyncSession", user: "User", user_id: UUID | N
     set_current_user_id(uid)
 
     # Load all registered scopes
-    scopes = await ScopeRegistry.load_all(db, uid)
+    scopes = await ScopeRegistry.load_all(db, uid, strict=strict)
     set_scopes(scopes)
 
-    logger.debug(f"Session initialized for user {uid} with scopes: {list(scopes.keys())}")
+    logger.debug(
+        f"Session initialized for user {uid} with scopes: {list(scopes.keys())}"
+    )
 
 
 def cleanup_session() -> None:
