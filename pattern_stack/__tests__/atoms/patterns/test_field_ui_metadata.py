@@ -150,9 +150,9 @@ class TestUIMetadataBasics:
 
     def test_ui_reference_storage(self):
         """Test ui_reference parameter is stored correctly."""
+        # Test ui_reference storage on Field instance (no FK needed for storage test)
         field = Field(
             UUID,
-            foreign_key="categories.id",
             ui_type="entity",
             ui_reference={"entity": "categories", "display_field": "name"},
         )
@@ -166,17 +166,17 @@ class TestUIMetadataBasics:
     def test_ui_reference_stored_in_column_info(self):
         """Test that ui_reference is stored in Column.info."""
 
-        class TransactionModel(BasePattern):
-            __tablename__ = "test_transactions_ref"
+        class EntityRefModel(BasePattern):
+            __tablename__ = "test_entity_ref_model"
 
+            # Test ui_reference without actual FK (just metadata)
             category_id = Field(
                 UUID,
-                foreign_key="categories.id",
                 ui_type="entity",
                 ui_reference={"entity": "categories", "display_field": "name"},
             )
 
-        mapper = inspect(TransactionModel)
+        mapper = inspect(EntityRefModel)
         category_column = mapper.columns["category_id"]
 
         assert "ui" in category_column.info
