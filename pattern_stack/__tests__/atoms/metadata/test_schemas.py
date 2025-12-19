@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from pattern_stack.atoms.metadata import (
     ColumnMetadata,
     ColumnMetadataResponse,
+    EntityReference,
     FieldGroupMetadata,
     UIImportance,
     UIType,
@@ -264,6 +265,109 @@ class TestFieldGroupMetadata:
         assert json_data["name"] == "timestamps"
         assert json_data["label"] == "Timestamps"
         assert json_data["order"] == 99
+
+
+class TestEntityReference:
+    """Test EntityReference schema."""
+
+    def test_entity_reference_creation_minimal(self) -> None:
+        """Test creating EntityReference with minimal required fields."""
+        ref = EntityReference(entity="categories")
+
+        assert ref.entity == "categories"
+        assert ref.display_field == "name"  # Default
+        assert ref.endpoint is None
+
+    def test_entity_reference_creation_full(self) -> None:
+        """Test creating EntityReference with all fields."""
+        ref = EntityReference(
+            entity="accounts",
+            display_field="title",
+            endpoint="/api/v1/accounts",
+        )
+
+        assert ref.entity == "accounts"
+        assert ref.display_field == "title"
+        assert ref.endpoint == "/api/v1/accounts"
+
+    def test_entity_reference_validation_missing_required(self) -> None:
+        """Test EntityReference raises ValidationError for missing entity."""
+        with pytest.raises(ValidationError) as exc_info:
+            EntityReference()  # type: ignore
+
+        errors = exc_info.value.errors()
+        error_fields = {e["loc"][0] for e in errors}
+        assert "entity" in error_fields
+
+    def test_entity_reference_json_serialization(self) -> None:
+        """Test EntityReference serializes to JSON correctly."""
+        ref = EntityReference(entity="users", display_field="email")
+
+        json_data = ref.model_dump()
+        assert json_data["entity"] == "users"
+        assert json_data["display_field"] == "email"
+        assert json_data["endpoint"] is None
+
+
+class TestColumnMetadataWithReference:
+    """Test ColumnMetadata with reference field for entity types."""
+
+    def test_column_metadata_with_reference(self) -> None:
+        """Test creating ColumnMetadata with entity reference."""
+        ref = EntityReference(entity="categories", display_field="name")
+        metadata = ColumnMetadata(
+            field="category_id",
+            label="Category",
+            type=UIType.ENTITY,
+            importance=UIImportance.HIGH,
+            reference=ref,
+        )
+
+        assert metadata.reference is not None
+        assert metadata.reference.entity == "categories"
+        assert metadata.reference.display_field == "name"
+
+    def test_column_metadata_without_reference(self) -> None:
+        """Test ColumnMetadata defaults to no reference."""
+        metadata = ColumnMetadata(
+            field="amount",
+            label="Amount",
+            type=UIType.MONEY,
+            importance=UIImportance.HIGH,
+        )
+
+        assert metadata.reference is None
+
+    def test_column_metadata_user_type_with_reference(self) -> None:
+        """Test ColumnMetadata with user type and reference."""
+        ref = EntityReference(entity="users", display_field="email")
+        metadata = ColumnMetadata(
+            field="created_by",
+            label="Created By",
+            type=UIType.USER,
+            importance=UIImportance.LOW,
+            reference=ref,
+        )
+
+        assert metadata.type == UIType.USER
+        assert metadata.reference is not None
+        assert metadata.reference.entity == "users"
+
+    def test_column_metadata_reference_json_serialization(self) -> None:
+        """Test ColumnMetadata with reference serializes correctly."""
+        ref = EntityReference(entity="accounts", display_field="title")
+        metadata = ColumnMetadata(
+            field="account_id",
+            label="Account",
+            type=UIType.ENTITY,
+            importance=UIImportance.CRITICAL,
+            reference=ref,
+        )
+
+        json_data = metadata.model_dump()
+        assert json_data["reference"] is not None
+        assert json_data["reference"]["entity"] == "accounts"
+        assert json_data["reference"]["display_field"] == "title"
 
 
 class TestOpenAPIGeneration:

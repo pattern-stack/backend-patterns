@@ -148,6 +148,44 @@ class TestUIMetadataBasics:
         field_no_placeholder = Field(str)
         assert field_no_placeholder.ui_placeholder is None
 
+    def test_ui_reference_storage(self):
+        """Test ui_reference parameter is stored correctly."""
+        field = Field(
+            UUID,
+            foreign_key="categories.id",
+            ui_type="entity",
+            ui_reference={"entity": "categories", "display_field": "name"},
+        )
+        assert field.ui_reference is not None
+        assert field.ui_reference["entity"] == "categories"
+        assert field.ui_reference["display_field"] == "name"
+
+        field_no_ref = Field(str)
+        assert field_no_ref.ui_reference is None
+
+    def test_ui_reference_stored_in_column_info(self):
+        """Test that ui_reference is stored in Column.info."""
+
+        class TransactionModel(BasePattern):
+            __tablename__ = "test_transactions_ref"
+
+            category_id = Field(
+                UUID,
+                foreign_key="categories.id",
+                ui_type="entity",
+                ui_reference={"entity": "categories", "display_field": "name"},
+            )
+
+        mapper = inspect(TransactionModel)
+        category_column = mapper.columns["category_id"]
+
+        assert "ui" in category_column.info
+        ui_meta = category_column.info["ui"]
+
+        assert "ui_reference" in ui_meta
+        assert ui_meta["ui_reference"]["entity"] == "categories"
+        assert ui_meta["ui_reference"]["display_field"] == "name"
+
 
 class TestUIMetadataAutoDetection:
     """Test auto-detection of UI metadata from field configuration."""
