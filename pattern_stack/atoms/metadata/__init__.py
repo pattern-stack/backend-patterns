@@ -12,6 +12,7 @@ from pattern_stack.atoms.metadata.introspection import (
 from pattern_stack.atoms.metadata.schemas import (
     ColumnMetadata,
     ColumnMetadataResponse,
+    EntityReference,
     FieldGroupMetadata,
     UIImportance,
     UIType,
@@ -21,6 +22,7 @@ __all__ = [
     "DEFAULT_METADATA_EXCLUDE",
     "ColumnMetadata",
     "ColumnMetadataResponse",
+    "EntityReference",
     "FieldGroupMetadata",
     "UIImportance",
     "UIType",

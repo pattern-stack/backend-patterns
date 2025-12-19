@@ -74,6 +74,7 @@ class Field(Generic[_T]):
     ui_visible: bool
     ui_help: str | None
     ui_placeholder: str | None
+    ui_reference: dict[str, str] | None
 
     def __init__(
         self: Field[_T],
@@ -103,6 +104,7 @@ class Field(Generic[_T]):
         ui_visible: bool = True,
         ui_help: str | None = None,
         ui_placeholder: str | None = None,
+        ui_reference: dict[str, str] | None = None,
     ) -> None: ...
     def to_column(self, name: str) -> Column[Any]: ...
     def __set_name__(self, owner: type, name: str) -> None: ...

@@ -177,7 +177,11 @@ def _extract_ui_metadata(field_info: Any) -> dict[str, Any]:
 
     # Map ui_* attribute names to ColumnMetadata field names
     # Most strip 'ui_' prefix, but ui_help maps to 'description'
-    key_mapping = {"ui_help": "description", "help": "description"}
+    key_mapping = {
+        "ui_help": "description",
+        "help": "description",
+        "ui_reference": "reference",
+    }
 
     # Check if this is a SQLAlchemy Column with ui metadata in info
     if hasattr(field_info, "info") and isinstance(field_info.info, dict):
@@ -208,6 +212,7 @@ def _extract_ui_metadata(field_info: Any) -> dict[str, Any]:
         "ui_visible",
         "ui_help",
         "ui_placeholder",
+        "ui_reference",
     ]
 
     # Extract each attribute if it exists and is not None

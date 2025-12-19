@@ -131,6 +131,35 @@ class UIImportance(str, Enum):
     MINIMAL = "minimal"
 
 
+class EntityReference(BaseModel):
+    """Resolution info for FK references.
+
+    Used when type is ENTITY or USER to enable automatic foreign key
+    resolution - displaying related entity names instead of raw UUIDs.
+
+    Attributes:
+        entity: Target entity name (plural form, e.g., "categories", "accounts")
+        display_field: Field to display from resolved entity (e.g., "name", "title")
+        endpoint: Optional custom endpoint. Defaults to /{entity}/{id}
+
+    Example:
+        ```python
+        EntityReference(
+            entity="categories",
+            display_field="name"
+        )
+        ```
+    """
+
+    entity: str = Field(..., description="Target entity name (plural)")
+    display_field: str = Field(
+        default="name", description="Field to display from resolved entity"
+    )
+    endpoint: str | None = Field(
+        None, description="Custom endpoint. Defaults to /{entity}/{id}"
+    )
+
+
 class ColumnMetadata(BaseModel):
     """Metadata for a single column/field.
 
@@ -198,6 +227,10 @@ class ColumnMetadata(BaseModel):
     options: list[str] | None = Field(
         None,
         description="Available choices for BADGE/STATUS types (from Field.choices or Enum)",
+    )
+    reference: EntityReference | None = Field(
+        None,
+        description="FK resolution info. Present when type is ENTITY or USER.",
     )
 
 

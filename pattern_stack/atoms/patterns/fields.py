@@ -133,6 +133,7 @@ class Field:
         ui_visible: bool = True,
         ui_help: str | None = None,
         ui_placeholder: str | None = None,
+        ui_reference: dict[str, str] | None = None,
         sync_exclude: bool = False,
         owner_only: bool = False,
     ):
@@ -164,6 +165,9 @@ class Field:
             ui_visible: Whether field is visible in UI (default: True)
             ui_help: Help text for the field (auto-detected from description if not set)
             ui_placeholder: Placeholder text for input fields
+            ui_reference: FK resolution info for entity/user types.
+                Dict with "entity" (required) and "display_field" (optional, defaults to "name").
+                Example: {"entity": "categories", "display_field": "name"}
             sync_exclude: Never sync this field to client (local-only data)
             owner_only: Only sync to record owner (Phase 2 enforcement)
         """
@@ -227,6 +231,16 @@ class Field:
         self.ui_help = ui_help if ui_help is not None else description
 
         self.ui_placeholder = ui_placeholder
+
+        # Store ui_reference (for entity/user FK fields)
+        if ui_reference is not None and (
+            not isinstance(ui_reference, dict) or "entity" not in ui_reference
+        ):
+            raise ValueError(
+                "ui_reference must be a dict with 'entity' key, e.g., "
+                '{"entity": "categories", "display_field": "name"}'
+            )
+        self.ui_reference = ui_reference
 
         # Store sync metadata
         self.sync_exclude = sync_exclude
@@ -360,6 +374,8 @@ class Field:
             ui_metadata["ui_help"] = self.ui_help
         if self.ui_placeholder is not None:
             ui_metadata["ui_placeholder"] = self.ui_placeholder
+        if self.ui_reference is not None:
+            ui_metadata["ui_reference"] = self.ui_reference
 
         # Build info dict for metadata
         info: dict[str, Any] = {}

@@ -148,6 +148,63 @@ class TestUIMetadataBasics:
         field_no_placeholder = Field(str)
         assert field_no_placeholder.ui_placeholder is None
 
+    def test_ui_reference_storage(self):
+        """Test ui_reference parameter is stored correctly."""
+        # Test ui_reference storage on Field instance (no FK needed for storage test)
+        field = Field(
+            UUID,
+            ui_type="entity",
+            ui_reference={"entity": "categories", "display_field": "name"},
+        )
+        assert field.ui_reference is not None
+        assert field.ui_reference["entity"] == "categories"
+        assert field.ui_reference["display_field"] == "name"
+
+        field_no_ref = Field(str)
+        assert field_no_ref.ui_reference is None
+
+    def test_ui_reference_validation_missing_entity(self):
+        """Test ui_reference raises ValueError when entity key is missing."""
+        import pytest
+
+        with pytest.raises(ValueError, match="must be a dict with 'entity' key"):
+            Field(UUID, ui_reference={"display_field": "name"})
+
+    def test_ui_reference_validation_not_dict(self):
+        """Test ui_reference raises ValueError when not a dict."""
+        import pytest
+
+        with pytest.raises(ValueError, match="must be a dict with 'entity' key"):
+            Field(UUID, ui_reference="categories")  # type: ignore
+
+    def test_ui_reference_minimal_valid(self):
+        """Test ui_reference works with just entity key."""
+        field = Field(UUID, ui_reference={"entity": "users"})
+        assert field.ui_reference == {"entity": "users"}
+
+    def test_ui_reference_stored_in_column_info(self):
+        """Test that ui_reference is stored in Column.info."""
+
+        class EntityRefModel(BasePattern):
+            __tablename__ = "test_entity_ref_model"
+
+            # Test ui_reference without actual FK (just metadata)
+            category_id = Field(
+                UUID,
+                ui_type="entity",
+                ui_reference={"entity": "categories", "display_field": "name"},
+            )
+
+        mapper = inspect(EntityRefModel)
+        category_column = mapper.columns["category_id"]
+
+        assert "ui" in category_column.info
+        ui_meta = category_column.info["ui"]
+
+        assert "ui_reference" in ui_meta
+        assert ui_meta["ui_reference"]["entity"] == "categories"
+        assert ui_meta["ui_reference"]["display_field"] == "name"
+
 
 class TestUIMetadataAutoDetection:
     """Test auto-detection of UI metadata from field configuration."""
