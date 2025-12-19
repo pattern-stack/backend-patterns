@@ -163,6 +163,25 @@ class TestUIMetadataBasics:
         field_no_ref = Field(str)
         assert field_no_ref.ui_reference is None
 
+    def test_ui_reference_validation_missing_entity(self):
+        """Test ui_reference raises ValueError when entity key is missing."""
+        import pytest
+
+        with pytest.raises(ValueError, match="must be a dict with 'entity' key"):
+            Field(UUID, ui_reference={"display_field": "name"})
+
+    def test_ui_reference_validation_not_dict(self):
+        """Test ui_reference raises ValueError when not a dict."""
+        import pytest
+
+        with pytest.raises(ValueError, match="must be a dict with 'entity' key"):
+            Field(UUID, ui_reference="categories")  # type: ignore
+
+    def test_ui_reference_minimal_valid(self):
+        """Test ui_reference works with just entity key."""
+        field = Field(UUID, ui_reference={"entity": "users"})
+        assert field.ui_reference == {"entity": "users"}
+
     def test_ui_reference_stored_in_column_info(self):
         """Test that ui_reference is stored in Column.info."""
 

@@ -233,6 +233,13 @@ class Field:
         self.ui_placeholder = ui_placeholder
 
         # Store ui_reference (for entity/user FK fields)
+        if ui_reference is not None and (
+            not isinstance(ui_reference, dict) or "entity" not in ui_reference
+        ):
+            raise ValueError(
+                "ui_reference must be a dict with 'entity' key, e.g., "
+                '{"entity": "categories", "display_field": "name"}'
+            )
         self.ui_reference = ui_reference
 
         # Store sync metadata
