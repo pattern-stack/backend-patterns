@@ -193,6 +193,25 @@ class EventBus:
         """
         self._middleware.append(middleware)
 
+    def remove_middleware(self, middleware: Callable[[Event], Event | None]) -> bool:
+        """Remove a specific middleware.
+
+        Args:
+            middleware: The middleware function to remove
+
+        Returns:
+            True if the middleware was found and removed, False otherwise
+        """
+        try:
+            self._middleware.remove(middleware)
+            return True
+        except ValueError:
+            return False
+
+    def clear_middleware(self) -> None:
+        """Clear all middleware without affecting handlers."""
+        self._middleware.clear()
+
     async def publish(self, event: Event) -> list[Any]:
         """Publish an event to all registered handlers.
 

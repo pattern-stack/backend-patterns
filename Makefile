@@ -178,6 +178,9 @@ lint:
 format:
 	$(PYTHON) ruff format .
 
+format-check:
+	$(PYTHON) ruff format --check .
+
 typecheck:
 	$(PYTHON) mypy pattern_stack
 
@@ -218,7 +221,7 @@ quality-check:
 	@echo ""
 	@echo "🎉 All quality checks passed!"
 
-ci: lint type-check test
+ci: format-check lint type-check test
 	@echo "All CI checks passed!"
 
 clean:

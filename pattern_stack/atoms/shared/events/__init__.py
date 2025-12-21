@@ -32,6 +32,14 @@ from pattern_stack.atoms.shared.events.factory import (
     reset_event_store,
 )
 
+# Gated event bus (priority-ordered interception)
+from pattern_stack.atoms.shared.events.gated import (
+    Gate,
+    GateBlocked,
+    GatedEventBus,
+    GateResult,
+)
+
 # Models and types
 from pattern_stack.atoms.shared.events.models import SystemEvent
 
@@ -72,6 +80,10 @@ __all__ = [
     "EventStore",
     "EventStoreConfig",
     "EventSystem",
+    "Gate",
+    "GateBlocked",
+    "GateResult",
+    "GatedEventBus",
     "MemoryEventStore",
     "SystemEvent",
     "cleanup_expired_events",
