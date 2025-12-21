@@ -385,9 +385,7 @@ class TestGatedEventBus:
         assert isinstance(called_event, SampleEvent)
         assert called_event.message == "modified"
 
-    async def test_gates_execute_in_priority_order(
-        self, bus: GatedEventBus
-    ) -> None:
+    async def test_gates_execute_in_priority_order(self, bus: GatedEventBus) -> None:
         """Test gates execute in priority order."""
         tracker1 = TrackingGate("tracker_low")
         tracker2 = TrackingGate("tracker_high")
@@ -443,9 +441,7 @@ class TestGatedEventBus:
         results = await bus.publish(order_event)
         assert results == ["result"]
 
-    async def test_modified_event_passed_to_next_gate(
-        self, bus: GatedEventBus
-    ) -> None:
+    async def test_modified_event_passed_to_next_gate(self, bus: GatedEventBus) -> None:
         """Test modified events are passed to subsequent gates."""
         modifier = ModifyingGate("step1")
         tracker = TrackingGate("tracker")
@@ -692,9 +688,7 @@ class TestGatedEventBusWithMiddleware:
 
         assert order == ["gate", "middleware", "handler"]
 
-    async def test_blocked_event_skips_middleware(
-        self, bus: GatedEventBus
-    ) -> None:
+    async def test_blocked_event_skips_middleware(self, bus: GatedEventBus) -> None:
         """Test blocked events don't go through middleware."""
         middleware_called = []
 

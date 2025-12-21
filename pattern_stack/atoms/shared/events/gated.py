@@ -86,9 +86,7 @@ class Gate(ABC):
         return True
 
     @abstractmethod
-    def check(
-        self, event: Event
-    ) -> GateResult | Event | Awaitable[GateResult | Event]:
+    def check(self, event: Event) -> GateResult | Event | Awaitable[GateResult | Event]:
         """Check if event should be allowed.
 
         Can be sync or async - GatedEventBus handles both.
