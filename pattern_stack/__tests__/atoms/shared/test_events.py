@@ -346,6 +346,86 @@ class TestEventBus:
 
         handler.assert_called_once_with(event)
 
+    def test_remove_middleware(self, event_bus: EventBus) -> None:
+        """Test removing specific middleware."""
+
+        def middleware1(event: Event) -> Event:
+            return event
+
+        def middleware2(event: Event) -> Event:
+            return event
+
+        event_bus.add_middleware(middleware1)
+        event_bus.add_middleware(middleware2)
+        assert len(event_bus._middleware) == 2
+
+        # Remove first middleware
+        result = event_bus.remove_middleware(middleware1)
+        assert result is True
+        assert len(event_bus._middleware) == 1
+        assert middleware2 in event_bus._middleware
+        assert middleware1 not in event_bus._middleware
+
+    def test_remove_middleware_not_found(self, event_bus: EventBus) -> None:
+        """Test removing middleware that doesn't exist."""
+
+        def middleware(event: Event) -> Event:
+            return event
+
+        def other_middleware(event: Event) -> Event:
+            return event
+
+        event_bus.add_middleware(middleware)
+
+        # Try to remove middleware that was never added
+        result = event_bus.remove_middleware(other_middleware)
+        assert result is False
+        assert len(event_bus._middleware) == 1
+
+    def test_clear_middleware(self, event_bus: EventBus) -> None:
+        """Test clearing all middleware without affecting handlers."""
+        handler = Mock()
+
+        event_bus.subscribe("test.event", handler)
+        event_bus.subscribe_all(Mock())
+        event_bus.add_middleware(Mock())
+        event_bus.add_middleware(Mock())
+
+        assert len(event_bus._middleware) == 2
+        assert event_bus.get_handler_count() == 2  # 1 specific + 1 global
+
+        # Clear only middleware
+        event_bus.clear_middleware()
+
+        assert len(event_bus._middleware) == 0
+        assert event_bus.get_handler_count() == 2  # Handlers preserved
+
+    async def test_clear_middleware_allows_events_through(
+        self, event_bus: EventBus
+    ) -> None:
+        """Test that after clearing blocking middleware, events flow to handlers."""
+
+        def blocking_middleware(event: Event) -> None:
+            return None  # Block all events
+
+        handler = Mock()
+
+        event_bus.add_middleware(blocking_middleware)
+        event_bus.subscribe("test.event", handler)
+
+        # Event should be blocked
+        event = TestEvent(message="test")
+        results = await event_bus.publish(event)
+        assert results == []
+        handler.assert_not_called()
+
+        # Clear middleware
+        event_bus.clear_middleware()
+
+        # Now event should reach handler
+        results = await event_bus.publish(event)
+        handler.assert_called_once()
+
     def test_clear(self, event_bus: EventBus) -> None:
         """Test clearing all handlers and middleware."""
         event_bus.subscribe("test.event", Mock())
