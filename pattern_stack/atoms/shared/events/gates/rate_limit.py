@@ -110,3 +110,33 @@ class RateLimitGate(Gate):
         cutoff = now - self._window
         current_calls = [t for t in self._calls.get(key, []) if t > cutoff]
         return max(0, self._limit - len(current_calls))
+
+    def cleanup(self) -> int:
+        """Remove inactive keys with no recent activity.
+
+        Call periodically to prevent unbounded memory growth in long-running
+        applications with many unique keys.
+
+        Returns:
+            Number of keys removed
+        """
+        now = time()
+        cutoff = now - self._window
+        inactive_keys = [
+            k
+            for k, timestamps in self._calls.items()
+            if not timestamps or all(t <= cutoff for t in timestamps)
+        ]
+        for key in inactive_keys:
+            del self._calls[key]
+        return len(inactive_keys)
+
+    def get_tracked_key_count(self) -> int:
+        """Get number of keys currently being tracked.
+
+        Useful for monitoring memory usage.
+
+        Returns:
+            Number of keys in the internal tracking dict
+        """
+        return len(self._calls)

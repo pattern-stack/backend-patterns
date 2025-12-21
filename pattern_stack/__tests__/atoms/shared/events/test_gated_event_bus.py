@@ -655,6 +655,52 @@ class TestRateLimitGate:
         assert "3" in reason  # limit
         assert "60" in reason  # window
 
+    def test_get_tracked_key_count(self, gate: RateLimitGate) -> None:
+        """Test tracking key count for monitoring."""
+        assert gate.get_tracked_key_count() == 0
+
+        gate._calls["user1"] = [1.0]
+        gate._calls["user2"] = [2.0]
+        assert gate.get_tracked_key_count() == 2
+
+    def test_cleanup_removes_inactive_keys(self, gate: RateLimitGate) -> None:
+        """Test cleanup removes keys with expired timestamps."""
+        now = 1000.0
+        old_time = now - gate._window - 1  # Outside window
+
+        # Add some old entries
+        gate._calls["old_user"] = [old_time]
+        gate._calls["empty_user"] = []
+
+        # Add a current entry (mock time by adding recent timestamp)
+        gate._calls["active_user"] = [now]
+
+        # Monkey-patch time for test
+        import pattern_stack.atoms.shared.events.gates.rate_limit as rl_module
+
+        original_time = rl_module.time
+        rl_module.time = lambda: now
+
+        try:
+            removed = gate.cleanup()
+
+            assert removed == 2  # old_user and empty_user
+            assert "old_user" not in gate._calls
+            assert "empty_user" not in gate._calls
+            assert "active_user" in gate._calls
+        finally:
+            rl_module.time = original_time
+
+    def test_cleanup_returns_count(self, gate: RateLimitGate) -> None:
+        """Test cleanup returns number of removed keys."""
+        # No keys to clean
+        assert gate.cleanup() == 0
+
+        # Add expired key
+        gate._calls["expired"] = [0.0]  # Very old timestamp
+        removed = gate.cleanup()
+        assert removed == 1
+
 
 class TestGatedEventBusWithMiddleware:
     """Test GatedEventBus interaction with middleware."""
