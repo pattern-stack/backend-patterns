@@ -195,14 +195,14 @@ def create_history_router(
 
         for event_category in categories_to_query:
             # Create filters for this category
+            # Note: Don't pass limit/offset here - we apply pagination after
+            # combining and sorting results from all categories
             filters = EventFilters(
                 event_category=event_category,
                 entity_type=entity_type,
                 entity_id=entity_id,
                 timestamp_from=since,
                 timestamp_to=until,
-                limit=limit,
-                offset=offset,
                 order_by="timestamp",
                 order_desc=True,
             )
