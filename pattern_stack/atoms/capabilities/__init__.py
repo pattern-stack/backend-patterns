@@ -23,7 +23,9 @@ Example:
 """
 
 from pattern_stack.atoms.capabilities.history import HistoryCapability
+from pattern_stack.atoms.capabilities.protocol import Capability
 
 __all__ = [
+    "Capability",
     "HistoryCapability",
 ]

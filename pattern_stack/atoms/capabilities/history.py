@@ -17,14 +17,15 @@ DbDependency = Callable[..., AsyncGenerator[AsyncSession, None]]
 
 @dataclass
 class HistoryCapability:
-    """Capability for tracking entity history including changes and state transitions.
+    """Capability for tracking entity history and exposing history API.
 
-    This capability configures how an entity tracks its history, combining:
-    - Field-level change tracking (old/new values)
-    - State machine transition events
+    Implements the Capability protocol. Configuration is read lazily by
+    BasePattern when needed - no runtime modification of model classes.
 
-    The capability applies configuration to the model's Pattern class that
-    BasePattern already knows how to read for change tracking behavior.
+    Provides:
+    - Change tracking configuration (which fields, retention)
+    - State transition tracking configuration
+    - GET /history endpoint for querying entity history
 
     Attributes:
         track_changes: Enable field-level change tracking
@@ -39,30 +40,15 @@ class HistoryCapability:
     Example:
         >>> from pattern_stack.atoms.capabilities import HistoryCapability
         >>>
-        >>> # Basic usage - track all changes
-        >>> class Order(EventPattern):
-        ...     __tablename__ = "orders"
-        ...     __capabilities__ = [HistoryCapability()]
-        >>>
-        >>> # Track only specific fields
-        >>> class Product(CatalogPattern):
-        ...     __tablename__ = "products"
-        ...     __capabilities__ = [
-        ...         HistoryCapability(
-        ...             fields=["price", "stock_quantity"],
-        ...             retention="365d"
+        >>> class Transaction(EventPattern):
+        ...     class Pattern:
+        ...         history = HistoryCapability(
+        ...             track_changes=True,
+        ...             track_state=True,
+        ...             exclude=["updated_at"],
+        ...             retention="7y",
+        ...             expose_api=True,
         ...         )
-        ...     ]
-        >>>
-        >>> # Track state transitions only
-        >>> class Ticket(EventPattern):
-        ...     __tablename__ = "tickets"
-        ...     __capabilities__ = [
-        ...         HistoryCapability(
-        ...             track_changes=False,
-        ...             track_state=True
-        ...         )
-        ...     ]
     """
 
     track_changes: bool = True
@@ -72,33 +58,30 @@ class HistoryCapability:
     retention: str | None = None
     expose_api: bool = True
 
-    def apply(self, model: Any) -> None:
-        """Apply this capability's configuration to the model.
+    def configure(self, model: type) -> dict[str, Any]:
+        """Return configuration for BasePattern to use.
 
-        Sets attributes on model.Pattern that BasePattern reads for
-        change tracking and event emission behavior.
+        This is called by BasePattern._get_capability_config() when it
+        needs to determine tracking behavior.
 
         Args:
-            model: The model class to configure
+            model: The model class this capability is attached to
+
+        Returns:
+            Configuration dict with tracking settings
         """
-        # Ensure Pattern class exists
-        if not hasattr(model, "Pattern"):
-            model.Pattern = type("Pattern", (), {})
+        config: dict[str, Any] = {
+            "track_changes": self.track_changes,
+            "track_changes_fields": list(self.fields),
+            "track_changes_exclude": list(self.exclude),
+            "emit_state_transitions": self.track_state,
+        }
 
-        pattern_config: Any = model.Pattern
-
-        # Configure change tracking
-        pattern_config.track_changes = self.track_changes
-        pattern_config.track_changes_fields = list(self.fields)
-        pattern_config.track_changes_exclude = list(self.exclude)
-
-        # Configure state transition tracking
-        pattern_config.emit_state_transitions = self.track_state
-
-        # Configure retention (used by event cleanup)
         if self.retention is not None:
-            pattern_config.change_retention = self.retention
-            pattern_config.event_retention = self.retention
+            config["change_retention"] = self.retention
+            config["event_retention"] = self.retention
+
+        return config
 
     def get_router(
         self,
@@ -118,9 +101,11 @@ class HistoryCapability:
             Configured FastAPI router, or None if expose_api is False
 
         Example:
-            >>> capability = HistoryCapability()
-            >>> capability.apply(Order)
-            >>> router = capability.get_router(Order)
+            >>> class Order(EventPattern):
+            ...     class Pattern:
+            ...         history = HistoryCapability()
+            >>>
+            >>> router = Order.Pattern.history.get_router(Order)
             >>> if router:
             ...     app.include_router(router, prefix="/orders/{id}")
         """

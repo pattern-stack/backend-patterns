@@ -60,104 +60,175 @@ class TestHistoryCapabilityInit:
 
 
 @pytest.mark.unit
-class TestHistoryCapabilityApply:
-    """Test HistoryCapability.apply() method."""
+class TestHistoryCapabilityConfigure:
+    """Test HistoryCapability.configure() method."""
 
-    def test_creates_pattern_class_if_missing(self) -> None:
-        """Test that apply creates Pattern class if it doesn't exist."""
+    def test_configure_returns_dict(self) -> None:
+        """Test that configure returns a configuration dict."""
 
         class TestModel:
             pass
 
         capability = HistoryCapability()
-        capability.apply(TestModel)
+        config = capability.configure(TestModel)
 
-        assert hasattr(TestModel, "Pattern")
-        assert TestModel.Pattern.track_changes is True
+        assert isinstance(config, dict)
+        assert "track_changes" in config
 
-    def test_updates_existing_pattern_class(self) -> None:
-        """Test that apply updates existing Pattern class."""
+    def test_configure_returns_track_changes_true(self) -> None:
+        """Test that track_changes is returned correctly when True."""
 
         class TestModel:
-            class Pattern:
-                some_other_setting = "value"
+            pass
 
-        capability = HistoryCapability()
-        capability.apply(TestModel)
+        capability = HistoryCapability(track_changes=True)
+        config = capability.configure(TestModel)
 
-        # Original setting preserved
-        assert TestModel.Pattern.some_other_setting == "value"
-        # New settings added
-        assert TestModel.Pattern.track_changes is True
+        assert config["track_changes"] is True
 
-    def test_sets_track_changes(self) -> None:
-        """Test that track_changes is set correctly."""
+    def test_configure_returns_track_changes_false(self) -> None:
+        """Test that track_changes is returned correctly when False."""
 
         class TestModel:
             pass
 
         capability = HistoryCapability(track_changes=False)
-        capability.apply(TestModel)
+        config = capability.configure(TestModel)
 
-        assert TestModel.Pattern.track_changes is False
+        assert config["track_changes"] is False
 
-    def test_sets_track_changes_fields(self) -> None:
-        """Test that track_changes_fields is set correctly."""
+    def test_configure_returns_track_changes_fields(self) -> None:
+        """Test that track_changes_fields is returned correctly."""
 
         class TestModel:
             pass
 
         capability = HistoryCapability(fields=["price", "stock"])
-        capability.apply(TestModel)
+        config = capability.configure(TestModel)
 
-        assert TestModel.Pattern.track_changes_fields == ["price", "stock"]
+        assert config["track_changes_fields"] == ["price", "stock"]
 
-    def test_sets_track_changes_exclude(self) -> None:
-        """Test that track_changes_exclude is set correctly."""
+    def test_configure_returns_default_fields(self) -> None:
+        """Test that default fields are returned as ['*']."""
+
+        class TestModel:
+            pass
+
+        capability = HistoryCapability()
+        config = capability.configure(TestModel)
+
+        assert config["track_changes_fields"] == ["*"]
+
+    def test_configure_returns_track_changes_exclude(self) -> None:
+        """Test that track_changes_exclude is returned correctly."""
 
         class TestModel:
             pass
 
         capability = HistoryCapability(exclude=["cache", "temp"])
-        capability.apply(TestModel)
+        config = capability.configure(TestModel)
 
-        assert TestModel.Pattern.track_changes_exclude == ["cache", "temp"]
+        assert config["track_changes_exclude"] == ["cache", "temp"]
 
-    def test_sets_emit_state_transitions(self) -> None:
-        """Test that emit_state_transitions is set correctly."""
+    def test_configure_returns_default_exclude(self) -> None:
+        """Test that default exclude is returned as ['updated_at']."""
+
+        class TestModel:
+            pass
+
+        capability = HistoryCapability()
+        config = capability.configure(TestModel)
+
+        assert config["track_changes_exclude"] == ["updated_at"]
+
+    def test_configure_returns_emit_state_transitions(self) -> None:
+        """Test that emit_state_transitions is returned correctly."""
 
         class TestModel:
             pass
 
         capability = HistoryCapability(track_state=True)
-        capability.apply(TestModel)
+        config = capability.configure(TestModel)
 
-        assert TestModel.Pattern.emit_state_transitions is True
+        assert config["emit_state_transitions"] is True
 
-    def test_sets_retention(self) -> None:
-        """Test that retention settings are applied."""
+    def test_configure_returns_emit_state_transitions_false(self) -> None:
+        """Test that emit_state_transitions is returned correctly when False."""
+
+        class TestModel:
+            pass
+
+        capability = HistoryCapability(track_state=False)
+        config = capability.configure(TestModel)
+
+        assert config["emit_state_transitions"] is False
+
+    def test_configure_returns_retention(self) -> None:
+        """Test that retention settings are returned when set."""
 
         class TestModel:
             pass
 
         capability = HistoryCapability(retention="365d")
-        capability.apply(TestModel)
+        config = capability.configure(TestModel)
 
-        assert TestModel.Pattern.change_retention == "365d"
-        assert TestModel.Pattern.event_retention == "365d"
+        assert config["change_retention"] == "365d"
+        assert config["event_retention"] == "365d"
 
-    def test_no_retention_when_none(self) -> None:
-        """Test that retention is not set when None."""
+    def test_configure_no_retention_when_none(self) -> None:
+        """Test that retention keys are not in config when None."""
 
         class TestModel:
             pass
 
         capability = HistoryCapability(retention=None)
-        capability.apply(TestModel)
+        config = capability.configure(TestModel)
 
-        # Should not have retention attributes
-        assert not hasattr(TestModel.Pattern, "change_retention")
-        assert not hasattr(TestModel.Pattern, "event_retention")
+        assert "change_retention" not in config
+        assert "event_retention" not in config
+
+    def test_configure_returns_all_expected_keys(self) -> None:
+        """Test that configure returns all expected configuration keys."""
+
+        class TestModel:
+            pass
+
+        capability = HistoryCapability(retention="30d")
+        config = capability.configure(TestModel)
+
+        expected_keys = {
+            "track_changes",
+            "track_changes_fields",
+            "track_changes_exclude",
+            "emit_state_transitions",
+            "change_retention",
+            "event_retention",
+        }
+        assert set(config.keys()) == expected_keys
+
+
+@pytest.mark.unit
+class TestHistoryCapabilityProtocol:
+    """Test HistoryCapability implements the Capability protocol."""
+
+    def test_implements_capability_protocol(self) -> None:
+        """Test that HistoryCapability implements the Capability protocol."""
+        from pattern_stack.atoms.capabilities.protocol import Capability
+
+        capability = HistoryCapability()
+        assert isinstance(capability, Capability)
+
+    def test_has_configure_method(self) -> None:
+        """Test that HistoryCapability has configure method."""
+        capability = HistoryCapability()
+        assert hasattr(capability, "configure")
+        assert callable(capability.configure)
+
+    def test_has_get_router_method(self) -> None:
+        """Test that HistoryCapability has get_router method."""
+        capability = HistoryCapability()
+        assert hasattr(capability, "get_router")
+        assert callable(capability.get_router)
 
 
 @pytest.mark.unit
@@ -171,7 +242,6 @@ class TestHistoryCapabilityGetRouter:
             pass
 
         capability = HistoryCapability(expose_api=False)
-        capability.apply(TestModel)
 
         router = capability.get_router(TestModel)
         assert router is None
@@ -184,7 +254,6 @@ class TestHistoryCapabilityGetRouter:
             __name__ = "TestModel"
 
         capability = HistoryCapability(expose_api=True)
-        capability.apply(TestModel)
 
         router = capability.get_router(TestModel)
         assert router is not None
@@ -197,7 +266,6 @@ class TestHistoryCapabilityGetRouter:
             __name__ = "TestModel"
 
         capability = HistoryCapability(expose_api=True)
-        capability.apply(TestModel)
 
         router = capability.get_router(TestModel)
         assert router is not None
@@ -219,7 +287,6 @@ class TestHistoryCapabilityGetRouter:
             yield None
 
         capability = HistoryCapability(expose_api=True)
-        capability.apply(TestModel)
 
         router = capability.get_router(TestModel, db_dependency=custom_get_db)
         assert router is not None

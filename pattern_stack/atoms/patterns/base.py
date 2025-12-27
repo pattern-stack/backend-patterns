@@ -14,11 +14,17 @@ import re
 import threading
 import time
 import weakref
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import Any, ClassVar, dataclass_transform
+from typing import TYPE_CHECKING, Any, ClassVar, dataclass_transform
 from uuid import UUID
+
+if TYPE_CHECKING:
+    from fastapi import APIRouter
+
+    from pattern_stack.atoms.capabilities.protocol import Capability
 
 from dateutil.relativedelta import relativedelta
 from sqlalchemy import DateTime, event, inspect, text
@@ -985,6 +991,96 @@ class BasePattern(UUIDMixin, Base):
         )
 
     # ============================================================================
+    # Capability Discovery
+    # ============================================================================
+
+    @classmethod
+    def _discover_capabilities(cls) -> list["Capability"]:
+        """Find all Capability objects on this model's Pattern class.
+
+        Scans Pattern class attributes for objects implementing Capability protocol.
+        Only checks THIS class's Pattern, not inherited ones.
+
+        Returns:
+            List of capability instances found on Pattern.
+        """
+        from pattern_stack.atoms.capabilities.protocol import Capability
+
+        capabilities: list[Capability] = []
+
+        if not hasattr(cls, "Pattern"):
+            return capabilities
+
+        # Only check THIS class's Pattern, not inherited
+        if "Pattern" not in cls.__dict__:
+            return capabilities
+
+        for attr_name in dir(cls.Pattern):
+            if attr_name.startswith("_"):
+                continue
+            attr = getattr(cls.Pattern, attr_name)
+            if isinstance(attr, Capability):
+                capabilities.append(attr)
+
+        return capabilities
+
+    @classmethod
+    def _get_capability_config(cls, key: str, default: Any = None) -> Any:
+        """Get configuration value from capabilities.
+
+        Checks each capability's configure() output for the requested key.
+        First capability to provide a value wins.
+
+        Args:
+            key: Configuration key to look up (e.g., "track_changes")
+            default: Value to return if no capability provides this key
+
+        Returns:
+            Configuration value from capability, or default.
+        """
+        for capability in cls._discover_capabilities():
+            config = capability.configure(cls)
+            if key in config:
+                return config[key]
+        return default
+
+    @classmethod
+    def _get_all_capability_config(cls) -> dict[str, Any]:
+        """Merge configuration from all capabilities.
+
+        Later capabilities override earlier ones for same keys.
+
+        Returns:
+            Merged configuration dict.
+        """
+        merged: dict[str, Any] = {}
+        for capability in cls._discover_capabilities():
+            merged.update(capability.configure(cls))
+        return merged
+
+    @classmethod
+    def get_capability_routers(
+        cls,
+        db_dependency: Callable[..., Any] | None = None,
+    ) -> list["APIRouter"]:
+        """Get all API routers from capabilities.
+
+        Called during app setup to register capability endpoints.
+
+        Args:
+            db_dependency: Database session dependency for endpoints
+
+        Returns:
+            List of APIRouter instances to mount.
+        """
+        routers: list[Any] = []
+        for capability in cls._discover_capabilities():
+            router = capability.get_router(cls, db_dependency)
+            if router is not None:
+                routers.append(router)
+        return routers
+
+    # ============================================================================
     # Change Tracking Implementation
     # ============================================================================
 
@@ -995,8 +1091,14 @@ class BasePattern(UUIDMixin, Base):
         Returns:
             True if change tracking is enabled (default), False otherwise
         """
+        # 1. Check capabilities first
+        cap_value = cls._get_capability_config("track_changes")
+        if cap_value is not None:
+            return bool(cap_value)
+
+        # 2. Fall back to direct Pattern config (existing behavior)
         if not hasattr(cls, "Pattern"):
-            return True  # Default to enabled
+            return True
 
         pattern_config = cls.Pattern
         return getattr(pattern_config, "track_changes", True)
@@ -1008,28 +1110,32 @@ class BasePattern(UUIDMixin, Base):
         Returns:
             Set of field names to track
         """
-        if not hasattr(cls, "Pattern"):
-            # Track all columns except system fields
-            columns = set(cls.__table__.columns.keys())
-            return columns - {"id", "created_at", "updated_at"}
+        # 1. Check capabilities first
+        cap_fields = cls._get_capability_config("track_changes_fields")
+        cap_exclude = cls._get_capability_config("track_changes_exclude")
 
-        pattern_config = cls.Pattern
-        track_fields = getattr(pattern_config, "track_changes_fields", ["*"])
-        exclude_fields = getattr(
-            pattern_config, "track_changes_exclude", ["updated_at"]
-        )
+        # 2. Fall back to direct Pattern config
+        if cap_fields is None:
+            if hasattr(cls, "Pattern"):
+                cap_fields = getattr(cls.Pattern, "track_changes_fields", ["*"])
+            else:
+                cap_fields = ["*"]
 
-        if "*" in track_fields:
-            # Track all columns
+        if cap_exclude is None:
+            if hasattr(cls, "Pattern"):
+                cap_exclude = getattr(
+                    cls.Pattern, "track_changes_exclude", ["updated_at"]
+                )
+            else:
+                cap_exclude = ["updated_at"]
+
+        # 3. Resolve fields (keep existing logic)
+        if "*" in cap_fields:
             columns = set(cls.__table__.columns.keys())
         else:
-            # Track only specified fields
-            columns = set(track_fields)
+            columns = set(cap_fields)
 
-        # Remove excluded fields
-        columns = columns - set(exclude_fields)
-
-        # Always exclude system fields
+        columns = columns - set(cap_exclude)
         return columns - {"id", "created_at"}
 
     def _get_pattern_config(self, key: str, default: Any = None) -> Any:
@@ -1420,18 +1526,19 @@ class BasePattern(UUIDMixin, Base):
         Returns:
             Expiry datetime or None for no expiry
         """
-        if not hasattr(cls, "Pattern"):
-            return None
+        # 1. Check capabilities first
+        retention = cls._get_capability_config("change_retention")
 
-        pattern_config = cls.Pattern
-        retention = getattr(pattern_config, "change_retention", "365d")
+        # 2. Fall back to direct Pattern config
+        if retention is None:
+            if not hasattr(cls, "Pattern"):
+                return None
+            retention = getattr(cls.Pattern, "change_retention", "365d")
 
         if not retention or retention == "forever":
             return None
 
         # Parse retention string (e.g., "365d", "90d", "2y")
-        import re
-
         match = re.match(r"(\d+)([dmy])", retention.lower())
         if not match:
             logger.warning(f"Invalid retention format: {retention}, using no expiry")
