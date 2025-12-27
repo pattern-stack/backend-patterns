@@ -1,0 +1,287 @@
+epic:
+  title: "Epic: Pattern Stack Capabilities Architecture"
+  description: |
+    ## Problem Statement
+    Current Pattern Stack uses scattered configuration flags (track_changes, emit_state_transitions,
+    local_first, sync_exclude, etc.) that require discovery.py to explicitly know about each flag.
+    This creates tight coupling - every new capability requires changes in multiple locations:
+    the pattern itself, discovery, and sometimes the app factory.
+
+    ## Solution Approach
+    Introduce **Capability objects** - self-contained, composable units that bundle:
+    - Configuration (settings, thresholds, options)
+    - Model behavior (methods, properties, hooks)
+    - Persistence (events, storage, tracking)
+    - API exposure (endpoints, schemas)
+    - Self-registration (no external glue needed)
+
+    Discovery becomes generic: it just looks for `get_router()` on any capability, rather than
+    knowing about specific flags. This enables extensibility without touching core discovery code.
+
+    ## Success Criteria
+    - [ ] Capability base protocol defined with `get_router()` and `apply()` methods
+    - [ ] `atoms/capabilities/` package structure created
+    - [ ] Generic discovery that finds capabilities automatically
+    - [ ] HistoryCapability implemented (combines track_changes + emit_state_transitions)
+    - [ ] SyncCapability implemented (combines local_first + sync_exclude)
+    - [ ] Backward compatibility: old-style flags continue to work
+    - [ ] Migration path documented (v1: both work, v1.1: warnings, v2: remove old)
+    - [ ] Existing tests pass, new capability tests added
+
+    ## Sub-Issues
+    1. BE-xxx: Capability protocol and package structure
+    2. BE-xxx: Generic capability discovery
+    3. BE-xxx: HistoryCapability implementation
+    4. BE-xxx: SyncCapability implementation
+    5. BE-xxx: Backward compatibility layer
+    6. BE-xxx: Migration documentation and deprecation warnings
+
+    ## Technical Notes
+    - Capabilities live in `pattern_stack/atoms/capabilities/`
+    - Each capability is a class with `get_router(model)` and `apply(model)` methods
+    - Capabilities are declared in Pattern inner class: `history = HistoryCapability(...)`
+    - Discovery iterates Pattern attributes looking for objects with `get_router`
+
+  labels:
+    - "type:epic"
+    - "stack:backend"
+    - "layer:atoms"
+  status: Refinement
+
+  children:
+    - title: "Capability protocol and package structure"
+      description: |
+        Create the foundational infrastructure for the capabilities system.
+
+        ## Deliverables
+        - Create `pattern_stack/atoms/capabilities/` package
+        - Define `Capability` Protocol/ABC with:
+          - `get_router(model: type) -> APIRouter | None`
+          - `apply(model: type) -> None`
+          - Configuration attributes
+        - Create `__init__.py` with exports
+        - Add type hints and docstrings
+
+        ## File Structure
+        ```
+        pattern_stack/atoms/capabilities/
+        ├── __init__.py          # Exports + Capability protocol
+        ├── base.py              # Capability ABC/Protocol
+        └── (future capability files)
+        ```
+
+        ## Acceptance Criteria
+        - [ ] Package importable: `from pattern_stack.atoms.capabilities import Capability`
+        - [ ] Protocol defines required methods
+        - [ ] Type hints work with mypy
+        - [ ] Unit tests for protocol validation
+
+        Parent: Epic: Pattern Stack Capabilities Architecture
+
+      labels:
+        - "type:feature"
+        - "stack:backend"
+        - "layer:atoms"
+      status: Refinement
+
+    - title: "Generic capability discovery"
+      description: |
+        Modify discovery.py to find capabilities generically instead of checking specific flags.
+
+        ## Current State
+        Discovery knows about specific flags:
+        ```python
+        if hasattr(pattern, 'track_changes'): ...
+        if hasattr(pattern, 'emit_state_transitions'): ...
+        ```
+
+        ## Target State
+        Discovery is generic:
+        ```python
+        for attr in vars(pattern).values():
+            if hasattr(attr, 'get_router'):
+                router = attr.get_router(model)
+                if router:
+                    yield router
+        ```
+
+        ## Deliverables
+        - Modify `atoms/app/discovery.py` to find capabilities generically
+        - Add `discover_capability_routers(base)` function
+        - Integrate with app factory's auto-registration
+        - Maintain backward compatibility with existing ExtensibleFieldsMixin discovery
+
+        ## Acceptance Criteria
+        - [ ] Discovery finds capabilities without knowing their types
+        - [ ] Existing ExtensibleFieldsMixin discovery still works
+        - [ ] Integration tests verify router registration
+        - [ ] No changes required when adding new capability types
+
+        Parent: Epic: Pattern Stack Capabilities Architecture
+
+      labels:
+        - "type:feature"
+        - "stack:backend"
+        - "layer:atoms"
+      status: Refinement
+
+    - title: "HistoryCapability implementation"
+      description: |
+        Implement HistoryCapability that combines change tracking and state transition events,
+        with optional /history API endpoint.
+
+        ## Combines Current Flags
+        - `track_changes` (bool)
+        - `track_changes_fields` (list[str])
+        - `track_changes_exclude` (list[str])
+        - `change_retention` (str)
+        - `emit_state_transitions` (bool)
+        - `event_retention` (str)
+
+        ## New Interface
+        ```python
+        class Pattern:
+            history = HistoryCapability(
+                track_changes=True,
+                track_state=True,
+                fields=["*"],
+                exclude=["updated_at"],
+                retention="7y",
+                expose_api=True,  # Creates GET /{entity}/{id}/history
+            )
+        ```
+
+        ## Deliverables
+        - Create `atoms/capabilities/history.py`
+        - Implement HistoryCapability class extending Capability protocol
+        - `get_router()` returns history endpoint router
+        - `apply()` configures model for change/state tracking
+        - Query system_events by entity_type + entity_id
+        - Format response for timeline display
+
+        ## Acceptance Criteria
+        - [ ] HistoryCapability can be added to any Pattern
+        - [ ] GET /entity/{id}/history returns change + state events
+        - [ ] Respects retention policy
+        - [ ] Works with both change and state events or either alone
+        - [ ] Integration tests with real database
+
+        Parent: Epic: Pattern Stack Capabilities Architecture
+
+      labels:
+        - "type:feature"
+        - "stack:backend"
+        - "layer:atoms"
+        - "tdd:required"
+      status: Refinement
+
+    - title: "SyncCapability implementation"
+      description: |
+        Implement SyncCapability that combines sync-related configuration into a single
+        declarative capability.
+
+        ## Combines Current Flags
+        - `local_first` (bool) - optimistic vs confirmed sync mode
+        - `sync_exclude` (bool) - exclude entity from sync entirely
+
+        ## New Interface
+        ```python
+        class Pattern:
+            sync = SyncCapability(
+                mode="optimistic",  # or "confirmed"
+                exclude=False,
+                conflict_resolution="last_write_wins",  # future
+            )
+        ```
+
+        ## Deliverables
+        - Create `atoms/capabilities/sync.py`
+        - Implement SyncCapability class extending Capability protocol
+        - `get_router()` returns None (sync has no endpoints currently)
+        - `apply()` sets up OpenAPI x-sync extensions
+        - Expose configuration for sync-patterns code generation
+
+        ## Acceptance Criteria
+        - [ ] SyncCapability can be added to any Pattern
+        - [ ] OpenAPI spec includes x-sync extensions
+        - [ ] sync-patterns CLI can read the configuration
+        - [ ] Backward compatible with current local_first flag
+        - [ ] Unit tests for configuration validation
+
+        Parent: Epic: Pattern Stack Capabilities Architecture
+
+      labels:
+        - "type:feature"
+        - "stack:backend"
+        - "layer:atoms"
+      status: Refinement
+
+    - title: "Backward compatibility layer"
+      description: |
+        Ensure existing Pattern config flags continue to work during the transition period.
+
+        ## Requirements
+        - Old-style flags (`track_changes=True`) must still work
+        - If both old flags and new Capability exist, Capability takes precedence
+        - No breaking changes for existing applications
+
+        ## Implementation Approach
+        1. Check for Capability objects first
+        2. Fall back to old-style flags if no Capability
+        3. Internally convert old flags to Capability behavior
+
+        ## Deliverables
+        - Compatibility shim in BasePattern that converts old flags to capabilities
+        - Tests verifying old-style configs still work
+        - Tests verifying capability precedence over old flags
+        - Document the compatibility behavior
+
+        ## Acceptance Criteria
+        - [ ] Existing aloevera models work without changes
+        - [ ] Existing sales-patterns models work without changes
+        - [ ] All existing Pattern Stack tests pass
+        - [ ] Mixed old/new style configs work correctly
+
+        Parent: Epic: Pattern Stack Capabilities Architecture
+
+      labels:
+        - "type:chore"
+        - "stack:backend"
+        - "layer:atoms"
+      status: Refinement
+
+    - title: "Migration documentation and deprecation warnings"
+      description: |
+        Document the migration path and add deprecation warnings for old-style configs.
+
+        ## Migration Path
+        - **v1.0**: Both old flags and capabilities work (this epic)
+        - **v1.1**: Deprecation warnings when using old-style flags
+        - **v2.0**: Remove old-style flags, capabilities only
+
+        ## Deliverables
+        - Migration guide in `docs/capabilities/migration.md`
+        - Deprecation warnings in BasePattern when old flags used
+        - Before/after examples for each capability
+        - Changelog entries
+
+        ## Documentation Sections
+        1. What are Capabilities?
+        2. Why the change?
+        3. Migration steps for each flag
+        4. Timeline and versioning
+        5. FAQ
+
+        ## Acceptance Criteria
+        - [ ] Migration guide covers all old flags
+        - [ ] Deprecation warnings include migration instructions
+        - [ ] Examples show before/after for real patterns
+        - [ ] Changelog updated
+
+        Parent: Epic: Pattern Stack Capabilities Architecture
+
+      labels:
+        - "type:chore"
+        - "stack:backend"
+        - "layer:atoms"
+      status: Refinement
