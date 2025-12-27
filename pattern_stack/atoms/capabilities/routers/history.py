@@ -6,7 +6,7 @@ for the history endpoint exposed by HistoryCapability.
 
 from collections.abc import AsyncGenerator, Callable, Sequence
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -222,7 +222,7 @@ def create_history_router(
             total_count += await event_store.count(count_filters)
 
         # Sort combined results by timestamp (newest first)
-        all_events.sort(key=lambda e: e.timestamp, reverse=True)
+        all_events.sort(key=lambda e: cast("datetime", e.timestamp), reverse=True)
 
         # Apply pagination to combined results
         paginated_events = all_events[offset : offset + limit]
