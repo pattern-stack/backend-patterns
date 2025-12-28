@@ -95,7 +95,7 @@ test-unit:
 	$(PYTHON) pytest -m unit --cov-fail-under=0
 
 test-integration:
-	$(PYTHON) pytest -m integration --cov-fail-under=0
+	$(PYTHON) pytest -m integration --cov-fail-under=0 pattern_stack/__tests__ tests/integration/
 
 test-minio:
 	@echo "Running MinIO integration tests (requires: make services-up)..."
