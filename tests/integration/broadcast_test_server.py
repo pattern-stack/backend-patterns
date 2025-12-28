@@ -215,6 +215,10 @@ def create_test_app(
     return app, backend
 
 
+# Module-level app for uvicorn: `uvicorn server:app`
+app, _backend = create_test_app()
+
+
 def main() -> None:
     """Run the test server standalone with uvicorn."""
     import uvicorn
