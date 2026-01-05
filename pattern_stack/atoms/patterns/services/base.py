@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, Generic, TypeVar
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -740,6 +740,116 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
 
         result = await db.execute(query)
         return result.scalar() or 0
+
+    # ============================================================================
+    # Sync Helpers (Electric/TanStack DB Integration)
+    # ============================================================================
+    #
+    # NOTE: These methods are currently Postgres-specific, using pg_current_wal_lsn()
+    # to get the Write-Ahead Log position. If we add support for other databases
+    # in the future, this should be abstracted into a database-specific adapter.
+    #
+    # The LSN (Log Sequence Number) is used by Electric to track sync position.
+    # When returned to the frontend via API responses, TanStack DB can use it
+    # to confirm that an optimistic mutation has been synced.
+
+    async def get_wal_lsn(self, db: AsyncSession) -> str | None:
+        """Get current Postgres WAL LSN for sync confirmation.
+
+        Call this after commit to get the LSN that Electric will see.
+        This enables faster sync confirmation in TanStack DB collections
+        compared to timeout-based confirmation.
+
+        Note: This is Postgres-specific. If other databases are supported
+        in the future, this method should be abstracted.
+
+        Args:
+            db: Database session (after commit)
+
+        Returns:
+            LSN string (e.g., "0/1A2B3C4D") if available, None otherwise
+        """
+        try:
+            result = await db.execute(text("SELECT pg_current_wal_lsn()::text"))
+            return result.scalar()
+        except Exception:
+            # Not Postgres, or WAL not available (e.g., in tests)
+            return None
+
+    async def create_with_lsn(
+        self,
+        db: AsyncSession,
+        data: CreateSchemaT,
+    ) -> tuple[ModelT, str | None]:
+        """Create entity and return WAL LSN for sync confirmation.
+
+        Convenience method that combines create() with get_wal_lsn().
+        Use this when the API needs to return a txid for Electric sync.
+
+        Args:
+            db: Database session
+            data: Creation data validated by Pydantic schema
+
+        Returns:
+            Tuple of (created entity, LSN string or None)
+
+        Raises:
+            IntegrityError: If database constraints are violated
+            ValueError: If reference number generation fails
+        """
+        entity = await self.create(db, data)
+        lsn = await self.get_wal_lsn(db)
+        return entity, lsn
+
+    async def update_with_lsn(
+        self,
+        db: AsyncSession,
+        id: UUID,
+        data: UpdateSchemaT,
+    ) -> tuple[ModelT, str | None]:
+        """Update entity and return WAL LSN for sync confirmation.
+
+        Convenience method that combines update() with get_wal_lsn().
+        Use this when the API needs to return a txid for Electric sync.
+
+        Args:
+            db: Database session
+            id: Entity UUID
+            data: Fields to update
+
+        Returns:
+            Tuple of (updated entity, LSN string or None)
+
+        Raises:
+            ValueError: If entity not found
+            IntegrityError: If update violates constraints
+        """
+        entity = await self.update(db, id, data)
+        lsn = await self.get_wal_lsn(db)
+        return entity, lsn
+
+    async def delete_with_lsn(
+        self,
+        db: AsyncSession,
+        id: UUID,
+        soft: bool = True,
+    ) -> tuple[bool, str | None]:
+        """Delete entity and return WAL LSN for sync confirmation.
+
+        Convenience method that combines delete() with get_wal_lsn().
+        Use this when the API needs to return a txid for Electric sync.
+
+        Args:
+            db: Database session
+            id: Entity UUID
+            soft: If True, perform soft delete; otherwise hard delete
+
+        Returns:
+            Tuple of (success boolean, LSN string or None)
+        """
+        success = await self.delete(db, id, soft=soft)
+        lsn = await self.get_wal_lsn(db)
+        return success, lsn
 
     # ============================================================================
     # Lifecycle Event Tracking
