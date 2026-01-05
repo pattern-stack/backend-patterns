@@ -49,16 +49,16 @@ class TestBaseServiceSync(BaseServiceTest):
     async def test_get_wal_lsn_returns_lsn(
         self, db_session: AsyncSession, service: SyncItemService
     ) -> None:
-        """get_wal_lsn returns a valid LSN string from Postgres."""
+        """get_wal_lsn returns a valid LSN integer from Postgres."""
         # Create an item to ensure there's WAL activity
         await service.create(db_session, SyncItemCreate(name="test"))
 
         lsn = await service.get_wal_lsn(db_session)
 
-        # LSN should be a string in format like "0/1A2B3C4D"
+        # LSN should be a positive integer (converted from WAL position)
         assert lsn is not None
-        assert isinstance(lsn, str)
-        assert "/" in lsn  # LSN format is segment/offset
+        assert isinstance(lsn, int)
+        assert lsn > 0
 
     @pytest.mark.postgres
     async def test_get_wal_lsn_increases_after_write(
@@ -97,10 +97,10 @@ class TestBaseServiceSync(BaseServiceTest):
         assert entity.id is not None
         await self.assert_db_object_exists(db_session, SyncItem, id=entity.id)
 
-        # LSN should be valid
+        # LSN should be a positive integer
         assert lsn is not None
-        assert isinstance(lsn, str)
-        assert "/" in lsn
+        assert isinstance(lsn, int)
+        assert lsn > 0
 
     @pytest.mark.postgres
     async def test_update_with_lsn_returns_entity_and_lsn(
@@ -120,10 +120,10 @@ class TestBaseServiceSync(BaseServiceTest):
         assert entity.name == "updated"
         assert entity.id == created.id
 
-        # LSN should be valid
+        # LSN should be a positive integer
         assert lsn is not None
-        assert isinstance(lsn, str)
-        assert "/" in lsn
+        assert isinstance(lsn, int)
+        assert lsn > 0
 
     @pytest.mark.postgres
     async def test_create_with_lsn_emits_lifecycle_event(
@@ -155,7 +155,7 @@ class TestBaseServiceSync(BaseServiceTest):
         # Should succeed
         assert success is True
 
-        # LSN should be valid
+        # LSN should be a positive integer
         assert lsn is not None
-        assert isinstance(lsn, str)
-        assert "/" in lsn
+        assert isinstance(lsn, int)
+        assert lsn > 0

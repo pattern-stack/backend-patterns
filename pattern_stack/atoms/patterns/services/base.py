@@ -753,8 +753,8 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
     # When returned to the frontend via API responses, TanStack DB can use it
     # to confirm that an optimistic mutation has been synced.
 
-    async def get_wal_lsn(self, db: AsyncSession) -> str | None:
-        """Get current Postgres WAL LSN for sync confirmation.
+    async def get_wal_lsn(self, db: AsyncSession) -> int | None:
+        """Get current Postgres WAL LSN as numeric value for sync confirmation.
 
         Call this after commit to get the LSN that Electric will see.
         This enables faster sync confirmation in TanStack DB collections
@@ -767,10 +767,14 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
             db: Database session (after commit)
 
         Returns:
-            LSN string (e.g., "0/1A2B3C4D") if available, None otherwise
+            LSN as integer (for TanStack DB txid matching), None if unavailable
         """
         try:
-            result = await db.execute(text("SELECT pg_current_wal_lsn()::text"))
+            # Convert LSN to numeric by subtracting the zero LSN
+            # This gives us a 64-bit integer that TanStack DB can match
+            result = await db.execute(
+                text("SELECT (pg_current_wal_lsn() - '0/0')::bigint")
+            )
             return result.scalar()
         except Exception:
             # Not Postgres, or WAL not available (e.g., in tests)
@@ -780,7 +784,7 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
         self,
         db: AsyncSession,
         data: CreateSchemaT,
-    ) -> tuple[ModelT, str | None]:
+    ) -> tuple[ModelT, int | None]:
         """Create entity and return WAL LSN for sync confirmation.
 
         Convenience method that combines create() with get_wal_lsn().
@@ -791,7 +795,7 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
             data: Creation data validated by Pydantic schema
 
         Returns:
-            Tuple of (created entity, LSN string or None)
+            Tuple of (created entity, LSN as integer or None)
 
         Raises:
             IntegrityError: If database constraints are violated
@@ -806,7 +810,7 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
         db: AsyncSession,
         id: UUID,
         data: UpdateSchemaT,
-    ) -> tuple[ModelT, str | None]:
+    ) -> tuple[ModelT, int | None]:
         """Update entity and return WAL LSN for sync confirmation.
 
         Convenience method that combines update() with get_wal_lsn().
@@ -818,7 +822,7 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
             data: Fields to update
 
         Returns:
-            Tuple of (updated entity, LSN string or None)
+            Tuple of (updated entity, LSN as integer or None)
 
         Raises:
             ValueError: If entity not found
@@ -833,7 +837,7 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
         db: AsyncSession,
         id: UUID,
         soft: bool = True,
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, int | None]:
         """Delete entity and return WAL LSN for sync confirmation.
 
         Convenience method that combines delete() with get_wal_lsn().
@@ -845,7 +849,7 @@ class BaseService(Generic[ModelT, CreateSchemaT, UpdateSchemaT]):
             soft: If True, perform soft delete; otherwise hard delete
 
         Returns:
-            Tuple of (success boolean, LSN string or None)
+            Tuple of (success boolean, LSN as integer or None)
         """
         success = await self.delete(db, id, soft=soft)
         lsn = await self.get_wal_lsn(db)
