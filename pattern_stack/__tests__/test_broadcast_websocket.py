@@ -177,7 +177,8 @@ class TestWebSocketBroadcastRouter:
                     {"entity_id": "123", "item": "burger"},
                 )
 
-            asyncio.get_event_loop().run_until_complete(do_broadcast())
+            # Use asyncio.run() instead of get_event_loop() for Python 3.10+ compatibility
+            asyncio.run(do_broadcast())
 
             # Receive the message
             data = websocket.receive_json()
