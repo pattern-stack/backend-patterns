@@ -46,6 +46,10 @@ from pattern_stack.atoms.patterns.scope import (
 )
 from pattern_stack.atoms.patterns.ui_config import FieldUIConfig
 
+# Re-export event types for convenience when using EventPattern
+# These are commonly needed together with EventPattern
+from pattern_stack.atoms.shared.events import EventCategory, EventData
+
 __all__ = [
     "DEFAULT_PHASE",
     "PHASE_LABELS",
@@ -57,6 +61,8 @@ __all__ = [
     "CatalogPattern",
     "CategoricalPattern",
     "ContextManager",
+    "EventCategory",
+    "EventData",
     "EventPattern",
     "Field",
     "FieldUIConfig",
