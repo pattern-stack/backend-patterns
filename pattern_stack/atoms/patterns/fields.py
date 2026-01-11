@@ -29,6 +29,14 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import UUID as PostgresUUID  # noqa: N811
 from sqlalchemy.ext.mutable import MutableDict, MutableList
 
+from pattern_stack.atoms.semantic.types import (
+    AggregationType,
+    DimensionType,
+    EntityType,
+    NonAdditiveDimensionConfig,
+    TimeGranularity,
+)
+
 if TYPE_CHECKING:
     from sqlalchemy.sql.sqltypes import TypeEngine
 
@@ -136,6 +144,23 @@ class Field:
         ui_reference: dict[str, str] | None = None,
         sync_exclude: bool = False,
         owner_only: bool = False,
+        # Semantic Layer: Measure configuration
+        measure: bool = False,
+        agg: AggregationType | str | None = None,
+        agg_time_dimension: str | None = None,
+        non_additive_dimension: NonAdditiveDimensionConfig | str | None = None,
+        # Semantic Layer: Dimension configuration
+        dimension: bool = False,
+        dimension_type: DimensionType | str | None = None,
+        time_granularity: TimeGranularity | str | None = None,
+        is_partition: bool = False,
+        # Semantic Layer: Entity configuration
+        entity: bool = False,
+        entity_type: EntityType | str | None = None,
+        entity_role: str | None = None,
+        # Semantic Layer: Common
+        semantic_expr: str | None = None,
+        semantic_label: str | None = None,
     ):
         """Initialize a Field with configuration.
 
@@ -170,6 +195,28 @@ class Field:
                 Example: {"entity": "categories", "display_field": "name"}
             sync_exclude: Never sync this field to client (local-only data)
             owner_only: Only sync to record owner (Phase 2 enforcement)
+
+            Semantic Layer - Measure Configuration:
+            measure: Mark this field as a measure (aggregatable metric input)
+            agg: Aggregation type (sum, count, avg, min, max, etc.)
+            agg_time_dimension: Time dimension to use for aggregation
+            non_additive_dimension: Dimension where this measure can't be summed
+                (e.g., inventory balances can't be summed across time)
+
+            Semantic Layer - Dimension Configuration:
+            dimension: Mark this field as a dimension (grouping/filtering attribute)
+            dimension_type: CATEGORICAL or TIME (auto-detected from field_type if not set)
+            time_granularity: For TIME dimensions, the base granularity (day, week, etc.)
+            is_partition: Mark as a partition dimension for query optimization
+
+            Semantic Layer - Entity Configuration:
+            entity: Mark this field as an entity (join key or grain marker)
+            entity_type: PRIMARY, UNIQUE, FOREIGN, or NATURAL
+            entity_role: Optional role qualifier (e.g., "manager", "parent")
+
+            Semantic Layer - Common:
+            semantic_expr: SQL expression override for the field in semantic layer
+            semantic_label: Human-readable label for semantic layer (defaults to ui_label)
         """
         self.field_type = field_type
         self.required = required
@@ -245,6 +292,61 @@ class Field:
         # Store sync metadata
         self.sync_exclude = sync_exclude
         self.owner_only = owner_only
+
+        # Store semantic layer metadata
+        # Normalize string enum values to enum instances
+        self.measure = measure
+        self.agg = AggregationType(agg) if isinstance(agg, str) else agg
+        self.agg_time_dimension = agg_time_dimension
+        # Handle non_additive_dimension - can be string (dimension name) or full config
+        if isinstance(non_additive_dimension, str):
+            self.non_additive_dimension: NonAdditiveDimensionConfig | None = {
+                "name": non_additive_dimension
+            }
+        else:
+            self.non_additive_dimension = non_additive_dimension
+
+        self.dimension = dimension
+        self.dimension_type = (
+            DimensionType(dimension_type)
+            if isinstance(dimension_type, str)
+            else dimension_type
+        )
+        self.time_granularity = (
+            TimeGranularity(time_granularity)
+            if isinstance(time_granularity, str)
+            else time_granularity
+        )
+        self.is_partition = is_partition
+
+        self.entity = entity
+        self.entity_type = (
+            EntityType(entity_type) if isinstance(entity_type, str) else entity_type
+        )
+        self.entity_role = entity_role
+
+        self.semantic_expr = semantic_expr
+        self.semantic_label = semantic_label
+
+        # Auto-detect dimension_type from field_type if dimension=True but type not set
+        if self.dimension and self.dimension_type is None:
+            from datetime import date, datetime
+
+            if self.field_type in (date, datetime):
+                self.dimension_type = DimensionType.TIME
+            else:
+                self.dimension_type = DimensionType.CATEGORICAL
+
+        # Validation: measure requires agg
+        if self.measure and self.agg is None:
+            raise ValueError(
+                "Field with measure=True must specify an aggregation type (agg=...)"
+            )
+
+        # Validation: entity with foreign_key should default to FOREIGN type
+        # Don't auto-set PRIMARY - let manifest builder handle that
+        if self.entity and self.entity_type is None and self.foreign_key:
+            self.entity_type = EntityType.FOREIGN
 
     def to_column(self, name: str) -> Column[Any]:
         """Transform this Field into a SQLAlchemy Column.
@@ -392,6 +494,10 @@ class Field:
         if self.owner_only:
             info["rbac"] = {"owner_only": True}
 
+        # Add semantic layer metadata if present
+        if self.measure or self.dimension or self.entity:
+            info["semantic"] = self._build_semantic_metadata()
+
         # Add to column_kwargs if we have any metadata
         if info:
             column_kwargs["info"] = info
@@ -410,6 +516,41 @@ class Field:
 
         # Create and return the column
         return Column(*column_args, **column_kwargs)
+
+    def _build_semantic_metadata(self) -> dict[str, Any]:
+        """Build semantic layer metadata dictionary.
+
+        Uses a compact approach to only include non-None/non-default values.
+        Enum values are converted to their string representation.
+        """
+
+        def _enum_val(v: Any) -> Any:
+            """Extract .value from enums, pass through others."""
+            return v.value if hasattr(v, "value") else v
+
+        # Build metadata dict, filtering out None/False values
+        raw = {
+            # Measure config
+            "measure": self.measure or None,
+            "agg": _enum_val(self.agg),
+            "agg_time_dimension": self.agg_time_dimension,
+            "non_additive_dimension": self.non_additive_dimension,
+            # Dimension config
+            "dimension": self.dimension or None,
+            "dimension_type": _enum_val(self.dimension_type),
+            "time_granularity": _enum_val(self.time_granularity),
+            "is_partition": self.is_partition or None,
+            # Entity config
+            "entity": self.entity or None,
+            "entity_type": _enum_val(self.entity_type),
+            "entity_role": self.entity_role,
+            # Common
+            "expr": self.semantic_expr,
+            "label": self.semantic_label,
+        }
+
+        # Filter out None values
+        return {k: v for k, v in raw.items() if v is not None}
 
     def __set_name__(self, owner: type, name: str) -> None:
         """Store the field name when attached to a class."""

@@ -15,16 +15,12 @@ from __future__ import annotations
 
 import asyncio
 import time
-from typing import TYPE_CHECKING
 
 import pytest
 from fastapi import FastAPI
 from starlette.testclient import TestClient
 
 from pattern_stack.atoms.broadcast.backends.websocket import WebSocketBroadcastBackend
-
-if TYPE_CHECKING:
-    from starlette.testclient import WebSocketTestSession
 
 
 @pytest.fixture
