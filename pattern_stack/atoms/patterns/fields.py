@@ -340,14 +340,13 @@ class Field:
         # Validation: measure requires agg
         if self.measure and self.agg is None:
             raise ValueError(
-                f"Field with measure=True must specify an aggregation type (agg=...)"
+                "Field with measure=True must specify an aggregation type (agg=...)"
             )
 
         # Validation: entity with foreign_key should default to FOREIGN type
-        if self.entity and self.entity_type is None:
-            if self.foreign_key:
-                self.entity_type = EntityType.FOREIGN
-            # Don't auto-set PRIMARY - let manifest builder handle that
+        # Don't auto-set PRIMARY - let manifest builder handle that
+        if self.entity and self.entity_type is None and self.foreign_key:
+            self.entity_type = EntityType.FOREIGN
 
     def to_column(self, name: str) -> Column[Any]:
         """Transform this Field into a SQLAlchemy Column.

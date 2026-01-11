@@ -1,10 +1,7 @@
 """Tests for semantic manifest builder."""
 
-from decimal import Decimal
-
-import pytest
 from sqlalchemy import Column, Date, Numeric, String
-from sqlalchemy.dialects.postgresql import UUID as PgUUID
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import DeclarativeBase
 
 from pattern_stack.atoms.semantic.manifest import (
@@ -27,8 +24,6 @@ from pattern_stack.atoms.semantic.types import (
 class Base(DeclarativeBase):
     """Test base class."""
 
-    pass
-
 
 class TestExtractSemanticModel:
     """Tests for extract_semantic_model function."""
@@ -40,7 +35,7 @@ class TestExtractSemanticModel:
             __tablename__ = "orders"
 
             id = Column(
-                PgUUID(as_uuid=True),
+                PGUUID(as_uuid=True),
                 primary_key=True,
                 info={"semantic": {"entity": True, "entity_type": "primary"}},
             )
@@ -68,7 +63,7 @@ class TestExtractSemanticModel:
         class PlainModel(Base):
             __tablename__ = "plain_models"
 
-            id = Column(PgUUID(as_uuid=True), primary_key=True)
+            id = Column(PGUUID(as_uuid=True), primary_key=True)
             name = Column(String(100))
 
         spec = extract_semantic_model(PlainModel)
@@ -80,7 +75,7 @@ class TestExtractSemanticModel:
         class Revenue(Base):
             __tablename__ = "revenue"
 
-            id = Column(PgUUID(as_uuid=True), primary_key=True)
+            id = Column(PGUUID(as_uuid=True), primary_key=True)
             amount = Column(
                 Numeric(10, 2),
                 comment="Revenue amount",
@@ -110,7 +105,7 @@ class TestExtractSemanticModel:
         class TimeSeries(Base):
             __tablename__ = "time_series"
 
-            id = Column(PgUUID(as_uuid=True), primary_key=True)
+            id = Column(PGUUID(as_uuid=True), primary_key=True)
             event_date = Column(
                 Date,
                 comment="Event date",
@@ -140,12 +135,12 @@ class TestExtractSemanticModel:
             __tablename__ = "employees"
 
             id = Column(
-                PgUUID(as_uuid=True),
+                PGUUID(as_uuid=True),
                 primary_key=True,
                 info={"semantic": {"entity": True, "entity_type": "primary"}},
             )
             manager_id = Column(
-                PgUUID(as_uuid=True),
+                PGUUID(as_uuid=True),
                 info={
                     "semantic": {
                         "entity": True,
@@ -173,7 +168,7 @@ class TestExtractSemanticModel:
         class Events(Base):
             __tablename__ = "events"
 
-            id = Column(PgUUID(as_uuid=True), primary_key=True)
+            id = Column(PGUUID(as_uuid=True), primary_key=True)
             created_at = Column(
                 Date,
                 info={"semantic": {"dimension": True, "dimension_type": "time"}},
@@ -196,14 +191,12 @@ class TestBuildManifestSpecs:
 
         class ModelA(Base):
             __tablename__ = "model_a"
-            id = Column(PgUUID(as_uuid=True), primary_key=True)
-            value = Column(
-                Numeric, info={"semantic": {"measure": True, "agg": "sum"}}
-            )
+            id = Column(PGUUID(as_uuid=True), primary_key=True)
+            value = Column(Numeric, info={"semantic": {"measure": True, "agg": "sum"}})
 
         class ModelB(Base):
             __tablename__ = "model_b"
-            id = Column(PgUUID(as_uuid=True), primary_key=True)
+            id = Column(PGUUID(as_uuid=True), primary_key=True)
             count = Column(
                 Numeric, info={"semantic": {"measure": True, "agg": "count"}}
             )
@@ -217,14 +210,12 @@ class TestBuildManifestSpecs:
 
         class SemanticModel(Base):
             __tablename__ = "semantic_model"
-            id = Column(PgUUID(as_uuid=True), primary_key=True)
-            value = Column(
-                Numeric, info={"semantic": {"measure": True, "agg": "sum"}}
-            )
+            id = Column(PGUUID(as_uuid=True), primary_key=True)
+            value = Column(Numeric, info={"semantic": {"measure": True, "agg": "sum"}})
 
         class PlainModel(Base):
             __tablename__ = "plain_model_2"
-            id = Column(PgUUID(as_uuid=True), primary_key=True)
+            id = Column(PGUUID(as_uuid=True), primary_key=True)
             name = Column(String(100))
 
         specs = build_manifest_specs([SemanticModel, PlainModel])
@@ -244,12 +235,8 @@ class TestSpecsToYaml:
         )
         spec.primary_entity = "id"
         spec.default_agg_time_dimension = "created_at"
-        spec.entities.append(
-            EntitySpec(name="id", entity_type=EntityType.PRIMARY)
-        )
-        spec.measures.append(
-            MeasureSpec(name="amount", agg=AggregationType.SUM)
-        )
+        spec.entities.append(EntitySpec(name="id", entity_type=EntityType.PRIMARY))
+        spec.measures.append(MeasureSpec(name="amount", agg=AggregationType.SUM))
         spec.dimensions.append(
             DimensionSpec(
                 name="created_at",
@@ -271,9 +258,7 @@ class TestSpecsToYaml:
     def test_yaml_contains_model_ref(self) -> None:
         """YAML should contain model ref for dbt."""
         spec = SemanticModelSpec(name="orders", table_name="orders")
-        spec.measures.append(
-            MeasureSpec(name="amount", agg=AggregationType.SUM)
-        )
+        spec.measures.append(MeasureSpec(name="amount", agg=AggregationType.SUM))
 
         yaml_str = specs_to_yaml([spec])
         assert "model: ref('orders')" in yaml_str

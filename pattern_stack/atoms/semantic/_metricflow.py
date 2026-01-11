@@ -77,6 +77,15 @@ class MetricFlowComponents:
     PydanticDimensionTypeParams: type[Any]
     PydanticEntity: type[Any]
 
+    # Metric classes
+    PydanticMetric: type[Any]
+    PydanticMetricTypeParams: type[Any]
+    PydanticMetricInput: type[Any]
+    PydanticMetricInputMeasure: type[Any]
+    PydanticCumulativeTypeParams: type[Any]
+    PydanticWhereFilter: type[Any]
+    PydanticWhereFilterIntersection: type[Any]
+
     # Infrastructure classes
     PydanticNodeRelation: type[Any]
     PydanticProjectConfiguration: type[Any]
@@ -86,6 +95,7 @@ class MetricFlowComponents:
     DimensionType: type[Any]
     EntityType: type[Any]
     TimeGranularity: type[Any]
+    MetricType: type[Any]
 
     # Engine classes
     MetricFlowEngine: type[Any]
@@ -119,6 +129,19 @@ def _try_import() -> tuple[bool, str | None, MetricFlowComponents | None]:
             PydanticMeasure,
         )
 
+        # Metric classes
+        from dbt_semantic_interfaces.implementations.filters.where_filter import (
+            PydanticWhereFilter,
+        )
+        from dbt_semantic_interfaces.implementations.metric import (
+            PydanticCumulativeTypeParams,
+            PydanticMetric,
+            PydanticMetricInput,
+            PydanticMetricInputMeasure,
+            PydanticMetricTypeParams,
+            PydanticWhereFilterIntersection,
+        )
+
         # Infrastructure
         from dbt_semantic_interfaces.implementations.node_relation import (
             PydanticNodeRelation,
@@ -139,6 +162,7 @@ def _try_import() -> tuple[bool, str | None, MetricFlowComponents | None]:
             AggregationType,
             DimensionType,
             EntityType,
+            MetricType,
             TimeGranularity,
         )
 
@@ -159,12 +183,20 @@ def _try_import() -> tuple[bool, str | None, MetricFlowComponents | None]:
             PydanticDimension=PydanticDimension,
             PydanticDimensionTypeParams=PydanticDimensionTypeParams,
             PydanticEntity=PydanticEntity,
+            PydanticMetric=PydanticMetric,
+            PydanticMetricTypeParams=PydanticMetricTypeParams,
+            PydanticMetricInput=PydanticMetricInput,
+            PydanticMetricInputMeasure=PydanticMetricInputMeasure,
+            PydanticCumulativeTypeParams=PydanticCumulativeTypeParams,
+            PydanticWhereFilter=PydanticWhereFilter,
+            PydanticWhereFilterIntersection=PydanticWhereFilterIntersection,
             PydanticNodeRelation=PydanticNodeRelation,
             PydanticProjectConfiguration=PydanticProjectConfiguration,
             AggregationType=AggregationType,
             DimensionType=DimensionType,
             EntityType=EntityType,
             TimeGranularity=TimeGranularity,
+            MetricType=MetricType,
             MetricFlowEngine=MetricFlowEngine,
             MetricFlowQueryRequest=MetricFlowQueryRequest,
             SemanticManifestLookup=SemanticManifestLookup,

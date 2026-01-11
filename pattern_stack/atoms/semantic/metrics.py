@@ -41,12 +41,13 @@ Metric types:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-from pattern_stack.atoms.semantic.types import AggregationType, MetricType, TimeGranularity
-
-if TYPE_CHECKING:
-    pass
+from pattern_stack.atoms.semantic.types import (
+    AggregationType,
+    MetricType,
+    TimeGranularity,
+)
 
 
 @dataclass(frozen=True)

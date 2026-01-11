@@ -1,7 +1,5 @@
 """Tests for semantic layer type definitions."""
 
-import pytest
-
 from pattern_stack.atoms.semantic.types import (
     AggregationType,
     DimensionType,

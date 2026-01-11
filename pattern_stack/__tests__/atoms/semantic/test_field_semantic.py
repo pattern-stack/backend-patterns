@@ -87,9 +87,7 @@ class TestFieldDimension:
 
     def test_dimension_time_explicit(self) -> None:
         """Explicit time dimension."""
-        field = Field(
-            date, dimension=True, dimension_type=DimensionType.TIME
-        )
+        field = Field(date, dimension=True, dimension_type=DimensionType.TIME)
         assert field.dimension is True
         assert field.dimension_type == DimensionType.TIME
 

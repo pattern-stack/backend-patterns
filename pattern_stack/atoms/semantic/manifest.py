@@ -29,6 +29,7 @@ from pattern_stack.atoms.semantic.types import (
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from sqlalchemy import Column
     from sqlalchemy.orm import DeclarativeBase, Mapper
 
     from pattern_stack.atoms.semantic.metrics import MetricSpec
@@ -442,12 +443,20 @@ def build_pydantic_manifest(
             if pydantic_metric:
                 all_metrics.append(pydantic_metric)
 
+    # Get dbt-semantic-interfaces version
+    try:
+        from importlib.metadata import version as get_version
+
+        dsi_version = get_version("dbt-semantic-interfaces")
+    except Exception:
+        dsi_version = "0.9.0"  # Fallback version
+
     return mf.PydanticSemanticManifest(
         semantic_models=semantic_models,
         metrics=all_metrics,
         project_configuration=mf.PydanticProjectConfiguration(
             time_spine_table_configurations=[],
-            dsi_package_version=None,
+            dsi_package_version=dsi_version,
         ),
         saved_queries=[],
     )
@@ -583,7 +592,9 @@ def _convert_metric(metric_spec: MetricSpec, mf: Any) -> Any:
                 filter=(
                     mf.PydanticWhereFilterIntersection(
                         where_filters=[
-                            mf.PydanticWhereFilter(where_sql_template=str(definition.filter))
+                            mf.PydanticWhereFilter(
+                                where_sql_template=str(definition.filter)
+                            )
                         ]
                     )
                     if definition.filter
@@ -598,52 +609,46 @@ def _convert_metric(metric_spec: MetricSpec, mf: Any) -> Any:
         # Derived metric has expression and input metrics
         type_params = mf.PydanticMetricTypeParams(
             expr=definition.expr,
-            metrics=[
-                mf.PydanticMetricInput(name=m) for m in definition.metrics
-            ],
+            metrics=[mf.PydanticMetricInput(name=m) for m in definition.metrics],
         )
 
     elif metric_type == MetricType.RATIO:
         if not isinstance(definition, Ratio):
             return None
         # Ratio metric has numerator and denominator
-        numerator = (
-            mf.PydanticMetricInput(
-                name=definition.numerator.measure
+        numerator = mf.PydanticMetricInput(
+            name=definition.numerator.measure
+            if isinstance(definition.numerator, Simple)
+            else definition.numerator,
+            filter=(
+                mf.PydanticWhereFilterIntersection(
+                    where_filters=[
+                        mf.PydanticWhereFilter(
+                            where_sql_template=str(definition.numerator.filter)
+                        )
+                    ]
+                )
                 if isinstance(definition.numerator, Simple)
-                else definition.numerator,
-                filter=(
-                    mf.PydanticWhereFilterIntersection(
-                        where_filters=[
-                            mf.PydanticWhereFilter(
-                                where_sql_template=str(definition.numerator.filter)
-                            )
-                        ]
-                    )
-                    if isinstance(definition.numerator, Simple)
-                    and definition.numerator.filter
-                    else None
-                ),
-            )
+                and definition.numerator.filter
+                else None
+            ),
         )
-        denominator = (
-            mf.PydanticMetricInput(
-                name=definition.denominator.measure
+        denominator = mf.PydanticMetricInput(
+            name=definition.denominator.measure
+            if isinstance(definition.denominator, Simple)
+            else definition.denominator,
+            filter=(
+                mf.PydanticWhereFilterIntersection(
+                    where_filters=[
+                        mf.PydanticWhereFilter(
+                            where_sql_template=str(definition.denominator.filter)
+                        )
+                    ]
+                )
                 if isinstance(definition.denominator, Simple)
-                else definition.denominator,
-                filter=(
-                    mf.PydanticWhereFilterIntersection(
-                        where_filters=[
-                            mf.PydanticWhereFilter(
-                                where_sql_template=str(definition.denominator.filter)
-                            )
-                        ]
-                    )
-                    if isinstance(definition.denominator, Simple)
-                    and definition.denominator.filter
-                    else None
-                ),
-            )
+                and definition.denominator.filter
+                else None
+            ),
         )
         type_params = mf.PydanticMetricTypeParams(
             numerator=numerator,
