@@ -67,8 +67,11 @@ class TestSemanticEngineCachingBenchmarks:
         self.base = create_isolated_base()
 
         # Create 5 models with semantic metadata
-        for i in range(5):
+        # Store references to prevent garbage collection
+        self.models = [
             create_model_with_measures(self.base, f"benchmark_table_{i}", 3)
+            for i in range(5)
+        ]
 
     def test_specs_extraction_performance(self, benchmark: Any) -> None:
         """Benchmark spec extraction from SQLAlchemy registry."""
@@ -138,8 +141,11 @@ class TestSemanticEnginePerformanceRequirements:
         self.base = create_isolated_base()
 
         # Create 10 models with semantic metadata
-        for i in range(10):
+        # Store references to prevent garbage collection
+        self.models = [
             create_model_with_measures(self.base, f"perf_table_{i}", 5)
+            for i in range(10)
+        ]
 
     def test_specs_extraction_under_100ms(self) -> None:
         """Spec extraction should complete in under 100ms for 10 models."""
