@@ -4,11 +4,14 @@ This module tests the caching behavior of the SemanticEngine to ensure:
 1. Manifests are cached after first build
 2. Cache invalidation works correctly for development hot reload
 3. Cache statistics are tracked accurately
+4. TTL-based cache expiration works for long-running deployments
 
 Note: Tests that require full SemanticEngine initialization are skipped
 when MetricFlow is not installed. Core caching logic is tested via
 mocking to work regardless of MetricFlow availability.
 """
+
+import time
 
 import pytest
 from sqlalchemy import Column, Numeric, String
@@ -293,6 +296,8 @@ class TestSemanticEngineCacheStatsFormat:
             "manifest_build_time_ms",
             "is_cached",
             "model_count",
+            "cache_ttl",
+            "cache_age_seconds",
         }
         assert set(stats.keys()) == expected_keys
 
@@ -311,3 +316,174 @@ class TestSemanticEngineCacheStatsFormat:
         assert stats["manifest_build_time_ms"] is None or isinstance(
             stats["manifest_build_time_ms"], float
         )
+        # TTL fields
+        assert stats["cache_ttl"] is None  # No TTL configured
+        assert stats["cache_age_seconds"] is None  # Cache not built yet
+
+
+@requires_metricflow
+class TestSemanticEngineCacheTTL:
+    """Tests for TTL-based cache expiration."""
+
+    @pytest.fixture(autouse=True)
+    def setup_test_model(self) -> None:
+        """Create a test model with semantic metadata for each test."""
+        # Create isolated base for this test class
+        self.base = create_isolated_base()
+
+        class TTLTestModel(self.base):
+            __tablename__ = "ttl_test"
+
+            id = Column(
+                PGUUID(as_uuid=True),
+                primary_key=True,
+                info={"semantic": {"entity": True, "entity_type": "primary"}},
+            )
+            value = Column(
+                Numeric(10, 2),
+                info={"semantic": {"measure": True, "agg": "sum"}},
+            )
+
+        self.TTLTestModel = TTLTestModel
+
+    def test_cache_ttl_none_by_default(self) -> None:
+        """Cache TTL should be None by default."""
+        engine = SemanticEngine(
+            self.base,
+            database_url="postgresql://localhost/test",
+        )
+        assert engine._cache_ttl is None
+        assert engine.cache_stats["cache_ttl"] is None
+
+    def test_cache_ttl_configured(self) -> None:
+        """Cache TTL should be configurable."""
+        engine = SemanticEngine(
+            self.base,
+            database_url="postgresql://localhost/test",
+            cache_ttl_seconds=3600,
+        )
+        assert engine._cache_ttl == 3600
+        assert engine.cache_stats["cache_ttl"] == 3600
+
+    def test_cache_timestamp_none_before_build(self) -> None:
+        """Cache timestamp should be None before engine is built."""
+        engine = SemanticEngine(
+            self.base,
+            database_url="postgresql://localhost/test",
+            cache_ttl_seconds=60,
+        )
+        assert engine._cache_timestamp is None
+        assert engine.cache_stats["cache_age_seconds"] is None
+
+    def test_is_cache_expired_false_when_no_ttl(self) -> None:
+        """_is_cache_expired should return False when TTL is not configured."""
+        engine = SemanticEngine(
+            self.base,
+            database_url="postgresql://localhost/test",
+        )
+        # Simulate a cached engine
+        engine._cache_timestamp = time.time() - 10000  # Very old
+        assert engine._is_cache_expired() is False
+
+    def test_is_cache_expired_false_when_no_timestamp(self) -> None:
+        """_is_cache_expired should return False when cache not built."""
+        engine = SemanticEngine(
+            self.base,
+            database_url="postgresql://localhost/test",
+            cache_ttl_seconds=60,
+        )
+        # No timestamp set
+        assert engine._is_cache_expired() is False
+
+    def test_is_cache_expired_false_within_ttl(self) -> None:
+        """_is_cache_expired should return False when within TTL."""
+        engine = SemanticEngine(
+            self.base,
+            database_url="postgresql://localhost/test",
+            cache_ttl_seconds=60,
+        )
+        engine._cache_timestamp = time.time() - 30  # 30 seconds ago
+        assert engine._is_cache_expired() is False
+
+    def test_is_cache_expired_true_after_ttl(self) -> None:
+        """_is_cache_expired should return True when TTL exceeded."""
+        engine = SemanticEngine(
+            self.base,
+            database_url="postgresql://localhost/test",
+            cache_ttl_seconds=60,
+        )
+        engine._cache_timestamp = time.time() - 120  # 2 minutes ago
+        assert engine._is_cache_expired() is True
+
+    def test_cache_age_reported_correctly(self) -> None:
+        """Cache age should be reported correctly in cache_stats."""
+        engine = SemanticEngine(
+            self.base,
+            database_url="postgresql://localhost/test",
+            cache_ttl_seconds=60,
+        )
+        # Simulate a cache that was built 10 seconds ago
+        engine._cache_timestamp = time.time() - 10
+
+        age = engine.cache_stats["cache_age_seconds"]
+        assert age is not None
+        assert 9.5 <= age <= 11  # Allow some tolerance
+
+    def test_invalidate_cache_clears_timestamp(self) -> None:
+        """invalidate_cache should clear the cache timestamp."""
+        engine = SemanticEngine(
+            self.base,
+            database_url="postgresql://localhost/test",
+            cache_ttl_seconds=60,
+        )
+        engine._cache_timestamp = time.time()
+        engine._manifest = "cached"
+        engine._engine = "cached"
+
+        engine.invalidate_cache()
+
+        assert engine._cache_timestamp is None
+        assert engine.cache_stats["cache_age_seconds"] is None
+
+    def test_ttl_expiration_triggers_rebuild(self) -> None:
+        """TTL expiration should trigger cache rebuild via _ensure_engine."""
+        engine = SemanticEngine(
+            self.base,
+            database_url="postgresql://localhost/test",
+            cache_ttl_seconds=0.1,  # 100ms TTL
+        )
+
+        # Mock the engine build
+        build_count = 0
+
+        def mock_build() -> None:
+            nonlocal build_count
+            with engine._lock:
+                if engine._engine is not None:
+                    engine._cache_hits += 1
+                    return
+                build_count += 1
+                engine._cache_misses += 1
+                engine._engine = f"mock_engine_{build_count}"
+                engine._manifest = "mock_manifest"
+                engine._cache_timestamp = time.time()
+
+        engine._build_engine_with_lock = mock_build  # type: ignore[method-assign]
+
+        # First build
+        engine._ensure_engine()
+        assert build_count == 1
+        assert engine.cache_stats["misses"] == 1
+
+        # Immediate access - should be cache hit
+        engine._ensure_engine()
+        assert build_count == 1
+        assert engine.cache_stats["hits"] == 1
+
+        # Wait for TTL to expire
+        time.sleep(0.15)
+
+        # Next access should trigger rebuild
+        engine._ensure_engine()
+        assert build_count == 2
+        assert engine.cache_stats["misses"] == 2

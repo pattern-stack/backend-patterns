@@ -16,11 +16,14 @@ Note: Requires `metricflow` and `dbt-semantic-interfaces` packages to be install
 Caching:
     The engine caches the semantic manifest after first build for performance.
     During development with hot reload, use invalidate_cache() to refresh.
+    For long-running production deployments, use cache_ttl_seconds to enable
+    automatic cache expiration and rebuild.
 """
 
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -30,6 +33,11 @@ from pattern_stack.atoms.semantic._metricflow import (
     get_import_error,
     is_available,
     require_metricflow,
+)
+from pattern_stack.atoms.semantic.filters import (
+    FilterValidationError,
+    build_where_constraints,
+    validate_filter_references,
 )
 from pattern_stack.atoms.semantic.manifest import (
     SemanticModelSpec,
@@ -66,13 +74,16 @@ class SemanticEngine:
     Caching:
         The manifest is cached after first extraction to avoid re-processing
         on each query. Use invalidate_cache() to force re-extraction during
-        development with hot reload. Cache metrics are available via
-        cache_stats property.
+        development with hot reload. For production deployments, use
+        cache_ttl_seconds to enable automatic cache expiration - the cache
+        will be rebuilt when TTL expires and the engine is next accessed.
+        Cache metrics are available via cache_stats property.
 
     Args:
         base_class: SQLAlchemy declarative base class - models are auto-discovered
         database_url: Database connection URL for query execution
         schema: Optional schema name for table references
+        cache_ttl_seconds: Optional TTL for automatic cache expiration
 
     Example:
         from my_app.database import Base
@@ -93,6 +104,13 @@ class SemanticEngine:
 
         # During development, refresh after model changes
         engine.invalidate_cache()
+
+        # For production with TTL-based expiration
+        engine = SemanticEngine(
+            Base,
+            database_url="postgresql://localhost/mydb",
+            cache_ttl_seconds=3600,  # Rebuild cache every hour
+        )
     """
 
     def __init__(
@@ -101,6 +119,7 @@ class SemanticEngine:
         database_url: str,
         *,
         schema: str | None = None,
+        cache_ttl_seconds: float | None = None,
     ) -> None:
         """Initialize the semantic engine.
 
@@ -109,6 +128,11 @@ class SemanticEngine:
                 Models with semantic metadata are auto-discovered from registry.
             database_url: Database connection URL
             schema: Optional schema name for table references
+            cache_ttl_seconds: Optional TTL for cache expiration in seconds.
+                If None (default), cache never expires automatically.
+                Set this for long-running production deployments where
+                models may change. The cache will be automatically rebuilt
+                when TTL expires and the engine is next accessed.
 
         Raises:
             MetricFlowNotAvailableError: If MetricFlow is not installed
@@ -119,11 +143,18 @@ class SemanticEngine:
         self._database_url = database_url
         self._schema = schema
 
+        # Cache TTL configuration
+        self._cache_ttl = cache_ttl_seconds
+        self._cache_timestamp: float | None = None
+
         # Cache state tracking
         self._cache_hits = 0
         self._cache_misses = 0
         self._manifest_build_time_ms: float | None = None
         self._specs_extract_time_ms: float | None = None
+
+        # Thread safety lock for engine initialization
+        self._lock = threading.Lock()
 
         # Auto-discover and extract semantic models (with timing)
         start = time.perf_counter()
@@ -218,7 +249,13 @@ class SemanticEngine:
             - manifest_build_time_ms: Time to build pydantic manifest
             - is_cached: Whether manifest is currently cached
             - model_count: Number of models with semantic metadata
+            - cache_ttl: Configured TTL in seconds (None if no TTL)
+            - cache_age_seconds: Time since cache was built (None if not cached)
         """
+        cache_age: float | None = None
+        if self._cache_timestamp is not None:
+            cache_age = time.time() - self._cache_timestamp
+
         return {
             "hits": self._cache_hits,
             "misses": self._cache_misses,
@@ -226,7 +263,19 @@ class SemanticEngine:
             "manifest_build_time_ms": self._manifest_build_time_ms,
             "is_cached": self._manifest is not None,
             "model_count": len(self._specs),
+            "cache_ttl": self._cache_ttl,
+            "cache_age_seconds": cache_age,
         }
+
+    def _is_cache_expired(self) -> bool:
+        """Check if cache has expired based on TTL.
+
+        Returns:
+            True if TTL is configured and cache has exceeded TTL, False otherwise.
+        """
+        if self._cache_ttl is None or self._cache_timestamp is None:
+            return False
+        return time.time() - self._cache_timestamp > self._cache_ttl
 
     def invalidate_cache(self) -> None:
         """Invalidate the cached manifest, forcing rebuild on next access.
@@ -234,6 +283,9 @@ class SemanticEngine:
         Use this during development with hot reload when models change.
         The specs will be re-extracted from the SQLAlchemy registry
         and the manifest will be rebuilt on the next query.
+
+        Note: This also resets the cache timestamp, so TTL-based expiration
+        will restart from the next build.
 
         Example:
             # After model changes during development
@@ -243,6 +295,7 @@ class SemanticEngine:
         """
         self._manifest = None
         self._engine = None
+        self._cache_timestamp = None
         # Re-extract specs in case models changed
         start = time.perf_counter()
         self._specs = self._discover_and_extract_specs()
@@ -256,32 +309,66 @@ class SemanticEngine:
         """Lazily initialize the MetricFlow engine.
 
         Caches the manifest after first build. Subsequent calls return
-        immediately (cache hit) unless invalidate_cache() was called.
+        immediately (cache hit) unless invalidate_cache() was called or
+        the cache TTL has expired.
+
+        Uses double-check locking pattern for thread safety - multiple
+        concurrent requests will not trigger duplicate manifest builds.
         """
+        # Check if cache has expired and needs rebuild
+        if self._is_cache_expired():
+            logger.debug(
+                "Cache TTL expired (age: %.1fs, ttl: %.1fs), rebuilding",
+                time.time() - (self._cache_timestamp or 0),
+                self._cache_ttl or 0,
+            )
+            self._manifest = None
+            self._engine = None
+            self._cache_timestamp = None
+
+        # Fast path check without lock (if already cached, return immediately)
         if self._engine is not None:
             self._cache_hits += 1
             return
 
-        self._cache_misses += 1
-        mf = get_components()
+        self._build_engine_with_lock()
 
-        # Build the manifest from our specs (with timing)
-        start = time.perf_counter()
-        self._manifest = build_pydantic_manifest(
-            self._specs, default_schema=self._schema
-        )
-        self._manifest_build_time_ms = (time.perf_counter() - start) * 1000
-        logger.debug("Manifest built in %.2fms", self._manifest_build_time_ms)
+    def _build_engine_with_lock(self) -> None:
+        """Build the engine with thread-safe locking.
 
-        # Create manifest lookup and SQL client
-        lookup = mf.SemanticManifestLookup(self._manifest)
-        sql_client = self._create_sql_client()
+        Separated from _ensure_engine to avoid mypy unreachable code warning
+        with double-check locking pattern.
+        """
+        # Acquire lock for initialization
+        with self._lock:
+            # Double-check inside lock (another thread may have built it)
+            if self._engine is not None:
+                self._cache_hits += 1
+                return
 
-        # Create the engine
-        self._engine = mf.MetricFlowEngine(
-            semantic_manifest_lookup=lookup,
-            sql_client=sql_client,
-        )
+            self._cache_misses += 1
+            mf = get_components()
+
+            # Build the manifest from our specs (with timing)
+            start = time.perf_counter()
+            self._manifest = build_pydantic_manifest(
+                self._specs, default_schema=self._schema
+            )
+            self._manifest_build_time_ms = (time.perf_counter() - start) * 1000
+            logger.debug("Manifest built in %.2fms", self._manifest_build_time_ms)
+
+            # Record cache timestamp for TTL tracking
+            self._cache_timestamp = time.time()
+
+            # Create manifest lookup and SQL client
+            lookup = mf.SemanticManifestLookup(self._manifest)
+            sql_client = self._create_sql_client()
+
+            # Create the engine
+            self._engine = mf.MetricFlowEngine(
+                semantic_manifest_lookup=lookup,
+                sql_client=sql_client,
+            )
 
     def _create_sql_client(self) -> Any:
         """Create a SQL client for the configured database.
@@ -309,29 +396,50 @@ class SemanticEngine:
         #     from pattern_stack.atoms.semantic.clients.duckdb import DuckDBSqlClient
         #     return DuckDBSqlClient()
 
+        # Extract the scheme from the URL for a helpful error message
+        url_parts = self._database_url.split("://")
+        url_scheme = url_parts[0].split("+")[0] if url_parts else "unknown"
         raise SemanticEngineError(
-            f"Unsupported database type in URL: {self._database_url}. "
-            "Currently supported: PostgreSQL. "
-            "Please open an issue if you need support for other databases."
+            f"Unsupported database type '{url_scheme}' in URL. "
+            f"Currently supported: postgresql. "
+            f"Ensure URL starts with 'postgresql://' or 'postgresql+asyncpg://'"
         )
 
-    async def query(self, query: MetricQuery) -> MetricResult:
+    async def query(
+        self,
+        query: MetricQuery,
+        *,
+        validate_filters: bool = True,
+    ) -> MetricResult:
         """Execute a metric query.
 
         Args:
             query: The metric query to execute
+            validate_filters: If True, validate filter references against
+                known dimensions before executing (default: True)
 
         Returns:
             MetricResult with data and generated SQL
+
+        Raises:
+            FilterValidationError: If validate_filters=True and filters
+                reference unknown dimensions
         """
         self._ensure_engine()
         assert self._engine is not None  # Set by _ensure_engine
         mf = get_components()
 
+        # Validate and convert filters to structured MetricFlow objects
+        where_constraints = self._validate_and_build_filters(
+            query.filters,
+            query.metrics,
+            strict=validate_filters,
+        )
+
         request = mf.MetricFlowQueryRequest.create_with_random_request_id(
             metric_names=query.metrics,
             group_by_names=query.group_by,
-            where_constraints=query.filters,
+            where_constraints=where_constraints,
             time_constraint_start=query.time_start,
             time_constraint_end=query.time_end,
             order_by_names=query.order_by,
@@ -359,23 +467,41 @@ class SemanticEngine:
             row_count=len(data),
         )
 
-    def explain(self, query: MetricQuery) -> str:
+    def explain(
+        self,
+        query: MetricQuery,
+        *,
+        validate_filters: bool = True,
+    ) -> str:
         """Get the SQL that would be executed for a query.
 
         Args:
             query: The metric query to explain
+            validate_filters: If True, validate filter references against
+                known dimensions before generating SQL (default: True)
 
         Returns:
             Generated SQL string
+
+        Raises:
+            FilterValidationError: If validate_filters=True and filters
+                reference unknown dimensions
         """
         self._ensure_engine()
         assert self._engine is not None  # Set by _ensure_engine
         mf = get_components()
 
+        # Validate and convert filters to structured MetricFlow objects
+        where_constraints = self._validate_and_build_filters(
+            query.filters,
+            query.metrics,
+            strict=validate_filters,
+        )
+
         request = mf.MetricFlowQueryRequest.create_with_random_request_id(
             metric_names=query.metrics,
             group_by_names=query.group_by,
-            where_constraints=query.filters,
+            where_constraints=where_constraints,
             time_constraint_start=query.time_start,
             time_constraint_end=query.time_end,
             order_by_names=query.order_by,
@@ -434,6 +560,73 @@ class SemanticEngine:
             for d in dimensions
         ]
 
+    def get_valid_dimension_names(
+        self, metric_names: list[str] | None = None
+    ) -> set[str]:
+        """Get the set of valid dimension names for filter validation.
+
+        Returns dimension names in multiple formats to support various
+        filter syntaxes:
+        - Simple name: "status"
+        - Entity path: "customer__region"
+        - Full qualified: "order__customer__region"
+
+        Args:
+            metric_names: Optional list of metrics to filter dimensions by
+
+        Returns:
+            Set of valid dimension name strings
+        """
+        dimensions = self.list_dimensions(metric_names)
+        valid_names: set[str] = set()
+
+        for dim in dimensions:
+            # Add the dimension name itself
+            valid_names.add(dim.name)
+
+            # Add entity-qualified versions
+            if dim.entity_path:
+                # Build progressively qualified names
+                # e.g., ["order", "customer"] + "region" -> "customer__region", "order__customer__region"
+                path_parts = list(dim.entity_path)
+                for i in range(len(path_parts)):
+                    prefix = "__".join(path_parts[i:])
+                    valid_names.add(f"{prefix}__{dim.name}")
+
+        return valid_names
+
+    def _validate_and_build_filters(
+        self,
+        filters: list[str] | None,
+        metric_names: list[str],
+        *,
+        strict: bool = True,
+    ) -> Any | None:
+        """Validate filter references and build MetricFlow filter objects.
+
+        Args:
+            filters: List of SQL-style filter expressions
+            metric_names: Metrics being queried (for dimension validation)
+            strict: If True, raise on invalid references
+
+        Returns:
+            PydanticWhereFilterIntersection or None
+
+        Raises:
+            FilterValidationError: If filters reference unknown dimensions
+        """
+        if not filters:
+            return None
+
+        # Get valid dimensions for these metrics
+        valid_dims = self.get_valid_dimension_names(metric_names)
+
+        # Validate filter references
+        validate_filter_references(filters, valid_dims, strict=strict)
+
+        # Build structured filter objects
+        return build_where_constraints(filters)
+
 
 # Re-export availability functions for backward compatibility
 def is_metricflow_available() -> bool:
@@ -446,8 +639,9 @@ def get_metricflow_import_error() -> str | None:
     return get_import_error()
 
 
-# Re-export the error class for backward compatibility
+# Re-export error classes for convenience
 __all__ = [
+    "FilterValidationError",
     "MetricFlowNotAvailableError",
     "SemanticEngine",
     "SemanticEngineError",

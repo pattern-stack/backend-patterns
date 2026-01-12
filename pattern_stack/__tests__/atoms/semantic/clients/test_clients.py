@@ -209,3 +209,124 @@ class TestClientImports:
         from pattern_stack.atoms.semantic import clients
 
         assert "SqlClientBase" in clients.__all__
+
+
+@requires_metricflow
+class TestSemanticEngineClientCreation:
+    """Tests for SemanticEngine SQL client creation and error handling."""
+
+    @pytest.fixture
+    def minimal_base(self):
+        """Create a minimal SQLAlchemy base for testing."""
+        from sqlalchemy import Column, String
+        from sqlalchemy.dialects.postgresql import UUID as PGUUID
+        from sqlalchemy.orm import DeclarativeBase
+
+        class TestBase(DeclarativeBase):
+            pass
+
+        class TestModel(TestBase):
+            __tablename__ = "test_table"
+            id = Column(
+                PGUUID(as_uuid=True),
+                primary_key=True,
+                info={"semantic": {"entity": True, "entity_type": "primary"}},
+            )
+            name = Column(
+                String(100),
+                info={"semantic": {"dimension": True, "dimension_type": "categorical"}},
+            )
+
+        return TestBase
+
+    def test_unsupported_database_error_includes_scheme(self, minimal_base) -> None:
+        """Error for unsupported database should include the parsed URL scheme."""
+        from pattern_stack.atoms.semantic.engine import SemanticEngine
+        from pattern_stack.atoms.semantic.exceptions import SemanticEngineError
+
+        engine = SemanticEngine(
+            minimal_base,
+            database_url="mysql://localhost/test",
+        )
+
+        with pytest.raises(SemanticEngineError) as exc_info:
+            engine._create_sql_client()
+
+        error_message = str(exc_info.value)
+        assert "mysql" in error_message
+        assert "postgresql" in error_message
+        assert (
+            "postgresql://" in error_message or "postgresql+asyncpg://" in error_message
+        )
+
+    def test_unsupported_database_error_with_driver(self, minimal_base) -> None:
+        """Error should show base scheme without driver suffix."""
+        from pattern_stack.atoms.semantic.engine import SemanticEngine
+        from pattern_stack.atoms.semantic.exceptions import SemanticEngineError
+
+        engine = SemanticEngine(
+            minimal_base,
+            database_url="mysql+pymysql://localhost/test",
+        )
+
+        with pytest.raises(SemanticEngineError) as exc_info:
+            engine._create_sql_client()
+
+        error_message = str(exc_info.value)
+        # Should show 'mysql' not 'mysql+pymysql'
+        assert "'mysql'" in error_message
+        assert "pymysql" not in error_message
+
+    def test_unsupported_database_error_lists_supported_types(
+        self, minimal_base
+    ) -> None:
+        """Error should list currently supported database types."""
+        from pattern_stack.atoms.semantic.engine import SemanticEngine
+        from pattern_stack.atoms.semantic.exceptions import SemanticEngineError
+
+        engine = SemanticEngine(
+            minimal_base,
+            database_url="sqlite:///test.db",
+        )
+
+        with pytest.raises(SemanticEngineError) as exc_info:
+            engine._create_sql_client()
+
+        error_message = str(exc_info.value)
+        assert "Currently supported: postgresql" in error_message
+
+    def test_postgresql_url_creates_client_successfully(self, minimal_base) -> None:
+        """PostgreSQL URLs should create client without error."""
+        from pattern_stack.atoms.semantic.engine import SemanticEngine
+
+        engine = SemanticEngine(
+            minimal_base,
+            database_url="postgresql://localhost/test",
+        )
+
+        client = engine._create_sql_client()
+        assert client is not None
+
+    def test_postgres_shorthand_url_creates_client(self, minimal_base) -> None:
+        """postgres:// shorthand should also work."""
+        from pattern_stack.atoms.semantic.engine import SemanticEngine
+
+        engine = SemanticEngine(
+            minimal_base,
+            database_url="postgres://localhost/test",
+        )
+
+        client = engine._create_sql_client()
+        assert client is not None
+
+    def test_postgresql_with_driver_creates_client(self, minimal_base) -> None:
+        """postgresql+asyncpg:// should work."""
+        from pattern_stack.atoms.semantic.engine import SemanticEngine
+
+        engine = SemanticEngine(
+            minimal_base,
+            database_url="postgresql+asyncpg://localhost/test",
+        )
+
+        client = engine._create_sql_client()
+        assert client is not None
