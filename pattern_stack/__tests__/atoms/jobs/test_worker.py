@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 
 import pytest
 
@@ -36,10 +37,8 @@ class TestWorkerStartStop:
 
         # Clean up task
         task.cancel()
-        try:
+        with contextlib.suppress(asyncio.CancelledError):
             await task
-        except asyncio.CancelledError:
-            pass
 
     async def test_graceful_shutdown_waits_for_jobs(self) -> None:
         """Test that graceful shutdown waits for running jobs."""
@@ -69,10 +68,8 @@ class TestWorkerStartStop:
         assert job.id in completed
 
         task.cancel()
-        try:
+        with contextlib.suppress(asyncio.CancelledError):
             await task
-        except asyncio.CancelledError:
-            pass
 
 
 @pytest.mark.asyncio
@@ -115,10 +112,8 @@ class TestWorkerSemaphore:
         assert max_concurrent_observed <= 2
 
         task.cancel()
-        try:
+        with contextlib.suppress(asyncio.CancelledError):
             await task
-        except asyncio.CancelledError:
-            pass
 
 
 @pytest.mark.asyncio
@@ -232,10 +227,8 @@ class TestWorkerProperties:
         assert worker.is_running is False
 
         task.cancel()
-        try:
+        with contextlib.suppress(asyncio.CancelledError):
             await task
-        except asyncio.CancelledError:
-            pass
 
     async def test_active_jobs_property(self) -> None:
         """Test active_jobs property."""
@@ -260,7 +253,5 @@ class TestWorkerProperties:
 
         await worker.stop(graceful=False)
         task.cancel()
-        try:
+        with contextlib.suppress(asyncio.CancelledError):
             await task
-        except asyncio.CancelledError:
-            pass
