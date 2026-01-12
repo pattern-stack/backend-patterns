@@ -24,13 +24,22 @@ requires_metricflow = pytest.mark.skipif(
 )
 
 
-class BenchmarkBase(DeclarativeBase):
-    """Base class for benchmark test models."""
+def create_isolated_base() -> type[DeclarativeBase]:
+    """Create a new isolated DeclarativeBase for test isolation.
+
+    Each test class should use its own base to avoid registry pollution
+    when tests run in parallel.
+    """
+
+    class IsolatedBase(DeclarativeBase):
+        pass
+
+    return IsolatedBase
 
 
 def create_model_with_measures(base: type, table_name: str, num_measures: int) -> type:
     """Create a model with the specified number of measures."""
-    columns = {
+    columns: dict[str, Any] = {
         "__tablename__": table_name,
         "id": Column(
             PGUUID(as_uuid=True),
@@ -53,19 +62,21 @@ class TestSemanticEngineCachingBenchmarks:
 
     @pytest.fixture(autouse=True)
     def setup_test_models(self) -> None:
-        """Create test models for benchmarking."""
-        BenchmarkBase.metadata.clear()
+        """Create test models for benchmarking with isolated base."""
+        # Create isolated base for this test class
+        self.base = create_isolated_base()
 
         # Create 5 models with semantic metadata
         for i in range(5):
-            create_model_with_measures(BenchmarkBase, f"benchmark_table_{i}", 3)
+            create_model_with_measures(self.base, f"benchmark_table_{i}", 3)
 
     def test_specs_extraction_performance(self, benchmark: Any) -> None:
         """Benchmark spec extraction from SQLAlchemy registry."""
+        base = self.base
 
         def extract_specs() -> int:
             engine = SemanticEngine(
-                BenchmarkBase,
+                base,
                 database_url="postgresql://localhost/test",
             )
             return len(engine.specs)
@@ -76,7 +87,7 @@ class TestSemanticEngineCachingBenchmarks:
     def test_cache_hit_vs_miss_performance(self, benchmark: Any) -> None:
         """Benchmark the difference between cache hits and cache misses."""
         engine = SemanticEngine(
-            BenchmarkBase,
+            self.base,
             database_url="postgresql://localhost/test",
         )
 
@@ -104,7 +115,7 @@ class TestSemanticEngineCachingBenchmarks:
     def test_invalidate_cache_performance(self, benchmark: Any) -> None:
         """Benchmark cache invalidation speed."""
         engine = SemanticEngine(
-            BenchmarkBase,
+            self.base,
             database_url="postgresql://localhost/test",
         )
 
@@ -122,24 +133,24 @@ class TestSemanticEnginePerformanceRequirements:
 
     @pytest.fixture(autouse=True)
     def setup_test_models(self) -> None:
-        """Create test models for performance testing."""
-        BenchmarkBase.metadata.clear()
+        """Create test models for performance testing with isolated base."""
+        # Create isolated base for this test class
+        self.base = create_isolated_base()
 
-        # Create models with semantic metadata
+        # Create 10 models with semantic metadata
         for i in range(10):
-            create_model_with_measures(BenchmarkBase, f"perf_table_{i}", 5)
+            create_model_with_measures(self.base, f"perf_table_{i}", 5)
 
     def test_specs_extraction_under_100ms(self) -> None:
         """Spec extraction should complete in under 100ms for 10 models."""
         start = time.perf_counter()
         engine = SemanticEngine(
-            BenchmarkBase,
+            self.base,
             database_url="postgresql://localhost/test",
         )
         elapsed_ms = (time.perf_counter() - start) * 1000
 
-        # At least some models should be found (count varies with parallel test pollution)
-        assert len(engine.specs) >= 5
+        assert len(engine.specs) == 10
         assert elapsed_ms < 100, (
             f"Spec extraction took {elapsed_ms:.2f}ms, should be < 100ms"
         )
@@ -149,7 +160,7 @@ class TestSemanticEnginePerformanceRequirements:
     def test_cache_stats_timing_accuracy(self) -> None:
         """Cache stats should accurately track timing."""
         engine = SemanticEngine(
-            BenchmarkBase,
+            self.base,
             database_url="postgresql://localhost/test",
         )
 
@@ -161,7 +172,7 @@ class TestSemanticEnginePerformanceRequirements:
     def test_repeated_access_uses_cache(self) -> None:
         """Repeated access to specs should use cached value."""
         engine = SemanticEngine(
-            BenchmarkBase,
+            self.base,
             database_url="postgresql://localhost/test",
         )
 
@@ -176,7 +187,7 @@ class TestSemanticEnginePerformanceRequirements:
     def test_invalidate_re_extracts(self) -> None:
         """invalidate_cache should re-extract specs."""
         engine = SemanticEngine(
-            BenchmarkBase,
+            self.base,
             database_url="postgresql://localhost/test",
         )
 
@@ -198,7 +209,7 @@ class TestSemanticEnginePerformanceRequirements:
     def test_cache_stats_after_invalidation(self) -> None:
         """Cache stats should be correct after invalidation."""
         engine = SemanticEngine(
-            BenchmarkBase,
+            self.base,
             database_url="postgresql://localhost/test",
         )
 

@@ -27,8 +27,17 @@ requires_metricflow = pytest.mark.skipif(
 )
 
 
-class SemanticTestBase(DeclarativeBase):
-    """Test base class for semantic tests."""
+def create_isolated_base() -> type[DeclarativeBase]:
+    """Create a new isolated DeclarativeBase for test isolation.
+
+    Each test class should use its own base to avoid registry pollution
+    when tests run in parallel.
+    """
+
+    class IsolatedBase(DeclarativeBase):
+        pass
+
+    return IsolatedBase
 
 
 @requires_metricflow
@@ -38,10 +47,10 @@ class TestSemanticEngineCaching:
     @pytest.fixture(autouse=True)
     def setup_test_model(self) -> None:
         """Create a test model with semantic metadata for each test."""
-        # Clear any existing models from registry
-        SemanticTestBase.metadata.clear()
+        # Create isolated base for this test class
+        self.base = create_isolated_base()
 
-        class Order(SemanticTestBase):
+        class Order(self.base):
             __tablename__ = "orders"
 
             id = Column(
@@ -64,15 +73,14 @@ class TestSemanticEngineCaching:
     def engine(self) -> SemanticEngine:
         """Create a SemanticEngine instance for testing."""
         return SemanticEngine(
-            SemanticTestBase,
+            self.base,
             database_url="postgresql://localhost/test",
         )
 
     def test_specs_extracted_on_init(self, engine: SemanticEngine) -> None:
         """Specs should be extracted during initialization."""
-        assert len(engine.specs) >= 1
-        spec_names = [s.name for s in engine.specs]
-        assert "orders" in spec_names
+        assert len(engine.specs) == 1
+        assert engine.specs[0].name == "orders"
 
     def test_specs_extraction_time_tracked(self, engine: SemanticEngine) -> None:
         """Specs extraction time should be tracked."""
@@ -96,8 +104,7 @@ class TestSemanticEngineCaching:
     def test_cache_stats_model_count(self, engine: SemanticEngine) -> None:
         """Cache stats should report model count."""
         stats = engine.cache_stats
-        # At least 1 model (our test model), may be more if tests run in parallel
-        assert stats["model_count"] >= 1
+        assert stats["model_count"] == 1
 
     def test_invalidate_cache_clears_manifest(self, engine: SemanticEngine) -> None:
         """invalidate_cache should clear the cached manifest."""
@@ -127,9 +134,8 @@ class TestSemanticEngineCaching:
         """Specs should still be valid after cache invalidation."""
         engine.invalidate_cache()
 
-        assert len(engine.specs) >= 1
-        spec_names = [s.name for s in engine.specs]
-        assert "orders" in spec_names
+        assert len(engine.specs) == 1
+        assert engine.specs[0].name == "orders"
 
 
 @requires_metricflow
@@ -139,9 +145,10 @@ class TestSemanticEngineCacheWithMockEngine:
     @pytest.fixture(autouse=True)
     def setup_test_model(self) -> None:
         """Create a test model with semantic metadata for each test."""
-        SemanticTestBase.metadata.clear()
+        # Create isolated base for this test class
+        self.base = create_isolated_base()
 
-        class Product(SemanticTestBase):
+        class Product(self.base):
             __tablename__ = "products"
 
             id = Column(
@@ -160,7 +167,7 @@ class TestSemanticEngineCacheWithMockEngine:
     def engine(self) -> SemanticEngine:
         """Create a SemanticEngine instance for testing."""
         return SemanticEngine(
-            SemanticTestBase,
+            self.base,
             database_url="postgresql://localhost/test",
         )
 
@@ -249,9 +256,10 @@ class TestSemanticEngineCacheStatsFormat:
     @pytest.fixture(autouse=True)
     def setup_test_model(self) -> None:
         """Create a minimal test model."""
-        SemanticTestBase.metadata.clear()
+        # Create isolated base for this test class
+        self.base = create_isolated_base()
 
-        class Metric(SemanticTestBase):
+        class Metric(self.base):
             __tablename__ = "metrics"
 
             id = Column(
@@ -270,7 +278,7 @@ class TestSemanticEngineCacheStatsFormat:
     def engine(self) -> SemanticEngine:
         """Create a SemanticEngine instance for testing."""
         return SemanticEngine(
-            SemanticTestBase,
+            self.base,
             database_url="postgresql://localhost/test",
         )
 
