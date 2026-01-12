@@ -98,9 +98,11 @@ class TestCreateSemanticRouter:
     @pytest.fixture
     def mock_session_factory(self) -> AsyncMock:
         """Create a mock session factory."""
+
         async def get_db():
             mock_session = AsyncMock()
             yield mock_session
+
         return get_db
 
     @pytest.fixture

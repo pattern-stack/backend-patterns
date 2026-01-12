@@ -28,7 +28,11 @@ class TestSqlClientBase:
 
     def test_abstract_methods_defined(self) -> None:
         """SqlClientBase should define expected abstract methods."""
-        abstract_methods = {"sql_engine_type", "sql_plan_renderer", "render_bind_parameter_key"}
+        abstract_methods = {
+            "sql_engine_type",
+            "sql_plan_renderer",
+            "render_bind_parameter_key",
+        }
         # Check that these are marked as abstract
         for method_name in abstract_methods:
             method = getattr(SqlClientBase, method_name, None)
@@ -36,6 +40,7 @@ class TestSqlClientBase:
 
     def test_execute_raises_not_implemented(self) -> None:
         """execute() should raise NotImplementedError in base class."""
+
         # Create a minimal concrete implementation for testing
         class MinimalClient(SqlClientBase):
             @property

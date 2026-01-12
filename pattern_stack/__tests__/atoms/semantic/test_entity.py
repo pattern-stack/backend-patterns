@@ -56,7 +56,9 @@ class TestReportingEntityQuery:
     def mock_engine(self) -> MagicMock:
         """Create a mock semantic engine."""
         mock = MagicMock()
-        mock.explain.return_value = "SELECT amount, category FROM metrics GROUP BY category"
+        mock.explain.return_value = (
+            "SELECT amount, category FROM metrics GROUP BY category"
+        )
         return mock
 
     @pytest.mark.asyncio

@@ -261,8 +261,7 @@ class ReportingEntity:
         """
         sql_upper = sql.upper()
         return "WHERE" in sql_upper and all(
-            any(part.upper() in sql_upper for part in f.split())
-            for f in filters
+            any(part.upper() in sql_upper for part in f.split()) for f in filters
         )
 
     @staticmethod
