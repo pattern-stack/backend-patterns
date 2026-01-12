@@ -90,6 +90,7 @@ class MeasureSpec:
         agg_time_dimension: str | None = None,
         non_additive_dimension: dict[str, Any] | None = None,
         label: str | None = None,
+        create_metric: bool = True,
     ) -> None:
         self.name = name
         self.agg = agg
@@ -98,6 +99,7 @@ class MeasureSpec:
         self.agg_time_dimension = agg_time_dimension
         self.non_additive_dimension = non_additive_dimension
         self.label = label
+        self.create_metric = create_metric
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
@@ -117,6 +119,9 @@ class MeasureSpec:
             result["non_additive_dimension"] = self.non_additive_dimension
         if self.label:
             result["label"] = self.label
+        # Only include create_metric if False (True is the default)
+        if not self.create_metric:
+            result["create_metric"] = False
         return result
 
 
@@ -266,6 +271,7 @@ def extract_semantic_model(model: type[DeclarativeBase]) -> SemanticModelSpec | 
                 agg_time_dimension=semantic_info.get("agg_time_dimension"),
                 non_additive_dimension=semantic_info.get("non_additive_dimension"),
                 label=semantic_info.get("label"),
+                create_metric=semantic_info.get("create_metric", True),
             )
             spec.measures.append(measure)
 
@@ -518,7 +524,7 @@ def _convert_measure(measure: MeasureSpec, mf: Any) -> Any:
         agg_params=None,
         non_additive_dimension=None,  # TODO: implement conversion
         metadata=None,
-        create_metric=None,
+        create_metric=measure.create_metric,
         config=None,
     )
 
