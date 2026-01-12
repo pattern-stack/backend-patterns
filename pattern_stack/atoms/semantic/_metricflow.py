@@ -133,7 +133,7 @@ def _try_import() -> tuple[bool, str | None, MetricFlowComponents | None]:
         from dbt_semantic_interfaces.implementations.filters.where_filter import (
             PydanticWhereFilter,
         )
-        from dbt_semantic_interfaces.implementations.metric import (
+        from dbt_semantic_interfaces.implementations.metric import (  # type: ignore[attr-defined]
             PydanticCumulativeTypeParams,
             PydanticMetric,
             PydanticMetricInput,
@@ -158,7 +158,7 @@ def _try_import() -> tuple[bool, str | None, MetricFlowComponents | None]:
         )
 
         # Enums
-        from dbt_semantic_interfaces.type_enums import (
+        from dbt_semantic_interfaces.type_enums import (  # type: ignore[attr-defined]
             AggregationType,
             DimensionType,
             EntityType,

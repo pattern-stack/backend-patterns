@@ -72,20 +72,27 @@ class PostgresSqlClient(SqlClientBase):
     @staticmethod
     def _get_sql_engine() -> Any:
         """Get the SQL engine type, handling different MetricFlow versions."""
+        import importlib.util
+
         # Try multiple import paths for SqlEngine (varies by version)
-        try:
-            from metricflow.sql.render.sql_plan_renderer import SqlEngine
+        # Use importlib to avoid mypy static analysis issues
+        if importlib.util.find_spec("metricflow.sql.render.sql_plan_renderer"):
+            try:
+                import metricflow.sql.render.sql_plan_renderer as renderer_module
 
-            return SqlEngine.POSTGRES
-        except ImportError:
-            pass
+                if hasattr(renderer_module, "SqlEngine"):
+                    return renderer_module.SqlEngine.POSTGRES  # type: ignore[attr-defined]
+            except (ImportError, AttributeError):
+                pass
 
-        try:
-            from metricflow.sql.sql_exprs import SqlDialect
+        if importlib.util.find_spec("metricflow.sql.sql_exprs"):
+            try:
+                import metricflow.sql.sql_exprs as exprs_module
 
-            return SqlDialect.POSTGRESQL
-        except ImportError:
-            pass
+                if hasattr(exprs_module, "SqlDialect"):
+                    return exprs_module.SqlDialect.POSTGRESQL  # type: ignore[attr-defined]
+            except (ImportError, AttributeError):
+                pass
 
         # Fallback: return string identifier for compatibility
         return "postgres"
@@ -93,14 +100,19 @@ class PostgresSqlClient(SqlClientBase):
     @staticmethod
     def _get_renderer() -> Any:
         """Get the SQL plan renderer, handling different MetricFlow versions."""
-        try:
-            from metricflow.sql.render.postgres import PostgresSQLSqlPlanRenderer
+        import importlib.util
 
-            return PostgresSQLSqlPlanRenderer()
-        except ImportError:
-            # Return None if renderer not available - SQL generation will fail
-            # but at least the client can be instantiated for testing
-            return None
+        if importlib.util.find_spec("metricflow.sql.render.postgres"):
+            try:
+                import metricflow.sql.render.postgres as pg_module
+
+                if hasattr(pg_module, "PostgresSQLSqlPlanRenderer"):
+                    return pg_module.PostgresSQLSqlPlanRenderer()  # type: ignore[attr-defined]
+            except (ImportError, AttributeError):
+                pass
+
+        # Return None if renderer not available
+        return None
 
     @property
     def sql_engine_type(self) -> Any:
