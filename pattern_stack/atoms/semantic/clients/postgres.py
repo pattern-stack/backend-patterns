@@ -81,7 +81,7 @@ class PostgresSqlClient(SqlClientBase):
                 import metricflow.sql.render.sql_plan_renderer as renderer_module
 
                 if hasattr(renderer_module, "SqlEngine"):
-                    return renderer_module.SqlEngine.POSTGRES  # type: ignore[attr-defined]
+                    return renderer_module.SqlEngine.POSTGRES
             except (ImportError, AttributeError):
                 pass
 
@@ -90,7 +90,7 @@ class PostgresSqlClient(SqlClientBase):
                 import metricflow.sql.sql_exprs as exprs_module
 
                 if hasattr(exprs_module, "SqlDialect"):
-                    return exprs_module.SqlDialect.POSTGRESQL  # type: ignore[attr-defined]
+                    return exprs_module.SqlDialect.POSTGRESQL
             except (ImportError, AttributeError):
                 pass
 
@@ -107,7 +107,7 @@ class PostgresSqlClient(SqlClientBase):
                 import metricflow.sql.render.postgres as pg_module
 
                 if hasattr(pg_module, "PostgresSQLSqlPlanRenderer"):
-                    return pg_module.PostgresSQLSqlPlanRenderer()  # type: ignore[attr-defined]
+                    return pg_module.PostgresSQLSqlPlanRenderer()
             except (ImportError, AttributeError):
                 pass
 
