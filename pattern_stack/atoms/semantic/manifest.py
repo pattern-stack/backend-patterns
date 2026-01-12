@@ -518,7 +518,7 @@ def _convert_measure(measure: MeasureSpec, mf: Any) -> Any:
         agg_params=None,
         non_additive_dimension=None,  # TODO: implement conversion
         metadata=None,
-        create_metric=None,
+        create_metric=True,  # Auto-create a simple metric for this measure
         config=None,
     )
 

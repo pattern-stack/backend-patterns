@@ -12,11 +12,16 @@ Usage:
     result = await engine.query(MetricQuery(metrics=["revenue"], group_by=["region"]))
 
 Note: Requires `metricflow` and `dbt-semantic-interfaces` packages to be installed.
+
+Caching:
+    The engine caches the semantic manifest after first build for performance.
+    During development with hot reload, use invalidate_cache() to refresh.
 """
 
 from __future__ import annotations
 
 import logging
+import time
 from typing import TYPE_CHECKING, Any
 
 from pattern_stack.atoms.semantic._metricflow import (
@@ -58,6 +63,12 @@ class SemanticEngine:
     registry at initialization time. Models need Fields with measure=True,
     dimension=True, or entity=True to be discovered.
 
+    Caching:
+        The manifest is cached after first extraction to avoid re-processing
+        on each query. Use invalidate_cache() to force re-extraction during
+        development with hot reload. Cache metrics are available via
+        cache_stats property.
+
     Args:
         base_class: SQLAlchemy declarative base class - models are auto-discovered
         database_url: Database connection URL for query execution
@@ -79,6 +90,9 @@ class SemanticEngine:
 
         # List available metrics
         metrics = engine.list_metrics()
+
+        # During development, refresh after model changes
+        engine.invalidate_cache()
     """
 
     def __init__(
@@ -105,10 +119,18 @@ class SemanticEngine:
         self._database_url = database_url
         self._schema = schema
 
-        # Auto-discover and extract semantic models
-        self._specs = self._discover_and_extract_specs()
+        # Cache state tracking
+        self._cache_hits = 0
+        self._cache_misses = 0
+        self._manifest_build_time_ms: float | None = None
+        self._specs_extract_time_ms: float | None = None
 
-        # Lazy initialization for engine components
+        # Auto-discover and extract semantic models (with timing)
+        start = time.perf_counter()
+        self._specs = self._discover_and_extract_specs()
+        self._specs_extract_time_ms = (time.perf_counter() - start) * 1000
+
+        # Lazy initialization for engine components (cached after first build)
         self._manifest: Any | None = None
         self._engine: Any | None = None
 
@@ -175,17 +197,81 @@ class SemanticEngine:
         """Get the extracted semantic model specifications."""
         return self._specs
 
+    @property
+    def manifest(self) -> Any | None:
+        """Get the cached pydantic manifest, if built.
+
+        Returns None if the manifest hasn't been built yet.
+        Use _ensure_engine() to trigger manifest build.
+        """
+        return self._manifest
+
+    @property
+    def cache_stats(self) -> dict[str, Any]:
+        """Get cache statistics for monitoring and debugging.
+
+        Returns:
+            Dictionary with cache metrics:
+            - hits: Number of times cached manifest was reused
+            - misses: Number of times manifest was (re)built
+            - specs_extract_time_ms: Time to extract specs from models
+            - manifest_build_time_ms: Time to build pydantic manifest
+            - is_cached: Whether manifest is currently cached
+            - model_count: Number of models with semantic metadata
+        """
+        return {
+            "hits": self._cache_hits,
+            "misses": self._cache_misses,
+            "specs_extract_time_ms": self._specs_extract_time_ms,
+            "manifest_build_time_ms": self._manifest_build_time_ms,
+            "is_cached": self._manifest is not None,
+            "model_count": len(self._specs),
+        }
+
+    def invalidate_cache(self) -> None:
+        """Invalidate the cached manifest, forcing rebuild on next access.
+
+        Use this during development with hot reload when models change.
+        The specs will be re-extracted from the SQLAlchemy registry
+        and the manifest will be rebuilt on the next query.
+
+        Example:
+            # After model changes during development
+            engine.invalidate_cache()
+            # Next query will use fresh manifest
+            result = await engine.query(...)
+        """
+        self._manifest = None
+        self._engine = None
+        # Re-extract specs in case models changed
+        start = time.perf_counter()
+        self._specs = self._discover_and_extract_specs()
+        self._specs_extract_time_ms = (time.perf_counter() - start) * 1000
+        logger.debug(
+            "Cache invalidated, specs re-extracted in %.2fms",
+            self._specs_extract_time_ms,
+        )
+
     def _ensure_engine(self) -> None:
-        """Lazily initialize the MetricFlow engine."""
+        """Lazily initialize the MetricFlow engine.
+
+        Caches the manifest after first build. Subsequent calls return
+        immediately (cache hit) unless invalidate_cache() was called.
+        """
         if self._engine is not None:
+            self._cache_hits += 1
             return
 
+        self._cache_misses += 1
         mf = get_components()
 
-        # Build the manifest from our specs
+        # Build the manifest from our specs (with timing)
+        start = time.perf_counter()
         self._manifest = build_pydantic_manifest(
             self._specs, default_schema=self._schema
         )
+        self._manifest_build_time_ms = (time.perf_counter() - start) * 1000
+        logger.debug("Manifest built in %.2fms", self._manifest_build_time_ms)
 
         # Create manifest lookup and SQL client
         lookup = mf.SemanticManifestLookup(self._manifest)
