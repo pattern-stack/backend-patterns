@@ -35,6 +35,7 @@ from pattern_stack.atoms.semantic.engine import (
     get_metricflow_import_error,
     is_metricflow_available,
 )
+from pattern_stack.atoms.semantic.entity import ReportingEntity
 from pattern_stack.atoms.semantic.manifest import (
     DimensionSpec,
     EntitySpec,
@@ -87,6 +88,7 @@ __all__ = [
     "MetricType",
     "NonAdditiveDimensionConfig",
     "Ratio",
+    "ReportingEntity",
     "SemanticEngine",
     "SemanticEngineError",
     "SemanticFieldConfig",

@@ -286,18 +286,33 @@ class SemanticEngine:
     def _create_sql_client(self) -> Any:
         """Create a SQL client for the configured database.
 
+        Automatically detects the database type from the connection URL
+        and returns the appropriate client.
+
         Returns:
             A MetricFlow SQL client instance.
 
         Raises:
-            NotImplementedError: SQL client creation is database-specific
-                and not yet implemented.
+            SemanticEngineError: If the database type is not supported.
         """
-        # MetricFlow has different clients for DuckDB, Postgres, Snowflake, etc.
-        # This requires database-specific configuration based on the URL.
-        raise NotImplementedError(
-            "SQL client creation not yet implemented. "
-            "This requires database-specific configuration."
+        # Parse the database type from the URL
+        # Formats: postgresql://, postgres://, postgresql+asyncpg://, etc.
+        url_lower = self._database_url.lower()
+
+        if url_lower.startswith(("postgresql", "postgres")):
+            from pattern_stack.atoms.semantic.clients.postgres import PostgresSqlClient
+
+            return PostgresSqlClient()
+
+        # Add more clients here as needed:
+        # elif url_lower.startswith("duckdb"):
+        #     from pattern_stack.atoms.semantic.clients.duckdb import DuckDBSqlClient
+        #     return DuckDBSqlClient()
+
+        raise SemanticEngineError(
+            f"Unsupported database type in URL: {self._database_url}. "
+            "Currently supported: PostgreSQL. "
+            "Please open an issue if you need support for other databases."
         )
 
     async def query(self, query: MetricQuery) -> MetricResult:

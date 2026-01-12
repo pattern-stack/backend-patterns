@@ -49,6 +49,10 @@ exclude = ["alembic*", "tests*", "scripts*", "docs*"]
 redis = [
     "redis>=5.0.0",
 ]
+semantic = [
+    "metricflow>=0.207.0",
+    "dbt-semantic-interfaces>=0.6.0",
+]
 dev = [
     "pytest>=7.4.0",
     "pytest-asyncio>=0.21.0",
@@ -108,6 +112,7 @@ markers = [
     "postgres: Tests that require PostgreSQL database",
     "redis: Tests that require Redis (or Testcontainers for Redis)",
     "minio: Tests that require MinIO object storage",
+    "semantic: Tests that require MetricFlow semantic layer",
     "critical: Critical path tests that must always pass",
     "architecture: Architecture validation tests",
 ]
@@ -169,6 +174,8 @@ exclude = [
     "uv.lock",
     "*.md",
     ".claude",
+    # mypy plugin test files use reveal_type() which is a mypy built-in
+    "pattern_stack/__tests__/mypy_plugin/_*.py",
 ]
 
 [tool.ruff.lint]
