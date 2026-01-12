@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-
 import pytest
 
-from pattern_stack.atoms.jobs.types import Job, JobConfig, JobResult, JobStatus
+from pattern_stack.atoms.jobs.types import JobConfig, JobResult, JobStatus
 
 
 class TestJobStatus:
@@ -24,73 +22,12 @@ class TestJobStatus:
     def test_status_is_string_enum(self) -> None:
         """Test that JobStatus is a string enum."""
         assert isinstance(JobStatus.PENDING.value, str)
-        # str(JobStatus.PENDING) returns the enum member name/value when inheriting from str
         assert JobStatus.PENDING.value == "pending"
 
-
-class TestJob:
-    """Tests for Job dataclass."""
-
-    def test_job_creation_minimal(self) -> None:
-        """Test creating a job with minimal arguments."""
-        from uuid import uuid4
-
-        job_id = uuid4()
-        job = Job(
-            id=job_id,
-            job_type="test.job",
-            payload={"key": "value"},
-        )
-
-        assert job.id == job_id
-        assert job.job_type == "test.job"
-        assert job.payload == {"key": "value"}
-        assert job.status == JobStatus.PENDING
-        assert job.priority == 0
-        assert job.attempts == 0
-        assert job.max_retries == 3
-
-    def test_job_creation_full(self) -> None:
-        """Test creating a job with all arguments."""
-        from uuid import uuid4
-
-        job_id = uuid4()
-        now = datetime.now(UTC)
-        job = Job(
-            id=job_id,
-            job_type="test.job",
-            payload={"data": 123},
-            status=JobStatus.RUNNING,
-            priority=5,
-            attempts=2,
-            max_retries=5,
-            created_at=now,
-            started_at=now,
-        )
-
-        assert job.id == job_id
-        assert job.job_type == "test.job"
-        assert job.payload == {"data": 123}
-        assert job.status == JobStatus.RUNNING
-        assert job.priority == 5
-        assert job.attempts == 2
-        assert job.max_retries == 5
-        assert job.created_at == now
-        assert job.started_at == now
-
-    def test_job_defaults(self) -> None:
-        """Test that Job has sensible defaults."""
-        from uuid import uuid4
-
-        job = Job(id=uuid4(), job_type="test", payload={})
-
-        assert job.status == JobStatus.PENDING
-        assert job.priority == 0
-        assert job.attempts == 0
-        assert job.max_retries == 3
-        assert job.scheduled_at is None
-        assert job.started_at is None
-        assert job.completed_at is None
+    def test_status_comparison(self) -> None:
+        """Test that JobStatus can be compared to strings."""
+        assert JobStatus.PENDING == "pending"
+        assert JobStatus.RUNNING == "running"
 
 
 class TestJobConfig:
@@ -149,3 +86,63 @@ class TestJobResult:
         assert result.success is True
         assert result.result is None
         assert result.error is None
+
+
+class TestJobRecord:
+    """Tests for JobRecord model."""
+
+    def test_job_record_creation(self) -> None:
+        """Test creating a JobRecord with minimal arguments."""
+        from uuid import uuid4
+
+        from pattern_stack.atoms.jobs.models import JobRecord
+
+        job_id = uuid4()
+        job = JobRecord(
+            id=job_id,
+            job_type="test.job",
+            payload={"key": "value"},
+            status="pending",
+        )
+
+        assert job.id == job_id
+        assert job.job_type == "test.job"
+        assert job.payload == {"key": "value"}
+        assert job.status == "pending"
+
+    def test_job_record_defaults(self) -> None:
+        """Test that JobRecord has sensible column defaults."""
+        from uuid import uuid4
+
+        from pattern_stack.atoms.jobs.models import JobRecord
+
+        # When created without all values, some have defaults
+        job = JobRecord(
+            id=uuid4(),
+            job_type="test.job",
+            payload={},
+        )
+
+        # These should have Python-side defaults or be None
+        assert job.priority is None or job.priority == 0
+        assert job.attempts is None or job.attempts == 0
+        assert job.max_retries is None or job.max_retries == 3
+
+    def test_job_record_repr(self) -> None:
+        """Test JobRecord string representation."""
+        from uuid import uuid4
+
+        from pattern_stack.atoms.jobs.models import JobRecord
+
+        job = JobRecord(
+            id=uuid4(),
+            job_type="test.job",
+            payload={},
+            status="pending",
+            attempts=1,
+        )
+
+        repr_str = repr(job)
+        assert "JobRecord" in repr_str
+        assert "test.job" in repr_str
+        assert "pending" in repr_str

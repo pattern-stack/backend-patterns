@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING
 from pattern_stack.atoms.shared.logging import get_logger
 
 if TYPE_CHECKING:
+    from pattern_stack.atoms.jobs.models import JobRecord
     from pattern_stack.atoms.jobs.protocol import JobQueue
-    from pattern_stack.atoms.jobs.types import Job
 
 logger = get_logger(__name__)
 
@@ -137,19 +137,20 @@ class Worker:
             if exc:
                 logger.error(f"Job task raised exception: {exc}")
 
-    async def _execute_job(self, job: Job) -> None:
+    async def _execute_job(self, job: JobRecord) -> None:
         """Execute job handler and update status.
 
         Args:
-            job: The job to execute
+            job: The JobRecord to execute
         """
         async with self._semaphore:
-            handler = self._queue.get_handler(job.job_type)
+            # Note: type ignores needed because SQLAlchemy Column[X] != X at static analysis
+            handler = self._queue.get_handler(job.job_type)  # type: ignore[arg-type]
 
             if handler is None:
                 logger.warning(f"No handler registered for job type: {job.job_type}")
                 await self._queue.fail(
-                    job.id,
+                    job.id,  # type: ignore[arg-type]
                     f"No handler registered for job type: {job.job_type}",
                 )
                 return
@@ -159,13 +160,13 @@ class Worker:
                 await handler(job)
 
                 # Complete the job
-                await self._queue.complete(job.id, None)
+                await self._queue.complete(job.id, None)  # type: ignore[arg-type]
                 logger.debug(f"Job {job.id} completed successfully")
 
             except Exception as e:
                 error_msg = str(e)
                 logger.error(f"Job {job.id} failed: {error_msg}")
-                await self._queue.fail(job.id, error_msg)
+                await self._queue.fail(job.id, error_msg)  # type: ignore[arg-type]
 
     async def run_once(self) -> bool:
         """Process a single job and return.

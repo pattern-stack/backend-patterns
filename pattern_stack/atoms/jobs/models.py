@@ -24,8 +24,7 @@ class JobRecord(Base):
     this table after job completion for audit purposes.
 
     Attributes:
-        id: Database row ID (auto-generated UUID)
-        queue_job_id: The logical job ID from the queue (unique across all jobs)
+        id: Job identifier (UUID, server-generated for DB, client-generated for memory)
         job_type: Job type identifier (e.g., 'integration.sync_outbound')
         payload: Job-specific data as JSON
         status: Current job status (pending, running, completed, failed, retrying, dead)
@@ -43,22 +42,17 @@ class JobRecord(Base):
     __tablename__ = "job_records"
 
     # Primary key - follows SystemEvent pattern with server-side UUID generation
+    # For database backend: server generates via gen_random_uuid()
+    # For memory backend: client generates via uuid4()
     id = Column(
         PostgresUUID(as_uuid=True),
         primary_key=True,
         nullable=False,
         server_default=text("gen_random_uuid()"),
-        comment="Database row ID",
+        comment="Job identifier",
     )
 
     # Job identity
-    queue_job_id = Column(
-        PostgresUUID(as_uuid=True),
-        nullable=False,
-        unique=True,
-        index=True,
-        comment="Logical job ID from the queue system",
-    )
     job_type = Column(
         String(100),
         nullable=False,

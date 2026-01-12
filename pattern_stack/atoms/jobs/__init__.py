@@ -1,7 +1,8 @@
 """Jobs subsystem - provides asynchronous job queue with swappable backends.
 
 Public API:
-- Job, JobStatus, JobConfig, JobResult: Core types
+- JobRecord: Job model (from models.py, used by both backends)
+- JobStatus, JobConfig, JobResult: Supporting types
 - JobQueue: Protocol for job queue backends
 - Worker: Job processing worker
 - InMemoryBackend, DatabaseBackend: Backend implementations
@@ -16,8 +17,9 @@ from typing import TYPE_CHECKING
 
 from pattern_stack.atoms.jobs.backends.database import DatabaseBackend
 from pattern_stack.atoms.jobs.backends.memory import InMemoryBackend
+from pattern_stack.atoms.jobs.models import JobRecord
 from pattern_stack.atoms.jobs.protocol import JobQueue
-from pattern_stack.atoms.jobs.types import Job, JobConfig, JobResult, JobStatus
+from pattern_stack.atoms.jobs.types import JobConfig, JobResult, JobStatus
 from pattern_stack.atoms.jobs.worker import Worker
 
 if TYPE_CHECKING:
@@ -28,9 +30,9 @@ if TYPE_CHECKING:
 __all__ = [
     "DatabaseBackend",
     "InMemoryBackend",
-    "Job",
     "JobConfig",
     "JobQueue",
+    "JobRecord",
     "JobResult",
     "JobStatus",
     "Worker",

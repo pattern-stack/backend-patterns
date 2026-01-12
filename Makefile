@@ -221,7 +221,7 @@ quality-check:
 	@echo ""
 	@echo "🎉 All quality checks passed!"
 
-ci: format-check lint type-check test
+ci: format-check lint type-check test-ci
 	@echo "All CI checks passed!"
 
 clean:

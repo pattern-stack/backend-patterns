@@ -5,26 +5,30 @@ It provides:
 - Persistent storage (survives restarts)
 - Concurrent worker support via SELECT FOR UPDATE SKIP LOCKED
 - Full audit trail of job execution
+
+Transaction handling uses explicit commit/rollback rather than context managers
+for cleaner control over transaction boundaries in async code with SQLAlchemy 2.0.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
-from uuid import UUID, uuid4
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from pattern_stack.atoms.jobs.models import JobRecord
+from pattern_stack.atoms.jobs.types import JobStatus
 from pattern_stack.atoms.shared.logging import get_logger
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
+    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from pattern_stack.atoms.jobs.types import Job, JobConfig
+    from pattern_stack.atoms.jobs.types import JobConfig
 
 logger = get_logger(__name__)
 
@@ -41,6 +45,8 @@ class DatabaseBackend:
     The backend uses PostgreSQL's FOR UPDATE SKIP LOCKED feature to ensure
     that multiple workers can safely dequeue jobs without conflicts.
 
+    Returns JobRecord instances directly (no conversion needed).
+
     Usage:
         async def get_session():
             async with async_session_maker() as session:
@@ -49,7 +55,8 @@ class DatabaseBackend:
         backend = DatabaseBackend(session_factory=get_session)
 
         # Enqueue a job
-        job_id = await backend.enqueue("my.job.type", {"data": "value"})
+        job = await backend.enqueue("my.job.type", {"data": "value"})
+        # job.id is populated via RETURNING from INSERT
 
         # Process jobs
         job = await backend.dequeue()
@@ -71,15 +78,15 @@ class DatabaseBackend:
         """
         self._session_factory = session_factory
         self._config = config
-        self._handlers: dict[str, Callable[[Job], Awaitable[None]]] = {}
+        self._handlers: dict[str, Callable[[JobRecord], Awaitable[None]]] = {}
 
     async def enqueue(
         self,
         job_type: str,
         payload: dict[str, Any],
         priority: int = 0,
-    ) -> Job:
-        """Submit a job to the queue, return the created Job.
+    ) -> JobRecord:
+        """Submit a job to the queue.
 
         Args:
             job_type: Type of job (e.g., 'integration.sync_outbound')
@@ -87,18 +94,15 @@ class DatabaseBackend:
             priority: Job priority (higher = more urgent)
 
         Returns:
-            The created Job instance
+            The created JobRecord with id populated via RETURNING
         """
-        from pattern_stack.atoms.jobs.types import Job, JobStatus
-
-        job_id = uuid4()
         now = datetime.now(UTC)
 
+        # Create record - server generates id via server_default
         record = JobRecord(
-            queue_job_id=job_id,
             job_type=job_type,
             payload=payload,
-            status="pending",
+            status=JobStatus.PENDING.value,
             priority=priority,
             attempts=0,
             max_retries=3,
@@ -107,32 +111,22 @@ class DatabaseBackend:
 
         async with self._session_factory() as session:
             session.add(record)
+            await session.flush()  # Get server-generated id via RETURNING
             await session.commit()
-            logger.debug(f"Enqueued job {job_id} of type {job_type}")
+            # Refresh to ensure we have all server-generated values
+            await session.refresh(record)
+            logger.debug(f"Enqueued job {record.id} of type {job_type}")
 
-        # Return Job dataclass
-        return Job(
-            id=job_id,
-            job_type=job_type,
-            payload=payload,
-            status=JobStatus.PENDING,
-            priority=priority,
-            attempts=0,
-            max_retries=3,
-            created_at=now,
-            updated_at=now,
-        )
+        return record
 
-    async def dequeue(self) -> Job | None:
+    async def dequeue(self) -> JobRecord | None:
         """Get next available job, marking it as RUNNING.
 
         Uses SELECT FOR UPDATE SKIP LOCKED to safely handle concurrent workers.
 
         Returns:
-            The next available Job or None if queue is empty
+            The next available JobRecord or None if queue is empty
         """
-        from pattern_stack.atoms.jobs.types import Job, JobStatus
-
         async with self._session_factory() as session:
             try:
                 # Build query for pending jobs, ordered by priority (desc) and created_at (asc)
@@ -152,13 +146,13 @@ class DatabaseBackend:
 
                 # Update to running status
                 now = datetime.now(UTC)
-                # Cast to int since record.attempts is runtime-resolved by SQLAlchemy
-                new_attempts: int = int(record.attempts) + 1
+                new_attempts = (record.attempts or 0) + 1
+
                 await session.execute(
                     update(JobRecord)
                     .where(JobRecord.id == record.id)
                     .values(
-                        status="running",
+                        status=JobStatus.RUNNING.value,
                         started_at=now,
                         attempts=new_attempts,
                         updated_at=now,
@@ -166,23 +160,15 @@ class DatabaseBackend:
                 )
                 await session.commit()
 
-                # Convert to Job dataclass
-                # Note: SQLAlchemy Column values resolve to actual types at runtime
-                job = Job(
-                    id=record.queue_job_id,  # type: ignore[arg-type]
-                    job_type=record.job_type,  # type: ignore[arg-type]
-                    payload=record.payload,  # type: ignore[arg-type]
-                    status=JobStatus.RUNNING,
-                    priority=record.priority,  # type: ignore[arg-type]
-                    attempts=new_attempts,
-                    max_retries=record.max_retries,  # type: ignore[arg-type]
-                    created_at=record.created_at,  # type: ignore[arg-type]
-                    updated_at=now,
-                    started_at=now,
-                )
+                # Update local record object to reflect changes
+                # Note: type ignores needed because Column[X] != X at static analysis time
+                record.status = JobStatus.RUNNING.value  # type: ignore[assignment]
+                record.started_at = now  # type: ignore[assignment]
+                record.attempts = new_attempts  # type: ignore[assignment]
+                record.updated_at = now  # type: ignore[assignment]
 
-                logger.debug(f"Dequeued job {job.id} of type {job.job_type}")
-                return job
+                logger.debug(f"Dequeued job {record.id} of type {record.job_type}")
+                return record
 
             except SQLAlchemyError as e:
                 logger.error(f"Error dequeuing job: {e}")
@@ -206,9 +192,9 @@ class DatabaseBackend:
             try:
                 await session.execute(
                     update(JobRecord)
-                    .where(JobRecord.queue_job_id == job_id)
+                    .where(JobRecord.id == job_id)
                     .values(
-                        status="completed",
+                        status=JobStatus.COMPLETED.value,
                         completed_at=now,
                         updated_at=now,
                         result=result,
@@ -241,7 +227,7 @@ class DatabaseBackend:
             try:
                 # Get current job state
                 query_result = await session.execute(
-                    select(JobRecord).where(JobRecord.queue_job_id == job_id)
+                    select(JobRecord).where(JobRecord.id == job_id)
                 )
                 record = query_result.scalar_one_or_none()
 
@@ -249,24 +235,27 @@ class DatabaseBackend:
                     logger.warning(f"Attempted to fail unknown job {job_id}")
                     return
 
-                if record.attempts < record.max_retries:
+                max_retries = record.max_retries or 3
+                attempts = record.attempts or 0
+
+                if attempts < max_retries:
                     # Schedule for retry
-                    new_status = "retrying"
+                    new_status = JobStatus.RETRYING.value
                     completed_at = None
                     logger.debug(
-                        f"Job {job_id} failed (attempt {record.attempts}/{record.max_retries}), retrying"
+                        f"Job {job_id} failed (attempt {attempts}/{max_retries}), retrying"
                     )
                 else:
                     # Max retries exceeded
-                    new_status = "dead"
+                    new_status = JobStatus.DEAD.value
                     completed_at = now
                     logger.warning(
-                        f"Job {job_id} failed permanently after {record.attempts} attempts: {error}"
+                        f"Job {job_id} failed permanently after {attempts} attempts: {error}"
                     )
 
                 await session.execute(
                     update(JobRecord)
-                    .where(JobRecord.queue_job_id == job_id)
+                    .where(JobRecord.id == job_id)
                     .values(
                         status=new_status,
                         error=error,
@@ -283,7 +272,7 @@ class DatabaseBackend:
     def register_handler(
         self,
         job_type: str,
-        handler: Callable[[Job], Awaitable[None]],
+        handler: Callable[[JobRecord], Awaitable[None]],
     ) -> None:
         """Register a handler for a job type.
 
@@ -294,7 +283,9 @@ class DatabaseBackend:
         self._handlers[job_type] = handler
         logger.debug(f"Registered handler for job type {job_type}")
 
-    def get_handler(self, job_type: str) -> Callable[[Job], Awaitable[None]] | None:
+    def get_handler(
+        self, job_type: str
+    ) -> Callable[[JobRecord], Awaitable[None]] | None:
         """Get the registered handler for a job type.
 
         Args:
@@ -305,40 +296,20 @@ class DatabaseBackend:
         """
         return self._handlers.get(job_type)
 
-    async def get_job(self, job_id: UUID) -> Job | None:
+    async def get_job(self, job_id: UUID) -> JobRecord | None:
         """Get a job by ID from the database.
 
         Args:
             job_id: The job ID to look up
 
         Returns:
-            The Job or None if not found
+            The JobRecord or None if not found
         """
-        from pattern_stack.atoms.jobs.types import Job, JobStatus
-
         async with self._session_factory() as session:
             result = await session.execute(
-                select(JobRecord).where(JobRecord.queue_job_id == job_id)
+                select(JobRecord).where(JobRecord.id == job_id)
             )
-            record = result.scalar_one_or_none()
-
-            if not record:
-                return None
-
-            # Note: SQLAlchemy Column values resolve to actual types at runtime
-            return Job(
-                id=record.queue_job_id,  # type: ignore[arg-type]
-                job_type=record.job_type,  # type: ignore[arg-type]
-                payload=record.payload,  # type: ignore[arg-type]
-                status=JobStatus(record.status),
-                priority=record.priority,  # type: ignore[arg-type]
-                attempts=record.attempts,  # type: ignore[arg-type]
-                max_retries=record.max_retries,  # type: ignore[arg-type]
-                created_at=record.created_at,  # type: ignore[arg-type]
-                updated_at=record.updated_at or record.created_at,  # type: ignore[arg-type]
-                started_at=record.started_at,  # type: ignore[arg-type]
-                completed_at=record.completed_at,  # type: ignore[arg-type]
-            )
+            return result.scalar_one_or_none()
 
     async def queue_size(self) -> int:
         """Get the number of pending jobs in the queue."""

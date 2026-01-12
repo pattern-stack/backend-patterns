@@ -1,17 +1,14 @@
 """Type definitions for jobs subsystem.
 
-Provides dataclasses and enums for job queue operations.
+Provides enums and configuration dataclasses for job queue operations.
+The JobRecord model (in models.py) is the primary job representation.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING, Any
-
-if TYPE_CHECKING:
-    from uuid import UUID
+from typing import Any
 
 
 class JobStatus(str, Enum):
@@ -29,28 +26,6 @@ class JobStatus(str, Enum):
     FAILED = "failed"
     RETRYING = "retrying"
     DEAD = "dead"
-
-
-@dataclass
-class Job:
-    """A job in the queue.
-
-    Represents a unit of work to be processed asynchronously.
-    Jobs are identified by UUID and carry a payload specific to their type.
-    """
-
-    id: UUID
-    job_type: str
-    payload: dict[str, Any]
-    status: JobStatus = JobStatus.PENDING
-    priority: int = 0
-    attempts: int = 0
-    max_retries: int = 3
-    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
-    updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
-    scheduled_at: datetime | None = None
-    started_at: datetime | None = None
-    completed_at: datetime | None = None
 
 
 @dataclass

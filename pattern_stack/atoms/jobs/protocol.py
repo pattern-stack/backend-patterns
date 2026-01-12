@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
     from uuid import UUID
 
-    from pattern_stack.atoms.jobs.types import Job
+    from pattern_stack.atoms.jobs.models import JobRecord
 
 
 @runtime_checkable
@@ -35,7 +35,7 @@ class JobQueue(Protocol):
         job_type: str,
         payload: dict[str, Any],
         priority: int = 0,
-    ) -> Job:
+    ) -> JobRecord:
         """Submit a job to the queue.
 
         Args:
@@ -44,18 +44,18 @@ class JobQueue(Protocol):
             priority: Higher priority jobs are processed first (default: 0)
 
         Returns:
-            The created Job instance.
+            The created JobRecord instance with id populated.
         """
         ...
 
-    async def dequeue(self) -> Job | None:
+    async def dequeue(self) -> JobRecord | None:
         """Get the next available job from the queue.
 
         Returns the highest priority pending job, or None if the queue is empty.
         The returned job should have its status set to RUNNING.
 
         Returns:
-            The next Job to process, or None if queue is empty.
+            The next JobRecord to process, or None if queue is empty.
         """
         ...
 
@@ -85,7 +85,7 @@ class JobQueue(Protocol):
     def register_handler(
         self,
         job_type: str,
-        handler: Callable[[Job], Awaitable[None]],
+        handler: Callable[[JobRecord], Awaitable[None]],
     ) -> None:
         """Register a handler for a job type.
 
@@ -93,7 +93,7 @@ class JobQueue(Protocol):
         When a job is dequeued, the appropriate handler is invoked.
 
         Args:
-            job_type: Type identifier to match against Job.job_type
+            job_type: Type identifier to match against JobRecord.job_type
             handler: Async callable that processes jobs of this type
         """
         ...
@@ -101,7 +101,7 @@ class JobQueue(Protocol):
     def get_handler(
         self,
         job_type: str,
-    ) -> Callable[[Job], Awaitable[None]] | None:
+    ) -> Callable[[JobRecord], Awaitable[None]] | None:
         """Get the registered handler for a job type.
 
         Args:
@@ -112,13 +112,13 @@ class JobQueue(Protocol):
         """
         ...
 
-    async def get_job(self, job_id: UUID) -> Job | None:
+    async def get_job(self, job_id: UUID) -> JobRecord | None:
         """Get a job by its ID.
 
         Args:
             job_id: ID of the job to retrieve
 
         Returns:
-            The Job if found, None otherwise.
+            The JobRecord if found, None otherwise.
         """
         ...
