@@ -90,16 +90,16 @@ class TestDatabaseBackendIntegration:
 
     async def test_enqueue_creates_job(self) -> None:
         """Test that enqueue creates a job in the database."""
-        pass  # Requires database
+        # Requires database
 
     async def test_dequeue_with_skip_locked(self) -> None:
         """Test concurrent dequeue with SKIP LOCKED."""
-        pass  # Requires database
+        # Requires database
 
     async def test_complete_updates_job(self) -> None:
         """Test that complete updates job status in database."""
-        pass  # Requires database
+        # Requires database
 
     async def test_fail_with_retry(self) -> None:
         """Test fail behavior with retry."""
-        pass  # Requires database
+        # Requires database
