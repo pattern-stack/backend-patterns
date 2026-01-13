@@ -16,7 +16,7 @@
 | **Phase 1: Jobs Subsystem** | ✅ Complete | [#346](https://github.com/pattern-stack/backend-patterns/pull/346) | Merged to main |
 | **Phase 2: Core Sync Infrastructure** | ✅ Complete | [#347](https://github.com/pattern-stack/backend-patterns/pull/347) | SyncRecord + IntegrationMixin |
 | **Phase 2b: State Resolution** | ✅ Complete | TBD | ProviderState + StateMapping + Services |
-| Phase 3: Connection + Registry | ⏳ Pending | - | Next up |
+| **Phase 3: DI Registry** | ✅ Complete | TBD | IntegrationConfig + IntegrationRegistry |
 | Phase 4: Webhook Router | ⏳ Pending | - | Requires Phase 3 |
 | Phase 5: Sync Service | ⏳ Pending | - | Requires Phase 4 |
 | Phase 6: Demo | ⏳ Pending | - | Requires Phase 5 |
@@ -58,7 +58,7 @@ This document defines how to orchestrate the incremental implementation of the I
 | **PR1** | 1 | `integration-implementation` | Jobs subsystem | ✅ Merged |
 | **PR2** | 2 | `feature/phase2-sync-infrastructure` | SyncRecord + IntegrationMixin | ✅ Merged |
 | **PR3** | 2b | `feature/phase2b-state-resolution` | State Resolution | ✅ Ready for review |
-| **PR4** | 3 | TBD | Connection + Registry | ⏳ Next |
+| **PR4** | 3 | `feature/phase3-registry` | IntegrationRegistry | ✅ Ready for review |
 | **PR5** | 4, 5, 6 | `feature/integration-service-demo` | Router, Service, Jira Demo | ⏳ Pending |
 
 ### Dependency Graph
@@ -77,12 +77,12 @@ Phase 2b: State Resolution ✅ (ProviderState, StateMapping, Services)
 ═══════════════════════════════════════════════════ PR3 ✅
     │
     ▼
-Phase 3: Connection + Registry ← NEXT
+Phase 3: DI Registry ✅ (IntegrationConfig, IntegrationRegistry)
     │
-═══════════════════════════════════════════════════ PR4
+═══════════════════════════════════════════════════ PR4 ✅
     │
     ▼
-Phase 4: Webhook Router
+Phase 4: Webhook Router ← NEXT
     │
     ▼
 Phase 5: Sync Service
@@ -641,12 +641,112 @@ uv run pytest pattern_stack/__tests__/atoms/integrations/test_config.py pattern_
 
 ### Exit Criteria
 
-- [ ] Config dataclasses created
-- [ ] Registry with singleton pattern created
-- [ ] `__init__.py` exports configure/get functions
-- [ ] `make lint` passes
-- [ ] `make typecheck` passes
-- [ ] Registry tests pass
+- [x] Config dataclasses created (RetryConfig, EntitySyncConfig, ProviderConfig, IntegrationConfig)
+- [x] Registry with singleton pattern created (IntegrationRegistry)
+- [x] `__init__.py` exports configure/get/reset functions
+- [x] `make lint` passes
+- [x] `make typecheck` passes
+- [x] Registry tests pass (61 new tests)
+
+---
+
+## Phase 3 Completion ✅
+
+Phase 3 completed 2025-01-13:
+
+### What Was Built
+
+```
+pattern_stack/atoms/integrations/
+├── config.py            # RetryConfig, EntitySyncConfig, ProviderConfig, IntegrationConfig
+├── registry.py          # IntegrationRegistry class
+└── __init__.py          # Updated with singleton pattern (configure/get/reset)
+
+pattern_stack/__tests__/atoms/integrations/
+├── test_config.py       # 25 tests for config dataclasses
+└── test_registry.py     # 36 tests for registry + singleton
+```
+
+### Key Implementation Details
+
+**Config Dataclasses**:
+- `RetryConfig`: Exponential backoff configuration with `get_delay()` method
+- `EntitySyncConfig`: Per-entity sync settings (mode, conflict resolution, field mapping)
+- `ProviderConfig`: Provider registration (factory, secret, entities, retry)
+- `IntegrationConfig`: Top-level config container
+
+**IntegrationRegistry**:
+- Lazy adapter instantiation via factories
+- Provider enable/disable support
+- Entity-level sync configuration
+- Webhook secret storage
+- `get_providers_for_entity()` for multi-provider scenarios
+- `clear_adapter_cache()` for testing
+
+**Singleton Pattern** (mirrors jobs subsystem):
+- `configure_integrations(config)` - Initialize registry
+- `get_integration_registry()` - Get singleton (auto-configures if needed)
+- `reset_integrations()` - Clear for testing
+
+### Test Coverage
+
+- 198 tests total for integrations subsystem
+- 61 new tests for Phase 3 (config + registry)
+- All tests passing, lint + typecheck clean
+
+---
+
+## PR4 Checkpoint
+
+Phase 3 completed 2025-01-13:
+
+### Final Verification
+
+```bash
+# Full quality gate
+make ci
+
+# Full test suite
+make test
+
+# Verify no regressions
+git diff --stat main
+```
+
+### PR Creation
+
+```bash
+gh pr create \
+  --title "feat(integrations): add IntegrationRegistry and configuration" \
+  --body "## Summary
+- Adds RetryConfig for exponential backoff configuration
+- Adds EntitySyncConfig for per-entity sync settings
+- Adds ProviderConfig for provider registration
+- Adds IntegrationConfig as top-level configuration
+- Adds IntegrationRegistry with lazy adapter instantiation
+- Adds singleton pattern (configure/get/reset)
+
+## Design Decisions
+- Lazy adapter instantiation via factories
+- Provider and entity enable/disable support
+- Mirrors jobs subsystem singleton pattern
+- Frozen dataclasses for immutable configs
+
+## Test Plan
+- [x] RetryConfig tests pass (exponential backoff)
+- [x] EntitySyncConfig tests pass (validation)
+- [x] ProviderConfig tests pass (name validation)
+- [x] IntegrationConfig tests pass
+- [x] IntegrationRegistry tests pass (61 tests)
+- [x] Singleton function tests pass
+- [x] Full CI passes
+
+🤖 Generated with Claude Code"
+```
+
+### Await PR Merge
+
+Do NOT proceed to Phase 4 until PR4 is merged to main.
 
 ---
 
