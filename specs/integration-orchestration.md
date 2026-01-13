@@ -3,7 +3,7 @@
 > **Purpose**: Guide for orchestrator agent to delegate implementation phases to background sub-agents.
 > **Source Spec**: `specs/integration-pattern-plan.md`
 > **Created**: 2025-01-11
-> **Last Updated**: 2025-01-12
+> **Last Updated**: 2025-01-13
 
 ---
 
@@ -15,8 +15,8 @@
 |-------|--------|-----|-------|
 | **Phase 1: Jobs Subsystem** | ✅ Complete | [#346](https://github.com/pattern-stack/backend-patterns/pull/346) | Merged to main |
 | **Phase 2: Core Sync Infrastructure** | ✅ Complete | [#347](https://github.com/pattern-stack/backend-patterns/pull/347) | SyncRecord + IntegrationMixin |
-| Phase 2b: State Resolution | ⏳ Pending | - | Next up |
-| Phase 3: Connection + Registry | ⏳ Pending | - | Requires Phase 2b |
+| **Phase 2b: State Resolution** | ✅ Complete | TBD | ProviderState + StateMapping + Services |
+| Phase 3: Connection + Registry | ⏳ Pending | - | Next up |
 | Phase 4: Webhook Router | ⏳ Pending | - | Requires Phase 3 |
 | Phase 5: Sync Service | ⏳ Pending | - | Requires Phase 4 |
 | Phase 6: Demo | ⏳ Pending | - | Requires Phase 5 |
@@ -56,9 +56,10 @@ This document defines how to orchestrate the incremental implementation of the I
 | PR | Phases | Branch | Deliverable | Status |
 |----|--------|--------|-------------|--------|
 | **PR1** | 1 | `integration-implementation` | Jobs subsystem | ✅ Merged |
-| **PR2** | 2 | `feature/phase2-sync-infrastructure` | SyncRecord + IntegrationMixin | ✅ Ready for review |
-| **PR3** | 2b, 3 | TBD | State Resolution + Connection + Registry | ⏳ Next |
-| **PR4** | 4, 5, 6 | `feature/integration-service-demo` | Router, Service, Jira Demo | ⏳ Pending |
+| **PR2** | 2 | `feature/phase2-sync-infrastructure` | SyncRecord + IntegrationMixin | ✅ Merged |
+| **PR3** | 2b | `feature/phase2b-state-resolution` | State Resolution | ✅ Ready for review |
+| **PR4** | 3 | TBD | Connection + Registry | ⏳ Next |
+| **PR5** | 4, 5, 6 | `feature/integration-service-demo` | Router, Service, Jira Demo | ⏳ Pending |
 
 ### Dependency Graph
 
@@ -71,12 +72,14 @@ Phase 2: Core Sync Infrastructure ✅ (SyncRecord + IntegrationMixin)
 ═══════════════════════════════════════════════════ PR2 ✅
     │
     ▼
-Phase 2b: State Resolution (ProviderState, StateMapping) ← NEXT
+Phase 2b: State Resolution ✅ (ProviderState, StateMapping, Services)
+    │
+═══════════════════════════════════════════════════ PR3 ✅
     │
     ▼
-Phase 3: Connection + Registry
+Phase 3: Connection + Registry ← NEXT
     │
-═══════════════════════════════════════════════════ PR3
+═══════════════════════════════════════════════════ PR4
     │
     ▼
 Phase 4: Webhook Router
@@ -87,7 +90,7 @@ Phase 5: Sync Service
     ▼
 Phase 6: Demo
     │
-═══════════════════════════════════════════════════ PR4
+═══════════════════════════════════════════════════ PR5
 ```
 
 ---
@@ -387,6 +390,147 @@ gh pr create \
 ### Await PR Merge
 
 Do NOT proceed to Phase 3 until PR2 is merged to main.
+
+---
+
+## Phase 2b: State Resolution ✅ COMPLETE
+
+> **Status**: Complete
+> **Completed**: 2025-01-13
+> **Branch**: `feature/phase2b-state-resolution`
+
+### What Was Built
+
+```
+pattern_stack/atoms/integrations/states/
+├── __init__.py          # Module exports
+├── models.py            # ProviderState, StateMapping (BasePattern)
+├── patterns.py          # AUTO_MAP_PATTERNS, auto_map_state_name()
+├── discovery.py         # StateDiscoveryService
+└── mapper.py            # StateMappingService
+
+pattern_stack/__tests__/atoms/integrations/states/
+├── __init__.py
+├── conftest.py          # Test fixtures
+├── test_models.py       # ProviderState, StateMapping tests
+├── test_patterns.py     # Auto-mapping pattern tests
+├── test_discovery.py    # StateDiscoveryService tests
+└── test_mapper.py       # StateMappingService tests
+```
+
+### Key Implementation Details
+
+**ProviderState Model** (BasePattern - domain entity with history/soft-delete):
+```python
+class ProviderState(BasePattern):
+    __tablename__ = "provider_states"
+
+    provider = Field(str, required=True, index=True)      # "linear", "jira"
+    entity_type = Field(str, required=True, index=True)   # "tasks", "contacts"
+    remote_id = Field(str, required=True)                 # Provider's state ID
+    remote_name = Field(str, required=True)               # "In Progress", "Done"
+    remote_type = Field(str, nullable=True)               # Provider's category
+    is_active = Field(bool, default=True, index=True)     # False if removed
+    discovered_at = Field(datetime, required=True)
+    last_seen_at = Field(datetime, required=True)
+```
+
+**StateMapping Model** (BasePattern):
+```python
+class StateMapping(BasePattern):
+    __tablename__ = "state_mappings"
+
+    provider_state_id = Field(UUID, foreign_key="provider_states.id", required=True)
+    local_state = Field(str, required=True, index=True)   # "draft", "active", "done"
+    direction = Field(str, default="both")                # "inbound", "outbound", "both"
+    is_default = Field(bool, default=False)               # Default for outbound?
+    mapped_by = Field(str, default="system")              # "system", "user", "auto"
+```
+
+**Auto-Mapping Patterns**:
+```python
+AUTO_MAP_PATTERNS = {
+    "draft": ["backlog", "todo", "open", "new", ...],
+    "active": ["in progress", "doing", "active", ...],
+    "in_review": ["in review", "review", "qa", ...],
+    "done": ["done", "completed", "closed", ...],
+    "cancelled": ["cancelled", "canceled", "won't do", ...],
+}
+```
+
+**Services**:
+- `StateDiscoveryService`: Discovers states from providers, auto-maps common patterns
+- `StateMappingService`: Resolves inbound/outbound state mappings during sync
+
+### Test Coverage
+
+- 137 tests total (96 new for Phase 2b)
+- All tests passing
+- lint + typecheck passing
+
+### Exit Criteria (All Met)
+
+- [x] `atoms/integrations/states/__init__.py` created
+- [x] `atoms/integrations/states/models.py` with ProviderState, StateMapping
+- [x] `atoms/integrations/states/patterns.py` with AUTO_MAP_PATTERNS
+- [x] `atoms/integrations/states/discovery.py` with StateDiscoveryService
+- [x] `atoms/integrations/states/mapper.py` with StateMappingService
+- [x] All test files created (5 files)
+- [x] `make lint` passes
+- [x] `make typecheck` passes
+- [x] All integration tests pass
+
+---
+
+## PR3 Checkpoint
+
+Phase 2b completed 2025-01-13:
+
+### Final Verification
+
+```bash
+# Full quality gate
+make ci
+
+# Full test suite
+make test
+
+# Verify no regressions
+git diff --stat main
+```
+
+### PR Creation
+
+```bash
+gh pr create \
+  --title "feat(integrations): add state resolution infrastructure" \
+  --body "## Summary
+- Adds ProviderState model for tracking external provider states
+- Adds StateMapping model for state value mappings
+- Adds StateDiscoveryService for discovering/refreshing states
+- Adds StateMappingService for inbound/outbound state resolution
+- Adds AUTO_MAP_PATTERNS for automatic state mapping
+
+## Design Decisions
+- ProviderState and StateMapping use BasePattern (domain entities)
+- Bidirectional mapping support (inbound, outbound, both)
+- Auto-mapping with fallback for zero-config scenarios
+- is_default flag for selecting outbound state
+
+## Test Plan
+- [ ] ProviderState model tests pass
+- [ ] StateMapping model tests pass
+- [ ] StateDiscoveryService tests pass
+- [ ] StateMappingService tests pass
+- [ ] Auto-mapping pattern tests pass
+- [ ] Full CI passes
+
+🤖 Generated with Claude Code"
+```
+
+### Await PR Merge
+
+Do NOT proceed to Phase 3 until PR3 is merged to main.
 
 ---
 

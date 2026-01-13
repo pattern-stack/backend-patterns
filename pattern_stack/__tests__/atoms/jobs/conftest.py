@@ -45,7 +45,7 @@ async def sample_handler():
 
     async def handler(job):
         results.append({"job_id": str(job.id), "payload": job.payload})
-        return None
+        return
 
     handler.results = results  # type: ignore
     return handler
