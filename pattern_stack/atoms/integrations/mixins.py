@@ -202,6 +202,7 @@ class IntegrationMixin:
         sync_record = await self.get_sync_record(db)
         if sync_record:
             await db.delete(sync_record)
+            await db.flush()  # Ensure delete is persisted
             return True
         return False
 
