@@ -1,0 +1,289 @@
+"""Tests for IntegrationMixin."""
+
+from typing import ClassVar
+from uuid import uuid4
+
+import pytest
+
+from pattern_stack.atoms.integrations import IntegrationMixin, SyncStatus
+from pattern_stack.atoms.patterns import BasePattern, Field
+
+
+# Test models defined at module level for SQLAlchemy
+class MixinTestContact(BasePattern, IntegrationMixin):
+    """Test contact model with IntegrationMixin."""
+
+    __tablename__ = "mixin_test_contacts"
+    __table_args__: ClassVar[dict] = {"extend_existing": True}
+
+    name = Field(str, required=True, max_length=100)
+
+
+class MixinTestDeal(BasePattern, IntegrationMixin):
+    """Test deal model with IntegrationMixin."""
+
+    __tablename__ = "mixin_test_deals"
+    __table_args__: ClassVar[dict] = {"extend_existing": True}
+
+    title = Field(str, required=True, max_length=200)
+
+
+class TestIntegrationMixinMarker:
+    """Tests for IntegrationMixin as a marker."""
+
+    def test_mixin_marker_property(self):
+        """IntegrationMixin adds is_integration_enabled property."""
+        contact = MixinTestContact(name="Test")
+        assert contact.is_integration_enabled is True
+
+    def test_model_without_mixin(self):
+        """Model without mixin doesn't have is_integration_enabled."""
+
+        class PlainModel(BasePattern):
+            __tablename__ = "plain_model_no_mixin"
+            __table_args__: ClassVar[dict] = {"extend_existing": True}
+            name = Field(str)
+
+        plain = PlainModel(name="Test")
+        assert not hasattr(plain, "is_integration_enabled")
+
+
+@pytest.mark.asyncio
+class TestIntegrationMixinMethods:
+    """Tests for IntegrationMixin query methods."""
+
+    async def test_get_sync_record_returns_none_when_not_synced(self, db):
+        """get_sync_record returns None when entity has no sync record."""
+        contact = MixinTestContact(name="John Doe")
+        db.add(contact)
+        await db.flush()
+
+        sync_record = await contact.get_sync_record(db)
+        assert sync_record is None
+
+    async def test_set_sync_record_creates_record(self, db):
+        """set_sync_record creates a new sync record."""
+        contact = MixinTestContact(name="John Doe")
+        db.add(contact)
+        await db.flush()
+
+        sync_record = await contact.set_sync_record(db, "jira", "PROJ-123")
+        await db.flush()
+
+        assert sync_record is not None
+        assert sync_record.entity_type == "MixinTestContact"
+        assert sync_record.entity_id == contact.id
+        assert sync_record.provider == "jira"
+        assert sync_record.external_id == "PROJ-123"
+        assert sync_record.status == SyncStatus.PENDING.value
+
+    async def test_set_sync_record_updates_existing(self, db):
+        """set_sync_record updates existing record."""
+        contact = MixinTestContact(name="John Doe")
+        db.add(contact)
+        await db.flush()
+
+        # Create initial sync record
+        await contact.set_sync_record(db, "jira", "PROJ-123")
+        await db.flush()
+
+        # Update to different external ID
+        sync_record = await contact.set_sync_record(db, "jira", "PROJ-456")
+        await db.flush()
+
+        assert sync_record.external_id == "PROJ-456"
+
+        # Verify only one record exists
+        retrieved = await contact.get_sync_record(db)
+        assert retrieved.external_id == "PROJ-456"
+
+    async def test_set_sync_record_with_synced_status(self, db):
+        """set_sync_record with status='synced' sets synced_at."""
+        contact = MixinTestContact(name="John Doe")
+        db.add(contact)
+        await db.flush()
+
+        sync_record = await contact.set_sync_record(
+            db, "jira", "PROJ-123", status="synced"
+        )
+        await db.flush()
+
+        assert sync_record.status == SyncStatus.SYNCED.value
+        assert sync_record.synced_at is not None
+        assert sync_record.error_count == 0
+
+    async def test_get_sync_record_returns_existing(self, db):
+        """get_sync_record returns existing sync record."""
+        contact = MixinTestContact(name="John Doe")
+        db.add(contact)
+        await db.flush()
+
+        await contact.set_sync_record(db, "jira", "PROJ-123")
+        await db.flush()
+
+        sync_record = await contact.get_sync_record(db)
+        assert sync_record is not None
+        assert sync_record.external_id == "PROJ-123"
+
+    async def test_mark_synced(self, db):
+        """mark_synced updates sync record to synced state."""
+        contact = MixinTestContact(name="John Doe")
+        db.add(contact)
+        await db.flush()
+
+        await contact.set_sync_record(db, "jira", "PROJ-123")
+        await db.flush()
+
+        sync_record = await contact.mark_synced(db)
+        assert sync_record.status == SyncStatus.SYNCED.value
+        assert sync_record.synced_at is not None
+        assert sync_record.last_error is None
+        assert sync_record.error_count == 0
+
+    async def test_mark_synced_returns_none_without_record(self, db):
+        """mark_synced returns None if no sync record exists."""
+        contact = MixinTestContact(name="John Doe")
+        db.add(contact)
+        await db.flush()
+
+        result = await contact.mark_synced(db)
+        assert result is None
+
+    async def test_mark_sync_error(self, db):
+        """mark_sync_error updates sync record to error state."""
+        contact = MixinTestContact(name="John Doe")
+        db.add(contact)
+        await db.flush()
+
+        await contact.set_sync_record(db, "jira", "PROJ-123")
+        await db.flush()
+
+        sync_record = await contact.mark_sync_error(db, "Connection timeout")
+        assert sync_record.status == SyncStatus.ERROR.value
+        assert sync_record.last_error == "Connection timeout"
+        assert sync_record.error_count == 1
+
+    async def test_mark_sync_error_increments_count(self, db):
+        """mark_sync_error increments error count."""
+        contact = MixinTestContact(name="John Doe")
+        db.add(contact)
+        await db.flush()
+
+        await contact.set_sync_record(db, "jira", "PROJ-123")
+        await db.flush()
+
+        await contact.mark_sync_error(db, "Error 1")
+        await contact.mark_sync_error(db, "Error 2")
+        sync_record = await contact.mark_sync_error(db, "Error 3")
+
+        assert sync_record.error_count == 3
+        assert sync_record.last_error == "Error 3"
+
+    async def test_clear_sync_record(self, db):
+        """clear_sync_record removes the sync record."""
+        contact = MixinTestContact(name="John Doe")
+        db.add(contact)
+        await db.flush()
+
+        await contact.set_sync_record(db, "jira", "PROJ-123")
+        await db.flush()
+
+        result = await contact.clear_sync_record(db)
+        assert result is True
+
+        # Verify record is gone
+        sync_record = await contact.get_sync_record(db)
+        assert sync_record is None
+
+    async def test_clear_sync_record_returns_false_when_no_record(self, db):
+        """clear_sync_record returns False if no record exists."""
+        contact = MixinTestContact(name="John Doe")
+        db.add(contact)
+        await db.flush()
+
+        result = await contact.clear_sync_record(db)
+        assert result is False
+
+    async def test_find_by_external_id(self, db):
+        """find_by_external_id returns entity by external ID."""
+        contact = MixinTestContact(name="John Doe")
+        db.add(contact)
+        await db.flush()
+
+        await contact.set_sync_record(db, "jira", "PROJ-123")
+        await db.flush()
+
+        found = await MixinTestContact.find_by_external_id(db, "jira", "PROJ-123")
+        assert found is not None
+        assert found.id == contact.id
+        assert found.name == "John Doe"
+
+    async def test_find_by_external_id_returns_none_when_not_found(self, db):
+        """find_by_external_id returns None when not found."""
+        found = await MixinTestContact.find_by_external_id(db, "jira", "NONEXISTENT")
+        assert found is None
+
+    async def test_find_by_external_id_respects_entity_type(self, db):
+        """find_by_external_id only finds entities of the correct type."""
+        contact = MixinTestContact(name="John Doe")
+        deal = MixinTestDeal(title="Big Deal")
+        db.add_all([contact, deal])
+        await db.flush()
+
+        await contact.set_sync_record(db, "jira", "PROJ-123")
+        await db.flush()
+
+        # Should find the contact
+        found_contact = await MixinTestContact.find_by_external_id(
+            db, "jira", "PROJ-123"
+        )
+        assert found_contact is not None
+        assert found_contact.id == contact.id
+
+        # Should NOT find a deal with same external ID
+        found_deal = await MixinTestDeal.find_by_external_id(db, "jira", "PROJ-123")
+        assert found_deal is None
+
+    async def test_set_sync_record_with_job_id(self, db):
+        """set_sync_record can track job ID for traceability."""
+        contact = MixinTestContact(name="John Doe")
+        db.add(contact)
+        await db.flush()
+
+        job_id = uuid4()
+        sync_record = await contact.set_sync_record(
+            db, "jira", "PROJ-123", job_id=job_id
+        )
+        await db.flush()
+
+        assert sync_record.last_job_id == job_id
+
+    async def test_mark_synced_with_job_id(self, db):
+        """mark_synced can track job ID."""
+        contact = MixinTestContact(name="John Doe")
+        db.add(contact)
+        await db.flush()
+
+        await contact.set_sync_record(db, "jira", "PROJ-123")
+        await db.flush()
+
+        job_id = uuid4()
+        sync_record = await contact.mark_synced(db, job_id=job_id)
+
+        assert sync_record.last_job_id == job_id
+
+    async def test_mark_sync_error_with_job_id(self, db):
+        """mark_sync_error can track job ID."""
+        contact = MixinTestContact(name="John Doe")
+        db.add(contact)
+        await db.flush()
+
+        await contact.set_sync_record(db, "jira", "PROJ-123")
+        await db.flush()
+
+        job_id = uuid4()
+        sync_record = await contact.mark_sync_error(
+            db, "Connection failed", job_id=job_id
+        )
+
+        assert sync_record.last_job_id == job_id

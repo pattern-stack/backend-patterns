@@ -3,6 +3,47 @@
 > **Purpose**: Guide for orchestrator agent to delegate implementation phases to background sub-agents.
 > **Source Spec**: `specs/integration-pattern-plan.md`
 > **Created**: 2025-01-11
+> **Last Updated**: 2025-01-12
+
+---
+
+## Progress Summary
+
+### Completed Work
+
+| Phase | Status | PR | Notes |
+|-------|--------|-----|-------|
+| **Phase 1: Jobs Subsystem** | ✅ Complete | [#346](https://github.com/pattern-stack/backend-patterns/pull/346) | Merged to main |
+| **Phase 2: Core Sync Infrastructure** | ✅ Complete | [#347](https://github.com/pattern-stack/backend-patterns/pull/347) | SyncRecord + IntegrationMixin |
+| Phase 2b: State Resolution | ⏳ Pending | - | Next up |
+| Phase 3: Connection + Registry | ⏳ Pending | - | Requires Phase 2b |
+| Phase 4: Webhook Router | ⏳ Pending | - | Requires Phase 3 |
+| Phase 5: Sync Service | ⏳ Pending | - | Requires Phase 4 |
+| Phase 6: Demo | ⏳ Pending | - | Requires Phase 5 |
+
+### Key Design Changes from Original Plan
+
+**Phase 1 Refactor**: During implementation, we simplified the architecture to mirror the events subsystem:
+
+| Original Plan | Actual Implementation | Rationale |
+|--------------|----------------------|-----------|
+| `Job` dataclass + `JobRecord` model | `JobRecord` only | Eliminates conversion layer, mirrors events pattern |
+| `queue_job_id` separate from `id` | Use `id` as job identifier | Simpler, server-generated for DB, client-generated for memory |
+| Convert between types | No conversion needed | Both backends return `JobRecord` directly |
+
+This change removed ~200 lines of conversion code and type ignores.
+
+**Phase 2 Refactor**: During design discussion, we revised the sync metadata storage approach:
+
+| Original Plan | Actual Implementation | Rationale |
+|--------------|----------------------|-----------|
+| JSONB `sync_status` field on model | Separate `SyncRecord` table | Queryable, proper indexes, supports multi-provider |
+| IntegrationMixin adds columns | Marker mixin + methods only | Clean models, single source of truth in SyncRecord |
+| IntegrationCapability in Phase 2 | Deferred to Phase 3 | Focus on core pattern first |
+| State resolution in Phase 2 | Deferred to Phase 2b | Validate entity↔external_id mapping first |
+| Connection model in Phase 2 | Deferred to Phase 3 | Needs workspace/tenancy design |
+
+Reference: geography-patterns `sync_engine` for prior art on sync infrastructure.
 
 ---
 
@@ -12,24 +53,30 @@ This document defines how to orchestrate the incremental implementation of the I
 
 ### PR Strategy
 
-| PR | Phases | Branch | Deliverable |
-|----|--------|--------|-------------|
-| **PR1** | 1, 2 | `feature/integration-jobs-core` | Jobs subsystem + IntegrationMixin + IntegrationCapability |
-| **PR2** | 3, 4, 5, 6 | `feature/integration-service-demo` | Registry, Router, Service, Jira Demo |
+| PR | Phases | Branch | Deliverable | Status |
+|----|--------|--------|-------------|--------|
+| **PR1** | 1 | `integration-implementation` | Jobs subsystem | ✅ Merged |
+| **PR2** | 2 | `feature/phase2-sync-infrastructure` | SyncRecord + IntegrationMixin | ✅ Ready for review |
+| **PR3** | 2b, 3 | TBD | State Resolution + Connection + Registry | ⏳ Next |
+| **PR4** | 4, 5, 6 | `feature/integration-service-demo` | Router, Service, Jira Demo | ⏳ Pending |
 
 ### Dependency Graph
 
 ```
-Phase 1: Jobs Subsystem
+Phase 1: Jobs Subsystem ✅
     │
     ▼
-Phase 2: Core Pattern + State Resolution ──────┐
-    │                                          │
-    ▼                                          │
-═══════════════════════════════════════════════╪═══ PR1 Complete
-    │                                          │
-    ▼                                          │
-Phase 3: DI Registry ◄─────────────────────────┘
+Phase 2: Core Sync Infrastructure ✅ (SyncRecord + IntegrationMixin)
+    │
+═══════════════════════════════════════════════════ PR2 ✅
+    │
+    ▼
+Phase 2b: State Resolution (ProviderState, StateMapping) ← NEXT
+    │
+    ▼
+Phase 3: Connection + Registry
+    │
+═══════════════════════════════════════════════════ PR3
     │
     ▼
 Phase 4: Webhook Router
@@ -40,7 +87,7 @@ Phase 5: Sync Service
     ▼
 Phase 6: Demo
     │
-═══════════════════════════════════════════════════ PR2 Complete
+═══════════════════════════════════════════════════ PR4
 ```
 
 ---
@@ -75,116 +122,80 @@ All must pass before proceeding to next phase.
 
 ---
 
-## Phase 1: Jobs Subsystem
+## Phase 1: Jobs Subsystem ✅ COMPLETE
 
-### Agent Configuration
+> **Status**: Merged in PR #346
+> **Completed**: 2025-01-12
+> **Branch**: `integration-implementation`
 
-```yaml
-subagent_type: pattern-stack-developer
-run_in_background: true
-description: "Implement jobs subsystem"
-```
-
-### Prompt
+### What Was Built
 
 ```
-Implement Phase 1 of the Integration Subsystem: Jobs Subsystem.
+pattern_stack/atoms/jobs/
+├── __init__.py          # Module singleton (configure_jobs, get_job_queue, reset_jobs)
+├── types.py             # JobStatus enum, JobConfig, JobResult dataclasses
+├── models.py            # JobRecord SQLAlchemy model
+├── protocol.py          # JobQueue Protocol
+├── worker.py            # Worker with semaphore concurrency control
+└── backends/
+    ├── __init__.py
+    ├── memory.py        # InMemoryBackend (for dev/test)
+    └── database.py      # DatabaseBackend (for production)
 
-## Context
-Read the full specification at: specs/integration-pattern-plan.md (Section 6, Phase 1)
-
-## Goal
-Create a generic job queue subsystem at `pattern_stack/atoms/jobs/` following the cache subsystem pattern.
-
-## Files to Create
-
-1. `atoms/jobs/types.py`
-   - Job dataclass with: id, job_type, payload, status, priority, attempts, max_retries, timestamps
-   - JobStatus enum: PENDING, RUNNING, COMPLETED, FAILED, RETRYING, DEAD
-   - JobConfig dataclass with: backend, max_concurrent, poll_interval
-
-2. `atoms/jobs/models.py`
-   - JobRecord model using raw Base (NOT BasePattern)
-   - Follow SystemEvent pattern at atoms/shared/events/models.py
-   - Columns: id, queue_job_id, job_type, payload, status, attempts, timestamps, result, error
-
-3. `atoms/jobs/protocol.py`
-   - JobQueue Protocol with: enqueue, dequeue, complete, fail, register_handler
-
-4. `atoms/jobs/backends/memory.py`
-   - InMemoryBackend implementing JobQueue protocol
-   - Uses asyncio.Queue for pending jobs
-   - Optional history persistence to JobRecord
-
-5. `atoms/jobs/backends/database.py`
-   - DatabaseBackend implementing JobQueue protocol
-   - Uses SELECT FOR UPDATE SKIP LOCKED for dequeue
-   - Full persistence
-
-6. `atoms/jobs/worker.py`
-   - Worker class with semaphore-based concurrency control
-   - Graceful shutdown support
-   - Saves JobRecord after completion
-
-7. `atoms/jobs/__init__.py`
-   - configure_jobs(config: JobConfig) → None
-   - get_job_queue() → JobQueue
-   - reset_jobs() for testing
-   - Public exports
-
-8. Tests at `pattern_stack/__tests__/atoms/jobs/`
-   - test_types.py - Job, JobStatus, JobConfig
-   - test_protocol.py - Protocol compliance
-   - test_memory_backend.py - InMemoryBackend
-   - test_database_backend.py - DatabaseBackend (mark with @pytest.mark.postgres)
-   - test_worker.py - Concurrency, shutdown
-
-## Key Patterns to Follow
-
-1. Look at `atoms/cache/` for subsystem structure
-2. Look at `atoms/shared/events/models.py` for raw Base usage
-3. Use `@dataclass` for Job, JobConfig (not Pydantic)
-4. Use Protocol for JobQueue (not ABC)
-
-## Verification
-
-After implementation, run:
-- `make lint` - must pass
-- `make typecheck` - must pass
-- `uv run pytest pattern_stack/__tests__/atoms/jobs/ -v` - must pass
-
-## Do NOT
-- Create integration-specific job types (that's Phase 5)
-- Add to create_app yet (that's Phase 2+)
-- Skip tests
+pattern_stack/__tests__/atoms/jobs/
+├── __init__.py
+├── conftest.py
+├── test_types.py
+├── test_protocol.py
+├── test_memory_backend.py
+├── test_database_backend.py
+└── test_worker.py
 ```
 
-### Verification Commands
+### Key Implementation Details
 
-```bash
-# Check files exist
-ls -la pattern_stack/atoms/jobs/
-ls -la pattern_stack/atoms/jobs/backends/
-ls -la pattern_stack/__tests__/atoms/jobs/
+**Architecture Pattern** (mirrors events subsystem):
+- `JobRecord` is the primary type (SQLAlchemy model used everywhere)
+- No separate `Job` dataclass - eliminates conversion layer
+- Memory backend generates `id` client-side with `uuid4()`
+- Database backend uses `server_default` for `id` generation
 
-# Run quality gate
-make lint && make typecheck
-
-# Run phase-specific tests
-uv run pytest pattern_stack/__tests__/atoms/jobs/ -v --tb=short
+**JobQueue Protocol**:
+```python
+async def enqueue(job_type: str, payload: dict, priority: int = 0) -> JobRecord
+async def dequeue() -> JobRecord | None
+async def complete(job_id: UUID, result: dict | None = None) -> None
+async def fail(job_id: UUID, error: str) -> None
+def register_handler(job_type: str, handler: Callable) -> None
+def get_handler(job_type: str) -> Callable | None
+async def get_job(job_id: UUID) -> JobRecord | None
 ```
 
-### Exit Criteria
+**Test Coverage**: 44 tests passing (11 skipped - architecture + postgres integration)
 
-- [ ] All 7 source files created
-- [ ] All 5 test files created
-- [ ] `make lint` passes
-- [ ] `make typecheck` passes
-- [ ] All jobs tests pass
+### Exit Criteria (All Met)
+
+- [x] All 8 source files created (7 + backends/__init__.py)
+- [x] All 7 test files created
+- [x] `make lint` passes
+- [x] `make typecheck` passes
+- [x] All jobs tests pass
+- [x] PR merged to main
 
 ---
 
-## Phase 2: Core Pattern + State Resolution
+## Phase 2: Core Sync Infrastructure
+
+> **Revised**: 2025-01-12 - Simplified based on design discussion
+
+### Design Decisions
+
+| Decision | Choice | Rationale |
+|----------|--------|-----------|
+| Sync metadata storage | Separate `SyncRecord` table | Supports multiple providers per entity type, queryable, proper indexes |
+| Mixin approach | Marker + methods (no columns) | Clean models, lookup via entity_type + entity_id |
+| Multi-tenancy | Deferred (single-tenant for now) | Validate core pattern first, add Connection + workspace_id later |
+| State resolution | Deferred to Phase 2b | Focus on core entity↔external_id mapping first |
 
 ### Dependencies
 
@@ -195,16 +206,17 @@ uv run pytest pattern_stack/__tests__/atoms/jobs/ -v --tb=short
 ```yaml
 subagent_type: pattern-stack-developer
 run_in_background: true
-description: "Implement IntegrationMixin and IntegrationCapability"
+description: "Implement SyncRecord and IntegrationMixin"
 ```
 
 ### Prompt
 
 ```
-Implement Phase 2 of the Integration Subsystem: Core Pattern + State Resolution.
+Implement Phase 2 of the Integration Subsystem: Core Sync Infrastructure.
 
 ## Context
-Read the full specification at: specs/integration-pattern-plan.md (Section 6, Phase 2)
+This phase creates the foundational sync record table and mixin for tracking
+entity ↔ external system mappings.
 
 ## Prerequisites
 Phase 1 (Jobs Subsystem) is complete. Verify with:
@@ -212,94 +224,79 @@ Phase 1 (Jobs Subsystem) is complete. Verify with:
 - `uv run pytest pattern_stack/__tests__/atoms/jobs/ -v` passes
 
 ## Goal
-Create IntegrationMixin, IntegrationCapability, and state resolution infrastructure.
+Create SyncRecord model and IntegrationMixin for entity sync tracking.
 
 ## Files to Create
 
-### Integration Types & Protocols
-1. `atoms/integrations/types.py`
-   - SyncState dataclass (synced_at, sync_version, status, last_error, error_count)
-   - SyncMode enum (BIDIRECTIONAL, INBOUND_ONLY, OUTBOUND_ONLY)
-   - SyncResult dataclass
-   - DiscoveredState dataclass (remote_id, remote_name, remote_type, remote_color, remote_position)
+### 1. `atoms/integrations/__init__.py`
+   - Public exports for the module
 
-2. `atoms/integrations/protocols.py`
-   - IntegrationAdapter Protocol with:
-     - create, update, delete, get, list (CRUD)
-     - discover_states(entity_type) → list[DiscoveredState]
-     - extract_webhook_id, validate_signature
-     - transform_inbound, transform_outbound
+### 2. `atoms/integrations/types.py`
+   - SyncStatus enum (PENDING, SYNCED, ERROR)
+   - Basic type definitions
 
-3. `atoms/integrations/context.py`
-   - SyncContext dataclass (source, provider, entity_id)
-   - sync_context = ContextVar("sync_context")
-   - @asynccontextmanager for webhook processing scope
-   - Follow pattern in atoms/patterns/context.py
+### 3. `atoms/integrations/models.py`
+   - SyncRecord(Base) - Infrastructure table, NOT BasePattern
+   - Fields:
+     - id: UUID (PK)
+     - entity_type: str (e.g., "Contact", "Deal")
+     - entity_id: UUID (the local entity's ID)
+     - provider: str (e.g., "jira", "salesforce") - placeholder for future connection_id
+     - external_id: str (the ID in the external system)
+     - last_job_id: UUID | None (FK to jobs, for traceability)
+     - synced_at: datetime | None
+     - status: SyncStatus
+     - last_error: str | None
+     - error_count: int (default 0)
+     - created_at: datetime
+     - updated_at: datetime
+   - Constraints:
+     - UniqueConstraint("entity_type", "entity_id", name="uq_sync_record_entity")
+     - Index on (provider, external_id) for reverse lookups
+   - Follow pattern in atoms/jobs/models.py for infrastructure tables
 
-### IntegrationMixin
-4. `atoms/integrations/mixins.py`
-   - IntegrationMixin(ExtensibleFieldsMixin)
-   - sync_status = Field(dict, default={}, server_default=text("'{}'::jsonb"))
-   - get_external_id(provider), set_external_id(provider, id), has_integration(provider)
-   - get_sync_state(provider), mark_synced(provider), mark_sync_failed(provider, error)
-   - needs_sync(provider), is_synced property, has_sync_errors property
+### 4. `atoms/integrations/mixins.py`
+   - IntegrationMixin class
+   - This is a MARKER mixin - does NOT add columns to the model
+   - Provides async methods that query SyncRecord table:
+     - get_sync_record(db: AsyncSession) -> SyncRecord | None
+     - set_sync_record(db: AsyncSession, provider: str, external_id: str) -> SyncRecord
+     - clear_sync_record(db: AsyncSession) -> None
+   - Provides class methods:
+     - find_by_external_id(db: AsyncSession, provider: str, external_id: str) -> Self | None
+   - Uses self.__class__.__name__ as entity_type
+   - Uses self.id as entity_id
 
-### IntegrationCapability
-5. `atoms/capabilities/integration.py`
-   - @dataclass IntegrationCapability implementing Capability protocol
-   - Attributes: providers, sync_mode, state_field, sync_on_create/update/delete, expose_api
-   - configure(model) → dict with integration_* keys
-   - get_router(model, db_dependency) → APIRouter or None
-
-6. `atoms/capabilities/routers/integration.py`
-   - create_sync_router(entity_type, capability, db_dependency) → APIRouter
-   - GET /{id}/sync-status endpoint
-   - POST /{id}/sync endpoint
-   - POST /{id}/reconcile endpoint
-
-### Testing Infrastructure
-7. `atoms/testing/integrations.py`
-   - MockAdapter implementing IntegrationAdapter protocol
-   - Configurable side effects for failure testing
-   - Call tracking (created, updated, deleted lists)
-   - Default states for state discovery testing
-
-### State Resolution
-8. `atoms/integrations/states/models.py`
-   - ProviderState(BasePattern) - provider, entity_type, remote_id, remote_name, etc.
-   - StateMapping(BasePattern) - provider_state_id, local_state, direction, is_default
-
-9. `atoms/integrations/states/discovery.py`
-   - StateDiscoveryService with discover_all, refresh, get_unmapped_states, auto_map_state
-
-10. `atoms/integrations/states/mapper.py`
-    - StateMappingService with resolve_inbound, resolve_outbound, get_all_mappings
-
-11. `atoms/integrations/states/patterns.py`
-    - AUTO_MAP_PATTERNS dict mapping local states to common remote names
-    - auto_map_state_name(remote_name) → str | None
-
-### Event Category
-12. Update `atoms/shared/events/types.py`
-    - Add SYNC = "sync" to EventCategory enum
-
-### Tests
-13. Tests at `pattern_stack/__tests__/atoms/integrations/`
-    - test_types.py
-    - test_mixin.py
-    - test_capability.py
-    - test_context.py
-    - states/test_models.py
-    - states/test_discovery.py
-    - states/test_mapper.py
-    - states/test_patterns.py
+### 5. Tests at `pattern_stack/__tests__/atoms/integrations/`
+   - `__init__.py`
+   - `conftest.py` - fixtures for SyncRecord, test models with IntegrationMixin
+   - `test_types.py` - SyncStatus enum
+   - `test_models.py` - SyncRecord CRUD, constraints, indexes
+   - `test_mixins.py` - IntegrationMixin methods, reverse lookup
 
 ## Key Patterns to Follow
 
-1. Look at `atoms/capabilities/history.py` for Capability pattern
-2. Look at `atoms/capabilities/routers/history.py` for router pattern
-3. Look at `atoms/fields/mixins.py` for ExtensibleFieldsMixin
-4. Use Field() abstraction for model fields
+1. Look at `atoms/jobs/models.py` for infrastructure table pattern (Base, not BasePattern)
+2. Look at `atoms/data/mixins.py` for mixin patterns
+3. Look at `atoms/jobs/__tests__/` for test structure
+
+## Example Usage (for tests)
+
+```python
+# Model with IntegrationMixin
+class Contact(ActorPattern, IntegrationMixin):
+    __tablename__ = "contacts"
+    name = Field(str, required=True)
+
+# Using the mixin
+contact = await contact_service.get(db, contact_id)
+sync_record = await contact.get_sync_record(db)
+if not sync_record:
+    sync_record = await contact.set_sync_record(db, "jira", "PROJ-123")
+
+# Reverse lookup
+contact = await Contact.find_by_external_id(db, "jira", "PROJ-123")
+```
 
 ## Verification
 
@@ -308,10 +305,14 @@ After implementation, run:
 - `make typecheck` - must pass
 - `uv run pytest pattern_stack/__tests__/atoms/integrations/ -v` - must pass
 
-## Do NOT
-- Create IntegrationRegistry yet (that's Phase 3)
-- Create IntegrationService yet (that's Phase 5)
-- Wire into create_app yet (that's after PR1 merge)
+## Do NOT Create Yet (Deferred)
+- Connection model (needs workspace/tenancy design)
+- IntegrationCapability (needs Connection first)
+- State resolution (ProviderState, StateMapping)
+- IntegrationAdapter protocol
+- Webhook infrastructure
+- IntegrationRegistry
+- IntegrationService
 ```
 
 ### Verification Commands
@@ -319,13 +320,7 @@ After implementation, run:
 ```bash
 # Check files exist
 ls -la pattern_stack/atoms/integrations/
-ls -la pattern_stack/atoms/integrations/states/
-ls -la pattern_stack/atoms/capabilities/integration.py
-ls -la pattern_stack/atoms/testing/integrations.py
 ls -la pattern_stack/__tests__/atoms/integrations/
-
-# Check SYNC added to EventCategory
-grep -n "SYNC" pattern_stack/atoms/shared/events/types.py
 
 # Run quality gate
 make lint && make typecheck
@@ -336,21 +331,20 @@ uv run pytest pattern_stack/__tests__/atoms/integrations/ -v --tb=short
 
 ### Exit Criteria
 
-- [ ] All integration source files created
-- [ ] IntegrationMixin with sync_status field
-- [ ] IntegrationCapability implements Capability protocol
-- [ ] MockAdapter for testing created
-- [ ] SYNC added to EventCategory
-- [ ] All state resolution files created
-- [ ] `make lint` passes
-- [ ] `make typecheck` passes
-- [ ] All integration tests pass
+- [x] `atoms/integrations/__init__.py` created with exports
+- [x] `atoms/integrations/types.py` with SyncStatus enum
+- [x] `atoms/integrations/models.py` with SyncRecord model
+- [x] `atoms/integrations/mixins.py` with IntegrationMixin
+- [x] All test files created (5 files, 34 tests)
+- [x] `make lint` passes
+- [x] `make typecheck` passes
+- [x] All integration tests pass
 
 ---
 
-## PR1 Checkpoint
+## PR2 Checkpoint ✅
 
-After Phase 2 completes:
+Phase 2 completed 2025-01-12:
 
 ### Final Verification
 
@@ -370,19 +364,21 @@ git diff --stat main
 ```bash
 # Create PR
 gh pr create \
-  --title "feat(integrations): add jobs subsystem and core integration infrastructure" \
+  --title "feat(integrations): add SyncRecord and IntegrationMixin for entity sync tracking" \
   --body "## Summary
-- Adds generic jobs subsystem (atoms/jobs/)
-- Adds IntegrationMixin for model sync status
-- Adds IntegrationCapability for declarative integration config
-- Adds state resolution infrastructure (ProviderState, StateMapping)
-- Adds SYNC event category
+- Adds SyncRecord infrastructure table for entity ↔ external_id mapping
+- Adds IntegrationMixin marker with query methods
+- Links to jobs subsystem via last_job_id for traceability
+
+## Design Decisions
+- SyncRecord is a separate table (not JSONB on model) for queryability
+- IntegrationMixin is marker + methods (no columns added to models)
+- Multi-tenancy (Connection, workspace_id) deferred to later phase
 
 ## Test Plan
-- [ ] Jobs subsystem tests pass
-- [ ] Integration mixin tests pass
-- [ ] Capability tests pass
-- [ ] State resolution tests pass
+- [ ] SyncRecord model tests pass
+- [ ] IntegrationMixin tests pass
+- [ ] Reverse lookup (find_by_external_id) works
 - [ ] Full CI passes
 
 🤖 Generated with Claude Code"
@@ -390,7 +386,7 @@ gh pr create \
 
 ### Await PR Merge
 
-Do NOT proceed to Phase 3 until PR1 is merged to main.
+Do NOT proceed to Phase 3 until PR2 is merged to main.
 
 ---
 
@@ -879,19 +875,34 @@ See examples/integration_demo/README.md for setup.
 
 ## Orchestrator Checklist
 
-### PR1
-- [ ] Phase 1: Jobs Subsystem - delegated and verified
-- [ ] Phase 2: Core Pattern - delegated and verified
-- [ ] PR1 created and merged
+### PR1 (Jobs Subsystem) ✅
+- [x] Phase 1: Jobs Subsystem - delegated and verified
+- [x] PR #346 created and merged
 
-### PR2
+### PR2 (Core Pattern)
+- [ ] Phase 2: Core Pattern - delegated and verified
+- [ ] PR created and merged
+
+### PR3 (Service + Demo)
 - [ ] Phase 3: DI Registry - delegated and verified
 - [ ] Phase 4: Webhook Router - delegated and verified
 - [ ] Phase 5: Sync Service - delegated and verified
 - [ ] Phase 6: Demo - delegated and verified
-- [ ] PR2 created and merged
+- [ ] PR created and merged
 
 ### Final
 - [ ] Full CI passes on main
 - [ ] Demo works end-to-end
 - [ ] Documentation complete
+
+---
+
+## Next Steps
+
+1. **Phase 2: Core Pattern + State Resolution**
+   - Create IntegrationMixin for model sync status
+   - Create IntegrationCapability for declarative config
+   - Create state resolution infrastructure (ProviderState, StateMapping)
+   - Add SYNC event category
+
+2. **Then Phase 3-6** in a separate PR for the service layer and demo
