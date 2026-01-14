@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from pattern_stack.atoms.jobs.types import JobConfig, JobResult, JobStatus
 
 
