@@ -97,7 +97,7 @@ class TestSeedContextUserContext:
         from pattern_stack.atoms.patterns.context import get_current_user_id
 
         with pytest.raises(ValueError):
-            async with SeedContext(db) as ctx:
+            async with SeedContext(db):
                 # Verify it's set
                 assert get_current_user_id() == SYSTEM_SERVICE_ACCOUNT
                 # Raise an error
