@@ -61,6 +61,54 @@ class TestServiceAccount:
 
 @pytest.mark.unit
 @pytest.mark.asyncio
+class TestSeedContextUserContext:
+    """Test that SeedContext properly sets pattern user context for events."""
+
+    async def test_context_sets_user_id(self, db: AsyncSession):
+        """SeedContext sets the pattern user context on entry."""
+        from pattern_stack.atoms.patterns.context import get_current_user_id
+
+        # Before entering context, user_id should be None
+        assert get_current_user_id() is None
+
+        async with SeedContext(db) as ctx:
+            # Inside context, user_id should be set to service account
+            assert get_current_user_id() == SYSTEM_SERVICE_ACCOUNT
+            assert get_current_user_id() == ctx.user_id
+
+        # After exiting context, user_id should be cleared
+        assert get_current_user_id() is None
+
+    async def test_context_sets_custom_user_id(self, db: AsyncSession):
+        """SeedContext sets custom user_id in pattern context."""
+        from pattern_stack.atoms.patterns.context import get_current_user_id
+
+        custom_user = uuid4()
+
+        async with SeedContext(db, user_id=custom_user) as ctx:
+            assert get_current_user_id() == custom_user
+            assert get_current_user_id() == ctx.user_id
+
+        # After exiting, should be cleared
+        assert get_current_user_id() is None
+
+    async def test_context_clears_on_error(self, db: AsyncSession):
+        """SeedContext clears user context even on error."""
+        from pattern_stack.atoms.patterns.context import get_current_user_id
+
+        with pytest.raises(ValueError):
+            async with SeedContext(db) as ctx:
+                # Verify it's set
+                assert get_current_user_id() == SYSTEM_SERVICE_ACCOUNT
+                # Raise an error
+                raise ValueError("Test error")
+
+        # Should still be cleared after error
+        assert get_current_user_id() is None
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
 class TestSeedContext:
     """Test SeedContext functionality."""
 

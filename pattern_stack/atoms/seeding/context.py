@@ -83,7 +83,11 @@ class SeedContext:
     _errors: list[str] = field(default_factory=list, init=False)
 
     async def __aenter__(self) -> "SeedContext":
-        """Enter context manager."""
+        """Enter context manager, setting up pattern context for events."""
+        from pattern_stack.atoms.patterns.context import set_current_user_id
+
+        # Set user context so events are properly attributed
+        set_current_user_id(self.user_id)
         return self
 
     async def __aexit__(
@@ -92,13 +96,19 @@ class SeedContext:
         exc_val: BaseException | None,
         exc_tb: TracebackType | None,
     ) -> None:
-        """Exit context manager, handling commit/rollback."""
-        if exc_type is not None:
-            await self.db.rollback()
-        elif not self.dry_run:
-            await self.db.commit()
-        else:
-            await self.db.rollback()
+        """Exit context manager, handling commit/rollback and clearing context."""
+        from pattern_stack.atoms.patterns.context import clear_current_user_id
+
+        try:
+            if exc_type is not None:
+                await self.db.rollback()
+            elif not self.dry_run:
+                await self.db.commit()
+            else:
+                await self.db.rollback()
+        finally:
+            # Always clear user context when exiting
+            clear_current_user_id()
 
     # =========================================================================
     # Reference Resolution
