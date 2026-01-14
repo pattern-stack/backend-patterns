@@ -1,5 +1,9 @@
 """Tests for IntegrationRegistry and singleton functions."""
 
+from dataclasses import dataclass
+from typing import Any
+from uuid import UUID
+
 import pytest
 
 from pattern_stack.atoms.integrations import (
@@ -7,6 +11,7 @@ from pattern_stack.atoms.integrations import (
     get_integration_registry,
     reset_integrations,
 )
+from pattern_stack.atoms.integrations.adapter import DiscoveredState, IntegrationAdapter
 from pattern_stack.atoms.integrations.config import (
     EntitySyncConfig,
     IntegrationConfig,
@@ -16,16 +21,36 @@ from pattern_stack.atoms.integrations.config import (
 from pattern_stack.atoms.integrations.registry import IntegrationRegistry
 
 
-@pytest.fixture
-def mock_adapter():
-    """Create a mock adapter for testing."""
+# Test adapter with typed config
+@dataclass(frozen=True)
+class MockAdapterConfig:
+    """Test config for MockAdapter."""
 
-    class MockAdapter:
-        def __init__(self, name: str = "mock"):
-            self.name = name
-            self.provider_name = name
+    api_key: str
+    name: str = "mock"
+    base_url: str = "https://mock.test"
 
-    return MockAdapter
+
+class MockAdapter(IntegrationAdapter[MockAdapterConfig]):
+    """Test adapter implementation."""
+
+    config_class = MockAdapterConfig
+
+    async def push(
+        self, entity_type: str, entity_id: UUID, data: dict[str, Any]
+    ) -> str:
+        return f"mock-{entity_id}"
+
+    async def pull(self, external_id: str) -> dict[str, Any]:
+        return {"id": external_id}
+
+    async def discover_states(self, entity_type: str) -> list[DiscoveredState]:
+        return [DiscoveredState(remote_id="1", remote_name="Open")]
+
+    @property
+    def provider_name(self) -> str:
+        """Override to use config name."""
+        return self.config.name
 
 
 @pytest.fixture
@@ -39,11 +64,12 @@ def sample_entity_config():
 
 
 @pytest.fixture
-def sample_provider_config(mock_adapter, sample_entity_config):
+def sample_provider_config(sample_entity_config):
     """Create a sample provider config."""
     return ProviderConfig(
         name="jira",
-        adapter_factory=lambda: mock_adapter("jira"),
+        adapter_class=MockAdapter,
+        config=MockAdapterConfig(api_key="test-key", name="jira"),
         webhook_secret="secret123",
         entities={"Task": sample_entity_config},
         retry_config=RetryConfig(max_attempts=5),
@@ -66,31 +92,44 @@ class TestIntegrationRegistry:
 
         assert registry.list_providers() == ["jira"]
 
-    def test_register_provider(self, mock_adapter, sample_entity_config) -> None:
+    def test_register_provider(self, sample_entity_config) -> None:
         """Test registering a provider."""
         registry = IntegrationRegistry()
 
         registry.register(
             name="jira",
-            adapter_factory=lambda: mock_adapter("jira"),
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test-key", name="jira"),
             webhook_secret="secret",
             entities={"Task": sample_entity_config},
         )
 
         assert "jira" in registry.list_providers()
 
-    def test_register_duplicate_raises(self, mock_adapter) -> None:
+    def test_register_duplicate_raises(self) -> None:
         """Test that registering duplicate provider raises error."""
         registry = IntegrationRegistry()
-        registry.register(name="jira", adapter_factory=lambda: mock_adapter())
+        registry.register(
+            name="jira",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
+        )
 
         with pytest.raises(ValueError, match="already registered"):
-            registry.register(name="jira", adapter_factory=lambda: mock_adapter())
+            registry.register(
+                name="jira",
+                adapter_class=MockAdapter,
+                config=MockAdapterConfig(api_key="test"),
+            )
 
-    def test_unregister_provider(self, mock_adapter) -> None:
+    def test_unregister_provider(self) -> None:
         """Test unregistering a provider."""
         registry = IntegrationRegistry()
-        registry.register(name="jira", adapter_factory=lambda: mock_adapter())
+        registry.register(
+            name="jira",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
+        )
 
         result = registry.unregister("jira")
 
@@ -104,45 +143,52 @@ class TestIntegrationRegistry:
         result = registry.unregister("jira")
         assert result is False
 
-    def test_unregister_clears_adapter_cache(self, mock_adapter) -> None:
+    def test_unregister_clears_adapter_cache(self) -> None:
         """Test that unregister clears cached adapter."""
         registry = IntegrationRegistry()
-        registry.register(name="jira", adapter_factory=lambda: mock_adapter())
+        registry.register(
+            name="jira",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test", name="jira"),
+        )
 
         # Get adapter to cache it
         adapter = registry.get_adapter("jira")
         assert adapter is not None
+        assert adapter.config.name == "jira"
 
         # Unregister
         registry.unregister("jira")
 
-        # Re-register and get adapter - should be new instance
-        registry.register(name="jira", adapter_factory=lambda: mock_adapter("new"))
+        # Re-register and get adapter - should be new instance with new config
+        registry.register(
+            name="jira",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="new-key", name="new"),
+        )
         new_adapter = registry.get_adapter("jira")
-        assert new_adapter.name == "new"
+        assert new_adapter.config.name == "new"
 
-    def test_get_adapter_lazy_instantiation(self, mock_adapter) -> None:
+    def test_get_adapter_lazy_instantiation(self) -> None:
         """Test that adapters are lazily instantiated."""
-        call_count = 0
-
-        def factory():
-            nonlocal call_count
-            call_count += 1
-            return mock_adapter()
-
         registry = IntegrationRegistry()
-        registry.register(name="jira", adapter_factory=factory)
+        registry.register(
+            name="jira",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
+        )
 
-        # Factory not called yet
-        assert call_count == 0
+        # Check internal state - no adapter cached yet
+        assert "jira" not in registry._adapters
 
-        # First access calls factory
-        registry.get_adapter("jira")
-        assert call_count == 1
+        # First access creates adapter
+        adapter1 = registry.get_adapter("jira")
+        assert adapter1 is not None
+        assert "jira" in registry._adapters
 
         # Second access returns cached instance
-        registry.get_adapter("jira")
-        assert call_count == 1
+        adapter2 = registry.get_adapter("jira")
+        assert adapter2 is adapter1
 
     def test_get_adapter_not_registered(self) -> None:
         """Test that getting unregistered adapter raises KeyError."""
@@ -151,15 +197,33 @@ class TestIntegrationRegistry:
         with pytest.raises(KeyError, match="not registered"):
             registry.get_adapter("jira")
 
-    def test_get_adapter_disabled(self, mock_adapter) -> None:
+    def test_get_adapter_disabled(self) -> None:
         """Test that getting disabled adapter raises RuntimeError."""
         registry = IntegrationRegistry()
         registry.register(
-            name="jira", adapter_factory=lambda: mock_adapter(), enabled=False
+            name="jira",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
+            enabled=False,
         )
 
         with pytest.raises(RuntimeError, match="disabled"):
             registry.get_adapter("jira")
+
+    def test_get_adapter_has_typed_config(self) -> None:
+        """Test that adapter instance has typed config."""
+        registry = IntegrationRegistry()
+        registry.register(
+            name="jira",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="secret-key", base_url="https://jira.test"),
+        )
+
+        adapter = registry.get_adapter("jira")
+
+        # Config is properly typed
+        assert adapter.config.api_key == "secret-key"
+        assert adapter.config.base_url == "https://jira.test"
 
     def test_get_provider_config(self, sample_provider_config) -> None:
         """Test getting provider configuration."""
@@ -224,11 +288,12 @@ class TestIntegrationRegistry:
 
         assert result.max_attempts == 5  # Provider-specific
 
-    def test_get_retry_config_default(self, mock_adapter) -> None:
+    def test_get_retry_config_default(self) -> None:
         """Test getting default retry config when provider has none."""
         provider = ProviderConfig(
             name="jira",
-            adapter_factory=lambda: mock_adapter(),
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
             retry_config=None,  # No provider-specific config
         )
         default_retry = RetryConfig(max_attempts=10)
@@ -241,13 +306,19 @@ class TestIntegrationRegistry:
 
         assert result.max_attempts == 10  # Default
 
-    def test_list_providers_excludes_disabled(self, mock_adapter) -> None:
+    def test_list_providers_excludes_disabled(self) -> None:
         """Test that list_providers excludes disabled by default."""
         enabled = ProviderConfig(
-            name="jira", adapter_factory=lambda: mock_adapter(), enabled=True
+            name="jira",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
+            enabled=True,
         )
         disabled = ProviderConfig(
-            name="salesforce", adapter_factory=lambda: mock_adapter(), enabled=False
+            name="salesforce",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
+            enabled=False,
         )
         config = IntegrationConfig(providers=[enabled, disabled])
         registry = IntegrationRegistry(config)
@@ -256,13 +327,19 @@ class TestIntegrationRegistry:
 
         assert result == ["jira"]
 
-    def test_list_providers_includes_disabled(self, mock_adapter) -> None:
+    def test_list_providers_includes_disabled(self) -> None:
         """Test that list_providers can include disabled."""
         enabled = ProviderConfig(
-            name="jira", adapter_factory=lambda: mock_adapter(), enabled=True
+            name="jira",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
+            enabled=True,
         )
         disabled = ProviderConfig(
-            name="salesforce", adapter_factory=lambda: mock_adapter(), enabled=False
+            name="salesforce",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
+            enabled=False,
         )
         config = IntegrationConfig(providers=[enabled, disabled])
         registry = IntegrationRegistry(config)
@@ -307,11 +384,12 @@ class TestIntegrationRegistry:
 
         assert registry.is_entity_syncable("jira", "Unknown") is False
 
-    def test_is_entity_syncable_disabled_provider(self, mock_adapter) -> None:
+    def test_is_entity_syncable_disabled_provider(self) -> None:
         """Test is_entity_syncable returns False for disabled provider."""
         provider = ProviderConfig(
             name="jira",
-            adapter_factory=lambda: mock_adapter(),
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
             entities={"Task": EntitySyncConfig(remote_entity="issue")},
             enabled=False,
         )
@@ -320,11 +398,12 @@ class TestIntegrationRegistry:
 
         assert registry.is_entity_syncable("jira", "Task") is False
 
-    def test_is_entity_syncable_disabled_entity(self, mock_adapter) -> None:
+    def test_is_entity_syncable_disabled_entity(self) -> None:
         """Test is_entity_syncable returns False for disabled entity."""
         provider = ProviderConfig(
             name="jira",
-            adapter_factory=lambda: mock_adapter(),
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
             entities={
                 "Task": EntitySyncConfig(remote_entity="issue", enabled=False),
             },
@@ -334,11 +413,12 @@ class TestIntegrationRegistry:
 
         assert registry.is_entity_syncable("jira", "Task") is False
 
-    def test_is_entity_syncable_skip_enabled_check(self, mock_adapter) -> None:
+    def test_is_entity_syncable_skip_enabled_check(self) -> None:
         """Test is_entity_syncable with check_enabled=False."""
         provider = ProviderConfig(
             name="jira",
-            adapter_factory=lambda: mock_adapter(),
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
             entities={"Task": EntitySyncConfig(remote_entity="issue")},
             enabled=False,
         )
@@ -347,16 +427,18 @@ class TestIntegrationRegistry:
 
         assert registry.is_entity_syncable("jira", "Task", check_enabled=False) is True
 
-    def test_get_providers_for_entity(self, mock_adapter) -> None:
+    def test_get_providers_for_entity(self) -> None:
         """Test getting all providers for an entity type."""
         jira = ProviderConfig(
             name="jira",
-            adapter_factory=lambda: mock_adapter(),
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
             entities={"Task": EntitySyncConfig(remote_entity="issue")},
         )
         salesforce = ProviderConfig(
             name="salesforce",
-            adapter_factory=lambda: mock_adapter(),
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
             entities={"Task": EntitySyncConfig(remote_entity="task")},
         )
         config = IntegrationConfig(providers=[jira, salesforce])
@@ -366,17 +448,19 @@ class TestIntegrationRegistry:
 
         assert set(result) == {"jira", "salesforce"}
 
-    def test_get_providers_for_entity_excludes_disabled(self, mock_adapter) -> None:
+    def test_get_providers_for_entity_excludes_disabled(self) -> None:
         """Test get_providers_for_entity excludes disabled."""
         enabled = ProviderConfig(
             name="jira",
-            adapter_factory=lambda: mock_adapter(),
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
             entities={"Task": EntitySyncConfig(remote_entity="issue")},
             enabled=True,
         )
         disabled = ProviderConfig(
             name="salesforce",
-            adapter_factory=lambda: mock_adapter(),
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
             entities={"Task": EntitySyncConfig(remote_entity="task")},
             enabled=False,
         )
@@ -387,12 +471,18 @@ class TestIntegrationRegistry:
 
         assert result == ["jira"]
 
-    def test_clear_adapter_cache_specific(self, mock_adapter) -> None:
+    def test_clear_adapter_cache_specific(self) -> None:
         """Test clearing specific adapter from cache."""
         registry = IntegrationRegistry()
-        registry.register(name="jira", adapter_factory=lambda: mock_adapter("jira"))
         registry.register(
-            name="salesforce", adapter_factory=lambda: mock_adapter("salesforce")
+            name="jira",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test", name="jira"),
+        )
+        registry.register(
+            name="salesforce",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test", name="salesforce"),
         )
 
         # Cache both adapters
@@ -410,12 +500,18 @@ class TestIntegrationRegistry:
         sf2 = registry.get_adapter("salesforce")
         assert sf2 is sf1
 
-    def test_clear_adapter_cache_all(self, mock_adapter) -> None:
+    def test_clear_adapter_cache_all(self) -> None:
         """Test clearing all adapters from cache."""
         registry = IntegrationRegistry()
-        registry.register(name="jira", adapter_factory=lambda: mock_adapter("jira"))
         registry.register(
-            name="salesforce", adapter_factory=lambda: mock_adapter("salesforce")
+            name="jira",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test", name="jira"),
+        )
+        registry.register(
+            name="salesforce",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test", name="salesforce"),
         )
 
         # Cache both adapters
@@ -430,6 +526,98 @@ class TestIntegrationRegistry:
         sf2 = registry.get_adapter("salesforce")
         assert jira2 is not jira1
         assert sf2 is not sf1
+
+    def test_register_from_capabilities(self) -> None:
+        """Test register_from_capabilities adds entity configs from capabilities."""
+        from pattern_stack.atoms.capabilities import IntegrationCapability
+        from pattern_stack.atoms.integrations.types import SyncMode
+
+        registry = IntegrationRegistry()
+        registry.register(
+            name="linear",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
+        )
+
+        # Create a capability
+        cap = IntegrationCapability(
+            providers=["linear"],
+            sync_mode=SyncMode.BIDIRECTIONAL,
+            state_field="status",
+        )
+
+        # Register from capabilities
+        registry.register_from_capabilities({"Task": cap})
+
+        # Entity should now be configured
+        assert registry.is_entity_syncable("linear", "Task")
+        entity_config = registry.get_entity_config("linear", "Task")
+        assert entity_config is not None
+        assert entity_config.remote_entity == "Task"
+        assert entity_config.sync_mode == "bidirectional"
+
+    def test_register_from_capabilities_skips_existing(self) -> None:
+        """Test that explicit entity config takes precedence."""
+        from pattern_stack.atoms.capabilities import IntegrationCapability
+        from pattern_stack.atoms.integrations.types import SyncMode
+
+        registry = IntegrationRegistry()
+        registry.register(
+            name="linear",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
+            # Explicit entity config
+            entities={"Task": EntitySyncConfig(remote_entity="Issue")},
+        )
+
+        # Capability with different remote_entity
+        cap = IntegrationCapability(
+            providers=["linear"],
+            sync_mode=SyncMode.BIDIRECTIONAL,
+            remote_entity="DifferentEntity",  # Would be different
+        )
+
+        # Register from capabilities
+        registry.register_from_capabilities({"Task": cap})
+
+        # Should keep original explicit config
+        entity_config = registry.get_entity_config("linear", "Task")
+        assert entity_config is not None
+        assert entity_config.remote_entity == "Issue"  # Original, not capability's
+
+    def test_register_from_capabilities_multiple_providers(self) -> None:
+        """Test capability with multiple providers."""
+        from pattern_stack.atoms.capabilities import IntegrationCapability
+        from pattern_stack.atoms.integrations.types import SyncMode
+
+        registry = IntegrationRegistry()
+        registry.register(
+            name="linear",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
+        )
+        registry.register(
+            name="jira",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
+        )
+
+        # Capability for both providers
+        cap = IntegrationCapability(
+            providers=["linear", "jira"],
+            sync_mode=SyncMode.OUTBOUND,
+        )
+
+        registry.register_from_capabilities({"Task": cap})
+
+        # Both providers should have Task configured
+        assert registry.is_entity_syncable("linear", "Task")
+        assert registry.is_entity_syncable("jira", "Task")
+
+        linear_config = registry.get_entity_config("linear", "Task")
+        jira_config = registry.get_entity_config("jira", "Task")
+        assert linear_config.sync_mode == "outbound"
+        assert jira_config.sync_mode == "outbound"
 
 
 class TestSingletonFunctions:
@@ -449,9 +637,13 @@ class TestSingletonFunctions:
         registry = get_integration_registry()
         assert registry.list_providers() == []
 
-    def test_configure_integrations_with_config(self, mock_adapter) -> None:
+    def test_configure_integrations_with_config(self) -> None:
         """Test configure_integrations with config."""
-        provider = ProviderConfig(name="jira", adapter_factory=lambda: mock_adapter())
+        provider = ProviderConfig(
+            name="jira",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
+        )
         config = IntegrationConfig(providers=[provider])
 
         configure_integrations(config)
@@ -474,9 +666,13 @@ class TestSingletonFunctions:
 
         assert registry1 is registry2
 
-    def test_reset_integrations_clears_singleton(self, mock_adapter) -> None:
+    def test_reset_integrations_clears_singleton(self) -> None:
         """Test that reset_integrations clears the singleton."""
-        provider = ProviderConfig(name="jira", adapter_factory=lambda: mock_adapter())
+        provider = ProviderConfig(
+            name="jira",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
+        )
         configure_integrations(IntegrationConfig(providers=[provider]))
 
         registry1 = get_integration_registry()

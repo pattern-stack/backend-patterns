@@ -5,17 +5,30 @@ and retry behavior. These are used by the IntegrationRegistry to configure
 how entities sync with external providers.
 
 Example:
+    >>> from dataclasses import dataclass
     >>> from pattern_stack.atoms.integrations.config import (
     ...     IntegrationConfig,
     ...     ProviderConfig,
     ...     EntitySyncConfig,
     ...     RetryConfig,
     ... )
+    >>> from pattern_stack.atoms.integrations.adapter import IntegrationAdapter
     >>>
-    >>> # Configure a Jira integration
+    >>> # Define adapter with typed config
+    >>> @dataclass(frozen=True)
+    ... class JiraAdapterConfig:
+    ...     api_token: str
+    ...     base_url: str = "https://api.atlassian.com"
+    ...
+    >>> class JiraAdapter(IntegrationAdapter[JiraAdapterConfig]):
+    ...     config_class = JiraAdapterConfig
+    ...     # ... implement abstract methods
+    ...
+    >>> # Configure a Jira integration with typed config (no lambdas!)
     >>> jira_config = ProviderConfig(
     ...     name="jira",
-    ...     adapter_factory=lambda: JiraAdapter(),
+    ...     adapter_class=JiraAdapter,
+    ...     config=JiraAdapterConfig(api_token="secret"),
     ...     webhook_secret="my-secret",
     ...     entities={
     ...         "Task": EntitySyncConfig(
@@ -28,29 +41,13 @@ Example:
     >>> config = IntegrationConfig(providers=[jira_config])
 """
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
-
-class IntegrationAdapter(Protocol):
-    """Protocol for integration adapters.
-
-    Adapters implement the actual communication with external providers.
-    This protocol defines the minimal interface required by the registry.
-    Full adapter protocol will be defined in Phase 4/5.
-    """
-
-    @property
-    def provider_name(self) -> str:
-        """Get the provider name this adapter handles."""
-        ...
-
-
-# Type alias for adapter factory functions
-AdapterFactory = "Callable[[], IntegrationAdapter]"
+    from pattern_stack.atoms.integrations.adapter import IntegrationAdapter
 
 
 @dataclass(frozen=True)
@@ -146,20 +143,32 @@ class ProviderConfig:
     """Configuration for an external provider integration.
 
     Defines everything needed to integrate with an external provider:
-    the adapter factory, authentication, entity mappings, and retry behavior.
+    the adapter class, typed config, entity mappings, and retry behavior.
+
+    Uses typed config pattern instead of adapter_factory for:
+    - Full type safety (mypy validates config fields)
+    - Clean syntax (no lambdas)
+    - Self-documenting API
 
     Attributes:
         name: Unique provider name (e.g., "jira", "salesforce", "linear")
-        adapter_factory: Callable that creates an adapter instance
+        adapter_class: The adapter class (not instance) to use
+        config: Typed config instance matching adapter_class.config_class
         webhook_secret: Secret for validating webhook signatures (optional)
         entities: Dict mapping local entity types to their sync configuration
         retry_config: Retry behavior for failed sync operations (optional)
         enabled: Whether this provider is enabled (default: True)
 
     Example:
+        >>> @dataclass(frozen=True)
+        ... class JiraAdapterConfig:
+        ...     api_token: str
+        ...     base_url: str = "https://api.atlassian.com"
+        ...
         >>> config = ProviderConfig(
         ...     name="jira",
-        ...     adapter_factory=lambda: JiraAdapter(api_key="..."),
+        ...     adapter_class=JiraAdapter,
+        ...     config=JiraAdapterConfig(api_token="secret"),
         ...     webhook_secret="whsec_...",
         ...     entities={
         ...         "Task": EntitySyncConfig(remote_entity="issue"),
@@ -170,7 +179,8 @@ class ProviderConfig:
     """
 
     name: str
-    adapter_factory: "Callable[[], Any]"  # Returns IntegrationAdapter
+    adapter_class: type[IntegrationAdapter[Any]]
+    config: Any  # Typed config instance (validated against adapter_class.config_class)
     webhook_secret: str | None = None
     entities: dict[str, EntitySyncConfig] = field(default_factory=dict)
     retry_config: RetryConfig | None = None
@@ -184,6 +194,14 @@ class ProviderConfig:
         if not self.name.replace("_", "").replace("-", "").isalnum():
             raise ValueError(
                 f"Provider name must be alphanumeric (with _ or -), got {self.name!r}"
+            )
+
+        # Validate config type matches adapter's config_class
+        expected_type = getattr(self.adapter_class, "config_class", None)
+        if expected_type is not None and not isinstance(self.config, expected_type):
+            raise TypeError(
+                f"config must be {expected_type.__name__}, "
+                f"got {type(self.config).__name__}"
             )
 
 

@@ -1,13 +1,44 @@
 """Tests for integration configuration dataclasses."""
 
+from dataclasses import dataclass
+from typing import Any
+from uuid import UUID
+
 import pytest
 
+from pattern_stack.atoms.integrations.adapter import DiscoveredState, IntegrationAdapter
 from pattern_stack.atoms.integrations.config import (
     EntitySyncConfig,
     IntegrationConfig,
     ProviderConfig,
     RetryConfig,
 )
+
+
+# Test adapter with typed config for tests
+@dataclass(frozen=True)
+class MockAdapterConfig:
+    """Test config for MockAdapter."""
+
+    api_key: str
+    base_url: str = "https://mock.test"
+
+
+class MockAdapter(IntegrationAdapter[MockAdapterConfig]):
+    """Test adapter implementation."""
+
+    config_class = MockAdapterConfig
+
+    async def push(
+        self, entity_type: str, entity_id: UUID, data: dict[str, Any]
+    ) -> str:
+        return f"mock-{entity_id}"
+
+    async def pull(self, external_id: str) -> dict[str, Any]:
+        return {"id": external_id}
+
+    async def discover_states(self, entity_type: str) -> list[DiscoveredState]:
+        return [DiscoveredState(remote_id="1", remote_name="Open")]
 
 
 class TestRetryConfig:
@@ -143,14 +174,17 @@ class TestProviderConfig:
 
     def test_minimal_config(self) -> None:
         """Test ProviderConfig with only required fields."""
+        adapter_config = MockAdapterConfig(api_key="test-key")
 
-        def factory() -> str:
-            return "adapter"
-
-        config = ProviderConfig(name="jira", adapter_factory=factory)
+        config = ProviderConfig(
+            name="jira",
+            adapter_class=MockAdapter,
+            config=adapter_config,
+        )
 
         assert config.name == "jira"
-        assert config.adapter_factory is factory
+        assert config.adapter_class is MockAdapter
+        assert config.config is adapter_config
         assert config.webhook_secret is None
         assert config.entities == {}
         assert config.retry_config is None
@@ -158,16 +192,14 @@ class TestProviderConfig:
 
     def test_full_config(self) -> None:
         """Test ProviderConfig with all fields."""
-
-        def factory() -> str:
-            return "adapter"
-
+        adapter_config = MockAdapterConfig(api_key="test-key")
         retry = RetryConfig(max_attempts=5)
         entities = {"Task": EntitySyncConfig(remote_entity="issue")}
 
         config = ProviderConfig(
             name="jira",
-            adapter_factory=factory,
+            adapter_class=MockAdapter,
+            config=adapter_config,
             webhook_secret="secret123",
             entities=entities,
             retry_config=retry,
@@ -175,6 +207,7 @@ class TestProviderConfig:
         )
 
         assert config.name == "jira"
+        assert config.config.api_key == "test-key"
         assert config.webhook_secret == "secret123"
         assert config.entities == entities
         assert config.retry_config is retry
@@ -183,20 +216,42 @@ class TestProviderConfig:
     def test_empty_name_rejected(self) -> None:
         """Test that empty provider name raises ValueError."""
         with pytest.raises(ValueError, match="Provider name cannot be empty"):
-            ProviderConfig(name="", adapter_factory=lambda: None)
+            ProviderConfig(
+                name="",
+                adapter_class=MockAdapter,
+                config=MockAdapterConfig(api_key="test"),
+            )
 
     def test_invalid_name_rejected(self) -> None:
         """Test that invalid provider name raises ValueError."""
         with pytest.raises(ValueError, match="must be alphanumeric"):
-            ProviderConfig(name="invalid name!", adapter_factory=lambda: None)
+            ProviderConfig(
+                name="invalid name!",
+                adapter_class=MockAdapter,
+                config=MockAdapterConfig(api_key="test"),
+            )
 
     def test_valid_names_accepted(self) -> None:
         """Test that valid provider names are accepted."""
         valid_names = ["jira", "salesforce", "my_provider", "provider-1", "Provider_2"]
 
         for name in valid_names:
-            config = ProviderConfig(name=name, adapter_factory=lambda: None)
+            config = ProviderConfig(
+                name=name,
+                adapter_class=MockAdapter,
+                config=MockAdapterConfig(api_key="test"),
+            )
             assert config.name == name
+
+    def test_config_type_validation(self) -> None:
+        """Test that config type is validated against adapter_class.config_class."""
+        # Wrong config type should raise TypeError
+        with pytest.raises(TypeError, match="config must be MockAdapterConfig"):
+            ProviderConfig(
+                name="jira",
+                adapter_class=MockAdapter,
+                config={"api_key": "test"},  # dict instead of MockAdapterConfig
+            )
 
 
 class TestIntegrationConfig:
@@ -211,7 +266,11 @@ class TestIntegrationConfig:
 
     def test_with_providers(self) -> None:
         """Test IntegrationConfig with providers."""
-        provider = ProviderConfig(name="jira", adapter_factory=lambda: None)
+        provider = ProviderConfig(
+            name="jira",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
+        )
         config = IntegrationConfig(providers=[provider])
 
         assert len(config.providers) == 1
@@ -226,7 +285,11 @@ class TestIntegrationConfig:
 
     def test_get_provider_found(self) -> None:
         """Test get_provider returns provider when found."""
-        provider = ProviderConfig(name="jira", adapter_factory=lambda: None)
+        provider = ProviderConfig(
+            name="jira",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
+        )
         config = IntegrationConfig(providers=[provider])
 
         result = config.get_provider("jira")
@@ -241,9 +304,17 @@ class TestIntegrationConfig:
 
     def test_get_enabled_providers(self) -> None:
         """Test get_enabled_providers filters disabled providers."""
-        enabled = ProviderConfig(name="jira", adapter_factory=lambda: None, enabled=True)
+        enabled = ProviderConfig(
+            name="jira",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
+            enabled=True,
+        )
         disabled = ProviderConfig(
-            name="salesforce", adapter_factory=lambda: None, enabled=False
+            name="salesforce",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
+            enabled=False,
         )
         config = IntegrationConfig(providers=[enabled, disabled])
 
@@ -255,7 +326,10 @@ class TestIntegrationConfig:
     def test_get_enabled_providers_empty(self) -> None:
         """Test get_enabled_providers returns empty list when all disabled."""
         disabled = ProviderConfig(
-            name="jira", adapter_factory=lambda: None, enabled=False
+            name="jira",
+            adapter_class=MockAdapter,
+            config=MockAdapterConfig(api_key="test"),
+            enabled=False,
         )
         config = IntegrationConfig(providers=[disabled])
 

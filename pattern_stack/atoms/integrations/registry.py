@@ -1,27 +1,39 @@
 """Integration registry for managing provider adapters.
 
 Provides the IntegrationRegistry class which manages provider configurations
-and adapter instances. Adapters are lazily instantiated via their factories
+and adapter instances. Adapters are lazily instantiated from their class + config
 when first requested.
 
 Example:
+    >>> from dataclasses import dataclass
     >>> from pattern_stack.atoms.integrations import (
     ...     get_integration_registry,
     ...     configure_integrations,
     ... )
+    >>> from pattern_stack.atoms.integrations.adapter import IntegrationAdapter
     >>>
+    >>> # Define adapter with typed config
+    >>> @dataclass(frozen=True)
+    ... class MockConfig:
+    ...     api_key: str
+    ...
+    >>> class MockAdapter(IntegrationAdapter[MockConfig]):
+    ...     config_class = MockConfig
+    ...     # ... implement abstract methods
+    ...
     >>> # Get the singleton registry
     >>> registry = get_integration_registry()
     >>>
-    >>> # List providers
-    >>> providers = registry.list_providers()
+    >>> # Register with typed config (no lambdas!)
+    >>> registry.register(
+    ...     name="mock",
+    ...     adapter_class=MockAdapter,
+    ...     config=MockConfig(api_key="secret"),
+    ... )
     >>>
     >>> # Get an adapter (lazy instantiation)
-    >>> adapter = registry.get_adapter("jira")
-    >>>
-    >>> # Check if entity is syncable
-    >>> if registry.is_entity_syncable("jira", "Task"):
-    ...     config = registry.get_entity_config("jira", "Task")
+    >>> adapter = registry.get_adapter("mock")
+    >>> assert adapter.config.api_key == "secret"
 """
 
 from __future__ import annotations
@@ -36,15 +48,15 @@ from pattern_stack.atoms.integrations.config import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from pattern_stack.atoms.integrations.adapter import IntegrationAdapter
 
 
 class IntegrationRegistry:
     """Registry for managing integration providers and adapters.
 
     The registry holds provider configurations and manages the lifecycle
-    of adapter instances. Adapters are lazily instantiated when first
-    requested via get_adapter().
+    of adapter instances. Adapters are lazily instantiated from their
+    class + typed config when first requested via get_adapter().
 
     Thread Safety:
         The registry is not thread-safe. In async contexts, this is typically
@@ -52,18 +64,26 @@ class IntegrationRegistry:
         access begins.
 
     Example:
+        >>> from dataclasses import dataclass
+        >>>
+        >>> @dataclass(frozen=True)
+        ... class JiraConfig:
+        ...     api_token: str
+        ...
         >>> registry = IntegrationRegistry()
         >>>
-        >>> # Register a provider
+        >>> # Register a provider with typed config
         >>> registry.register(
         ...     name="jira",
-        ...     adapter_factory=lambda: JiraAdapter(),
+        ...     adapter_class=JiraAdapter,
+        ...     config=JiraConfig(api_token="secret"),
         ...     webhook_secret="secret",
         ...     entities={"Task": EntitySyncConfig(remote_entity="issue")},
         ... )
         >>>
         >>> # Get adapter (creates instance on first call)
         >>> adapter = registry.get_adapter("jira")
+        >>> assert adapter.config.api_token == "secret"
         >>>
         >>> # Check entity configuration
         >>> if registry.is_entity_syncable("jira", "Task"):
@@ -88,7 +108,8 @@ class IntegrationRegistry:
     def register(
         self,
         name: str,
-        adapter_factory: Callable[[], Any],
+        adapter_class: type[IntegrationAdapter[Any]],
+        config: Any,
         *,
         webhook_secret: str | None = None,
         entities: dict[str, EntitySyncConfig] | None = None,
@@ -97,9 +118,13 @@ class IntegrationRegistry:
     ) -> None:
         """Register a provider with the registry.
 
+        Uses typed config pattern for type-safe adapter configuration.
+        The config must be an instance of adapter_class.config_class.
+
         Args:
             name: Unique provider name (e.g., "jira", "salesforce")
-            adapter_factory: Callable that creates an adapter instance
+            adapter_class: The adapter class (not instance) to use
+            config: Typed config instance for the adapter
             webhook_secret: Secret for webhook signature validation
             entities: Dict mapping entity types to sync configuration
             retry_config: Retry behavior for this provider
@@ -107,11 +132,17 @@ class IntegrationRegistry:
 
         Raises:
             ValueError: If a provider with this name is already registered
+            TypeError: If config type doesn't match adapter_class.config_class
 
         Example:
+            >>> @dataclass(frozen=True)
+            ... class JiraConfig:
+            ...     api_token: str
+            ...
             >>> registry.register(
             ...     name="jira",
-            ...     adapter_factory=lambda: JiraAdapter(api_key="..."),
+            ...     adapter_class=JiraAdapter,
+            ...     config=JiraConfig(api_token="secret"),
             ...     webhook_secret="whsec_...",
             ...     entities={"Task": EntitySyncConfig(remote_entity="issue")},
             ... )
@@ -121,7 +152,8 @@ class IntegrationRegistry:
 
         provider = ProviderConfig(
             name=name,
-            adapter_factory=adapter_factory,
+            adapter_class=adapter_class,
+            config=config,
             webhook_secret=webhook_secret,
             entities=entities or {},
             retry_config=retry_config,
@@ -146,17 +178,17 @@ class IntegrationRegistry:
             return True
         return False
 
-    def get_adapter(self, provider: str) -> Any:
+    def get_adapter(self, provider: str) -> IntegrationAdapter[Any]:
         """Get an adapter instance for a provider.
 
-        Adapters are lazily instantiated via their factory on first access.
-        Subsequent calls return the same instance.
+        Adapters are lazily instantiated from their class + typed config
+        on first access. Subsequent calls return the same instance.
 
         Args:
             provider: Provider name
 
         Returns:
-            The adapter instance
+            The adapter instance with typed config
 
         Raises:
             KeyError: If provider is not registered
@@ -165,15 +197,19 @@ class IntegrationRegistry:
         if provider not in self._providers:
             raise KeyError(f"Provider {provider!r} is not registered")
 
-        config = self._providers[provider]
-        if not config.enabled:
+        provider_config = self._providers[provider]
+        if not provider_config.enabled:
             raise RuntimeError(f"Provider {provider!r} is disabled")
 
-        # Lazy instantiation
+        # Lazy instantiation from class + config
         if provider not in self._adapters:
-            self._adapters[provider] = config.adapter_factory()
+            self._adapters[provider] = provider_config.adapter_class(
+                provider_config.config
+            )
 
-        return self._adapters[provider]
+        # Cast needed because _adapters stores Any for flexibility
+        adapter: IntegrationAdapter[Any] = self._adapters[provider]
+        return adapter
 
     def get_provider_config(self, provider: str) -> ProviderConfig | None:
         """Get the full configuration for a provider.
@@ -249,9 +285,7 @@ class IntegrationRegistry:
         if include_disabled:
             return list(self._providers.keys())
 
-        return [
-            name for name, config in self._providers.items() if config.enabled
-        ]
+        return [name for name, config in self._providers.items() if config.enabled]
 
     def list_entities(self, provider: str) -> list[str]:
         """List all entity types configured for a provider.
@@ -328,3 +362,71 @@ class IntegrationRegistry:
             self._adapters.pop(provider, None)
         else:
             self._adapters.clear()
+
+    def register_from_capabilities(
+        self,
+        capabilities: dict[str, Any],  # dict[str, IntegrationCapability]
+    ) -> None:
+        """Auto-register entity configs from discovered IntegrationCapabilities.
+
+        For each capability, creates EntitySyncConfig and adds it to
+        matching providers that are already registered. This enables
+        declarative model-level integration configuration.
+
+        Models declare WHAT they sync with (via IntegrationCapability),
+        and this method wires them to providers that have HOW to connect.
+
+        Args:
+            capabilities: Dict mapping entity name to IntegrationCapability
+
+        Example:
+            >>> # Model declares capability
+            >>> class Task(BasePattern, IntegrationMixin):
+            ...     class Pattern:
+            ...         integration = IntegrationCapability(
+            ...             providers=["linear"],
+            ...             sync_mode=SyncMode.BIDIRECTIONAL,
+            ...         )
+            ...
+            >>> # Registry already has provider registered
+            >>> registry.register(
+            ...     name="linear",
+            ...     adapter_class=LinearAdapter,
+            ...     config=LinearConfig(api_key="..."),
+            ... )
+            >>>
+            >>> # Wire capabilities to providers
+            >>> registry.register_from_capabilities({"Task": Task.Pattern.integration})
+            >>>
+            >>> # Entity config is now available
+            >>> assert registry.is_entity_syncable("linear", "Task")
+        """
+        for entity_name, cap in capabilities.items():
+            # Get provider list from capability
+            providers = getattr(cap, "providers", [])
+
+            for provider_name in providers:
+                if provider_name not in self._providers:
+                    continue
+
+                provider_config = self._providers[provider_name]
+
+                # Skip if entity already configured (explicit config wins)
+                if entity_name in provider_config.entities:
+                    continue
+
+                # Get sync mode value (handle both enum and string)
+                sync_mode = getattr(cap, "sync_mode", "bidirectional")
+                if hasattr(sync_mode, "value"):
+                    sync_mode = sync_mode.value
+
+                # Create entity config from capability
+                entity_config = EntitySyncConfig(
+                    remote_entity=getattr(cap, "remote_entity", None) or entity_name,
+                    sync_mode=sync_mode,
+                    conflict_resolution=getattr(
+                        cap, "conflict_resolution", "newest_wins"
+                    ),
+                    state_field=getattr(cap, "state_field", "status") or "status",
+                )
+                provider_config.entities[entity_name] = entity_config
