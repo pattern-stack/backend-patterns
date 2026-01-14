@@ -216,7 +216,9 @@ class TestIntegrationRegistry:
         registry.register(
             name="jira",
             adapter_class=MockAdapter,
-            config=MockAdapterConfig(api_key="secret-key", base_url="https://jira.test"),
+            config=MockAdapterConfig(
+                api_key="secret-key", base_url="https://jira.test"
+            ),
         )
 
         adapter = registry.get_adapter("jira")
