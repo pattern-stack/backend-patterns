@@ -9,7 +9,7 @@ via the __capabilities__ class attribute. Each capability can:
 
 Available Capabilities:
 - HistoryCapability: Track field changes and state transitions
-- IntegrationCapability: Sync with external providers (Linear, Jira, etc.)
+- SyncCapability: Protocol-based sync with external providers (Linear, Jira, etc.)
 
 Example:
     >>> from pattern_stack.atoms.capabilities import HistoryCapability
@@ -25,27 +25,34 @@ Example:
     ...         )
     ...     ]
 
-Integration Example:
-    >>> from pattern_stack.atoms.capabilities import IntegrationCapability
-    >>> from pattern_stack.atoms.integrations import IntegrationMixin, SyncMode
+Sync Example (Protocol-Based):
+    >>> from pattern_stack.atoms.capabilities import SyncCapability
+    >>> from pattern_stack.atoms.integrations import IntegrationMixin
+    >>> from pattern_stack.atoms.integrations.protocols import TaskProtocol
     >>> from pattern_stack.atoms.patterns import ActorPattern
     >>>
     >>> class Task(ActorPattern, IntegrationMixin):
     ...     __tablename__ = "tasks"
+    ...     title = Field(str)       # Matches TaskFields.title → synced
+    ...     status = Field(str)      # Matches TaskFields.status → synced
+    ...     internal_notes = Field(str)  # NOT in TaskFields → not synced
     ...
     ...     class Pattern:
-    ...         integration = IntegrationCapability(
-    ...             providers=["linear"],
-    ...             sync_mode=SyncMode.BIDIRECTIONAL,
+    ...         sync = SyncCapability(
+    ...             bindings={TaskProtocol: ["linear"]},
     ...         )
 """
 
 from pattern_stack.atoms.capabilities.history import HistoryCapability
-from pattern_stack.atoms.capabilities.integration import IntegrationCapability
 from pattern_stack.atoms.capabilities.protocol import Capability
+from pattern_stack.atoms.capabilities.sync import (
+    IntegrationCapability,  # Backward compatibility alias
+    SyncCapability,
+)
 
 __all__ = [
     "Capability",
     "HistoryCapability",
-    "IntegrationCapability",
+    "IntegrationCapability",  # Deprecated, use SyncCapability
+    "SyncCapability",
 ]

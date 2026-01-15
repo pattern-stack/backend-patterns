@@ -17,8 +17,9 @@
 | **Phase 2: Core Sync Infrastructure** | ✅ Complete | [#347](https://github.com/pattern-stack/backend-patterns/pull/347) | SyncRecord + IntegrationMixin |
 | **Phase 2b: State Resolution** | ✅ Complete | TBD | ProviderState + StateMapping + Services |
 | **Phase 3: DI Registry** | ✅ Complete | TBD | IntegrationConfig + IntegrationRegistry |
-| Phase 3b: IntegrationCapability | ⏳ Pending | - | Declarative model config + auto-discovery |
-| Phase 4: Webhook Router | ⏳ Pending | - | Requires Phase 3b |
+| Phase 3b: IntegrationCapability | ✅ Complete | #349 | Declarative model config + auto-discovery |
+| Phase 3c: SyncCapability | ⏳ Pending | - | Protocol-binding API (replaces IntegrationCapability) |
+| Phase 4: Webhook Router | ⏳ Pending | - | Requires Phase 3c |
 | Phase 5: Sync Service | ⏳ Pending | - | Requires Phase 4 |
 | Phase 6: Demo | ⏳ Pending | - | Requires Phase 5 |
 
@@ -84,9 +85,14 @@ Phase 3: DI Registry ✅ (IntegrationConfig, IntegrationRegistry)
 ═══════════════════════════════════════════════════ PR4 ✅
     │
     ▼
-Phase 3b: IntegrationCapability ← NEXT (Declarative model config + auto-discovery)
+Phase 3b: IntegrationCapability ✅ (Declarative model config + auto-discovery)
     │
-═══════════════════════════════════════════════════ PR5
+═══════════════════════════════════════════════════ PR5 ✅
+    │
+    ▼
+Phase 3c: SyncCapability ← NEXT (Protocol-binding API, replaces IntegrationCapability)
+    │
+═══════════════════════════════════════════════════ PR6
     │
     ▼
 Phase 4: Webhook Router
@@ -1515,7 +1521,373 @@ registry.register(name=\"linear\", adapter_factory=lambda: LinearAdapter(...))
 
 ### Await PR Merge
 
-Do NOT proceed to Phase 4 until PR5 is merged to main.
+Do NOT proceed to Phase 3c until PR5 is merged to main.
+
+---
+
+## Phase 3c: SyncCapability
+
+> **Status**: Pending
+> **Purpose**: Replace IntegrationCapability with protocol-binding API
+> **Source**: tempo-patterns/docs/task-patterns/specs/protocol-layer-design.md
+
+### Problem Statement
+
+Current `IntegrationCapability` is provider-centric with explicit field mapping:
+
+```python
+# CURRENT: Provider-centric, explicit mapping
+class Pattern:
+    integration = IntegrationCapability(
+        providers=["linear"],
+        field_mapping={
+            "title": "title",
+            "description": "description",
+        }
+    )
+```
+
+### Solution: Protocol-Binding with Convention-Based Fields
+
+`SyncCapability` uses protocol bindings and convention-based field matching:
+
+```python
+# NEW: Protocol-centric, convention-based
+class Pattern:
+    sync = SyncCapability(
+        bindings={TaskProtocol: ["linear"]},
+    )
+    # Fields matching TaskProtocol canonical names → auto-synced
+```
+
+**Key Benefits:**
+1. **Less boilerplate** - No explicit field_mapping for common cases
+2. **Multi-protocol support** - One model can implement multiple protocols
+3. **Cleaner mental model** - Protocol = what syncs, Provider = where
+
+### Design
+
+#### Protocol Field Definitions
+
+```python
+# atoms/integrations/protocols/task.py
+@dataclass(frozen=True)
+class TaskFields:
+    """Canonical fields for task/issue sync."""
+    title: str
+    description: str | None = None
+    status: str | None = None
+    priority: int | None = None
+    assignee_id: str | None = None
+    due_date: datetime | None = None
+
+
+# atoms/integrations/protocols/document.py
+@dataclass(frozen=True)
+class DocumentFields:
+    """Canonical fields for document/page sync."""
+    title: str
+    content: str | None = None
+    parent_id: str | None = None
+```
+
+#### SyncCapability
+
+```python
+@dataclass(frozen=True)
+class SyncCapability:
+    """Protocol-binding capability for declarative sync configuration.
+
+    Usage:
+        class Task(BasePattern, IntegrationMixin):
+            title = Field(str)       # Matches TaskFields.title → synced
+            status = Field(str)      # Matches TaskFields.status → synced
+            internal_notes = Field(str)  # NOT in TaskFields → domain-only
+
+            class Pattern:
+                sync = SyncCapability(
+                    bindings={TaskProtocol: ["linear", "jira"]},
+                )
+    """
+    bindings: dict[type, list[str]] = field(default_factory=dict)
+    expose_api: bool = True
+    conflict_resolution: str = "newest_wins"
+
+    def get_synced_fields(self, model: type, protocol: type) -> list[str]:
+        """Return model fields that match protocol's canonical fields."""
+        protocol_fields = get_protocol_field_names(protocol)
+        model_fields = get_model_field_names(model)
+        return [f for f in model_fields if f in protocol_fields]
+
+    def configure(self, model: type) -> dict[str, Any]:
+        """Return configuration for the model."""
+        return {
+            "bindings": {
+                proto.__name__: providers
+                for proto, providers in self.bindings.items()
+            },
+            "conflict_resolution": self.conflict_resolution,
+        }
+```
+
+#### Convention-Based Field Matching
+
+```python
+# atoms/integrations/protocols/__init__.py
+
+# Registry of protocol → field dataclass
+PROTOCOL_FIELDS: dict[type, type] = {
+    TaskProtocol: TaskFields,
+    DocumentProtocol: DocumentFields,
+}
+
+def get_protocol_field_names(protocol: type) -> set[str]:
+    """Get canonical field names for a protocol."""
+    fields_class = PROTOCOL_FIELDS.get(protocol)
+    if not fields_class:
+        return set()
+    return {f.name for f in dataclasses.fields(fields_class)}
+
+def get_synced_fields(model: type, protocol: type) -> list[str]:
+    """Return model fields that match protocol's canonical fields."""
+    from pattern_stack.atoms.patterns import get_field_names
+    protocol_fields = get_protocol_field_names(protocol)
+    model_fields = set(get_field_names(model))
+    return sorted(model_fields & protocol_fields)
+```
+
+### Dependencies
+
+- **Requires**: Phase 3b complete (IntegrationCapability exists)
+
+### Agent Configuration
+
+```yaml
+subagent_type: pattern-stack-developer
+run_in_background: true
+description: "Implement SyncCapability"
+```
+
+### Prompt
+
+```
+Implement Phase 3c of the Integration Subsystem: SyncCapability.
+
+## Context
+This phase replaces IntegrationCapability with a protocol-binding API.
+See specs/integration-orchestration.md Phase 3c section for full design.
+
+## Prerequisites
+Phase 3b is complete. IntegrationCapability exists at:
+- pattern_stack/atoms/capabilities/integration.py
+
+## Goal
+Replace IntegrationCapability with SyncCapability using protocol bindings.
+
+## Files to Create/Update
+
+### 1. `atoms/integrations/protocols/__init__.py` (NEW)
+   - PROTOCOL_FIELDS registry mapping protocols to field dataclasses
+   - get_protocol_field_names(protocol) function
+   - get_synced_fields(model, protocol) function
+
+### 2. `atoms/integrations/protocols/task.py` (NEW)
+   - TaskProtocol (typing Protocol for duck typing)
+   - TaskFields frozen dataclass with canonical fields:
+     - title: str (required)
+     - description: str | None
+     - status: str | None
+     - priority: int | None
+     - assignee_id: str | None
+     - due_date: datetime | None
+
+### 3. `atoms/integrations/protocols/document.py` (NEW)
+   - DocumentProtocol
+   - DocumentFields frozen dataclass:
+     - title: str (required)
+     - content: str | None
+     - parent_id: str | None
+
+### 4. `atoms/capabilities/integration.py` → `atoms/capabilities/sync.py` (RENAME + UPDATE)
+   - Rename file to sync.py
+   - Rename IntegrationCapability → SyncCapability
+   - Change `providers: list[str]` → `bindings: dict[type, list[str]]`
+   - Remove explicit field_mapping (now convention-based)
+   - Add get_synced_fields(model, protocol) method
+   - Keep expose_api, conflict_resolution
+
+### 5. `atoms/capabilities/__init__.py` (UPDATE)
+   - Export SyncCapability (remove IntegrationCapability)
+
+### 6. `atoms/integrations/__init__.py` (UPDATE)
+   - Export protocols: TaskProtocol, TaskFields, DocumentProtocol, DocumentFields
+
+### 7. `atoms/capabilities/routers/integration.py` → `atoms/capabilities/routers/sync.py` (RENAME)
+   - Update imports to use SyncCapability
+
+### 8. `atoms/integrations/registry.py` (UPDATE)
+   - Update register_from_capabilities to work with SyncCapability bindings
+
+### 9. Tests (UPDATE)
+   - `test_integration_capability.py` → `test_sync_capability.py`
+   - Update all tests to use new SyncCapability API
+   - Add tests for convention-based field matching
+   - Add tests for multi-protocol bindings
+
+## Key Patterns
+
+1. Protocol = what syncs (defines canonical fields)
+2. Provider = where it syncs (Linear, Jira, etc.)
+3. Convention: if model field name matches protocol field → synced
+4. Explicit override: for non-matching names, use field_overrides param
+
+## Example Usage (for tests)
+
+```python
+# Define a test protocol
+@dataclass(frozen=True)
+class TaskFields:
+    title: str
+    status: str | None = None
+
+class TaskProtocol(Protocol):
+    title: str
+    status: str | None
+
+# Model with matching fields
+class Task(BasePattern, IntegrationMixin):
+    __tablename__ = "test_tasks"
+    title = Field(str, required=True)  # Matches TaskFields.title → synced
+    status = Field(str, default="draft")  # Matches TaskFields.status → synced
+    internal_notes = Field(str, nullable=True)  # NOT in TaskFields → not synced
+
+    class Pattern:
+        sync = SyncCapability(
+            bindings={TaskProtocol: ["linear"]},
+        )
+
+# Test convention-based matching
+synced = get_synced_fields(Task, TaskProtocol)
+assert synced == ["status", "title"]  # alphabetical
+assert "internal_notes" not in synced
+
+# Test multi-protocol
+class TaskDocument(BasePattern, IntegrationMixin):
+    title = Field(str)
+    status = Field(str)
+    content = Field(str)  # DocumentFields
+
+    class Pattern:
+        sync = SyncCapability(
+            bindings={
+                TaskProtocol: ["linear"],
+                DocumentProtocol: ["notion"],
+            },
+        )
+```
+
+## Verification
+
+After implementation, run:
+- `make lint` - must pass
+- `make typecheck` - must pass
+- `uv run pytest pattern_stack/__tests__/atoms/capabilities/test_sync_capability.py -v`
+- `uv run pytest pattern_stack/__tests__/atoms/integrations/ -v`
+```
+
+### Verification Commands
+
+```bash
+# Check files exist
+ls -la pattern_stack/atoms/integrations/protocols/
+ls -la pattern_stack/atoms/capabilities/sync.py
+
+# Verify exports
+grep -n "SyncCapability" pattern_stack/atoms/capabilities/__init__.py
+grep -n "TaskProtocol\|TaskFields" pattern_stack/atoms/integrations/__init__.py
+
+# Run quality gate
+make lint && make typecheck
+
+# Run phase-specific tests
+uv run pytest pattern_stack/__tests__/atoms/capabilities/test_sync_capability.py -v
+uv run pytest pattern_stack/__tests__/atoms/integrations/test_registry.py -v
+```
+
+### Exit Criteria
+
+- [ ] Protocol field dataclasses created (TaskFields, DocumentFields)
+- [ ] Protocol typing classes created (TaskProtocol, DocumentProtocol)
+- [ ] SyncCapability with bindings API replaces IntegrationCapability
+- [ ] Convention-based field matching implemented
+- [ ] Registry updated to work with SyncCapability
+- [ ] All tests updated and passing
+- [ ] `make lint` passes
+- [ ] `make typecheck` passes
+
+---
+
+## PR6 Checkpoint
+
+After Phase 3c completes:
+
+### Final Verification
+
+```bash
+# Full quality gate
+make ci
+
+# Full test suite
+make test
+
+# Verify no regressions
+git diff --stat main
+```
+
+### PR Creation
+
+```bash
+gh pr create \
+  --title "feat(capabilities): replace IntegrationCapability with SyncCapability" \
+  --body "## Summary
+- Replaces IntegrationCapability with SyncCapability
+- Adds protocol-binding API: \`bindings={TaskProtocol: [\"linear\"]}\`
+- Adds convention-based field matching (no explicit field_mapping)
+- Adds TaskProtocol, TaskFields, DocumentProtocol, DocumentFields
+- Supports multi-protocol models
+
+## Design Change
+**Before (provider-centric, explicit mapping):**
+\`\`\`python
+class Pattern:
+    integration = IntegrationCapability(
+        providers=[\"linear\"],
+        field_mapping={\"title\": \"title\", ...}
+    )
+\`\`\`
+
+**After (protocol-centric, convention-based):**
+\`\`\`python
+class Pattern:
+    sync = SyncCapability(
+        bindings={TaskProtocol: [\"linear\"]},
+    )
+    # Fields matching protocol → auto-synced
+\`\`\`
+
+## Test Plan
+- [ ] SyncCapability tests pass
+- [ ] Protocol field matching tests pass
+- [ ] Multi-protocol binding tests pass
+- [ ] Registry integration tests pass
+- [ ] Full CI passes
+
+🤖 Generated with Claude Code"
+```
+
+### Await PR Merge
+
+Do NOT proceed to Phase 4 until PR6 is merged to main.
 
 ---
 
@@ -1523,7 +1895,7 @@ Do NOT proceed to Phase 4 until PR5 is merged to main.
 
 ### Dependencies
 
-- **Requires**: Phase 3b complete (capability + auto-discovery)
+- **Requires**: Phase 3c complete (SyncCapability)
 
 ### Agent Configuration
 
