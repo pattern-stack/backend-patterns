@@ -3,7 +3,7 @@
 > **Purpose**: Guide for orchestrator agent to delegate implementation phases to background sub-agents.
 > **Source Spec**: `specs/integration-pattern-plan.md`
 > **Created**: 2025-01-11
-> **Last Updated**: 2025-01-13
+> **Last Updated**: 2025-01-17
 
 ---
 
@@ -15,13 +15,14 @@
 |-------|--------|-----|-------|
 | **Phase 1: Jobs Subsystem** | ✅ Complete | [#346](https://github.com/pattern-stack/backend-patterns/pull/346) | Merged to main |
 | **Phase 2: Core Sync Infrastructure** | ✅ Complete | [#347](https://github.com/pattern-stack/backend-patterns/pull/347) | SyncRecord + IntegrationMixin |
-| **Phase 2b: State Resolution** | ✅ Complete | TBD | ProviderState + StateMapping + Services |
-| **Phase 3: DI Registry** | ✅ Complete | TBD | IntegrationConfig + IntegrationRegistry |
-| Phase 3b: IntegrationCapability | ✅ Complete | #349 | Declarative model config + auto-discovery |
-| Phase 3c: SyncCapability | ⏳ Pending | - | Protocol-binding API (replaces IntegrationCapability) |
-| Phase 4: Webhook Router | ⏳ Pending | - | Requires Phase 3c |
-| Phase 5: Sync Service | ⏳ Pending | - | Requires Phase 4 |
-| Phase 6: Demo | ⏳ Pending | - | Requires Phase 5 |
+| **Phase 2b: State Resolution** | ✅ Complete | #348 | ProviderState + StateMapping + Services |
+| **Phase 3: DI Registry** | ✅ Complete | #349 | IntegrationConfig + IntegrationRegistry |
+| **Phase 3b: IntegrationCapability** | ✅ Complete | #349 | Declarative model config + auto-discovery |
+| **Phase 3c: SyncCapability** | ✅ Complete | #351 | Protocol-binding API (replaces IntegrationCapability) |
+| Phase 4a: Connection Model | ⏳ Pending | - | Connection-centric design from day 1 |
+| Phase 4b: Webhook Router | ⏳ Pending | - | Connection-aware webhooks + idempotency |
+| Phase 5: Sync Service | ⏳ Pending | - | IntegrationService orchestration |
+| Phase 6: Demo | ⏳ Pending | - | Jira adapter + demo app |
 
 ### Key Design Changes from Original Plan
 
@@ -47,6 +48,22 @@ This change removed ~200 lines of conversion code and type ignores.
 
 Reference: geography-patterns `sync_engine` for prior art on sync infrastructure.
 
+**Phase 4 Refactor (2025-01-17)**: Design discussion established connection-centric architecture:
+
+| Original Plan | Revised Design | Rationale |
+|--------------|----------------|-----------|
+| Provider-level endpoints (`/webhooks/linear`) | Connection-level endpoints (`/webhooks/connections/{id}`) | Supports multiple connections per provider type |
+| `SyncRecord.provider` string | `SyncRecord.connection_id` FK | Connection is the true identity |
+| Webhook secret in `ProviderConfig` | Webhook secret in adapter config | Adapter is self-contained, validates its own webhooks |
+| Single Phase 4 (webhooks) | Phase 4a (Connection) + 4b (Webhooks) | Foundation before infrastructure |
+| Webhook router processes inline | Webhook router queues job only | Option A - keeps router as infrastructure |
+
+**Key Architectural Decisions:**
+- **Connection Model**: A `Connection` represents a single configured link to an external system. One company can have multiple Linear connections (Engineering, Design, Sales).
+- **Webhook Endpoint**: `/webhooks/connections/{connection_id}` - connection_id tells us everything (provider type is metadata on Connection).
+- **Adapter Protocol**: Add `extract_webhook_id(payload) -> str` for idempotency. Each adapter extracts the unique ID differently.
+- **Phase Order**: 4a (Connection) → 4b (Webhooks) → 5 (Service). Webhook router queues jobs; service handles processing.
+
 ---
 
 ## Overview
@@ -59,10 +76,12 @@ This document defines how to orchestrate the incremental implementation of the I
 |----|--------|--------|-------------|--------|
 | **PR1** | 1 | `integration-implementation` | Jobs subsystem | ✅ Merged |
 | **PR2** | 2 | `feature/phase2-sync-infrastructure` | SyncRecord + IntegrationMixin | ✅ Merged |
-| **PR3** | 2b | `feature/phase2b-state-resolution` | State Resolution | ✅ Ready for review |
-| **PR4** | 3 | `feature/phase3-registry` | IntegrationRegistry | ✅ Ready for review |
-| **PR5** | 3b | `feature/phase3b-capability` | IntegrationCapability + auto-discovery | ⏳ Pending |
-| **PR6** | 4, 5, 6 | `feature/integration-service-demo` | Router, Service, Jira Demo | ⏳ Pending |
+| **PR3** | 2b | `feature/phase2b-state-resolution` | State Resolution | ✅ Merged |
+| **PR4** | 3, 3b | `feature/phase3-registry` | IntegrationRegistry + IntegrationCapability | ✅ Merged |
+| **PR5** | 3c | `feature/phase3c-sync-capability` | SyncCapability (protocol-binding) | ✅ Merged |
+| **PR6** | 4a | `feature/phase4a-connection-model` | Connection model + registry updates | ⏳ NEXT |
+| **PR7** | 4b | `feature/phase4b-webhooks` | Webhook router + WebhookEvent | ⏳ Pending |
+| **PR8** | 5, 6 | `feature/integration-service-demo` | Service + Jira Demo | ⏳ Pending |
 
 ### Dependency Graph
 
@@ -82,28 +101,33 @@ Phase 2b: State Resolution ✅ (ProviderState, StateMapping, Services)
     ▼
 Phase 3: DI Registry ✅ (IntegrationConfig, IntegrationRegistry)
     │
+    ▼
+Phase 3b: IntegrationCapability ✅ (Declarative model config + auto-discovery)
+    │
 ═══════════════════════════════════════════════════ PR4 ✅
     │
     ▼
-Phase 3b: IntegrationCapability ✅ (Declarative model config + auto-discovery)
+Phase 3c: SyncCapability ✅ (Protocol-binding API)
     │
 ═══════════════════════════════════════════════════ PR5 ✅
     │
     ▼
-Phase 3c: SyncCapability ← NEXT (Protocol-binding API, replaces IntegrationCapability)
+Phase 4a: Connection Model ← NEXT (Connection-centric foundation)
     │
 ═══════════════════════════════════════════════════ PR6
     │
     ▼
-Phase 4: Webhook Router
+Phase 4b: Webhook Router (Connection-aware webhooks + idempotency)
+    │
+═══════════════════════════════════════════════════ PR7
     │
     ▼
-Phase 5: Sync Service
+Phase 5: Sync Service (IntegrationService + job handlers)
     │
     ▼
-Phase 6: Demo
+Phase 6: Demo (Jira adapter + demo app)
     │
-═══════════════════════════════════════════════════ PR6
+═══════════════════════════════════════════════════ PR8
 ```
 
 ---
@@ -1891,78 +1915,266 @@ Do NOT proceed to Phase 4 until PR6 is merged to main.
 
 ---
 
-## Phase 4: Webhook Router
+## Phase 4a: Connection Model
+
+> **Status**: Pending (NEXT)
+> **Purpose**: Foundation for multi-connection support per provider type
+> **Rationale**: A company may have multiple Linear workspaces, multiple Jira projects - Connection is the true identity
+
+### Design Decisions
+
+| Decision | Choice | Rationale |
+|----------|--------|-----------|
+| Connection as first-class entity | `Connection(BasePattern)` | Domain entity with audit trail, soft-delete |
+| SyncRecord relationship | `SyncRecord.connection_id` FK | Connection is the sync identity, not provider |
+| Registry keying | By connection_id, not provider name | Multiple connections per provider type |
+| Webhook path | `webhook_path` field (unique slug) | Clean URLs: `/webhooks/connections/{webhook_path}` |
+| Config storage | `config_encrypted: bytes` | Sensitive adapter config stored encrypted |
+
+### Connection Model
+
+```python
+class Connection(BasePattern):
+    """A configured connection to an external provider.
+
+    Represents a single link between this system and an external system.
+    One company can have multiple connections to the same provider type
+    (e.g., Engineering Linear, Design Linear, Sales Linear).
+
+    Attributes:
+        provider_type: The provider type (e.g., "linear", "jira")
+        name: Human-readable name (e.g., "Engineering Linear")
+        webhook_path: Unique slug for webhook URL (auto-generated or custom)
+        config_encrypted: Encrypted adapter configuration (API keys, etc.)
+        enabled: Whether this connection is active
+    """
+    __tablename__ = "connections"
+
+    provider_type = Field(str, required=True, index=True)  # "linear", "jira"
+    name = Field(str, required=True)                        # "Engineering Linear"
+    webhook_path = Field(str, unique=True, required=True)   # "conn_abc123" or custom slug
+    config_encrypted = Field(bytes, required=True)          # Encrypted adapter config
+    enabled = Field(bool, default=True, index=True)
+
+    # Future: Multi-tenant support
+    # workspace_id = Field(UUID, foreign_key="workspaces.id", nullable=True)
+```
+
+### SyncRecord Update
+
+```python
+class SyncRecord(Base):
+    """Track entity-to-external-system mappings."""
+    __tablename__ = "sync_records"
+
+    # ... existing fields ...
+
+    # CHANGE: provider string → connection_id FK
+    connection_id = Column(
+        PostgresUUID(as_uuid=True),
+        ForeignKey("connections.id"),
+        nullable=False,
+        index=True,
+        comment="Connection this sync is through",
+    )
+
+    # Keep external_id - that's the ID in the external system
+    external_id = Column(String(255), nullable=False)
+```
+
+### Adapter Protocol Update
+
+```python
+class IntegrationAdapter(ABC, Generic[TConfig]):
+    """Base class for integration adapters."""
+
+    config_class: type[TConfig]
+
+    # ... existing methods ...
+
+    # NEW: For webhook idempotency
+    def extract_webhook_id(self, payload: dict) -> str:
+        """Extract unique webhook ID from payload.
+
+        Each provider has different conventions:
+        - Linear: payload["webhookId"] or hash of action + data
+        - Jira: headers["X-Atlassian-Webhook-Identifier"]
+        - Salesforce: payload["replayId"]
+
+        MUST be implemented by each adapter for idempotency.
+
+        Args:
+            payload: Raw webhook payload (parsed JSON)
+
+        Returns:
+            Unique string identifier for this webhook delivery
+        """
+        raise NotImplementedError("Adapters must implement extract_webhook_id")
+```
+
+### Registry Updates
+
+```python
+class IntegrationRegistry:
+    """Registry now keyed by connection_id, not provider name."""
+
+    def __init__(self):
+        self._connections: dict[UUID, Connection] = {}
+        self._adapters: dict[UUID, IntegrationAdapter] = {}
+
+    def register_connection(
+        self,
+        connection: Connection,
+        adapter_class: type[IntegrationAdapter],
+    ) -> None:
+        """Register a connection with its adapter class."""
+        self._connections[connection.id] = connection
+        # Adapter instantiated lazily with decrypted config
+
+    def get_adapter(self, connection_id: UUID) -> IntegrationAdapter:
+        """Get adapter for a connection (lazy instantiation)."""
+        ...
+
+    def get_connection_by_webhook_path(self, webhook_path: str) -> Connection | None:
+        """Look up connection by webhook path (for routing)."""
+        ...
+```
 
 ### Dependencies
 
-- **Requires**: Phase 3c complete (SyncCapability)
+- **Requires**: Phase 3c complete (SyncCapability) ✅
 
 ### Agent Configuration
 
 ```yaml
 subagent_type: pattern-stack-developer
 run_in_background: true
-description: "Implement webhook router generator"
+description: "Implement Connection model and registry updates"
 ```
 
 ### Prompt
 
 ```
-Implement Phase 4 of the Integration Subsystem: Webhook Router.
+Implement Phase 4a of the Integration Subsystem: Connection Model.
 
 ## Context
-Read the full specification at: specs/integration-pattern-plan.md (Section 6, Phase 4)
+This phase establishes connection-centric architecture from day 1.
+A Connection represents a single configured link to an external provider.
+Multiple connections per provider type are supported (e.g., 3 Linear workspaces).
 
 ## Prerequisites
-Phase 3 (Registry) is complete. Verify:
-- `ls pattern_stack/atoms/integrations/registry.py` exists
-- Registry singleton works
+Phase 3c (SyncCapability) is complete. Verify:
+- `ls pattern_stack/atoms/capabilities/sync.py` exists
+- SyncCapability works
 
 ## Goal
-Create auto-generated webhook routes and handler infrastructure.
+Create Connection model and update registry for connection-centric design.
 
-## Files to Create
+## Files to Create/Update
 
-1. `atoms/integrations/models.py`
-   - WebhookEvent(Base) - NOT BasePattern, infrastructure table
-   - Columns: id, provider, webhook_id, event_type, received_at, processed_at, status
-   - UniqueConstraint on (provider, webhook_id) for idempotency
-   - Index on received_at for cleanup
+### 1. `atoms/integrations/models.py` (UPDATE)
+   Add Connection model alongside existing SyncRecord:
 
-2. `atoms/integrations/router.py`
-   - generate_webhook_router(registry: IntegrationRegistry) → APIRouter
-     - Creates POST /{provider} for each registered provider
-     - Signature validation
-     - Idempotency check via WebhookEvent
-     - Emits SYNC events
-   - Signature validation helpers per provider type
+   ```python
+   class Connection(BasePattern):
+       __tablename__ = "connections"
 
-3. `atoms/integrations/handlers/base.py`
-   - WebhookHandler Protocol
-   - extract_event_type(payload) → str
-   - extract_entity_data(payload) → dict
-   - should_process(event_type) → bool
+       provider_type = Field(str, required=True, index=True)
+       name = Field(str, required=True)
+       webhook_path = Field(str, unique=True, required=True)
+       config_encrypted = Field(bytes, required=True)
+       enabled = Field(bool, default=True, index=True)
+   ```
 
-4. `atoms/integrations/handlers/generic.py`
-   - GenericWebhookHandler implementing protocol
-   - Default implementations
+### 2. `atoms/integrations/models.py` (UPDATE SyncRecord)
+   Change SyncRecord.provider → SyncRecord.connection_id:
 
-5. Tests at `pattern_stack/__tests__/atoms/integrations/`
-   - test_models.py - WebhookEvent model
-   - test_router.py - Route generation, signature validation
-   - test_handlers.py - Handler dispatch
+   ```python
+   # Remove: provider = Column(String(50), ...)
+   # Add:
+   connection_id = Column(
+       PostgresUUID(as_uuid=True),
+       ForeignKey("connections.id"),
+       nullable=False,
+       index=True,
+   )
+   ```
+
+   Update indexes accordingly.
+
+### 3. `atoms/integrations/adapter.py` (UPDATE)
+   Add extract_webhook_id abstract method:
+
+   ```python
+   @abstractmethod
+   def extract_webhook_id(self, payload: dict) -> str:
+       """Extract unique webhook ID from payload for idempotency."""
+       ...
+   ```
+
+### 4. `atoms/integrations/registry.py` (UPDATE)
+   Refactor to be connection-centric:
+   - Key by connection_id (UUID), not provider name (str)
+   - Add register_connection(connection, adapter_class)
+   - Add get_connection_by_webhook_path(path)
+   - Update get_adapter(connection_id)
+   - Keep backward compatibility where possible
+
+### 5. `atoms/integrations/config.py` (UPDATE)
+   Add ConnectionConfig for encrypted config handling:
+
+   ```python
+   @dataclass
+   class ConnectionConfig:
+       """Configuration for creating a Connection."""
+       provider_type: str
+       name: str
+       adapter_class: type[IntegrationAdapter]
+       adapter_config: Any  # Will be encrypted before storage
+       webhook_path: str | None = None  # Auto-generated if None
+   ```
+
+### 6. `atoms/integrations/encryption.py` (NEW)
+   Simple encryption helpers for config storage:
+
+   ```python
+   def encrypt_config(config: Any, key: bytes) -> bytes:
+       """Encrypt adapter config for storage."""
+       ...
+
+   def decrypt_config(encrypted: bytes, key: bytes) -> Any:
+       """Decrypt adapter config for use."""
+       ...
+   ```
+
+   Use Fernet (from cryptography package) for simplicity.
+
+### 7. Tests at `pattern_stack/__tests__/atoms/integrations/`
+   - `test_models.py` (UPDATE) - Add Connection model tests
+   - `test_registry.py` (UPDATE) - Test connection-centric registry
+   - `test_encryption.py` (NEW) - Test config encryption
 
 ## Key Patterns to Follow
 
-1. Look at atoms/api/ for FastAPI route patterns
-2. WebhookEvent uses raw Base like JobRecord
+1. Connection uses BasePattern (domain entity with history)
+2. SyncRecord uses Base (infrastructure table)
+3. Registry lazy-loads adapters with decrypted config
+4. webhook_path is URL-safe slug (letters, numbers, hyphens, underscores)
+
+## Migration Notes
+
+This is a breaking change to SyncRecord schema:
+- Add migration to rename `provider` → `connection_id`
+- Existing data will need Connection records created
+- For now, focus on new schema - migration script separate PR
 
 ## Verification
 
 After implementation, run:
 - `make lint` - must pass
 - `make typecheck` - must pass
-- `uv run pytest pattern_stack/__tests__/atoms/integrations/test_models.py pattern_stack/__tests__/atoms/integrations/test_router.py -v`
+- `uv run pytest pattern_stack/__tests__/atoms/integrations/test_models.py -v`
+- `uv run pytest pattern_stack/__tests__/atoms/integrations/test_registry.py -v`
 ```
 
 ### Verification Commands
@@ -1970,21 +2182,232 @@ After implementation, run:
 ```bash
 # Check files exist
 ls -la pattern_stack/atoms/integrations/models.py
-ls -la pattern_stack/atoms/integrations/router.py
-ls -la pattern_stack/atoms/integrations/handlers/
+ls -la pattern_stack/atoms/integrations/encryption.py
+
+# Verify Connection model
+grep -n "class Connection" pattern_stack/atoms/integrations/models.py
+
+# Verify SyncRecord uses connection_id
+grep -n "connection_id" pattern_stack/atoms/integrations/models.py
+
+# Verify adapter has extract_webhook_id
+grep -n "extract_webhook_id" pattern_stack/atoms/integrations/adapter.py
 
 # Run quality gate
 make lint && make typecheck
 
 # Run phase-specific tests
-uv run pytest pattern_stack/__tests__/atoms/integrations/test_models.py pattern_stack/__tests__/atoms/integrations/test_router.py pattern_stack/__tests__/atoms/integrations/test_handlers.py -v
+uv run pytest pattern_stack/__tests__/atoms/integrations/test_models.py -v
+uv run pytest pattern_stack/__tests__/atoms/integrations/test_registry.py -v
+```
+
+### Exit Criteria
+
+- [ ] Connection model created (BasePattern)
+- [ ] SyncRecord updated with connection_id FK
+- [ ] IntegrationAdapter has extract_webhook_id method
+- [ ] Registry refactored for connection-centric design
+- [ ] Config encryption helpers created
+- [ ] `make lint` passes
+- [ ] `make typecheck` passes
+- [ ] All model tests pass
+- [ ] All registry tests pass
+
+---
+
+## Phase 4b: Webhook Router
+
+> **Status**: Pending
+> **Purpose**: Connection-aware webhook infrastructure with idempotency
+> **Requires**: Phase 4a complete (Connection model)
+
+### Design
+
+**Endpoint**: `POST /webhooks/connections/{webhook_path}`
+
+The webhook_path in the URL identifies the Connection, which tells us:
+- Which adapter to use (via connection.provider_type)
+- How to validate the signature (adapter.validate_webhook)
+- How to extract webhook ID (adapter.extract_webhook_id)
+
+**Flow (Option A - Infrastructure Only)**:
+1. Look up Connection by webhook_path
+2. Get adapter for connection
+3. Validate signature (adapter.validate_webhook)
+4. Extract webhook_id (adapter.extract_webhook_id)
+5. Check idempotency (WebhookEvent table)
+6. Record WebhookEvent as "received"
+7. Queue job: `integration.sync_inbound`
+8. Return 200 OK immediately
+
+Processing happens asynchronously in Phase 5 (IntegrationService job handler).
+
+### WebhookEvent Model
+
+```python
+class WebhookEvent(Base):
+    """Track processed webhooks for deduplication.
+
+    Uses raw Base (not BasePattern) - infrastructure table like JobRecord.
+    """
+    __tablename__ = "webhook_events"
+
+    id = Column(UUID, primary_key=True, server_default=text("gen_random_uuid()"))
+    connection_id = Column(UUID, ForeignKey("connections.id"), nullable=False, index=True)
+    webhook_id = Column(String(200), nullable=False)  # From adapter.extract_webhook_id
+    event_type = Column(String(100), nullable=False)  # "issue.updated", etc.
+    payload_hash = Column(String(64), nullable=True)  # SHA256 for debugging
+    received_at = Column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
+    status = Column(String(20), default="received")  # received, queued, processing, completed, failed
+    job_id = Column(UUID, nullable=True)  # Reference to queued job
+
+    __table_args__ = (
+        UniqueConstraint("connection_id", "webhook_id", name="uq_webhook_event"),
+        Index("ix_webhook_received", "received_at"),  # For cleanup job
+    )
+```
+
+### Dependencies
+
+- **Requires**: Phase 4a complete (Connection model)
+
+### Agent Configuration
+
+```yaml
+subagent_type: pattern-stack-developer
+run_in_background: true
+description: "Implement webhook router with connection-aware design"
+```
+
+### Prompt
+
+```
+Implement Phase 4b of the Integration Subsystem: Webhook Router.
+
+## Context
+This phase creates connection-aware webhook infrastructure.
+Endpoint: POST /webhooks/connections/{webhook_path}
+The router validates, dedupes, and queues - does NOT process inline.
+
+## Prerequisites
+Phase 4a (Connection Model) is complete. Verify:
+- Connection model exists
+- Registry is connection-centric
+- Adapter has extract_webhook_id method
+
+## Goal
+Create webhook router that validates, deduplicates, and queues webhooks.
+
+## Files to Create
+
+### 1. `atoms/integrations/models.py` (UPDATE)
+   Add WebhookEvent model:
+
+   ```python
+   class WebhookEvent(Base):
+       __tablename__ = "webhook_events"
+
+       id = Column(UUID, primary_key=True, server_default=text("gen_random_uuid()"))
+       connection_id = Column(UUID, ForeignKey("connections.id"), nullable=False, index=True)
+       webhook_id = Column(String(200), nullable=False)
+       event_type = Column(String(100), nullable=False)
+       payload_hash = Column(String(64), nullable=True)
+       received_at = Column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
+       status = Column(String(20), default="received")
+       job_id = Column(UUID, nullable=True)
+
+       __table_args__ = (
+           UniqueConstraint("connection_id", "webhook_id", name="uq_webhook_event"),
+           Index("ix_webhook_received", "received_at"),
+       )
+   ```
+
+### 2. `atoms/integrations/router.py` (NEW)
+   Webhook router generator:
+
+   ```python
+   def create_webhook_router(
+       registry: IntegrationRegistry,
+       db_dependency: DbDependency | None = None,
+   ) -> APIRouter:
+       """Create webhook router for all connections.
+
+       Creates single endpoint: POST /connections/{webhook_path}
+
+       Flow:
+       1. Look up Connection by webhook_path
+       2. Get adapter, validate signature
+       3. Extract webhook_id, check idempotency
+       4. Record WebhookEvent, queue job
+       5. Return 200 OK
+       """
+       router = APIRouter(tags=["webhooks"])
+
+       @router.post("/connections/{webhook_path}")
+       async def receive_webhook(
+           webhook_path: str,
+           request: Request,
+           db: AsyncSession = Depends(get_db),
+       ):
+           # Implementation...
+
+       return router
+   ```
+
+### 3. `atoms/integrations/constants.py` (UPDATE)
+   Add webhook-related constants:
+
+   ```python
+   JOB_TYPE_CLEANUP_WEBHOOKS = "integration.cleanup_webhooks"
+   WEBHOOK_RETENTION_DAYS = 7  # Already exists
+   ```
+
+### 4. Tests at `pattern_stack/__tests__/atoms/integrations/`
+   - `test_webhook_router.py` (NEW)
+     - Test valid webhook accepted
+     - Test invalid signature rejected (401)
+     - Test duplicate webhook returns 200 but skips processing
+     - Test job queued on valid webhook
+     - Test unknown webhook_path returns 404
+
+## Key Implementation Details
+
+1. **Signature validation**: Get raw bytes from request, pass to adapter.validate_webhook
+2. **Idempotency**: INSERT WebhookEvent with ON CONFLICT DO NOTHING, check affected rows
+3. **Job payload**: Include connection_id, webhook_id, event_type, raw payload
+4. **Error handling**: Return 200 even on internal errors (prevent retries), log errors
+
+## Verification
+
+After implementation, run:
+- `make lint` - must pass
+- `make typecheck` - must pass
+- `uv run pytest pattern_stack/__tests__/atoms/integrations/test_webhook_router.py -v`
+```
+
+### Verification Commands
+
+```bash
+# Check files exist
+ls -la pattern_stack/atoms/integrations/router.py
+
+# Verify WebhookEvent model
+grep -n "class WebhookEvent" pattern_stack/atoms/integrations/models.py
+
+# Run quality gate
+make lint && make typecheck
+
+# Run phase-specific tests
+uv run pytest pattern_stack/__tests__/atoms/integrations/test_webhook_router.py -v
 ```
 
 ### Exit Criteria
 
 - [ ] WebhookEvent model created
-- [ ] Router generator creates routes per provider
-- [ ] Handler protocol and generic implementation created
+- [ ] Webhook router with connection-aware endpoint
+- [ ] Signature validation via adapter
+- [ ] Idempotency via WebhookEvent table
+- [ ] Job queued for processing
 - [ ] `make lint` passes
 - [ ] `make typecheck` passes
 - [ ] Router tests pass
@@ -2366,26 +2789,42 @@ See examples/integration_demo/README.md for setup.
 - [x] ProviderState, StateMapping models
 - [x] StateDiscoveryService, StateMappingService
 - [x] AUTO_MAP_PATTERNS for common state names
-- [ ] PR created and merged
+- [x] PR #348 created and merged
 
-### PR4 (DI Registry) ✅
+### PR4 (DI Registry + Capability) ✅
 - [x] Phase 3: DI Registry - delegated and verified
+- [x] Phase 3b: IntegrationCapability - delegated and verified
 - [x] IntegrationConfig, ProviderConfig, EntitySyncConfig, RetryConfig
 - [x] IntegrationRegistry with lazy adapter instantiation
 - [x] Singleton pattern (configure/get/reset)
+- [x] PR #349 created and merged
+
+### PR5 (SyncCapability) ✅
+- [x] Phase 3c: SyncCapability - delegated and verified
+- [x] Protocol-binding API with bindings parameter
+- [x] TaskProtocol, DocumentProtocol field definitions
+- [x] Convention-based field matching
+- [x] PR #351 created and merged
+
+### PR6 (Connection Model) - NEXT
+- [ ] Phase 4a: Connection Model - pending
+- [ ] Connection entity (BasePattern)
+- [ ] SyncRecord.connection_id FK
+- [ ] IntegrationAdapter.extract_webhook_id method
+- [ ] Registry refactored for connection-centric design
+- [ ] Config encryption helpers
 - [ ] PR created and merged
 
-### PR5 (Capability) - NEXT
-- [ ] Phase 3b: IntegrationCapability - pending
-- [ ] Implements Capability protocol
-- [ ] Router generation for sync endpoints
-- [ ] Registry.register_from_capabilities() method
+### PR7 (Webhook Router)
+- [ ] Phase 4b: Webhook Router - pending
+- [ ] WebhookEvent model for idempotency
+- [ ] Connection-aware webhook endpoint
+- [ ] Job queuing (infrastructure only)
 - [ ] PR created and merged
 
-### PR6 (Service + Demo)
-- [ ] Phase 4: Webhook Router - pending
+### PR8 (Service + Demo)
 - [ ] Phase 5: Sync Service (with shared worker) - pending
-- [ ] Phase 6: Demo - pending
+- [ ] Phase 6: Demo (Jira adapter) - pending
 - [ ] PR created and merged
 
 ### Final
@@ -2398,16 +2837,21 @@ See examples/integration_demo/README.md for setup.
 
 ## Next Steps
 
-1. **Phase 3b: IntegrationCapability** (PR5)
-   - Create IntegrationCapability implementing Capability protocol
-   - Add SyncMode enum to types.py
-   - Add register_from_capabilities() to IntegrationRegistry
-   - Export from atoms/capabilities/__init__.py
+1. **Phase 4a: Connection Model** (PR6) ← NEXT
+   - Create Connection model (BasePattern)
+   - Update SyncRecord with connection_id FK
+   - Add extract_webhook_id to IntegrationAdapter
+   - Refactor registry for connection-centric design
+   - Add config encryption helpers
 
-2. **Phase 4-6** (PR6)
-   - Webhook Router with idempotency
+2. **Phase 4b: Webhook Router** (PR7)
+   - WebhookEvent model for idempotency
+   - Connection-aware webhook endpoint
+   - Validate, dedupe, queue pattern
+
+3. **Phase 5-6** (PR8)
    - IntegrationService with shared worker pattern
-   - Jira/Linear demo adapter
+   - Jira demo adapter
 
 ---
 
@@ -2420,3 +2864,4 @@ See examples/integration_demo/README.md for setup.
 | 2025-01-13 | Phase 2b, 3 complete; updated for Capability protocol | Claude |
 | 2025-01-13 | Added SyncMode, SyncContext; promoted constants.py | Claude |
 | 2025-01-13 | Added worker integration design, lifecycle details | Claude |
+| 2025-01-17 | Phase 4 redesign: Connection-centric architecture, split 4a/4b | Claude + Dug |
