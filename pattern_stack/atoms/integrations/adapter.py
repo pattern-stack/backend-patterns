@@ -15,9 +15,9 @@ Example:
     >>> class LinearAdapter(IntegrationAdapter[LinearAdapterConfig]):
     ...     config_class = LinearAdapterConfig
     ...
-    ...     async def push(self, entity_type, entity_id, data) -> str:
-    ...         # Push to Linear API
-    ...         return "linear-issue-id"
+    ...     async def push(self, entity_type, entity_id, data) -> PushResult:
+    ...         # Push to Linear API, return result with data
+    ...         return PushResult(external_id="TASK-123", data={"title": "...", "status": "..."})
     ...
     ...     async def pull(self, external_id: str) -> dict:
     ...         # Pull from Linear API
@@ -55,6 +55,23 @@ class DiscoveredState:
     remote_id: str
     remote_name: str
     remote_type: str | None = None
+
+
+@dataclass
+class PushResult:
+    """Result of a push operation.
+
+    Contains both the external ID and the full entity data as returned
+    by the provider. This avoids needing a separate pull() after push().
+
+    Attributes:
+        external_id: Provider's ID for the entity (e.g., "TASK-123")
+        data: Full entity data mapped to local field names. None if
+              the provider doesn't return data on create/update.
+    """
+
+    external_id: str
+    data: dict[str, Any] | None = None
 
 
 class IntegrationAdapter(ABC, Generic[TConfig]):
@@ -133,7 +150,7 @@ class IntegrationAdapter(ABC, Generic[TConfig]):
         entity_type: str,
         entity_id: UUID,
         data: dict[str, Any],
-    ) -> str:
+    ) -> PushResult:
         """Push entity data to the external provider.
 
         Called when a local entity changes and needs to sync outbound.
@@ -145,8 +162,9 @@ class IntegrationAdapter(ABC, Generic[TConfig]):
             data: Entity data to push (field values)
 
         Returns:
-            External ID assigned by the provider (for new entities)
-            or the existing external ID (for updates)
+            PushResult containing:
+            - external_id: ID assigned by the provider
+            - data: Full entity data mapped to local field names (if available)
 
         Raises:
             Any provider-specific exceptions (will be caught by sync service)

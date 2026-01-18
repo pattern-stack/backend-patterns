@@ -112,6 +112,68 @@ class RetryConfig:
 
 
 @dataclass(frozen=True)
+class FieldValueMapping:
+    """Bidirectional value transforms for a single field.
+
+    Handles mapping values between local and remote representations.
+    Auto-inverts one-to-one mappings; requires explicit to_remote for many-to-one.
+
+    Attributes:
+        to_local: Mapping from remote values to local values (for pull operations)
+        to_remote: Mapping from local values to remote values (for push operations).
+            If None and to_local is one-to-one, auto-inverted from to_local.
+        default_local: Fallback value when remote value not found in to_local
+        default_remote: Fallback value when local value not found in to_remote
+
+    Example (One-to-one - auto-inverts):
+        >>> priority = FieldValueMapping(
+        ...     to_local={0: "none", 1: "urgent", 2: "high"},
+        ...     default_local="none",
+        ...     default_remote=0,
+        ... )
+        >>> priority.map_to_local(1)
+        'urgent'
+        >>> priority.map_to_remote("high")
+        2
+
+    Example (Many-to-one - explicit to_remote):
+        >>> status = FieldValueMapping(
+        ...     to_local={"Done": "done", "Completed": "done"},
+        ...     to_remote={"done": "Done"},
+        ...     default_local="todo",
+        ...     default_remote="Backlog",
+        ... )
+    """
+
+    to_local: dict[Any, Any] = field(default_factory=dict)
+    to_remote: dict[Any, Any] | None = None
+    default_local: Any = None
+    default_remote: Any = None
+
+    def get_to_remote(self) -> dict[Any, Any]:
+        """Get remote mapping, auto-inverting only if safe (one-to-one)."""
+        if self.to_remote is not None:
+            return self.to_remote
+
+        # Check if to_local is one-to-one (safe to invert)
+        values = list(self.to_local.values())
+        if len(values) != len(set(values)):
+            # Many-to-one: can't safely invert
+            return {}
+
+        return {v: k for k, v in self.to_local.items()}
+
+    def map_to_local(self, remote_value: Any) -> Any:
+        """Map a remote value to local, using default if not found."""
+        return self.to_local.get(remote_value, self.default_local)
+
+    def map_to_remote(self, local_value: Any) -> Any:
+        """Map a local value to remote, using default if not found."""
+        to_remote = self.get_to_remote()
+        return to_remote.get(local_value, self.default_remote)
+
+
+@dataclass(frozen=True)
 class EntitySyncConfig:
     """Configuration for syncing a specific entity type with a provider.
 
@@ -139,6 +201,7 @@ class EntitySyncConfig:
     sync_mode: str = "bidirectional"
     conflict_resolution: str = "newest_wins"
     field_mapping: dict[str, str] = field(default_factory=dict)
+    value_mapping: dict[str, FieldValueMapping] = field(default_factory=dict)
     state_field: str = "status"
     enabled: bool = True
 

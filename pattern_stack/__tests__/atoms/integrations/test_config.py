@@ -6,9 +6,14 @@ from uuid import UUID
 
 import pytest
 
-from pattern_stack.atoms.integrations.adapter import DiscoveredState, IntegrationAdapter
+from pattern_stack.atoms.integrations.adapter import (
+    DiscoveredState,
+    IntegrationAdapter,
+    PushResult,
+)
 from pattern_stack.atoms.integrations.config import (
     EntitySyncConfig,
+    FieldValueMapping,
     IntegrationConfig,
     ProviderConfig,
     RetryConfig,
@@ -31,14 +36,17 @@ class MockAdapter(IntegrationAdapter[MockAdapterConfig]):
 
     async def push(
         self, entity_type: str, entity_id: UUID, data: dict[str, Any]
-    ) -> str:
-        return f"mock-{entity_id}"
+    ) -> PushResult:
+        return PushResult(external_id=f"mock-{entity_id}", data=data)
 
     async def pull(self, external_id: str) -> dict[str, Any]:
         return {"id": external_id}
 
     async def discover_states(self, entity_type: str) -> list[DiscoveredState]:
         return [DiscoveredState(remote_id="1", remote_name="Open")]
+
+    def extract_webhook_id(self, payload: dict[str, Any]) -> str:
+        return payload.get("id", "unknown")
 
 
 class TestRetryConfig:
@@ -335,3 +343,136 @@ class TestIntegrationConfig:
 
         result = config.get_enabled_providers()
         assert result == []
+
+
+class TestFieldValueMapping:
+    """Tests for FieldValueMapping dataclass."""
+
+    def test_default_values(self) -> None:
+        """Test FieldValueMapping with default values."""
+        mapping = FieldValueMapping()
+
+        assert mapping.to_local == {}
+        assert mapping.to_remote is None
+        assert mapping.default_local is None
+        assert mapping.default_remote is None
+
+    def test_map_to_local_basic(self) -> None:
+        """Test basic local mapping."""
+        mapping = FieldValueMapping(
+            to_local={0: "none", 1: "urgent", 2: "high", 3: "medium", 4: "low"}
+        )
+
+        assert mapping.map_to_local(0) == "none"
+        assert mapping.map_to_local(1) == "urgent"
+        assert mapping.map_to_local(2) == "high"
+
+    def test_map_to_local_with_default(self) -> None:
+        """Test local mapping falls back to default."""
+        mapping = FieldValueMapping(
+            to_local={1: "urgent", 2: "high"},
+            default_local="none",
+        )
+
+        assert mapping.map_to_local(1) == "urgent"
+        assert mapping.map_to_local(99) == "none"  # Unknown value -> default
+
+    def test_map_to_remote_auto_invert(self) -> None:
+        """Test automatic inversion for one-to-one mappings."""
+        mapping = FieldValueMapping(
+            to_local={0: "none", 1: "urgent", 2: "high"},
+        )
+
+        # Auto-inverts one-to-one mapping
+        assert mapping.map_to_remote("none") == 0
+        assert mapping.map_to_remote("urgent") == 1
+        assert mapping.map_to_remote("high") == 2
+
+    def test_map_to_remote_explicit(self) -> None:
+        """Test explicit to_remote mapping."""
+        mapping = FieldValueMapping(
+            to_local={"Done": "done", "Completed": "done"},  # Many-to-one
+            to_remote={"done": "Done"},  # Explicit reverse
+        )
+
+        assert mapping.map_to_local("Done") == "done"
+        assert mapping.map_to_local("Completed") == "done"
+        assert mapping.map_to_remote("done") == "Done"
+
+    def test_map_to_remote_many_to_one_no_auto_invert(self) -> None:
+        """Test that many-to-one mappings don't auto-invert."""
+        mapping = FieldValueMapping(
+            to_local={"Done": "done", "Completed": "done"},  # Many-to-one
+            default_remote="Backlog",
+        )
+
+        # Many-to-one can't safely invert, so returns empty dict
+        assert mapping.get_to_remote() == {}
+        # Falls back to default
+        assert mapping.map_to_remote("done") == "Backlog"
+
+    def test_map_to_remote_with_default(self) -> None:
+        """Test remote mapping falls back to default."""
+        mapping = FieldValueMapping(
+            to_local={1: "urgent", 2: "high"},
+            default_remote=0,
+        )
+
+        assert mapping.map_to_remote("urgent") == 1
+        assert mapping.map_to_remote("unknown") == 0  # Unknown value -> default
+
+    def test_frozen_dataclass(self) -> None:
+        """Test that FieldValueMapping is immutable."""
+        mapping = FieldValueMapping(to_local={1: "urgent"})
+
+        with pytest.raises(AttributeError):
+            mapping.to_local = {}  # type: ignore[misc]
+
+    def test_linear_priority_mapping(self) -> None:
+        """Test realistic Linear priority mapping."""
+        # Linear uses 0=no priority, 1=urgent, 2=high, 3=medium, 4=low
+        mapping = FieldValueMapping(
+            to_local={0: "none", 1: "urgent", 2: "high", 3: "medium", 4: "low"},
+            default_local="none",
+            default_remote=0,
+        )
+
+        # Pull: Linear -> Local
+        assert mapping.map_to_local(1) == "urgent"
+        assert mapping.map_to_local(4) == "low"
+        assert mapping.map_to_local(99) == "none"
+
+        # Push: Local -> Linear
+        assert mapping.map_to_remote("urgent") == 1
+        assert mapping.map_to_remote("low") == 4
+        assert mapping.map_to_remote("unknown") == 0
+
+    def test_status_mapping_many_to_one(self) -> None:
+        """Test realistic status mapping with many-to-one."""
+        mapping = FieldValueMapping(
+            to_local={
+                "Backlog": "todo",
+                "Todo": "todo",
+                "In Progress": "in_progress",
+                "In Review": "in_progress",
+                "Done": "done",
+                "Cancelled": "done",
+            },
+            to_remote={
+                "todo": "Backlog",
+                "in_progress": "In Progress",
+                "done": "Done",
+            },
+            default_local="todo",
+            default_remote="Backlog",
+        )
+
+        # Pull: Linear -> Local (many-to-one)
+        assert mapping.map_to_local("Backlog") == "todo"
+        assert mapping.map_to_local("Todo") == "todo"
+        assert mapping.map_to_local("In Progress") == "in_progress"
+        assert mapping.map_to_local("In Review") == "in_progress"
+
+        # Push: Local -> Linear (one-to-one)
+        assert mapping.map_to_remote("todo") == "Backlog"
+        assert mapping.map_to_remote("in_progress") == "In Progress"

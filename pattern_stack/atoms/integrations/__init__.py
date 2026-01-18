@@ -74,10 +74,14 @@ Example (Protocol-Based):
 
 from __future__ import annotations
 
+# Adapter types (import IntegrationAdapter directly when subclassing)
+from pattern_stack.atoms.integrations.adapter import DiscoveredState, PushResult
+
 # Configuration
 from pattern_stack.atoms.integrations.config import (
     ConnectionConfig,
     EntitySyncConfig,
+    FieldValueMapping,
     IntegrationConfig,
     ProviderConfig,
     RetryConfig,
@@ -94,6 +98,9 @@ from pattern_stack.atoms.integrations.encryption import (
     generate_key,
     rotate_key,
 )
+
+# Mapper
+from pattern_stack.atoms.integrations.mapper import EntityMapper, create_mapper
 
 # Core types
 from pattern_stack.atoms.integrations.mixins import IntegrationMixin
@@ -116,9 +123,6 @@ from pattern_stack.atoms.integrations.registry import IntegrationRegistry
 # Router
 from pattern_stack.atoms.integrations.router import create_webhook_router
 from pattern_stack.atoms.integrations.types import SyncContext, SyncMode, SyncStatus
-
-# IntegrationAdapter is in adapter.py - import directly when needed for subclassing:
-# from pattern_stack.atoms.integrations.adapter import IntegrationAdapter
 
 # Module-level singleton
 _registry: IntegrationRegistry | None = None
@@ -190,14 +194,18 @@ __all__ = [
     "ConfigEncryptionError",
     "Connection",
     "ConnectionConfig",
+    "DiscoveredState",
     "DocumentFields",
     "DocumentProtocol",
+    "EntityMapper",
     "EntitySyncConfig",
+    "FieldValueMapping",
     "IntegrationConfig",
     "IntegrationDefaults",
     "IntegrationMixin",
     "IntegrationRegistry",
     "ProviderConfig",
+    "PushResult",
     "RetryConfig",
     "SyncContext",
     "SyncMode",
@@ -207,6 +215,7 @@ __all__ = [
     "TaskProtocol",
     "WebhookEvent",
     "configure_integrations",
+    "create_mapper",
     "create_webhook_router",
     "decrypt_config",
     "encrypt_config",
