@@ -531,8 +531,8 @@ class TestIntegrationRegistry:
 
     def test_register_from_capabilities(self) -> None:
         """Test register_from_capabilities adds entity configs from capabilities."""
-        from pattern_stack.atoms.capabilities import IntegrationCapability
-        from pattern_stack.atoms.integrations.types import SyncMode
+        from pattern_stack.atoms.capabilities import SyncCapability
+        from pattern_stack.atoms.integrations.protocols import TaskProtocol
 
         registry = IntegrationRegistry()
         registry.register(
@@ -541,11 +541,9 @@ class TestIntegrationRegistry:
             config=MockAdapterConfig(api_key="test"),
         )
 
-        # Create a capability
-        cap = IntegrationCapability(
-            providers=["linear"],
-            sync_mode=SyncMode.BIDIRECTIONAL,
-            state_field="status",
+        # Create a capability with protocol binding
+        cap = SyncCapability(
+            bindings={TaskProtocol: ["linear"]},
         )
 
         # Register from capabilities
@@ -560,8 +558,8 @@ class TestIntegrationRegistry:
 
     def test_register_from_capabilities_skips_existing(self) -> None:
         """Test that explicit entity config takes precedence."""
-        from pattern_stack.atoms.capabilities import IntegrationCapability
-        from pattern_stack.atoms.integrations.types import SyncMode
+        from pattern_stack.atoms.capabilities import SyncCapability
+        from pattern_stack.atoms.integrations.protocols import TaskProtocol
 
         registry = IntegrationRegistry()
         registry.register(
@@ -572,11 +570,9 @@ class TestIntegrationRegistry:
             entities={"Task": EntitySyncConfig(remote_entity="Issue")},
         )
 
-        # Capability with different remote_entity
-        cap = IntegrationCapability(
-            providers=["linear"],
-            sync_mode=SyncMode.BIDIRECTIONAL,
-            remote_entity="DifferentEntity",  # Would be different
+        # Capability with different remote_entity would not override explicit config
+        cap = SyncCapability(
+            bindings={TaskProtocol: ["linear"]},
         )
 
         # Register from capabilities
@@ -589,8 +585,8 @@ class TestIntegrationRegistry:
 
     def test_register_from_capabilities_multiple_providers(self) -> None:
         """Test capability with multiple providers."""
-        from pattern_stack.atoms.capabilities import IntegrationCapability
-        from pattern_stack.atoms.integrations.types import SyncMode
+        from pattern_stack.atoms.capabilities import SyncCapability
+        from pattern_stack.atoms.integrations.protocols import TaskProtocol
 
         registry = IntegrationRegistry()
         registry.register(
@@ -604,10 +600,9 @@ class TestIntegrationRegistry:
             config=MockAdapterConfig(api_key="test"),
         )
 
-        # Capability for both providers
-        cap = IntegrationCapability(
-            providers=["linear", "jira"],
-            sync_mode=SyncMode.OUTBOUND,
+        # Capability for both providers via protocol binding
+        cap = SyncCapability(
+            bindings={TaskProtocol: ["linear", "jira"]},
         )
 
         registry.register_from_capabilities({"Task": cap})
@@ -618,8 +613,9 @@ class TestIntegrationRegistry:
 
         linear_config = registry.get_entity_config("linear", "Task")
         jira_config = registry.get_entity_config("jira", "Task")
-        assert linear_config.sync_mode == "outbound"
-        assert jira_config.sync_mode == "outbound"
+        # Default sync mode is bidirectional
+        assert linear_config.sync_mode == "bidirectional"
+        assert jira_config.sync_mode == "bidirectional"
 
 
 class TestSingletonFunctions:

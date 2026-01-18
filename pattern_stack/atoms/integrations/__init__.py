@@ -10,6 +10,11 @@ Core Types:
 - SyncMode: Enum for sync direction (inbound, outbound, bidirectional, manual)
 - SyncContext: Context for loop prevention in sync operations
 
+Protocols (for SyncCapability):
+- TaskProtocol/TaskFields: Canonical fields for task/issue sync
+- DocumentProtocol/DocumentFields: Canonical fields for document/page sync
+- get_synced_fields(): Find model fields matching a protocol
+
 Configuration:
 - IntegrationConfig: Top-level configuration
 - ProviderConfig: Configuration for a single provider
@@ -25,27 +30,18 @@ Registry:
 Constants:
 - DEFAULTS: Default values for timing, retries, job types
 
-Example:
-    >>> from pattern_stack.atoms.integrations import (
-    ...     IntegrationMixin,
-    ...     SyncStatus,
-    ...     SyncMode,
-    ...     get_integration_registry,
-    ...     configure_integrations,
-    ... )
+Example (Protocol-Based):
+    >>> from pattern_stack.atoms.integrations import IntegrationMixin, TaskProtocol
+    >>> from pattern_stack.atoms.capabilities import SyncCapability
     >>> from pattern_stack.atoms.patterns import ActorPattern, Field
     >>>
-    >>> class Contact(ActorPattern, IntegrationMixin):
-    ...     __tablename__ = "contacts"
-    ...     name = Field(str, required=True)
+    >>> class Task(ActorPattern, IntegrationMixin):
+    ...     __tablename__ = "tasks"
+    ...     title = Field(str)    # Matches TaskFields.title → synced
+    ...     status = Field(str)   # Matches TaskFields.status → synced
     ...
-    >>> # Configure registry at startup
-    >>> registry = get_integration_registry()
-    >>> registry.register(
-    ...     name="linear",
-    ...     adapter_class=LinearAdapter,
-    ...     config=LinearConfig(api_key="..."),
-    ... )
+    ...     class Pattern:
+    ...         sync = SyncCapability(bindings={TaskProtocol: ["linear"]})
 """
 
 from __future__ import annotations
@@ -64,6 +60,17 @@ from pattern_stack.atoms.integrations.constants import DEFAULTS, IntegrationDefa
 # Core types
 from pattern_stack.atoms.integrations.mixins import IntegrationMixin
 from pattern_stack.atoms.integrations.models import SyncRecord
+
+# Protocols
+from pattern_stack.atoms.integrations.protocols import (
+    DocumentFields,
+    DocumentProtocol,
+    TaskFields,
+    TaskProtocol,
+    get_protocol_field_names,
+    get_synced_fields,
+    register_protocol,
+)
 
 # Registry
 from pattern_stack.atoms.integrations.registry import IntegrationRegistry
@@ -139,6 +146,8 @@ def reset_integrations() -> None:
 
 __all__ = [
     "DEFAULTS",
+    "DocumentFields",
+    "DocumentProtocol",
     "EntitySyncConfig",
     "IntegrationConfig",
     "IntegrationDefaults",
@@ -150,7 +159,12 @@ __all__ = [
     "SyncMode",
     "SyncRecord",
     "SyncStatus",
+    "TaskFields",
+    "TaskProtocol",
     "configure_integrations",
     "get_integration_registry",
+    "get_protocol_field_names",
+    "get_synced_fields",
+    "register_protocol",
     "reset_integrations",
 ]
