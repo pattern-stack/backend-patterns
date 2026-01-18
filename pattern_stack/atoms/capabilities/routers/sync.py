@@ -14,7 +14,6 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pattern_stack.atoms.data.session import get_db
-from pattern_stack.atoms.integrations.types import SyncStatus
 
 if TYPE_CHECKING:
     from enum import Enum
@@ -27,10 +26,12 @@ DbDependency = Callable[..., AsyncGenerator[AsyncSession, None]]
 
 
 class SyncStatusResponse(BaseModel):
-    """Response model for sync status of an entity with a provider.
+    """Response model for sync status of an entity with a specific connection.
 
     Attributes:
         provider: Provider name (e.g., "linear", "jira")
+        connection_id: UUID of the connection
+        connection_name: Human-readable name of the connection
         external_id: ID in the external system (None if not synced)
         status: Current sync status
         synced_at: Last successful sync timestamp
@@ -39,6 +40,8 @@ class SyncStatusResponse(BaseModel):
     """
 
     provider: str
+    connection_id: UUID | None = None
+    connection_name: str | None = None
     external_id: str | None = None
     status: str
     synced_at: datetime | None = None
@@ -49,19 +52,19 @@ class SyncStatusResponse(BaseModel):
 
 
 class SyncStatusListResponse(BaseModel):
-    """Response model for sync status with all providers.
+    """Response model for sync status with all connections.
 
     Attributes:
         entity_id: The local entity's ID
         entity_type: The entity type name
         protocols: List of protocol names bound to this entity
-        providers: Sync status for each configured provider
+        connections: Sync status for each connection (connection is the grain)
     """
 
     entity_id: UUID
     entity_type: str
     protocols: list[str]
-    providers: list[SyncStatusResponse]
+    connections: list[SyncStatusResponse]
 
 
 class TriggerSyncRequest(BaseModel):
@@ -174,48 +177,49 @@ def create_sync_router(
                 f"Available: {_providers}",
             )
 
-        providers_to_check = [provider] if provider else _providers
-        provider_statuses = []
+        # Query sync records for this entity via connections
+        # Phase 4a: An entity can have multiple connections, even of the same provider type
+        from pattern_stack.atoms.integrations.models import Connection
 
-        for prov in providers_to_check:
-            # Query sync record for this entity + provider
-            stmt = select(SyncRecord).where(
+        # Build query - select both SyncRecord and Connection for full info
+        stmt = (
+            select(SyncRecord, Connection)
+            .join(Connection, SyncRecord.connection_id == Connection.id)
+            .where(
                 SyncRecord.entity_type == _entity_type,
                 SyncRecord.entity_id == entity_id,
-                SyncRecord.provider == prov,
+                # Only include connections for configured providers
+                Connection.provider_type.in_(_providers),
             )
-            result = await db.execute(stmt)
-            sync_record = result.scalar_one_or_none()
+        )
 
-            if sync_record:
-                provider_statuses.append(
-                    SyncStatusResponse(
-                        provider=prov,
-                        external_id=sync_record.external_id,
-                        status=sync_record.status,
-                        synced_at=sync_record.synced_at,
-                        last_error=sync_record.last_error,
-                        error_count=sync_record.error_count,
-                    )
-                )
-            else:
-                # No sync record - entity not yet synced with this provider
-                provider_statuses.append(
-                    SyncStatusResponse(
-                        provider=prov,
-                        external_id=None,
-                        status=SyncStatus.PENDING.value,
-                        synced_at=None,
-                        last_error=None,
-                        error_count=0,
-                    )
-                )
+        # Provider is just an optional filter
+        if provider:
+            stmt = stmt.where(Connection.provider_type == provider)
+
+        result = await db.execute(stmt)
+        rows = result.all()
+
+        # Build response - one entry per connection
+        connection_statuses = [
+            SyncStatusResponse(
+                provider=connection.provider_type,
+                connection_id=connection.id,
+                connection_name=connection.name,
+                external_id=sync_record.external_id,
+                status=sync_record.status,
+                synced_at=sync_record.synced_at,
+                last_error=sync_record.last_error,
+                error_count=sync_record.error_count,
+            )
+            for sync_record, connection in rows
+        ]
 
         return SyncStatusListResponse(
             entity_id=entity_id,
             entity_type=_entity_type,
             protocols=_protocols,
-            providers=provider_statuses,
+            connections=connection_statuses,
         )
 
     @router.post("/{entity_id}/sync", response_model=TriggerSyncResponse)

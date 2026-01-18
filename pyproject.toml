@@ -265,6 +265,11 @@ exclude = [
     "pattern_stack/__tests__",
     "pattern_stack/testing",
     ".claude",
+    "examples",
+    "scripts",
+    "alembic",
+    "demo_.*\\.py",
+    "tests",
 ]
 
 # Plugins for better type checking

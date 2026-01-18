@@ -1,10 +1,30 @@
 """Configuration dataclasses for the integrations subsystem.
 
 Provides configuration structures for provider registration, entity sync,
-and retry behavior. These are used by the IntegrationRegistry to configure
-how entities sync with external providers.
+retry behavior, and connection configuration. These are used by the
+IntegrationRegistry to configure how entities sync with external providers.
 
-Example:
+Key Configuration Types:
+- ConnectionConfig: Configuration for creating a Connection (Phase 4a)
+- ProviderConfig: Legacy provider-based configuration
+- EntitySyncConfig: Per-entity sync settings
+- RetryConfig: Retry behavior for sync operations
+- IntegrationConfig: Top-level configuration container
+
+Example (Connection-Based - Recommended):
+    >>> from pattern_stack.atoms.integrations.config import ConnectionConfig
+    >>> from pattern_stack.atoms.integrations.adapter import IntegrationAdapter
+    >>>
+    >>> # Configure a connection (adapter config will be encrypted)
+    >>> conn_config = ConnectionConfig(
+    ...     provider_type="linear",
+    ...     name="Engineering Linear",
+    ...     adapter_class=LinearAdapter,
+    ...     adapter_config=LinearAdapterConfig(api_key="lin_api_xxx"),
+    ...     enabled=True,
+    ... )
+
+Example (Legacy Provider-Based):
     >>> from dataclasses import dataclass
     >>> from pattern_stack.atoms.integrations.config import (
     ...     IntegrationConfig,
@@ -248,3 +268,91 @@ class IntegrationConfig:
             List of enabled ProviderConfig instances
         """
         return [p for p in self.providers if p.enabled]
+
+
+@dataclass
+class ConnectionConfig:
+    """Configuration for creating a Connection.
+
+    Used to create Connection instances with proper encryption of adapter
+    configurations. This is the recommended way to configure integrations
+    in Phase 4a+ (connection-centric design).
+
+    Key differences from ProviderConfig:
+    - Connection-centric: Each config creates one Connection
+    - Multi-instance: Can have multiple connections of same provider type
+    - Encrypted: adapter_config will be encrypted before storage
+    - Auto-generated webhook_path: Optional, generated if not provided
+
+    Attributes:
+        provider_type: Provider type identifier (e.g., "linear", "jira")
+        name: Human-readable connection name (e.g., "Engineering Linear")
+        adapter_class: The adapter class to use for this connection
+        adapter_config: Typed config for the adapter (will be encrypted)
+        webhook_path: URL-safe slug for webhooks (auto-generated if None)
+            Must contain only letters, numbers, hyphens, underscores
+        enabled: Whether this connection is active (default: True)
+
+    Example:
+        >>> from dataclasses import dataclass
+        >>> from pattern_stack.atoms.integrations.config import ConnectionConfig
+        >>> from pattern_stack.atoms.integrations.adapter import IntegrationAdapter
+        >>>
+        >>> @dataclass(frozen=True)
+        ... class LinearAdapterConfig:
+        ...     api_key: str
+        ...     webhook_secret: str
+        ...
+        >>> conn_config = ConnectionConfig(
+        ...     provider_type="linear",
+        ...     name="Engineering Linear",
+        ...     adapter_class=LinearAdapter,
+        ...     adapter_config=LinearAdapterConfig(
+        ...         api_key="lin_api_xxx",
+        ...         webhook_secret="whsec_xxx",
+        ...     ),
+        ...     webhook_path="eng_linear",  # Optional - auto-generated if None
+        ...     enabled=True,
+        ... )
+    """
+
+    provider_type: str
+    name: str
+    adapter_class: type[IntegrationAdapter[Any]]
+    adapter_config: Any  # Typed config instance - will be encrypted before storage
+    webhook_path: str | None = None  # Auto-generated if None
+    enabled: bool = True
+
+    def __post_init__(self) -> None:
+        """Validate configuration values."""
+        if not self.provider_type:
+            raise ValueError("provider_type cannot be empty")
+
+        if not self.provider_type.replace("_", "").replace("-", "").isalnum():
+            raise ValueError(
+                f"provider_type must be alphanumeric (with _ or -), "
+                f"got {self.provider_type!r}"
+            )
+
+        if not self.name:
+            raise ValueError("name cannot be empty")
+
+        # Validate webhook_path format if provided
+        if self.webhook_path is not None:
+            if not self.webhook_path:
+                raise ValueError("webhook_path cannot be empty if provided")
+            if not self.webhook_path.replace("_", "").replace("-", "").isalnum():
+                raise ValueError(
+                    f"webhook_path must be URL-safe (letters, numbers, -, _), "
+                    f"got {self.webhook_path!r}"
+                )
+
+        # Validate config type matches adapter's config_class
+        expected_type = getattr(self.adapter_class, "config_class", None)
+        if expected_type is not None and not isinstance(
+            self.adapter_config, expected_type
+        ):
+            raise TypeError(
+                f"adapter_config must be {expected_type.__name__}, "
+                f"got {type(self.adapter_config).__name__}"
+            )

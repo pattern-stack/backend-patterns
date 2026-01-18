@@ -24,6 +24,7 @@ class IntegrationDefaults:
     JOB_TYPE_SYNC_INBOUND: str = "integration.sync_inbound"
     JOB_TYPE_DISCOVER_STATES: str = "integration.discover_states"
     JOB_TYPE_REFRESH_STATES: str = "integration.refresh_states"
+    JOB_TYPE_CLEANUP_WEBHOOKS: str = "integration.cleanup_webhooks"
 
     # Timing defaults
     STATE_DISCOVERY_INTERVAL_HOURS: int = 24

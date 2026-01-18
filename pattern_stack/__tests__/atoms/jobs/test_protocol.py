@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
-
 from pattern_stack.atoms.jobs.backends.database import DatabaseBackend
 from pattern_stack.atoms.jobs.backends.memory import InMemoryBackend
 from pattern_stack.atoms.jobs.protocol import JobQueue
