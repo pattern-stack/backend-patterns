@@ -222,7 +222,9 @@ class TestIntegrationMixinMethods:
         await contact.set_sync_record(db, test_connection.id, "PROJ-123")
         await db.flush()
 
-        sync_record = await contact.mark_sync_error(db, test_connection.id, "Connection timeout")
+        sync_record = await contact.mark_sync_error(
+            db, test_connection.id, "Connection timeout"
+        )
         assert sync_record.status == SyncStatus.ERROR.value
         assert sync_record.last_error == "Connection timeout"
         assert sync_record.error_count == 1
