@@ -35,10 +35,12 @@ class TestEntityMapper:
         )
         mapper = EntityMapper(config)
 
-        result = mapper.to_local({
-            "state": {"name": "In Progress", "id": "123"},
-            "assignee": {"name": "John", "id": "456"},
-        })
+        result = mapper.to_local(
+            {
+                "state": {"name": "In Progress", "id": "123"},
+                "assignee": {"name": "John", "id": "456"},
+            }
+        )
 
         assert result == {"status": "In Progress", "assigned_to": "John"}
 
@@ -63,10 +65,12 @@ class TestEntityMapper:
         )
         mapper = EntityMapper(config)
 
-        result = mapper.to_local({
-            "priority": 1,
-            "state": {"name": "In Progress"},
-        })
+        result = mapper.to_local(
+            {
+                "priority": 1,
+                "state": {"name": "In Progress"},
+            }
+        )
 
         assert result == {"priority": "urgent", "status": "in_progress"}
 
