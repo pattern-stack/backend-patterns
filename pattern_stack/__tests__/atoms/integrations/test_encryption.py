@@ -11,6 +11,7 @@ from pattern_stack.atoms.integrations.encryption import (
     decrypt_config,
     encrypt_config,
     generate_key,
+    rotate_key,
 )
 
 
@@ -256,3 +257,101 @@ class TestSpecialTypes:
         decrypted = decrypt_config(encrypted, key)
 
         assert decrypted == {"api_key": "secret", "base_url": "https://api.example.com"}
+
+
+class TestKeyRotation:
+    """Tests for key rotation functionality."""
+
+    def test_rotate_key_basic(self):
+        """Can rotate config to new key."""
+        old_key = generate_key()
+        new_key = generate_key()
+        config = {"api_key": "secret", "token": "xyz"}
+
+        encrypted = encrypt_config(config, old_key)
+        rotated = rotate_key(encrypted, old_key, new_key)
+
+        # New key works
+        decrypted = decrypt_config(rotated, new_key)
+        assert decrypted == config
+
+    def test_rotate_key_old_key_fails(self):
+        """Old key cannot decrypt rotated config."""
+        old_key = generate_key()
+        new_key = generate_key()
+        config = {"api_key": "secret"}
+
+        encrypted = encrypt_config(config, old_key)
+        rotated = rotate_key(encrypted, old_key, new_key)
+
+        # Old key fails
+        with pytest.raises(ConfigEncryptionError):
+            decrypt_config(rotated, old_key)
+
+    def test_rotate_key_invalid_old_key_fails(self):
+        """Rotation fails if old key is wrong."""
+        real_key = generate_key()
+        wrong_key = generate_key()
+        new_key = generate_key()
+        config = {"api_key": "secret"}
+
+        encrypted = encrypt_config(config, real_key)
+
+        with pytest.raises(ConfigEncryptionError):
+            rotate_key(encrypted, wrong_key, new_key)
+
+    def test_rotate_key_preserves_data_types(self):
+        """Rotation preserves all JSON data types."""
+        old_key = generate_key()
+        new_key = generate_key()
+        config = {
+            "string": "value",
+            "number": 42,
+            "float": 3.14,
+            "bool": True,
+            "null": None,
+            "list": [1, 2, 3],
+            "nested": {"a": {"b": "c"}},
+        }
+
+        encrypted = encrypt_config(config, old_key)
+        rotated = rotate_key(encrypted, old_key, new_key)
+        decrypted = decrypt_config(rotated, new_key)
+
+        assert decrypted == config
+
+    def test_rotate_key_produces_different_ciphertext(self):
+        """Rotated config has different ciphertext than original."""
+        old_key = generate_key()
+        new_key = generate_key()
+        config = {"api_key": "secret"}
+
+        encrypted = encrypt_config(config, old_key)
+        rotated = rotate_key(encrypted, old_key, new_key)
+
+        # Different ciphertext
+        assert encrypted != rotated
+
+    def test_rotate_key_multiple_times(self):
+        """Can rotate key multiple times."""
+        key1 = generate_key()
+        key2 = generate_key()
+        key3 = generate_key()
+        config = {"api_key": "secret", "data": [1, 2, 3]}
+
+        # Initial encryption
+        encrypted1 = encrypt_config(config, key1)
+
+        # First rotation
+        encrypted2 = rotate_key(encrypted1, key1, key2)
+        assert decrypt_config(encrypted2, key2) == config
+
+        # Second rotation
+        encrypted3 = rotate_key(encrypted2, key2, key3)
+        assert decrypt_config(encrypted3, key3) == config
+
+        # Original keys no longer work
+        with pytest.raises(ConfigEncryptionError):
+            decrypt_config(encrypted3, key1)
+        with pytest.raises(ConfigEncryptionError):
+            decrypt_config(encrypted3, key2)

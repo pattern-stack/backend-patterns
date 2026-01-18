@@ -20,6 +20,7 @@ See atoms/jobs/models.py for the same infrastructure table pattern.
 from uuid import uuid4
 
 from sqlalchemy import (
+    CheckConstraint,
     Column,
     DateTime,
     ForeignKey,
@@ -92,6 +93,20 @@ class Connection(BasePattern):
 
     # Connection state
     enabled = Field(bool, default=True, index=True)
+
+    __table_args__ = (
+        # Webhook path must be URL-safe: start with alphanumeric,
+        # then alphanumerics, underscores, or hyphens
+        CheckConstraint(
+            "webhook_path ~ '^[a-zA-Z0-9][a-zA-Z0-9_-]*$'",
+            name="ck_connection_webhook_path_valid",
+        ),
+        # Limit encrypted config size to 64KB (generous for any reasonable config)
+        CheckConstraint(
+            "LENGTH(config_encrypted) <= 65536",
+            name="ck_connection_config_size",
+        ),
+    )
 
 
 class SyncRecord(Base):
@@ -226,6 +241,14 @@ class SyncRecord(Base):
         Index(
             "ix_sync_records_entity_type",
             "entity_type",
+        ),
+        # Time-based queries: find recent syncs for a connection
+        # Optimizes: WHERE connection_id = ? AND status = ? ORDER BY synced_at
+        Index(
+            "ix_sync_records_connection_status_time",
+            "connection_id",
+            "status",
+            "synced_at",
         ),
     )
 

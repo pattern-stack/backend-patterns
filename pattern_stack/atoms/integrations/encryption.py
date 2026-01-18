@@ -134,9 +134,55 @@ def decrypt_config(encrypted: bytes, key: bytes) -> Any:
         raise ConfigEncryptionError(f"Failed to decrypt config: {e}") from e
 
 
+def rotate_key(encrypted: bytes, old_key: bytes, new_key: bytes) -> bytes:
+    """Re-encrypt config with a new key for key rotation.
+
+    Used during key rotation to migrate existing encrypted configs
+    to a new encryption key without exposing plaintext in application code.
+
+    Args:
+        encrypted: Config encrypted with old_key
+        old_key: Current encryption key
+        new_key: New encryption key to use
+
+    Returns:
+        Config re-encrypted with new_key
+
+    Raises:
+        ConfigEncryptionError: If decryption with old_key fails
+            or encryption with new_key fails
+
+    Example:
+        >>> old_key = generate_key()
+        >>> new_key = generate_key()
+        >>> config = {"api_key": "secret"}
+        >>> encrypted = encrypt_config(config, old_key)
+        >>>
+        >>> # Rotate to new key
+        >>> rotated = rotate_key(encrypted, old_key, new_key)
+        >>>
+        >>> # Old key no longer works
+        >>> decrypt_config(rotated, old_key)  # Raises ConfigEncryptionError
+        >>>
+        >>> # New key works
+        >>> decrypt_config(rotated, new_key)  # Returns {"api_key": "secret"}
+
+    Security Notes:
+        - Perform rotation in a transaction to ensure atomicity
+        - Update all connections in a single migration
+        - Securely destroy old key after migration completes
+        - Consider using key versioning for gradual rollout
+    """
+    # Decrypt with old key
+    config = decrypt_config(encrypted, old_key)
+    # Re-encrypt with new key
+    return encrypt_config(config, new_key)
+
+
 __all__ = [
     "ConfigEncryptionError",
     "decrypt_config",
     "encrypt_config",
     "generate_key",
+    "rotate_key",
 ]

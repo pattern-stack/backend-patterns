@@ -207,22 +207,57 @@ class IntegrationAdapter(ABC, Generic[TConfig]):
     def extract_webhook_id(self, payload: dict[str, Any]) -> str:
         """Extract unique webhook ID from payload for idempotency.
 
-        Each provider has different conventions for webhook identification:
-        - Linear: payload["webhookId"] or hash of action + data
-        - Jira: headers["X-Atlassian-Webhook-Identifier"]
-        - Salesforce: payload["replayId"]
+        Each provider has different conventions for webhook identification.
+        This method MUST be implemented by each adapter to enable webhook
+        deduplication. The returned ID should be unique per webhook delivery,
+        allowing the router to detect and skip duplicate deliveries.
 
-        This method MUST be implemented by each adapter to enable
-        webhook deduplication. The returned ID should be unique per
-        webhook delivery, allowing the router to detect and skip
-        duplicate webhook deliveries.
+        Provider-Specific Examples:
+
+            **Linear**::
+
+                def extract_webhook_id(self, payload: dict) -> str:
+                    # Linear includes webhookId in most events
+                    if "webhookId" in payload:
+                        return payload["webhookId"]
+                    # Fallback: hash action + data.id for idempotency
+                    action = payload.get("action", "unknown")
+                    data_id = payload.get("data", {}).get("id", "")
+                    return f"{action}:{data_id}"
+
+            **Jira**::
+
+                def extract_webhook_id(self, payload: dict) -> str:
+                    # Jira uses webhookEvent + issue.id + timestamp
+                    event = payload.get("webhookEvent", "unknown")
+                    issue_id = payload.get("issue", {}).get("id", "")
+                    timestamp = payload.get("timestamp", "")
+                    return f"{event}:{issue_id}:{timestamp}"
+
+            **GitHub**::
+
+                def extract_webhook_id(self, payload: dict) -> str:
+                    # GitHub includes delivery GUID in headers (passed to payload)
+                    # If not available, use action + repo + id
+                    if "delivery_id" in payload:
+                        return payload["delivery_id"]
+                    action = payload.get("action", "")
+                    repo = payload.get("repository", {}).get("id", "")
+                    return f"{action}:{repo}:{payload.get('id', '')}"
+
+            **Salesforce**::
+
+                def extract_webhook_id(self, payload: dict) -> str:
+                    # Salesforce Platform Events use replayId
+                    return str(payload.get("replayId", payload.get("Id", "")))
 
         Args:
-            payload: Raw webhook payload (parsed JSON)
+            payload: Parsed webhook payload (JSON dict)
 
         Returns:
             Unique string identifier for this webhook delivery.
             Should be stable - same payload should return same ID.
+            Recommended max length: 200 characters.
 
         Raises:
             KeyError: If required fields are missing from payload

@@ -33,6 +33,7 @@ Encryption:
 - encrypt_config(): Encrypt adapter config for storage
 - decrypt_config(): Decrypt adapter config for use
 - generate_key(): Generate encryption key
+- rotate_key(): Re-encrypt config with new key for key rotation
 
 Constants:
 - DEFAULTS: Default values for timing, retries, job types
@@ -91,6 +92,7 @@ from pattern_stack.atoms.integrations.encryption import (
     decrypt_config,
     encrypt_config,
     generate_key,
+    rotate_key,
 )
 
 # Core types
@@ -214,4 +216,5 @@ __all__ = [
     "get_synced_fields",
     "register_protocol",
     "reset_integrations",
+    "rotate_key",
 ]

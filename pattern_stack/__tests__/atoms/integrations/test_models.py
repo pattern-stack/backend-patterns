@@ -526,3 +526,142 @@ class TestWebhookEventModel:
 
         with pytest.raises(IntegrityError):
             await db.flush()
+
+
+@pytest.mark.asyncio
+class TestConnectionWebhookPathValidation:
+    """Tests for webhook_path URL-safety validation."""
+
+    async def test_valid_webhook_paths(self, db, sample_config):
+        """Valid webhook paths are accepted."""
+        valid_paths = [
+            ("eng_linear", "underscore"),
+            ("eng-linear", "hyphen"),
+            ("eng_linear_123", "numbers"),
+            ("EngLinear", "mixed case"),
+            ("a", "single char"),
+            ("a1b2c3", "alphanumeric"),
+            ("test-webhook-path", "multiple hyphens"),
+            ("X123", "start with letter"),
+            ("9abc", "start with number"),
+        ]
+        for path, description in valid_paths:
+            conn = Connection(
+                provider_type="test",
+                name=f"Test {description}",
+                webhook_path=path,
+                config_encrypted=sample_config,
+            )
+            db.add(conn)
+        await db.flush()  # Should not raise
+
+    async def test_invalid_webhook_path_leading_underscore(self, db, sample_config):
+        """Webhook path cannot start with underscore."""
+        await db.rollback()  # Clear any pending state
+        conn = Connection(
+            provider_type="test",
+            name="Test",
+            webhook_path="_invalid_start",
+            config_encrypted=sample_config,
+        )
+        db.add(conn)
+        with pytest.raises(IntegrityError):
+            await db.flush()
+
+    async def test_invalid_webhook_path_leading_hyphen(self, db, sample_config):
+        """Webhook path cannot start with hyphen."""
+        await db.rollback()
+        conn = Connection(
+            provider_type="test",
+            name="Test",
+            webhook_path="-invalid-start",
+            config_encrypted=sample_config,
+        )
+        db.add(conn)
+        with pytest.raises(IntegrityError):
+            await db.flush()
+
+    async def test_invalid_webhook_path_special_chars(self, db, sample_config):
+        """Webhook path cannot contain special characters."""
+        await db.rollback()
+        conn = Connection(
+            provider_type="test",
+            name="Test",
+            webhook_path="invalid/path",
+            config_encrypted=sample_config,
+        )
+        db.add(conn)
+        with pytest.raises(IntegrityError):
+            await db.flush()
+
+    async def test_invalid_webhook_path_spaces(self, db, sample_config):
+        """Webhook path cannot contain spaces."""
+        await db.rollback()
+        conn = Connection(
+            provider_type="test",
+            name="Test",
+            webhook_path="invalid path",
+            config_encrypted=sample_config,
+        )
+        db.add(conn)
+        with pytest.raises(IntegrityError):
+            await db.flush()
+
+    async def test_invalid_webhook_path_dot(self, db, sample_config):
+        """Webhook path cannot contain dots."""
+        await db.rollback()
+        conn = Connection(
+            provider_type="test",
+            name="Test",
+            webhook_path="invalid.path",
+            config_encrypted=sample_config,
+        )
+        db.add(conn)
+        with pytest.raises(IntegrityError):
+            await db.flush()
+
+
+@pytest.mark.asyncio
+class TestConnectionConfigSizeLimit:
+    """Tests for config_encrypted size validation."""
+
+    async def test_normal_config_size_accepted(self, db, encryption_key):
+        """Normal-sized configs are accepted."""
+        # Create a reasonable config (~1KB)
+        config = {
+            "api_key": "sk_test_" + "x" * 100,
+            "base_url": "https://api.example.com/v1",
+            "webhook_secret": "whsec_" + "y" * 50,
+            "options": {"timeout": 30, "retries": 3},
+        }
+        encrypted = encrypt_config(config, encryption_key)
+
+        conn = Connection(
+            provider_type="test",
+            name="Normal Config",
+            webhook_path="normal_config_test",
+            config_encrypted=encrypted,
+        )
+        db.add(conn)
+        await db.flush()  # Should succeed
+
+        assert conn.id is not None
+
+    async def test_large_config_rejected(self, db, encryption_key):
+        """Config over 64KB is rejected."""
+        await db.rollback()
+        # Create config that's too large (> 64KB when encrypted)
+        # 50KB of data → ~67KB encrypted (over 64KB limit)
+        large_config = {"data": "x" * 50000}
+        encrypted = encrypt_config(large_config, encryption_key)
+
+        conn = Connection(
+            provider_type="test",
+            name="Large Config",
+            webhook_path="large_config_test",
+            config_encrypted=encrypted,
+        )
+        db.add(conn)
+
+        with pytest.raises(IntegrityError):
+            await db.flush()
