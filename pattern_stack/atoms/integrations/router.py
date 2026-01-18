@@ -194,7 +194,11 @@ def create_webhook_router(
 
         event_id = row[0]
 
-        # 6. Queue job for async processing
+        # 6. COMMIT WebhookEvent first - ensures it exists before job references it
+        # This prevents orphaned jobs if the commit fails (e.g., concurrent duplicate)
+        await db.commit()
+
+        # 7. Queue job for async processing (now safe - WebhookEvent is durable)
         queue = get_job_queue()
         job = await queue.enqueue(
             job_type=DEFAULTS.JOB_TYPE_SYNC_INBOUND,
@@ -207,7 +211,7 @@ def create_webhook_router(
             },
         )
 
-        # 7. Update WebhookEvent with job reference
+        # 8. Update WebhookEvent with job reference (separate transaction)
         await db.execute(
             update(WebhookEvent)
             .where(WebhookEvent.id == event_id)

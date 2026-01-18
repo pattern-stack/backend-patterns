@@ -55,17 +55,16 @@ class IntegrationMixin:
     async def get_sync_record(
         self,
         db: AsyncSession,
-        connection_id: UUID | None = None,
+        connection_id: UUID,
     ) -> SyncRecord | None:
-        """Get the sync record for this entity.
+        """Get the sync record for this entity and connection.
 
         Args:
             db: Database session
-            connection_id: Optional connection ID to filter by.
-                          If None, returns the first sync record found.
+            connection_id: The connection to check sync status for
 
         Returns:
-            SyncRecord if entity has been synced, None otherwise
+            SyncRecord if entity has been synced via this connection, None otherwise
         """
         from pattern_stack.atoms.integrations.models import SyncRecord
 
@@ -73,9 +72,8 @@ class IntegrationMixin:
         stmt = select(SyncRecord).where(
             SyncRecord.entity_type == entity_type,
             SyncRecord.entity_id == self.id,
+            SyncRecord.connection_id == connection_id,
         )
-        if connection_id is not None:
-            stmt = stmt.where(SyncRecord.connection_id == connection_id)
 
         result = await db.execute(stmt)
         return result.scalar_one_or_none()
