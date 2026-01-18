@@ -99,6 +99,13 @@ from pattern_stack.atoms.integrations.encryption import (
     rotate_key,
 )
 
+# Handlers
+from pattern_stack.atoms.integrations.handlers import (
+    handle_cleanup_webhooks,
+    handle_sync_inbound,
+    register_integration_handlers,
+)
+
 # Mapper
 from pattern_stack.atoms.integrations.mapper import EntityMapper, create_mapper
 
@@ -223,6 +230,9 @@ __all__ = [
     "get_integration_registry",
     "get_protocol_field_names",
     "get_synced_fields",
+    "handle_cleanup_webhooks",
+    "handle_sync_inbound",
+    "register_integration_handlers",
     "register_protocol",
     "reset_integrations",
     "rotate_key",
