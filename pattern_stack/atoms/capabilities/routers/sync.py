@@ -178,11 +178,19 @@ def create_sync_router(
         provider_statuses = []
 
         for prov in providers_to_check:
-            # Query sync record for this entity + provider
-            stmt = select(SyncRecord).where(
-                SyncRecord.entity_type == _entity_type,
-                SyncRecord.entity_id == entity_id,
-                SyncRecord.provider == prov,
+            # Query sync records for this entity via connections of this provider type
+            # Phase 4a: SyncRecord now uses connection_id, so we join with Connection
+            from pattern_stack.atoms.integrations.models import Connection
+
+            # Find sync records through connections of this provider type
+            stmt = (
+                select(SyncRecord)
+                .join(Connection, SyncRecord.connection_id == Connection.id)
+                .where(
+                    SyncRecord.entity_type == _entity_type,
+                    SyncRecord.entity_id == entity_id,
+                    Connection.provider_type == prov,
+                )
             )
             result = await db.execute(stmt)
             sync_record = result.scalar_one_or_none()

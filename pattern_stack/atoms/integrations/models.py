@@ -1,7 +1,15 @@
-"""Sync record model for the Pattern Stack integrations subsystem.
+"""Models for the Pattern Stack integrations subsystem.
 
-This module defines the SyncRecord model for tracking entity-to-external-system
-mappings. Uses raw Base (NOT BasePattern) as this is infrastructure:
+This module defines:
+- Connection: A configured connection to an external provider (BasePattern)
+- SyncRecord: Tracks entity-to-external-system mappings (Base)
+
+Connection uses BasePattern because it's a domain entity with:
+- Audit trail (who created/modified)
+- Soft delete (connections can be disabled/archived)
+- Change tracking
+
+SyncRecord uses raw Base (NOT BasePattern) as this is infrastructure:
 - Sync records are managed by the framework, not user business logic
 - No soft delete needed - records are explicitly cleared when unlinking
 - Change tracking would be recursive and nonsensical
@@ -14,6 +22,7 @@ from uuid import uuid4
 from sqlalchemy import (
     Column,
     DateTime,
+    ForeignKey,
     Index,
     Integer,
     String,
@@ -24,6 +33,65 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import UUID as PostgresUUID  # noqa: N811
 
 from pattern_stack.atoms.data.database import Base
+from pattern_stack.atoms.patterns import BasePattern, Field
+
+
+class Connection(BasePattern):
+    """A configured connection to an external provider.
+
+    Represents a single link between this system and an external system.
+    One company can have multiple connections to the same provider type
+    (e.g., Engineering Linear, Design Linear, Sales Linear).
+
+    This is a domain entity (BasePattern) because:
+    - Connections have audit trails (who created/modified)
+    - Connections can be soft-deleted/archived
+    - Changes should be tracked for compliance
+
+    Attributes:
+        provider_type: The provider type (e.g., "linear", "jira")
+        name: Human-readable name (e.g., "Engineering Linear")
+        webhook_path: Unique slug for webhook URL (auto-generated or custom)
+            Used in endpoint: /webhooks/connections/{webhook_path}
+            Must be URL-safe: letters, numbers, hyphens, underscores only
+        config_encrypted: Encrypted adapter configuration (API keys, etc.)
+            Use encrypt_config/decrypt_config from encryption module
+        enabled: Whether this connection is active
+
+    Example:
+        >>> from pattern_stack.atoms.integrations.models import Connection
+        >>> from pattern_stack.atoms.integrations.encryption import encrypt_config
+        >>>
+        >>> # Create a connection with encrypted config
+        >>> connection = Connection(
+        ...     provider_type="linear",
+        ...     name="Engineering Linear",
+        ...     webhook_path="eng_linear_abc123",
+        ...     config_encrypted=encrypt_config(
+        ...         {"api_key": "lin_api_xxx"}, key
+        ...     ),
+        ...     enabled=True,
+        ... )
+    """
+
+    __tablename__ = "connections"
+
+    # Provider identification
+    provider_type = Field(str, required=True, index=True, max_length=50)
+
+    # Human-readable name
+    name = Field(str, required=True, max_length=255)
+
+    # Webhook endpoint slug - unique across all connections
+    # URL-safe: letters, numbers, hyphens, underscores
+    webhook_path = Field(str, unique=True, required=True, max_length=100)
+
+    # Encrypted adapter configuration (API keys, secrets, etc.)
+    # Use encrypt_config/decrypt_config helpers
+    config_encrypted = Field(bytes, required=True)
+
+    # Connection state
+    enabled = Field(bool, default=True, index=True)
 
 
 class SyncRecord(Base):
@@ -31,14 +99,14 @@ class SyncRecord(Base):
 
     Tracks the relationship between a local entity and its representation
     in an external system (e.g., Jira, Salesforce). Each entity can have
-    at most one sync record (one external representation).
+    at most one sync record per connection.
 
     Attributes:
         id: Record identifier (UUID, server-generated)
         entity_type: The model class name (e.g., 'Contact', 'Deal')
         entity_id: The local entity's primary key
-        provider: External provider name (e.g., 'jira', 'salesforce')
-            Note: Will be replaced by connection_id in future phase
+        connection_id: Foreign key to Connection - identifies which connection
+            this sync is through (replaces the old provider string field)
         external_id: The ID in the external system
         last_job_id: Reference to the job that last synced this entity
         synced_at: When the entity was last successfully synced
@@ -72,12 +140,17 @@ class SyncRecord(Base):
         comment="Local entity's primary key",
     )
 
-    # External system reference
-    provider = Column(
-        String(50),
+    # Connection reference - which connection this sync uses
+    # FK to connections table (Connection model)
+    connection_id = Column(
+        PostgresUUID(as_uuid=True),
+        ForeignKey("connections.id"),
         nullable=False,
-        comment="Provider name (e.g., 'jira') - future: connection_id",
+        index=True,
+        comment="Connection this sync is through",
     )
+
+    # External system ID
     external_id = Column(
         String(255),
         nullable=False,
@@ -130,22 +203,23 @@ class SyncRecord(Base):
     )
 
     __table_args__ = (
-        # Each entity can only have one sync record
+        # Each entity can only have one sync record per connection
         UniqueConstraint(
             "entity_type",
             "entity_id",
-            name="uq_sync_record_entity",
+            "connection_id",
+            name="uq_sync_record_entity_connection",
         ),
-        # Reverse lookup: find entity by external ID
+        # Reverse lookup: find entity by connection and external ID
         Index(
             "ix_sync_records_external",
-            "provider",
+            "connection_id",
             "external_id",
         ),
-        # Find all synced entities for a provider
+        # Find all synced entities for a connection by status
         Index(
-            "ix_sync_records_provider_status",
-            "provider",
+            "ix_sync_records_connection_status",
+            "connection_id",
             "status",
         ),
         # Find entities by type
@@ -160,7 +234,7 @@ class SyncRecord(Base):
         return (
             f"<SyncRecord("
             f"entity={self.entity_type}:{self.entity_id}, "
-            f"provider={self.provider}, "
+            f"connection_id={self.connection_id}, "
             f"external_id={self.external_id}, "
             f"status={self.status}"
             f")>"

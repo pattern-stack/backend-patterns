@@ -21,6 +21,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -107,6 +108,7 @@ class Field:
         int: Integer,
         bool: Boolean,
         float: Numeric,
+        bytes: LargeBinary,  # Binary data storage (e.g., encrypted configs)
         Decimal: Numeric,
         UUID: PostgresUUID,
         dict: JSON,  # Wrapped with MutableDict in to_column()

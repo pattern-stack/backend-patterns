@@ -11,15 +11,15 @@ Example:
     ...
     >>> # Get sync record for an entity
     >>> contact = await contact_service.get(db, contact_id)
-    >>> sync_record = await contact.get_sync_record(db)
+    >>> sync_record = await contact.get_sync_record(db, connection_id)
     >>> if sync_record:
-    ...     print(f"Synced to {sync_record.provider}: {sync_record.external_id}")
+    ...     print(f"Synced via {sync_record.connection_id}: {sync_record.external_id}")
     ...
     >>> # Create sync record
-    >>> sync_record = await contact.set_sync_record(db, "jira", "PROJ-123")
+    >>> sync_record = await contact.set_sync_record(db, connection_id, "PROJ-123")
     ...
     >>> # Reverse lookup: find entity by external ID
-    >>> contact = await Contact.find_by_external_id(db, "jira", "PROJ-123")
+    >>> contact = await Contact.find_by_external_id(db, connection_id, "PROJ-123")
 """
 
 from __future__ import annotations
@@ -52,11 +52,17 @@ class IntegrationMixin:
     # Type hint for id attribute (assumed to exist on BasePattern)
     id: UUID
 
-    async def get_sync_record(self, db: AsyncSession) -> SyncRecord | None:
+    async def get_sync_record(
+        self,
+        db: AsyncSession,
+        connection_id: UUID | None = None,
+    ) -> SyncRecord | None:
         """Get the sync record for this entity.
 
         Args:
             db: Database session
+            connection_id: Optional connection ID to filter by.
+                          If None, returns the first sync record found.
 
         Returns:
             SyncRecord if entity has been synced, None otherwise
@@ -68,13 +74,16 @@ class IntegrationMixin:
             SyncRecord.entity_type == entity_type,
             SyncRecord.entity_id == self.id,
         )
+        if connection_id is not None:
+            stmt = stmt.where(SyncRecord.connection_id == connection_id)
+
         result = await db.execute(stmt)
         return result.scalar_one_or_none()
 
     async def set_sync_record(
         self,
         db: AsyncSession,
-        provider: str,
+        connection_id: UUID,
         external_id: str,
         *,
         status: str = "pending",
@@ -82,12 +91,12 @@ class IntegrationMixin:
     ) -> SyncRecord:
         """Create or update the sync record for this entity.
 
-        If a sync record already exists, it will be updated.
-        Otherwise, a new record will be created.
+        If a sync record already exists for this entity and connection,
+        it will be updated. Otherwise, a new record will be created.
 
         Args:
             db: Database session
-            provider: External provider name (e.g., 'jira')
+            connection_id: Connection UUID this sync is through
             external_id: ID in the external system
             status: Initial sync status (default: 'pending')
             job_id: Optional job ID for traceability
@@ -99,12 +108,11 @@ class IntegrationMixin:
 
         entity_type = self.__class__.__name__
 
-        # Check for existing record
-        existing = await self.get_sync_record(db)
+        # Check for existing record for this specific connection
+        existing = await self.get_sync_record(db, connection_id=connection_id)
 
         if existing:
             # Update existing record
-            existing.provider = provider  # type: ignore[assignment]
             existing.external_id = external_id  # type: ignore[assignment]
             existing.status = status  # type: ignore[assignment]
             existing.last_job_id = job_id  # type: ignore[assignment]
@@ -118,7 +126,7 @@ class IntegrationMixin:
         sync_record = SyncRecord(
             entity_type=entity_type,
             entity_id=self.id,
-            provider=provider,
+            connection_id=connection_id,
             external_id=external_id,
             status=status,
             last_job_id=job_id,
@@ -210,17 +218,17 @@ class IntegrationMixin:
     async def find_by_external_id(
         cls,
         db: AsyncSession,
-        provider: str,
+        connection_id: UUID,
         external_id: str,
     ) -> Self | None:
         """Find an entity by its external system ID.
 
-        Performs a reverse lookup: given a provider and external ID,
+        Performs a reverse lookup: given a connection and external ID,
         finds the local entity that maps to it.
 
         Args:
             db: Database session
-            provider: External provider name (e.g., 'jira')
+            connection_id: Connection UUID this sync is through
             external_id: ID in the external system
 
         Returns:
@@ -233,7 +241,7 @@ class IntegrationMixin:
         # Find sync record
         stmt = select(SyncRecord).where(
             SyncRecord.entity_type == entity_type,
-            SyncRecord.provider == provider,
+            SyncRecord.connection_id == connection_id,
             SyncRecord.external_id == external_id,
         )
         result = await db.execute(stmt)

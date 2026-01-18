@@ -202,3 +202,30 @@ class IntegrationAdapter(ABC, Generic[TConfig]):
             True if signature is valid, False otherwise
         """
         return False
+
+    @abstractmethod
+    def extract_webhook_id(self, payload: dict[str, Any]) -> str:
+        """Extract unique webhook ID from payload for idempotency.
+
+        Each provider has different conventions for webhook identification:
+        - Linear: payload["webhookId"] or hash of action + data
+        - Jira: headers["X-Atlassian-Webhook-Identifier"]
+        - Salesforce: payload["replayId"]
+
+        This method MUST be implemented by each adapter to enable
+        webhook deduplication. The returned ID should be unique per
+        webhook delivery, allowing the router to detect and skip
+        duplicate webhook deliveries.
+
+        Args:
+            payload: Raw webhook payload (parsed JSON)
+
+        Returns:
+            Unique string identifier for this webhook delivery.
+            Should be stable - same payload should return same ID.
+
+        Raises:
+            KeyError: If required fields are missing from payload
+            ValueError: If payload format is invalid
+        """
+        ...
