@@ -11,6 +11,7 @@ from pattern_stack.atoms.integrations import (
     Connection,
     SyncRecord,
     SyncStatus,
+    WebhookEvent,
     encrypt_config,
     generate_key,
 )
@@ -435,3 +436,93 @@ class TestSyncRecord:
         assert "connection_id=" in repr_str
         assert "PROJ-123" in repr_str
         assert "synced" in repr_str
+
+
+class TestWebhookEventModel:
+    """Tests for WebhookEvent infrastructure model."""
+
+    def test_webhook_event_table_exists(self):
+        """WebhookEvent table has correct name."""
+        assert WebhookEvent.__tablename__ == "webhook_events"
+
+    def test_webhook_event_has_required_columns(self):
+        """WebhookEvent has all required columns."""
+        columns = {c.name for c in WebhookEvent.__table__.columns}
+        required = {
+            "id",
+            "connection_id",
+            "webhook_id",
+            "event_type",
+            "received_at",
+            "status",
+            "job_id",
+        }
+        assert required.issubset(columns)
+
+    def test_webhook_event_idempotency_index(self):
+        """WebhookEvent has unique constraint for idempotency."""
+        constraint_names = [c.name for c in WebhookEvent.__table__.constraints]
+        assert "uq_webhook_event_idempotency" in constraint_names
+
+    @pytest.mark.asyncio
+    async def test_webhook_event_creation(self, db, sample_config):
+        """Can create a webhook event."""
+        # Create a connection first
+        connection = Connection(
+            provider_type="test",
+            name="Test Connection",
+            webhook_path="webhook_test_path",
+            config_encrypted=sample_config,
+        )
+        db.add(connection)
+        await db.flush()
+
+        event = WebhookEvent(
+            connection_id=connection.id,
+            webhook_id="wh_model_test_001",
+            event_type="issue.created",
+            payload_hash="abc123def456",
+            status="received",
+        )
+        db.add(event)
+        await db.flush()
+
+        assert event.id is not None
+        assert event.connection_id == connection.id
+        assert event.webhook_id == "wh_model_test_001"
+        assert event.event_type == "issue.created"
+        assert event.status == "received"
+        assert event.received_at is not None
+
+    @pytest.mark.asyncio
+    async def test_webhook_event_unique_constraint(self, db, sample_config):
+        """Cannot create duplicate webhook events for same connection."""
+        # Create a connection first
+        connection = Connection(
+            provider_type="test",
+            name="Unique Test Connection",
+            webhook_path="unique_webhook_test",
+            config_encrypted=sample_config,
+        )
+        db.add(connection)
+        await db.flush()
+
+        event1 = WebhookEvent(
+            connection_id=connection.id,
+            webhook_id="duplicate_wh_001",
+            event_type="issue.created",
+            status="received",
+        )
+        db.add(event1)
+        await db.flush()
+
+        event2 = WebhookEvent(
+            connection_id=connection.id,
+            webhook_id="duplicate_wh_001",  # Same webhook_id
+            event_type="issue.updated",
+            status="received",
+        )
+        db.add(event2)
+
+        with pytest.raises(IntegrityError):
+            await db.flush()

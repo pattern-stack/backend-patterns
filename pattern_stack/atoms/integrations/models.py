@@ -239,3 +239,101 @@ class SyncRecord(Base):
             f"status={self.status}"
             f")>"
         )
+
+
+class WebhookEvent(Base):
+    """Track processed webhooks for deduplication.
+
+    Uses raw Base (not BasePattern) - infrastructure table like JobRecord.
+    Prevents duplicate processing when providers retry webhook delivery.
+
+    Retention: DEFAULTS.WEBHOOK_EVENT_TTL_DAYS (7 days) - cleanup job removes old entries.
+
+    Attributes:
+        id: Event identifier (UUID, server-generated)
+        connection_id: Which connection received this webhook
+        webhook_id: Unique ID from adapter.extract_webhook_id()
+        event_type: Provider event type (e.g., "issue.updated", "task.created")
+        payload_hash: SHA256 of payload for debugging
+        received_at: When webhook was received
+        status: Processing status (received, queued, processing, completed, failed)
+        job_id: Reference to queued job (if any)
+        error_message: Error details if failed
+    """
+
+    __tablename__ = "webhook_events"
+
+    id = Column(
+        PostgresUUID(as_uuid=True),
+        primary_key=True,
+        nullable=False,
+        server_default=text("gen_random_uuid()"),
+        comment="Webhook event identifier",
+    )
+
+    # Connection reference
+    connection_id = Column(
+        PostgresUUID(as_uuid=True),
+        ForeignKey("connections.id"),
+        nullable=False,
+        index=True,
+        comment="Connection that received this webhook",
+    )
+
+    # Idempotency key - from adapter.extract_webhook_id()
+    webhook_id = Column(
+        String(200),
+        nullable=False,
+        comment="Unique webhook ID from provider (for deduplication)",
+    )
+
+    # Event metadata
+    event_type = Column(
+        String(100),
+        nullable=False,
+        comment="Provider event type (e.g., 'issue.updated')",
+    )
+    payload_hash = Column(
+        String(64),
+        nullable=True,
+        comment="SHA256 of payload (for debugging)",
+    )
+
+    # Timestamps
+    received_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=text("CURRENT_TIMESTAMP"),
+        comment="When webhook was received",
+    )
+
+    # Processing state
+    status = Column(
+        String(20),
+        nullable=False,
+        default="received",
+        comment="Status: received, queued, processing, completed, failed",
+    )
+    job_id = Column(
+        PostgresUUID(as_uuid=True),
+        nullable=True,
+        comment="Reference to queued job (no FK for independence)",
+    )
+    error_message = Column(
+        Text,
+        nullable=True,
+        comment="Error details if processing failed",
+    )
+
+    __table_args__ = (
+        # Idempotency: one entry per connection + webhook_id
+        UniqueConstraint(
+            "connection_id",
+            "webhook_id",
+            name="uq_webhook_event_idempotency",
+        ),
+        # Cleanup: find old events by received_at
+        Index("ix_webhook_events_received_at", "received_at"),
+        # Status queries
+        Index("ix_webhook_events_status", "status"),
+    )

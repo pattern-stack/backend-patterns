@@ -95,7 +95,7 @@ from pattern_stack.atoms.integrations.encryption import (
 
 # Core types
 from pattern_stack.atoms.integrations.mixins import IntegrationMixin
-from pattern_stack.atoms.integrations.models import Connection, SyncRecord
+from pattern_stack.atoms.integrations.models import Connection, SyncRecord, WebhookEvent
 
 # Protocols
 from pattern_stack.atoms.integrations.protocols import (
@@ -110,6 +110,9 @@ from pattern_stack.atoms.integrations.protocols import (
 
 # Registry
 from pattern_stack.atoms.integrations.registry import IntegrationRegistry
+
+# Router
+from pattern_stack.atoms.integrations.router import create_webhook_router
 from pattern_stack.atoms.integrations.types import SyncContext, SyncMode, SyncStatus
 
 # IntegrationAdapter is in adapter.py - import directly when needed for subclassing:
@@ -200,7 +203,9 @@ __all__ = [
     "SyncStatus",
     "TaskFields",
     "TaskProtocol",
+    "WebhookEvent",
     "configure_integrations",
+    "create_webhook_router",
     "decrypt_config",
     "encrypt_config",
     "generate_key",
