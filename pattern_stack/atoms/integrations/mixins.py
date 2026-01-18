@@ -140,21 +140,23 @@ class IntegrationMixin:
     async def mark_synced(
         self,
         db: AsyncSession,
+        connection_id: UUID,
         *,
         job_id: UUID | None = None,
     ) -> SyncRecord | None:
-        """Mark the entity as successfully synced.
+        """Mark the entity as successfully synced via a specific connection.
 
         Updates the sync record status to 'synced' and clears error state.
 
         Args:
             db: Database session
+            connection_id: The connection through which sync occurred
             job_id: Optional job ID for traceability
 
         Returns:
-            Updated SyncRecord, or None if no sync record exists
+            Updated SyncRecord, or None if no sync record for this connection exists
         """
-        sync_record = await self.get_sync_record(db)
+        sync_record = await self.get_sync_record(db, connection_id=connection_id)
         if not sync_record:
             return None
 
@@ -170,23 +172,25 @@ class IntegrationMixin:
     async def mark_sync_error(
         self,
         db: AsyncSession,
+        connection_id: UUID,
         error: str,
         *,
         job_id: UUID | None = None,
     ) -> SyncRecord | None:
-        """Mark the entity as having a sync error.
+        """Mark the entity as having a sync error via a specific connection.
 
         Updates the sync record status to 'error' and records the error.
 
         Args:
             db: Database session
+            connection_id: The connection through which sync was attempted
             error: Error message
             job_id: Optional job ID for traceability
 
         Returns:
-            Updated SyncRecord, or None if no sync record exists
+            Updated SyncRecord, or None if no sync record for this connection exists
         """
-        sync_record = await self.get_sync_record(db)
+        sync_record = await self.get_sync_record(db, connection_id=connection_id)
         if not sync_record:
             return None
 
@@ -198,16 +202,17 @@ class IntegrationMixin:
 
         return sync_record
 
-    async def clear_sync_record(self, db: AsyncSession) -> bool:
-        """Remove the sync record for this entity.
+    async def clear_sync_record(self, db: AsyncSession, connection_id: UUID) -> bool:
+        """Remove the sync record for this entity and connection.
 
         Args:
             db: Database session
+            connection_id: The connection whose sync record should be removed
 
         Returns:
             True if a record was deleted, False if none existed
         """
-        sync_record = await self.get_sync_record(db)
+        sync_record = await self.get_sync_record(db, connection_id=connection_id)
         if sync_record:
             await db.delete(sync_record)
             await db.flush()  # Ensure delete is persisted
