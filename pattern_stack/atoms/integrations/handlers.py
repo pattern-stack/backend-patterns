@@ -158,6 +158,9 @@ async def handle_sync_inbound(job: JobRecord) -> None:
 
             logger.info(f"Completed processing webhook event {webhook_event_id}")
 
+            # TODO(Phase 5): Add metrics hook for observability
+            # metrics.increment("webhooks.processed", tags={"type": event_type})
+
         except Exception as e:
             # Mark as failed and re-raise for retry
             await db.execute(
@@ -167,6 +170,10 @@ async def handle_sync_inbound(job: JobRecord) -> None:
             )
             await db.commit()
             logger.error(f"Failed processing webhook {webhook_event_id}: {e}")
+
+            # TODO(Phase 5): Add metrics hook for failed webhooks
+            # metrics.increment("webhooks.failed", tags={"type": event_type})
+
             raise
 
 
@@ -205,6 +212,9 @@ async def handle_cleanup_webhooks(job: JobRecord) -> None:
         await db.commit()
 
     logger.info(f"Deleted {deleted_count} old WebhookEvent records")
+
+    # TODO(Phase 5): Add metrics hook for cleanup operations
+    # metrics.gauge("webhooks.cleaned_up", deleted_count)
 
 
 def _extract_external_id(payload: dict[str, Any]) -> str | None:
