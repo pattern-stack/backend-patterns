@@ -117,12 +117,7 @@ class TestConnection:
 
         # All three connections should have unique IDs
         assert conn1.id != conn2.id != conn3.id
-        assert (
-            conn1.provider
-            == conn2.provider
-            == conn3.provider
-            == "linear"
-        )
+        assert conn1.provider == conn2.provider == conn3.provider == "linear"
 
     async def test_connection_can_be_disabled(self, db, sample_config):
         """Can create a disabled connection."""

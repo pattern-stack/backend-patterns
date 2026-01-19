@@ -393,8 +393,7 @@ class ConnectionConfig:
 
         if not self.provider.replace("_", "").replace("-", "").isalnum():
             raise ValueError(
-                f"provider must be alphanumeric (with _ or -), "
-                f"got {self.provider!r}"
+                f"provider must be alphanumeric (with _ or -), got {self.provider!r}"
             )
 
         if not self.name:
