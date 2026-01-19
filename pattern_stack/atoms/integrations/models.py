@@ -17,7 +17,8 @@ SyncRecord uses raw Base (NOT BasePattern) as this is infrastructure:
 See atoms/jobs/models.py for the same infrastructure table pattern.
 """
 
-from uuid import uuid4
+from datetime import datetime
+from uuid import UUID, uuid4
 
 from sqlalchemy import (
     CheckConstraint,
@@ -50,14 +51,25 @@ class Connection(BasePattern):
     - Changes should be tracked for compliance
 
     Attributes:
-        provider_type: The provider type (e.g., "linear", "jira")
+        provider: The provider type (e.g., "linear", "jira")
         name: Human-readable name (e.g., "Engineering Linear")
         webhook_path: Unique slug for webhook URL (auto-generated or custom)
             Used in endpoint: /webhooks/connections/{webhook_path}
             Must be URL-safe: letters, numbers, hyphens, underscores only
         config_encrypted: Encrypted adapter configuration (API keys, etc.)
             Use encrypt_config/decrypt_config from encryption module
-        enabled: Whether this connection is active
+        enabled: Whether this connection is active (admin toggle)
+        team_id: Optional team/tenant UUID for multi-tenant apps (no FK - apps
+            define their own tenant tables)
+        status: Lifecycle status (pending, active, inactive, error)
+        last_sync_at: When connection last synced successfully
+        last_error: Last error message if status is error
+        webhook_secret: Secret for validating incoming webhooks
+
+    Note:
+        Provider-specific configuration (workspace IDs, project keys, org IDs)
+        belongs in config_encrypted alongside credentials, not as separate fields.
+        The adapter knows what configuration it needs.
 
     Example:
         >>> from pattern_stack.atoms.integrations.models import Connection
@@ -65,7 +77,7 @@ class Connection(BasePattern):
         >>>
         >>> # Create a connection with encrypted config
         >>> connection = Connection(
-        ...     provider_type="linear",
+        ...     provider="linear",
         ...     name="Engineering Linear",
         ...     webhook_path="eng_linear_abc123",
         ...     config_encrypted=encrypt_config(
@@ -78,7 +90,7 @@ class Connection(BasePattern):
     __tablename__ = "connections"
 
     # Provider identification
-    provider_type = Field(str, required=True, index=True, max_length=50)
+    provider = Field(str, required=True, index=True, max_length=50)
 
     # Human-readable name
     name = Field(str, required=True, max_length=255)
@@ -93,6 +105,21 @@ class Connection(BasePattern):
 
     # Connection state
     enabled = Field(bool, default=True, index=True)
+
+    # Multi-tenant ownership (optional - apps FK to their tenant/team table)
+    # No FK constraint here - apps define their own team tables
+    team_id = Field(UUID, nullable=True, index=True)
+
+    # Connection lifecycle status
+    # pending: awaiting setup/auth, active: working, inactive: paused, error: broken
+    status = Field(str, default="pending", max_length=20, index=True)
+
+    # Webhook validation
+    webhook_secret = Field(str, nullable=True, max_length=200)
+
+    # Sync tracking
+    last_sync_at = Field(datetime, nullable=True)
+    last_error = Field(str, nullable=True, max_length=2000)
 
     __table_args__ = (
         # Webhook path must be URL-safe: start with alphanumeric,

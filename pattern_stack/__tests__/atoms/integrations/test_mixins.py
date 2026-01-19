@@ -74,7 +74,7 @@ class TestIntegrationMixinMethods:
     async def test_connection(self, db, sample_config):
         """Create a test connection for sync records."""
         connection = Connection(
-            provider_type="jira",
+            provider="jira",
             name="Test Jira",
             webhook_path=f"test_jira_{uuid4().hex[:8]}",
             config_encrypted=sample_config,
@@ -164,7 +164,7 @@ class TestIntegrationMixinMethods:
         """get_sync_record filters by connection_id."""
         # Create another connection
         other_connection = Connection(
-            provider_type="salesforce",
+            provider="salesforce",
             name="Test Salesforce",
             webhook_path=f"test_sf_{uuid4().hex[:8]}",
             config_encrypted=sample_config,
@@ -383,19 +383,19 @@ class TestMultiConnectionScenarios:
     async def linear_connections(self, db, sample_config):
         """Create multiple Linear connections (same provider type)."""
         conn1 = Connection(
-            provider_type="linear",
+            provider="linear",
             name="Engineering Linear",
             webhook_path=f"eng_linear_{uuid4().hex[:8]}",
             config_encrypted=sample_config,
         )
         conn2 = Connection(
-            provider_type="linear",
+            provider="linear",
             name="Design Linear",
             webhook_path=f"design_linear_{uuid4().hex[:8]}",
             config_encrypted=sample_config,
         )
         conn3 = Connection(
-            provider_type="linear",
+            provider="linear",
             name="Sales Linear",
             webhook_path=f"sales_linear_{uuid4().hex[:8]}",
             config_encrypted=sample_config,
