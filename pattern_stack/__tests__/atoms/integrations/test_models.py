@@ -38,7 +38,7 @@ class TestConnection:
     async def test_create_connection(self, db, sample_config):
         """Can create a connection."""
         connection = Connection(
-            provider_type="linear",
+            provider="linear",
             name="Engineering Linear",
             webhook_path="eng_linear_abc123",
             config_encrypted=sample_config,
@@ -48,7 +48,7 @@ class TestConnection:
         await db.flush()
 
         assert connection.id is not None
-        assert connection.provider_type == "linear"
+        assert connection.provider == "linear"
         assert connection.name == "Engineering Linear"
         assert connection.webhook_path == "eng_linear_abc123"
         assert connection.config_encrypted == sample_config
@@ -58,7 +58,7 @@ class TestConnection:
     async def test_connection_defaults(self, db, sample_config):
         """Connection has expected defaults."""
         connection = Connection(
-            provider_type="jira",
+            provider="jira",
             name="Sales Jira",
             webhook_path="sales_jira",
             config_encrypted=sample_config,
@@ -72,7 +72,7 @@ class TestConnection:
     async def test_connection_unique_webhook_path(self, db, sample_config):
         """Cannot create connections with duplicate webhook_path."""
         conn1 = Connection(
-            provider_type="linear",
+            provider="linear",
             name="Connection 1",
             webhook_path="shared_path",
             config_encrypted=sample_config,
@@ -81,7 +81,7 @@ class TestConnection:
         await db.flush()
 
         conn2 = Connection(
-            provider_type="jira",
+            provider="jira",
             name="Connection 2",
             webhook_path="shared_path",  # Duplicate!
             config_encrypted=sample_config,
@@ -94,19 +94,19 @@ class TestConnection:
     async def test_multiple_connections_same_provider(self, db, sample_config):
         """Can have multiple connections of the same provider type."""
         conn1 = Connection(
-            provider_type="linear",
+            provider="linear",
             name="Engineering Linear",
             webhook_path="eng_linear",
             config_encrypted=sample_config,
         )
         conn2 = Connection(
-            provider_type="linear",
+            provider="linear",
             name="Design Linear",
             webhook_path="design_linear",
             config_encrypted=sample_config,
         )
         conn3 = Connection(
-            provider_type="linear",
+            provider="linear",
             name="Sales Linear",
             webhook_path="sales_linear",
             config_encrypted=sample_config,
@@ -118,16 +118,16 @@ class TestConnection:
         # All three connections should have unique IDs
         assert conn1.id != conn2.id != conn3.id
         assert (
-            conn1.provider_type
-            == conn2.provider_type
-            == conn3.provider_type
+            conn1.provider
+            == conn2.provider
+            == conn3.provider
             == "linear"
         )
 
     async def test_connection_can_be_disabled(self, db, sample_config):
         """Can create a disabled connection."""
         connection = Connection(
-            provider_type="linear",
+            provider="linear",
             name="Disabled Connection",
             webhook_path="disabled_conn",
             config_encrypted=sample_config,
@@ -138,16 +138,16 @@ class TestConnection:
 
         assert connection.enabled is False
 
-    async def test_query_connections_by_provider_type(self, db, sample_config):
+    async def test_query_connections_by_provider(self, db, sample_config):
         """Can query connections by provider type."""
         linear_conn = Connection(
-            provider_type="linear",
+            provider="linear",
             name="Linear Connection",
             webhook_path="linear_conn",
             config_encrypted=sample_config,
         )
         jira_conn = Connection(
-            provider_type="jira",
+            provider="jira",
             name="Jira Connection",
             webhook_path="jira_conn",
             config_encrypted=sample_config,
@@ -157,7 +157,7 @@ class TestConnection:
         await db.flush()
 
         # Query by provider type
-        stmt = select(Connection).where(Connection.provider_type == "linear")
+        stmt = select(Connection).where(Connection.provider == "linear")
         result = await db.execute(stmt)
         found = result.scalars().all()
 
@@ -167,7 +167,7 @@ class TestConnection:
     async def test_query_connection_by_webhook_path(self, db, sample_config):
         """Can query connection by webhook_path."""
         connection = Connection(
-            provider_type="linear",
+            provider="linear",
             name="Test Connection",
             webhook_path="unique_webhook_path",
             config_encrypted=sample_config,
@@ -194,7 +194,7 @@ class TestSyncRecord:
     async def test_connection(self, db, sample_config):
         """Create a test connection for sync records."""
         connection = Connection(
-            provider_type="jira",
+            provider="jira",
             name="Test Jira",
             webhook_path="test_jira_sync",
             config_encrypted=sample_config,
@@ -270,7 +270,7 @@ class TestSyncRecord:
         """Same entity can have sync records for different connections."""
         # Create a second connection
         conn2 = Connection(
-            provider_type="salesforce",
+            provider="salesforce",
             name="Salesforce Connection",
             webhook_path="salesforce_conn",
             config_encrypted=sample_config,
@@ -469,7 +469,7 @@ class TestWebhookEventModel:
         """Can create a webhook event."""
         # Create a connection first
         connection = Connection(
-            provider_type="test",
+            provider="test",
             name="Test Connection",
             webhook_path="webhook_test_path",
             config_encrypted=sample_config,
@@ -499,7 +499,7 @@ class TestWebhookEventModel:
         """Cannot create duplicate webhook events for same connection."""
         # Create a connection first
         connection = Connection(
-            provider_type="test",
+            provider="test",
             name="Unique Test Connection",
             webhook_path="unique_webhook_test",
             config_encrypted=sample_config,
@@ -547,7 +547,7 @@ class TestConnectionWebhookPathValidation:
         ]
         for path, description in valid_paths:
             conn = Connection(
-                provider_type="test",
+                provider="test",
                 name=f"Test {description}",
                 webhook_path=path,
                 config_encrypted=sample_config,
@@ -559,7 +559,7 @@ class TestConnectionWebhookPathValidation:
         """Webhook path cannot start with underscore."""
         await db.rollback()  # Clear any pending state
         conn = Connection(
-            provider_type="test",
+            provider="test",
             name="Test",
             webhook_path="_invalid_start",
             config_encrypted=sample_config,
@@ -572,7 +572,7 @@ class TestConnectionWebhookPathValidation:
         """Webhook path cannot start with hyphen."""
         await db.rollback()
         conn = Connection(
-            provider_type="test",
+            provider="test",
             name="Test",
             webhook_path="-invalid-start",
             config_encrypted=sample_config,
@@ -585,7 +585,7 @@ class TestConnectionWebhookPathValidation:
         """Webhook path cannot contain special characters."""
         await db.rollback()
         conn = Connection(
-            provider_type="test",
+            provider="test",
             name="Test",
             webhook_path="invalid/path",
             config_encrypted=sample_config,
@@ -598,7 +598,7 @@ class TestConnectionWebhookPathValidation:
         """Webhook path cannot contain spaces."""
         await db.rollback()
         conn = Connection(
-            provider_type="test",
+            provider="test",
             name="Test",
             webhook_path="invalid path",
             config_encrypted=sample_config,
@@ -611,7 +611,7 @@ class TestConnectionWebhookPathValidation:
         """Webhook path cannot contain dots."""
         await db.rollback()
         conn = Connection(
-            provider_type="test",
+            provider="test",
             name="Test",
             webhook_path="invalid.path",
             config_encrypted=sample_config,
@@ -637,7 +637,7 @@ class TestConnectionConfigSizeLimit:
         encrypted = encrypt_config(config, encryption_key)
 
         conn = Connection(
-            provider_type="test",
+            provider="test",
             name="Normal Config",
             webhook_path="normal_config_test",
             config_encrypted=encrypted,
@@ -656,7 +656,7 @@ class TestConnectionConfigSizeLimit:
         encrypted = encrypt_config(large_config, encryption_key)
 
         conn = Connection(
-            provider_type="test",
+            provider="test",
             name="Large Config",
             webhook_path="large_config_test",
             config_encrypted=encrypted,

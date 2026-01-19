@@ -612,13 +612,13 @@ class IntegrationRegistry:
     def list_connections(
         self,
         *,
-        provider_type: str | None = None,
+        provider: str | None = None,
         include_disabled: bool = False,
     ) -> list[Connection]:
         """List all registered connections.
 
         Args:
-            provider_type: If specified, only return connections of this type
+            provider: If specified, only return connections of this type
             include_disabled: If True, include disabled connections
 
         Returns:
@@ -628,7 +628,7 @@ class IntegrationRegistry:
         for connection in self._connections.values():
             if not include_disabled and not connection.enabled:
                 continue
-            if provider_type is not None and connection.provider_type != provider_type:
+            if provider is not None and connection.provider != provider:
                 continue
             connections.append(connection)
         return connections

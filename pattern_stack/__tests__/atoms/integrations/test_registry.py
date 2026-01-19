@@ -711,7 +711,7 @@ class TestConnectionCentricRegistry:
 
         # Create a mock connection (not persisted to DB)
         conn = Connection(
-            provider_type="mock",
+            provider="mock",
             name="Test Mock Connection",
             webhook_path="test_mock_webhook",
             config_encrypted=encrypted,
@@ -751,7 +751,7 @@ class TestConnectionCentricRegistry:
 
         # Create another connection with same webhook_path
         conn2 = Connection(
-            provider_type="mock",
+            provider="mock",
             name="Another Connection",
             webhook_path=mock_connection.webhook_path,  # Duplicate!
             config_encrypted=encrypt_config({"api_key": "x"}, encryption_key),
@@ -867,7 +867,7 @@ class TestConnectionCentricRegistry:
 
         # Add another connection
         conn2 = Connection(
-            provider_type="jira",
+            provider="jira",
             name="Jira Connection",
             webhook_path="jira_webhook",
             config_encrypted=encrypt_config({"api_key": "x"}, encryption_key),
@@ -880,7 +880,7 @@ class TestConnectionCentricRegistry:
 
         assert len(connections) == 2
 
-    def test_list_connections_by_provider_type(self, mock_connection, encryption_key):
+    def test_list_connections_by_provider(self, mock_connection, encryption_key):
         """Can filter connections by provider type."""
         from uuid import uuid4
 
@@ -892,7 +892,7 @@ class TestConnectionCentricRegistry:
 
         # Add connection of different type
         jira_conn = Connection(
-            provider_type="jira",
+            provider="jira",
             name="Jira Connection",
             webhook_path="jira_webhook",
             config_encrypted=encrypt_config({"api_key": "x"}, encryption_key),
@@ -901,7 +901,7 @@ class TestConnectionCentricRegistry:
         object.__setattr__(jira_conn, "id", uuid4())
         registry.register_connection(jira_conn, MockAdapter)
 
-        mock_connections = registry.list_connections(provider_type="mock")
+        mock_connections = registry.list_connections(provider="mock")
 
         assert len(mock_connections) == 1
         assert mock_connections[0].id == mock_connection.id
@@ -918,7 +918,7 @@ class TestConnectionCentricRegistry:
 
         # Add disabled connection
         disabled_conn = Connection(
-            provider_type="disabled",
+            provider="disabled",
             name="Disabled Connection",
             webhook_path="disabled_webhook",
             config_encrypted=encrypt_config({"api_key": "x"}, encryption_key),
@@ -944,7 +944,7 @@ class TestConnectionCentricRegistry:
 
         # Add disabled connection
         disabled_conn = Connection(
-            provider_type="disabled",
+            provider="disabled",
             name="Disabled Connection",
             webhook_path="disabled_webhook",
             config_encrypted=encrypt_config({"api_key": "x"}, encryption_key),
@@ -970,7 +970,7 @@ class TestConnectionCentricRegistry:
         registry.register_connection(mock_connection, MockAdapter)
 
         conn2 = Connection(
-            provider_type="other",
+            provider="other",
             name="Other Connection",
             webhook_path="other_webhook",
             config_encrypted=encrypt_config(
@@ -1011,7 +1011,7 @@ class TestConnectionCentricRegistry:
         registry.register_connection(mock_connection, MockAdapter)
 
         conn2 = Connection(
-            provider_type="other",
+            provider="other",
             name="Other Connection",
             webhook_path="other_webhook",
             config_encrypted=encrypt_config(

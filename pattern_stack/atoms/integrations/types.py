@@ -30,6 +30,40 @@ class SyncStatus(str, Enum):
     ERROR = "error"
 
 
+class ConnectionStatus(str, Enum):
+    """Lifecycle status of a connection to an external provider.
+
+    States:
+    - PENDING: Connection created but awaiting setup/authorization
+    - ACTIVE: Connection is working and can process webhooks/syncs
+    - INACTIVE: Connection paused by admin (won't process events)
+    - ERROR: Connection has encountered an error (check last_error)
+    """
+
+    PENDING = "pending"
+    ACTIVE = "active"
+    INACTIVE = "inactive"
+    ERROR = "error"
+
+
+class WebhookEventStatus(str, Enum):
+    """Processing status of a received webhook event.
+
+    States:
+    - RECEIVED: Webhook received but not yet queued
+    - QUEUED: Job has been queued for processing
+    - PROCESSING: Handler is actively processing the event
+    - COMPLETED: Event processed successfully
+    - FAILED: Processing failed (check error_message)
+    """
+
+    RECEIVED = "received"
+    QUEUED = "queued"
+    PROCESSING = "processing"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
 class SyncMode(str, Enum):
     """Direction of synchronization for an entity.
 

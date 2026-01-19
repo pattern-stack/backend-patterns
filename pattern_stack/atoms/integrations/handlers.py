@@ -25,7 +25,7 @@ from sqlalchemy import delete, select, update
 
 from pattern_stack.atoms.integrations.constants import DEFAULTS
 from pattern_stack.atoms.integrations.models import SyncRecord, WebhookEvent
-from pattern_stack.atoms.integrations.types import SyncStatus
+from pattern_stack.atoms.integrations.types import SyncStatus, WebhookEventStatus
 from pattern_stack.atoms.jobs import get_job_queue
 
 if TYPE_CHECKING:
@@ -107,7 +107,7 @@ async def handle_sync_inbound(job: JobRecord) -> None:
         await db.execute(
             update(WebhookEvent)
             .where(WebhookEvent.id == webhook_event_id)
-            .values(status="processing")
+            .values(status=WebhookEventStatus.PROCESSING.value)
         )
         await db.commit()
 
@@ -152,7 +152,7 @@ async def handle_sync_inbound(job: JobRecord) -> None:
             await db.execute(
                 update(WebhookEvent)
                 .where(WebhookEvent.id == webhook_event_id)
-                .values(status="completed")
+                .values(status=WebhookEventStatus.COMPLETED.value)
             )
             await db.commit()
 
@@ -163,7 +163,7 @@ async def handle_sync_inbound(job: JobRecord) -> None:
             await db.execute(
                 update(WebhookEvent)
                 .where(WebhookEvent.id == webhook_event_id)
-                .values(status="failed", error_message=str(e))
+                .values(status=WebhookEventStatus.FAILED.value, error_message=str(e))
             )
             await db.commit()
             logger.error(f"Failed processing webhook {webhook_event_id}: {e}")

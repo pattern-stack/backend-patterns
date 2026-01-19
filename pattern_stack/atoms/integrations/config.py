@@ -17,7 +17,7 @@ Example (Connection-Based - Recommended):
     >>>
     >>> # Configure a connection (adapter config will be encrypted)
     >>> conn_config = ConnectionConfig(
-    ...     provider_type="linear",
+    ...     provider="linear",
     ...     name="Engineering Linear",
     ...     adapter_class=LinearAdapter,
     ...     adapter_config=LinearAdapterConfig(api_key="lin_api_xxx"),
@@ -348,7 +348,7 @@ class ConnectionConfig:
     - Auto-generated webhook_path: Optional, generated if not provided
 
     Attributes:
-        provider_type: Provider type identifier (e.g., "linear", "jira")
+        provider: Provider type identifier (e.g., "linear", "jira")
         name: Human-readable connection name (e.g., "Engineering Linear")
         adapter_class: The adapter class to use for this connection
         adapter_config: Typed config for the adapter (will be encrypted)
@@ -367,7 +367,7 @@ class ConnectionConfig:
         ...     webhook_secret: str
         ...
         >>> conn_config = ConnectionConfig(
-        ...     provider_type="linear",
+        ...     provider="linear",
         ...     name="Engineering Linear",
         ...     adapter_class=LinearAdapter,
         ...     adapter_config=LinearAdapterConfig(
@@ -379,7 +379,7 @@ class ConnectionConfig:
         ... )
     """
 
-    provider_type: str
+    provider: str
     name: str
     adapter_class: type[IntegrationAdapter[Any]]
     adapter_config: Any  # Typed config instance - will be encrypted before storage
@@ -388,13 +388,13 @@ class ConnectionConfig:
 
     def __post_init__(self) -> None:
         """Validate configuration values."""
-        if not self.provider_type:
-            raise ValueError("provider_type cannot be empty")
+        if not self.provider:
+            raise ValueError("provider cannot be empty")
 
-        if not self.provider_type.replace("_", "").replace("-", "").isalnum():
+        if not self.provider.replace("_", "").replace("-", "").isalnum():
             raise ValueError(
-                f"provider_type must be alphanumeric (with _ or -), "
-                f"got {self.provider_type!r}"
+                f"provider must be alphanumeric (with _ or -), "
+                f"got {self.provider!r}"
             )
 
         if not self.name:

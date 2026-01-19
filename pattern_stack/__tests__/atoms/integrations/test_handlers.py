@@ -131,7 +131,7 @@ class TestHandleSyncInbound:
     async def connection(self, db, sample_config) -> Connection:
         """Create test connection."""
         conn = Connection(
-            provider_type="test",
+            provider="test",
             name="Test Connection",
             webhook_path="test_handler",
             config_encrypted=sample_config,
@@ -352,7 +352,7 @@ class TestHandleCleanupWebhooks:
 
         # Create a connection first
         conn = Connection(
-            provider_type="test",
+            provider="test",
             name="Cleanup Test",
             webhook_path="cleanup_test",
             config_encrypted=sample_config,
@@ -418,7 +418,7 @@ class TestHandleCleanupWebhooks:
         from sqlalchemy import select, update
 
         conn = Connection(
-            provider_type="test",
+            provider="test",
             name="Custom TTL Test",
             webhook_path="custom_ttl_test",
             config_encrypted=sample_config,
@@ -475,7 +475,7 @@ class TestHandleCleanupWebhooks:
         from sqlalchemy import select
 
         conn = Connection(
-            provider_type="test",
+            provider="test",
             name="Keep Recent Test",
             webhook_path="keep_recent_test",
             config_encrypted=sample_config,
@@ -523,7 +523,7 @@ class TestHandleCleanupWebhooks:
         """Handler handles None payload gracefully."""
         # Create a connection and event
         conn = Connection(
-            provider_type="test",
+            provider="test",
             name="None Payload Test",
             webhook_path="none_payload_test",
             config_encrypted=sample_config,

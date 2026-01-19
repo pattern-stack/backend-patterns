@@ -6,10 +6,13 @@ Provides infrastructure for syncing entities with external systems
 Core Types:
 - Connection: A configured connection to an external provider (Phase 4a+)
 - SyncRecord: Tracks entity-to-external-ID mappings
+- WebhookEvent: Tracks webhook deduplication and processing
 - IntegrationMixin: Marker mixin with query methods for syncable models
 - SyncStatus: Enum for sync states (pending, synced, error)
 - SyncMode: Enum for sync direction (inbound, outbound, bidirectional, manual)
 - SyncContext: Context for loop prevention in sync operations
+- ConnectionStatus: Enum for connection lifecycle (pending, active, inactive, error)
+- WebhookEventStatus: Enum for webhook processing (received, queued, processing, completed, failed)
 
 Protocols (for SyncCapability):
 - TaskProtocol/TaskFields: Canonical fields for task/issue sync
@@ -51,7 +54,7 @@ Example (Connection-Based - Phase 4a+):
     >>>
     >>> # Create a connection
     >>> connection = Connection(
-    ...     provider_type="linear",
+    ...     provider="linear",
     ...     name="Engineering Linear",
     ...     webhook_path="eng_linear",
     ...     config_encrypted=encrypt_config({"api_key": "lin_xxx"}, key),
@@ -129,7 +132,13 @@ from pattern_stack.atoms.integrations.registry import IntegrationRegistry
 
 # Router
 from pattern_stack.atoms.integrations.router import create_webhook_router
-from pattern_stack.atoms.integrations.types import SyncContext, SyncMode, SyncStatus
+from pattern_stack.atoms.integrations.types import (
+    ConnectionStatus,
+    SyncContext,
+    SyncMode,
+    SyncStatus,
+    WebhookEventStatus,
+)
 
 # Module-level singleton
 _registry: IntegrationRegistry | None = None
@@ -201,6 +210,7 @@ __all__ = [
     "ConfigEncryptionError",
     "Connection",
     "ConnectionConfig",
+    "ConnectionStatus",
     "DiscoveredState",
     "DocumentFields",
     "DocumentProtocol",
@@ -221,6 +231,7 @@ __all__ = [
     "TaskFields",
     "TaskProtocol",
     "WebhookEvent",
+    "WebhookEventStatus",
     "configure_integrations",
     "create_mapper",
     "create_webhook_router",

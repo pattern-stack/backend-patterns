@@ -189,13 +189,13 @@ def create_sync_router(
                 SyncRecord.entity_type == _entity_type,
                 SyncRecord.entity_id == entity_id,
                 # Only include connections for configured providers
-                Connection.provider_type.in_(_providers),
+                Connection.provider.in_(_providers),
             )
         )
 
         # Provider is just an optional filter
         if provider:
-            stmt = stmt.where(Connection.provider_type == provider)
+            stmt = stmt.where(Connection.provider == provider)
 
         result = await db.execute(stmt)
         rows = result.all()
@@ -203,7 +203,7 @@ def create_sync_router(
         # Build response - one entry per connection
         connection_statuses = [
             SyncStatusResponse(
-                provider=connection.provider_type,
+                provider=connection.provider,
                 connection_id=connection.id,
                 connection_name=connection.name,
                 external_id=sync_record.external_id,

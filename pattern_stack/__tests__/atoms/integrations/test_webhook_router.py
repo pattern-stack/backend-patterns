@@ -78,7 +78,7 @@ class TestWebhookRouter:
     ) -> Connection:
         """Create and persist a test connection."""
         connection = Connection(
-            provider_type="mock",
+            provider="mock",
             name="Test Connection",
             webhook_path="test_webhook",
             config_encrypted=encrypt_config(
@@ -217,7 +217,7 @@ class TestWebhookRouter:
         """Webhook for disabled connection returns 503."""
         # Create a disabled connection
         connection = Connection(
-            provider_type="mock",
+            provider="mock",
             name="Disabled Connection",
             webhook_path="disabled_webhook",
             config_encrypted=encrypt_config(
@@ -353,7 +353,7 @@ class TestWebhookEventDatabase:
         """Can create and persist WebhookEvent."""
         # First create a connection
         connection = Connection(
-            provider_type="test",
+            provider="test",
             name="Test Connection",
             webhook_path="wh_event_test",
             config_encrypted=sample_config,
@@ -384,7 +384,7 @@ class TestWebhookEventDatabase:
 
         # First create a connection
         connection = Connection(
-            provider_type="test",
+            provider="test",
             name="Unique Test Connection",
             webhook_path="wh_unique_test",
             config_encrypted=sample_config,
@@ -421,13 +421,13 @@ class TestWebhookEventDatabase:
         """Same webhook_id for different connections is allowed."""
         # Create two connections
         conn1 = Connection(
-            provider_type="test",
+            provider="test",
             name="Connection 1",
             webhook_path="wh_conn1",
             config_encrypted=sample_config,
         )
         conn2 = Connection(
-            provider_type="test",
+            provider="test",
             name="Connection 2",
             webhook_path="wh_conn2",
             config_encrypted=sample_config,
