@@ -121,6 +121,10 @@ class Connection(BasePattern):
     last_sync_at = Field(datetime, nullable=True)
     last_error = Field(str, nullable=True, max_length=2000)
 
+    # Audit fields (no FK constraint - apps define their own user tables)
+    created_by = Field(UUID, nullable=True)
+    updated_by = Field(UUID, nullable=True)
+
     __table_args__ = (
         # Webhook path must be URL-safe: start with alphanumeric,
         # then alphanumerics, underscores, or hyphens
