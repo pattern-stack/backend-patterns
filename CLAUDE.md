@@ -6,6 +6,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Pattern Stack is a Python framework implementing Atomic Architecture v2.1 - a layered architecture pattern for building maintainable CRM-style applications. The project is currently in Phase 1 development (Core Framework).
 
+## Strategic Context
+
+**backend-patterns** is the core Python package providing Pattern classes, Field metadata, and BaseService. It is a foundational component of the broader Pattern Stack ecosystem.
+
+Pattern Stack Python is evolving into a **unified data platform** for Data Engineers. See:
+- `../pattern-stack/docs/PLAN-python-data-platform.md` - Full product vision
+- `../pattern-stack/CLAUDE.md` - CLI and codegen context
+
+**Why this matters for backend-patterns:**
+- The `Field` class with semantic metadata (`measure`, `dimension`, `ui_*`) is the core innovation
+- Pattern classes (Actor, Event, Catalog) provide domain modeling primitives
+- These concepts translate directly to data engineering (dbt entities, metrics, dimensions)
+- The framework stays Python because the data ecosystem (dbt, SQLMesh, MetricFlow, dlt) is Python
+
 ## Claude Code Workflows
 
 **For AI-assisted development workflows**, see `.claude/commands/README.md` for:
