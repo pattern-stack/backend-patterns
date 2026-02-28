@@ -44,6 +44,14 @@ def get_cache() -> CacheBase:
                 url=settings.REDIS_URL,
                 enable_metrics=enable_metrics,
             )
+        elif backend == "file":
+            from pattern_stack.atoms.cache.backends.file import FileCache
+
+            _cache_instance = FileCache(
+                base_dir=getattr(settings, "CACHE_FILE_DIR", None),
+                default_ttl=getattr(settings, "CACHE_TTL_DEFAULT", 300),
+                enable_metrics=enable_metrics,
+            )
         else:
             from pattern_stack.atoms.cache.backends.memory import MemoryCache
 
