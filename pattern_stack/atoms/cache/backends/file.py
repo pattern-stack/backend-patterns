@@ -11,6 +11,7 @@ Storage layout:
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -83,10 +84,8 @@ class FileCache(CacheBase):
         except (json.JSONDecodeError, OSError) as exc:
             logger.warning(f"Corrupt or unreadable cache file {path}: {exc}")
             # Treat as cache miss, remove the bad file
-            try:
+            with contextlib.suppress(OSError):
                 path.unlink(missing_ok=True)
-            except OSError:
-                pass
             if self.metrics:
                 self.metrics.increment_miss()
             return None
@@ -97,10 +96,8 @@ class FileCache(CacheBase):
             expires_at = datetime.fromisoformat(expires_at_str)
             if expires_at <= self._now():
                 # Expired - remove file and treat as miss
-                try:
+                with contextlib.suppress(OSError):
                     path.unlink(missing_ok=True)
-                except OSError:
-                    pass
                 if self.metrics:
                     self.metrics.increment_expiration()
                     self.metrics.increment_miss()
@@ -154,15 +151,11 @@ class FileCache(CacheBase):
         except Exception:
             # Close fd if not already closed
             if not closed:
-                try:
+                with contextlib.suppress(OSError):
                     os.close(fd)
-                except OSError:
-                    pass
             # Clean up temp file on failure
-            try:
+            with contextlib.suppress(OSError):
                 os.unlink(tmp_path)
-            except OSError:
-                pass
             raise
 
         if self.metrics:
