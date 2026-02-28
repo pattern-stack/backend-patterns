@@ -28,13 +28,27 @@ logger = get_logger(__name__)
 
 _DEFAULT_BASE_DIR = Path.home() / ".pattern-stack" / "cache"
 
-# Characters allowed in filesystem keys: alphanumeric, dash, underscore, dot
-_UNSAFE_CHARS = re.compile(r"[^a-zA-Z0-9_\-.]")
+# Characters safe for filesystem keys: alphanumeric, dash, dot
+_SAFE_CHARS = re.compile(r"[a-zA-Z0-9\-.]")
 
 
 def _sanitize_key(key: str) -> str:
-    """Replace filesystem-unsafe characters with underscores."""
-    return _UNSAFE_CHARS.sub("_", key)
+    """Encode key to a collision-free filesystem-safe string.
+
+    Safe characters (alphanumeric, dash, dot) are kept as-is for readability.
+    Unsafe characters are hex-encoded as ``_XX`` (where XX is the hex byte value)
+    to guarantee uniqueness -- e.g. ``user:123`` becomes ``user_3a123`` while
+    ``user_123`` stays ``user_5f123``, preventing silent collisions.
+    """
+    parts: list[str] = []
+    for char in key:
+        if _SAFE_CHARS.match(char):
+            parts.append(char)
+        else:
+            # Hex-encode each byte of the character
+            for byte in char.encode("utf-8"):
+                parts.append(f"_{byte:02x}")
+    return "".join(parts)
 
 
 class FileCache(CacheBase):
@@ -81,7 +95,33 @@ class FileCache(CacheBase):
         try:
             raw = path.read_text(encoding="utf-8")
             data = json.loads(raw)
-        except (json.JSONDecodeError, OSError) as exc:
+
+            if not isinstance(data, dict):
+                raise ValueError("Cache file is not a JSON object")
+
+            # Check expiration
+            expires_at_str = data.get("expires_at")
+            if expires_at_str is not None:
+                expires_at = datetime.fromisoformat(expires_at_str)
+                if expires_at <= self._now():
+                    # Expired - remove file and treat as miss
+                    with contextlib.suppress(OSError):
+                        path.unlink(missing_ok=True)
+                    if self.metrics:
+                        self.metrics.increment_expiration()
+                        self.metrics.increment_miss()
+                    return None
+
+            if self.metrics:
+                self.metrics.increment_hit()
+            return data.get("value")
+        except (
+            json.JSONDecodeError,
+            OSError,
+            AttributeError,
+            TypeError,
+            ValueError,
+        ) as exc:
             logger.warning(f"Corrupt or unreadable cache file {path}: {exc}")
             # Treat as cache miss, remove the bad file
             with contextlib.suppress(OSError):
@@ -89,23 +129,6 @@ class FileCache(CacheBase):
             if self.metrics:
                 self.metrics.increment_miss()
             return None
-
-        # Check expiration
-        expires_at_str = data.get("expires_at")
-        if expires_at_str is not None:
-            expires_at = datetime.fromisoformat(expires_at_str)
-            if expires_at <= self._now():
-                # Expired - remove file and treat as miss
-                with contextlib.suppress(OSError):
-                    path.unlink(missing_ok=True)
-                if self.metrics:
-                    self.metrics.increment_expiration()
-                    self.metrics.increment_miss()
-                return None
-
-        if self.metrics:
-            self.metrics.increment_hit()
-        return data.get("value")
 
     async def set(
         self,

@@ -283,6 +283,49 @@ async def test_key_sanitization(cache: FileCache) -> None:
 
 
 @pytest.mark.asyncio
+async def test_key_sanitization_no_collision(cache: FileCache) -> None:
+    """Keys that differ only in special vs underscore chars do not collide."""
+    await cache.set("user:123", "colon_value", ttl=60)
+    await cache.set("user_123", "underscore_value", ttl=60)
+
+    assert await cache.get("user:123") == "colon_value"
+    assert await cache.get("user_123") == "underscore_value"
+
+    # Verify they map to different files
+    path_colon = cache._key_path("user:123", "default")
+    path_underscore = cache._key_path("user_123", "default")
+    assert path_colon != path_underscore
+
+
+@pytest.mark.asyncio
+async def test_non_dict_json(cache: FileCache) -> None:
+    """Valid JSON that is not a dict is treated as corrupt and removed."""
+    await cache.set("victim", "value", ttl=60)
+    path = cache._key_path("victim", "default")
+
+    # Overwrite with a JSON list (valid JSON, but not the expected dict)
+    path.write_text("[1, 2, 3]", encoding="utf-8")
+
+    result = await cache.get("victim")
+    assert result is None
+    assert not path.exists()
+
+
+@pytest.mark.asyncio
+async def test_malformed_expires_at(cache: FileCache) -> None:
+    """A dict with a malformed expires_at is treated as corrupt."""
+    await cache.set("victim", "value", ttl=60)
+    path = cache._key_path("victim", "default")
+
+    # Overwrite with a dict whose expires_at is not a valid ISO date
+    path.write_text('{"value": "v", "expires_at": "not-a-date"}', encoding="utf-8")
+
+    result = await cache.get("victim")
+    assert result is None
+    assert not path.exists()
+
+
+@pytest.mark.asyncio
 async def test_json_not_serializable(cache: FileCache) -> None:
     """Non-serializable values raise TypeError."""
 
