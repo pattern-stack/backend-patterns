@@ -22,6 +22,7 @@ from mypy.nodes import (
 from mypy.types import (
     AnyType,
     Instance,
+    LiteralType,
     NoneType,
     Type,
     TypeOfAny,
@@ -48,6 +49,7 @@ TYPE_QUALNAMES = {
     "list": "builtins.list",
     "dict": "builtins.dict",
     "UUID": "uuid.UUID",
+    "bytes": "builtins.bytes",
     "Decimal": "decimal.Decimal",
     "datetime": "datetime.datetime",
     "date": "datetime.date",
@@ -75,6 +77,9 @@ class FieldTransformer:
         self.api = ctx.api
         self.cls = ctx.cls
         self.info = ctx.cls.info
+
+    # Class-level metadata key for storing field default info
+    FIELD_DEFAULTS_KEY = "__pattern_field_has_defaults__"
 
     def transform(self) -> None:
         """Main transformation entry point.
@@ -123,6 +128,11 @@ class FieldTransformer:
         is_nullable = self._is_nullable_field(call)
         if is_nullable:
             field_type = UnionType([field_type, NoneType()])
+
+        # Store whether the field has a default value
+        has_default = self._has_default(call)
+        if has_default:
+            self._store_field_default(field_name)
 
         # Update the symbol table entry for this field
         self._update_field_type(field_name, field_type)
@@ -324,6 +334,11 @@ class FieldTransformer:
         """
         # Get the base type (e.g., list, dict, Literal)
         base = expr.base
+
+        # Check for Literal type first (special form, not a regular type)
+        if isinstance(base, NameExpr) and base.name == "Literal":
+            return self._resolve_literal_type(expr)
+
         base_type = None
 
         if isinstance(base, NameExpr):
@@ -332,8 +347,6 @@ class FieldTransformer:
             base_type = self._resolve_member_type(base)
 
         if base_type is None or not isinstance(base_type, Instance):
-            # For Literal types and other special forms, return Any for now
-            # Full Literal support would require more complex handling
             return AnyType(TypeOfAny.unannotated)
 
         # Get type arguments from the index
@@ -379,6 +392,97 @@ class FieldTransformer:
 
         # Create Instance with type arguments
         return Instance(base_type.type, type_args)
+
+    def _resolve_literal_type(self, expr: IndexExpr) -> Type | None:
+        """Resolve a Literal type expression like Literal["a", "b"].
+
+        Args:
+            expr: IndexExpr representing Literal[values...]
+
+        Returns:
+            UnionType of LiteralType instances, or AnyType on failure
+        """
+        from mypy.nodes import IntExpr, StrExpr, TupleExpr
+
+        # Get the literal values from the index
+        items: list[Type] = []
+        index = expr.index
+
+        # Collect all value expressions
+        value_exprs = list(index.items) if isinstance(index, TupleExpr) else [index]
+
+        for val_expr in value_exprs:
+            if isinstance(val_expr, StrExpr):
+                # Look up builtins.str for the fallback type
+                try:
+                    str_sym = self.api.lookup_fully_qualified("builtins.str")
+                    if str_sym and str_sym.node and isinstance(str_sym.node, TypeInfo):
+                        str_instance = Instance(str_sym.node, [])
+                        items.append(LiteralType(val_expr.value, str_instance))
+                except KeyError:
+                    return AnyType(TypeOfAny.unannotated)
+            elif isinstance(val_expr, IntExpr):
+                try:
+                    int_sym = self.api.lookup_fully_qualified("builtins.int")
+                    if int_sym and int_sym.node and isinstance(int_sym.node, TypeInfo):
+                        int_instance = Instance(int_sym.node, [])
+                        items.append(LiteralType(val_expr.value, int_instance))
+                except KeyError:
+                    return AnyType(TypeOfAny.unannotated)
+            elif isinstance(val_expr, NameExpr) and val_expr.name in ("True", "False"):
+                try:
+                    bool_sym = self.api.lookup_fully_qualified("builtins.bool")
+                    if (
+                        bool_sym
+                        and bool_sym.node
+                        and isinstance(bool_sym.node, TypeInfo)
+                    ):
+                        bool_instance = Instance(bool_sym.node, [])
+                        items.append(
+                            LiteralType(val_expr.name == "True", bool_instance)
+                        )
+                except KeyError:
+                    return AnyType(TypeOfAny.unannotated)
+
+        if not items:
+            return AnyType(TypeOfAny.unannotated)
+
+        if len(items) == 1:
+            return items[0]
+
+        return UnionType(items)
+
+    def _has_default(self, call: CallExpr) -> bool:
+        """Check if a Field call has a default= or server_default= argument.
+
+        Args:
+            call: Field call expression
+
+        Returns:
+            True if the field has a default value
+        """
+        for arg_name in call.arg_names:
+            if arg_name in ("default", "server_default"):
+                return True
+        return False
+
+    def _store_field_default(self, field_name: str) -> None:
+        """Store that a field has a default value in the class metadata.
+
+        Uses TypeInfo.metadata to pass info from transformer to init_hook.
+
+        Args:
+            field_name: Name of the field that has a default
+        """
+        plugin_key = "pattern_stack"
+        if plugin_key not in self.info.metadata:
+            self.info.metadata[plugin_key] = {}
+        metadata = self.info.metadata[plugin_key]
+        if self.FIELD_DEFAULTS_KEY not in metadata:
+            metadata[self.FIELD_DEFAULTS_KEY] = []
+        defaults_list: list[str] = metadata[self.FIELD_DEFAULTS_KEY]
+        if field_name not in defaults_list:
+            defaults_list.append(field_name)
 
     def _is_nullable_field(self, call: CallExpr) -> bool:
         """Determine if a Field is nullable.

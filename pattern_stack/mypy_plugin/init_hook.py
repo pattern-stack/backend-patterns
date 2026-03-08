@@ -12,6 +12,8 @@ from mypy.nodes import ARG_NAMED, ARG_NAMED_OPT, Argument, Var
 from mypy.plugins.common import add_method_to_class
 from mypy.types import AnyType, NoneType, Type, TypeOfAny, UnionType
 
+from pattern_stack.mypy_plugin.transformer import FieldTransformer
+
 if TYPE_CHECKING:
     from mypy.plugin import ClassDefContext
 
@@ -189,15 +191,11 @@ class InitSignatureGenerator:
         return arguments
 
     def _is_required_field(self, field_name: str, var: Var) -> bool:
-        """Check if a field is required.
+        """Check if a field is required in the __init__ signature.
 
-        A field is required if:
-        1. It has required=True in the Field() call, OR
-        2. It doesn't have a default value AND isn't nullable
-
-        For Phase 2, we use a simplified heuristic:
-        - If the type is NOT a Union with None, treat as required
-        - If the type IS a Union with None, treat as optional
+        A field is optional (not required) if:
+        1. Its type is a Union containing None (nullable), OR
+        2. It has a default= or server_default= argument
 
         Args:
             field_name: Name of the field
@@ -206,11 +204,14 @@ class InitSignatureGenerator:
         Returns:
             True if the field is required
         """
+        # Check if field has a default value (stored by transformer)
+        if self._field_has_default(field_name, var):
+            return False
+
         var_type = var.type
         if var_type is not None:
             # If type contains None, it's nullable/optional
             if isinstance(var_type, UnionType):
-                # Check if None is in the union
                 for item in var_type.items:
                     if isinstance(item, NoneType):
                         return False
@@ -218,6 +219,26 @@ class InitSignatureGenerator:
             return True
 
         # Default to optional (safe fallback)
+        return False
+
+    def _field_has_default(self, field_name: str, var: Var) -> bool:
+        """Check if a field has a default value by consulting metadata.
+
+        Checks the current class and all parent classes in the MRO.
+
+        Args:
+            field_name: Name of the field
+            var: Variable node for the field
+
+        Returns:
+            True if the field has a default value
+        """
+        # Check all classes in MRO for this field's default metadata
+        for base in self.info.mro:
+            plugin_meta = base.metadata.get("pattern_stack", {})
+            defaults_list = plugin_meta.get(FieldTransformer.FIELD_DEFAULTS_KEY, [])
+            if field_name in defaults_list:
+                return True
         return False
 
     def _get_argument_type(self, var: Var) -> Type:
