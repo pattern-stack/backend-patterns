@@ -1,0 +1,20 @@
+{
+  "name": "pattern-stack",
+  "version": "1.0.0",
+  "description": "Progressive disclosure knowledge base and agent team for building applications on the Pattern Stack framework (Atomic Architecture v2.1)",
+  "author": {
+    "name": "Pattern Stack",
+    "url": "https://github.com/pattern-stack"
+  },
+  "repository": "https://github.com/pattern-stack/backend-patterns",
+  "license": "MIT",
+  "keywords": [
+    "pattern-stack",
+    "atomic-architecture",
+    "fastapi",
+    "sqlalchemy",
+    "python",
+    "backend",
+    "framework"
+  ]
+}
