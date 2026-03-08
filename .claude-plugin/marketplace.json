@@ -1,0 +1,14 @@
+{
+  "name": "pattern-stack-plugins",
+  "owner": {
+    "name": "Pattern Stack"
+  },
+  "plugins": [
+    {
+      "name": "pattern-stack",
+      "source": "./plugins/pattern-stack",
+      "description": "Knowledge base and agent team for building on Pattern Stack (Atomic Architecture v2.1). Progressive disclosure: L0 architecture overview always loaded, L1 topic docs loaded per-task.",
+      "version": "1.0.0"
+    }
+  ]
+}
