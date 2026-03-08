@@ -80,7 +80,6 @@ class FieldValidator:
         # Extract argument values
         required_value = self._get_bool_arg("required")
         nullable_value = self._get_bool_arg("nullable")
-        has_default = self._has_arg("default")
 
         # Check for required=True with nullable=True
         if required_value is True and nullable_value is True:
@@ -91,14 +90,6 @@ class FieldValidator:
                 f"or nullable=True, not both",
                 self.call,
             )
-
-        # Check for required=True with default
-        # Note: This is a code smell but not necessarily an error
-        # We could add a warning mechanism in the future
-        if required_value is True and has_default:
-            # For now, we don't report this as mypy doesn't have a warning level
-            # This could be added to ctx.api.fail() with a prefix like "Warning:"
-            pass
 
     def _validate_choices_type(self) -> None:
         """Validate that choices match the field type.
