@@ -137,9 +137,7 @@ class TestCreateWithPydanticModel:
 
         mock_instance = MagicMock(spec=SampleEntity)
         with patch.object(service, "model", return_value=mock_instance) as mock_model:
-            await service.create(
-                db, state="pending", reference_number="DR-300"
-            )
+            await service.create(db, state="pending", reference_number="DR-300")
 
             mock_model.assert_called_once_with(
                 state="pending", reference_number="DR-300"
