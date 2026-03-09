@@ -16,6 +16,7 @@ from typing import (
 )
 from uuid import UUID, uuid4
 
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -62,17 +63,43 @@ class EventService(Generic[T]):
         if model:
             self.model = model
 
-    async def create(self, db: AsyncSession, **data: Any) -> T:
+    @staticmethod
+    def _resolve_data(data: Any, kwargs: dict[str, Any]) -> dict[str, Any]:
+        """Resolve data from a Pydantic model, dict, or kwargs.
+
+        Args:
+            data: A Pydantic BaseModel, dict, or None
+            kwargs: Additional keyword arguments
+
+        Returns:
+            Merged dictionary of resolved data
+        """
+        if isinstance(data, BaseModel):
+            resolved = data.model_dump(exclude_none=True)
+        elif isinstance(data, dict):
+            resolved = dict(data)
+        elif data is None:
+            resolved = {}
+        else:
+            raise TypeError(
+                f"data must be a Pydantic BaseModel, dict, or None, got {type(data).__name__}"
+            )
+        resolved.update(kwargs)
+        return resolved
+
+    async def create(self, db: AsyncSession, data: Any = None, /, **kwargs: Any) -> T:
         """Create a new entity.
 
         Args:
             db: Database session
-            **data: Entity data
+            data: Entity data as a Pydantic BaseModel or dict (optional)
+            **kwargs: Entity data as keyword arguments
 
         Returns:
             Created entity instance
         """
-        instance = self.model(**data)
+        resolved = self._resolve_data(data, kwargs)
+        instance = self.model(**resolved)
 
         # Ensure reference number is generated before saving
         if hasattr(instance, "ensure_reference_number"):
@@ -133,22 +160,26 @@ class EventService(Generic[T]):
         result = await db.execute(stmt)
         return list(result.scalars().all())
 
-    async def update(self, db: AsyncSession, id: UUID, **data: Any) -> T | None:
+    async def update(
+        self, db: AsyncSession, id: UUID, data: Any = None, /, **kwargs: Any
+    ) -> T | None:
         """Update an entity.
 
         Args:
             db: Database session
             id: Entity ID
-            **data: Fields to update
+            data: Fields to update as a Pydantic BaseModel or dict (optional)
+            **kwargs: Fields to update as keyword arguments
 
         Returns:
             Updated entity instance or None if not found
         """
+        resolved = self._resolve_data(data, kwargs)
         instance = await self.get(db, id)
         if not instance:
             return None
 
-        for key, value in data.items():
+        for key, value in resolved.items():
             if hasattr(instance, key):
                 setattr(instance, key, value)
 
