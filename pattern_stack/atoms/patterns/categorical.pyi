@@ -17,11 +17,11 @@ class CategoricalPattern(ReferenceNumberMixin, BasePattern):
     MAX_REFERENCE_LENGTH: ClassVar[int]
 
     class Pattern:
-        entity: str
-        reference_prefix: str
-        track_changes: bool
-        change_retention: str
-        track_changes_exclude: ClassVar[list[str]]
+        entity: str = ...
+        reference_prefix: str = ...
+        track_changes: bool = ...
+        change_retention: str = ...
+        track_changes_exclude: ClassVar[list[str]] = ...
 
     # Core classification fields
     name: str

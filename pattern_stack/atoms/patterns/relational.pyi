@@ -17,10 +17,10 @@ class RelationalPattern(ReferenceNumberMixin, BasePattern):
     MAX_METADATA_SIZE: ClassVar[int]
 
     class Pattern:
-        entity: str
-        reference_prefix: str
-        track_changes: bool
-        change_retention: str
+        entity: str = ...
+        reference_prefix: str = ...
+        track_changes: bool = ...
+        change_retention: str = ...
 
     # Entity A fields
     entity_a_type: str

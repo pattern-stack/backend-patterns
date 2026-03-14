@@ -19,11 +19,11 @@ class CatalogPattern(ReferenceNumberMixin, BasePattern):
     REORDER_BUFFER: ClassVar[int]
 
     class Pattern:
-        entity: str
-        reference_prefix: str
-        track_changes: bool
-        change_retention: str
-        track_changes_exclude: ClassVar[list[str]]
+        entity: str = ...
+        reference_prefix: str = ...
+        track_changes: bool = ...
+        change_retention: str = ...
+        track_changes_exclude: ClassVar[list[str]] = ...
 
     # Catalog identification fields
     name: str

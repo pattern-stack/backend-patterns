@@ -19,11 +19,11 @@ class ActorPattern(ReferenceNumberMixin, BasePattern):
     CONTACTABLE_TYPES: ClassVar[list[str]]
 
     class Pattern:
-        entity: str
-        reference_prefix: str
-        track_changes: bool
-        change_retention: str
-        track_changes_exclude: ClassVar[list[str]]
+        entity: str = ...
+        reference_prefix: str = ...
+        track_changes: bool = ...
+        change_retention: str = ...
+        track_changes_exclude: ClassVar[list[str]] = ...
 
     # Actor identification fields
     display_name: str
