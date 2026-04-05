@@ -21,6 +21,12 @@ class RelationalPattern(ReferenceNumberMixin, BasePattern):
         reference_prefix: str
         track_changes: bool
         change_retention: str
+        # Entity alias configuration
+        entity_a_alias: str
+        entity_b_alias: str
+        entity_a_default_type: str
+        entity_b_default_type: str
+        default_relationship_type: str
 
     # Entity A fields
     entity_a_type: str
@@ -39,8 +45,13 @@ class RelationalPattern(ReferenceNumberMixin, BasePattern):
     started_at: datetime
     ended_at: datetime | None
 
+    # Alias support (populated by _setup_entity_aliases)
+    _entity_alias_map: ClassVar[dict[str, str]]
+
     def __init__(self, **kwargs: Any) -> None: ...
     def validate(self) -> None: ...
+    @classmethod
+    def _setup_entity_aliases(cls) -> None: ...
     @classmethod
     async def get_relations_for_entity(
         cls, db: AsyncSession, entity_id: UUID, entity_type: str

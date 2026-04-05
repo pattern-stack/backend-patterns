@@ -32,6 +32,28 @@ class RelationalPattern(ReferenceNumberMixin, BasePattern):
     - Lifecycle management with start/end dates
     - Bidirectional query support
     - Composite unique constraints on relationship tuples
+    - Entity aliases for domain-friendly property access
+
+    Entity Aliases:
+        Define ``entity_a_alias`` and/or ``entity_b_alias`` in the Pattern
+        inner class to auto-generate domain-friendly properties and __init__
+        kwargs. Optional ``entity_a_default_type``, ``entity_b_default_type``,
+        and ``default_relationship_type`` provide defaults for __init__.
+
+        >>> class Membership(RelationalPattern):
+        ...     __tablename__ = "memberships"
+        ...     class Pattern:
+        ...         entity = "membership"
+        ...         reference_prefix = "MEM"
+        ...         entity_a_alias = "user"
+        ...         entity_b_alias = "team"
+        ...         entity_a_default_type = "user"
+        ...         entity_b_default_type = "team"
+        ...         default_relationship_type = "member"
+        ...
+        >>> m = Membership(user_id=uid, team_id=tid)
+        >>> m.user_id == m.entity_a_id  # True
+        >>> m.team_type == m.entity_b_type  # True
 
     Example:
         >>> relationship = RelationalPattern(
@@ -125,8 +147,65 @@ class RelationalPattern(ReferenceNumberMixin, BasePattern):
         datetime, nullable=True, description="When relationship ended"
     )
 
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Process entity aliases after standard pattern initialization."""
+        super().__init_subclass__(**kwargs)
+        cls._setup_entity_aliases()
+
+    @classmethod
+    def _setup_entity_aliases(cls) -> None:
+        """Generate alias properties from Pattern.entity_a_alias / entity_b_alias.
+
+        For each alias, creates read-only ``{alias}_id`` and ``{alias}_type``
+        properties mapped to the underlying ``entity_{side}_id`` /
+        ``entity_{side}_type`` columns.  Also builds ``_entity_alias_map``
+        used by ``__init__`` for kwarg translation.
+
+        Explicitly defined properties on the subclass are never overridden.
+        """
+        if not hasattr(cls, "Pattern"):
+            return
+
+        pattern = cls.Pattern
+        alias_map: dict[str, str] = {}
+
+        for side in ("a", "b"):
+            alias: str | None = getattr(pattern, f"entity_{side}_alias", None)
+            if not alias:
+                continue
+
+            id_prop = f"{alias}_id"
+            type_prop = f"{alias}_type"
+            entity_id_attr = f"entity_{side}_id"
+            entity_type_attr = f"entity_{side}_type"
+
+            # Store mapping for __init__ kwarg translation
+            alias_map[id_prop] = entity_id_attr
+            alias_map[type_prop] = entity_type_attr
+
+            # Generate properties only if not explicitly defined on this class
+            if id_prop not in cls.__dict__:
+                setattr(
+                    cls,
+                    id_prop,
+                    property(lambda self, _a=entity_id_attr: getattr(self, _a)),
+                )
+            if type_prop not in cls.__dict__:
+                setattr(
+                    cls,
+                    type_prop,
+                    property(lambda self, _a=entity_type_attr: getattr(self, _a)),
+                )
+
+        if alias_map:
+            cls._entity_alias_map = alias_map
+
     def __init__(self, **kwargs: Any) -> None:
         """Initialize RelationalPattern with validation.
+
+        Accepts alias kwargs (e.g. ``user_id``) when ``entity_a_alias`` is
+        configured, and applies default entity types / relationship type from
+        the Pattern inner class before standard validation.
 
         Args:
             **kwargs: Field values for the relationship
@@ -134,7 +213,32 @@ class RelationalPattern(ReferenceNumberMixin, BasePattern):
         Raises:
             ValueError: If required fields are missing or invalid
         """
-        # Validate required fields
+        # 1. Translate alias kwargs (e.g. user_id → entity_a_id)
+        alias_map: dict[str, str] | None = getattr(
+            self.__class__, "_entity_alias_map", None
+        )
+        if alias_map:
+            for alias_name, entity_name in alias_map.items():
+                if alias_name in kwargs:
+                    kwargs[entity_name] = kwargs.pop(alias_name)
+
+        # 2. Apply default entity types / relationship type from Pattern
+        pattern = getattr(self.__class__, "Pattern", None)
+        if pattern:
+            for side in ("a", "b"):
+                default_type: str | None = getattr(
+                    pattern, f"entity_{side}_default_type", None
+                )
+                if default_type and f"entity_{side}_type" not in kwargs:
+                    kwargs[f"entity_{side}_type"] = default_type
+
+            default_rel: str | None = getattr(
+                pattern, "default_relationship_type", None
+            )
+            if default_rel and "relationship_type" not in kwargs:
+                kwargs["relationship_type"] = default_rel
+
+        # 3. Validate required fields
         required_fields = [
             "entity_a_type",
             "entity_a_id",

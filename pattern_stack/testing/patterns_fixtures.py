@@ -54,3 +54,30 @@ class TestRelationalPattern(BaseRelationalPattern):
         Index("ix_entity_b", "entity_b_type", "entity_b_id"),
         Index("ix_relationship_type", "relationship_type"),
     )
+
+
+class TestAliasedRelationalPattern(BaseRelationalPattern):
+    """Concrete implementation with entity aliases for testing."""
+
+    __tablename__ = "test_aliased_relations"
+
+    class Pattern:
+        entity = "aliased_relation"
+        reference_prefix = "AR"
+        track_changes = True
+        entity_a_alias = "user"
+        entity_b_alias = "project"
+        entity_a_default_type = "user"
+        entity_b_default_type = "project"
+        default_relationship_type = "member"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "entity_a_type",
+            "entity_a_id",
+            "entity_b_type",
+            "entity_b_id",
+            "relationship_type",
+            name="uq_aliased_relationship_tuple",
+        ),
+    )

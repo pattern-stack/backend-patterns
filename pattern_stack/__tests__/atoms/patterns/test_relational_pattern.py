@@ -7,15 +7,19 @@ implementation to drive the design.
 
 from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from pattern_stack.atoms.patterns import RelationalPattern as BaseRelationalPattern
 from pattern_stack.atoms.shared.events import EventCategory
 
 # Use the shared concrete test implementation
+from pattern_stack.testing.patterns_fixtures import (
+    TestAliasedRelationalPattern as AliasedRelational,
+)
 from pattern_stack.testing.patterns_fixtures import (
     TestRelationalPattern as RelationalPattern,
 )
@@ -768,3 +772,173 @@ class TestRelationalPerformance:
             operation="Relationship type filter (200 records)",
             warn_only=True,  # Warn instead of fail in CI
         )
+
+
+@pytest.mark.unit
+class TestRelationalEntityAliases:
+    """Test entity alias support for RelationalPattern."""
+
+    def test_alias_properties_generated(self):
+        """Alias properties should be auto-generated from Pattern config."""
+        assert hasattr(AliasedRelational, "user_id")
+        assert hasattr(AliasedRelational, "user_type")
+        assert hasattr(AliasedRelational, "project_id")
+        assert hasattr(AliasedRelational, "project_type")
+
+    def test_alias_properties_return_correct_values(self):
+        """Alias properties should map to underlying entity fields."""
+        user_id = uuid4()
+        project_id = uuid4()
+
+        rel = AliasedRelational(user_id=user_id, project_id=project_id)
+
+        assert rel.user_id == user_id
+        assert rel.user_id == rel.entity_a_id
+        assert rel.user_type == "user"
+        assert rel.user_type == rel.entity_a_type
+
+        assert rel.project_id == project_id
+        assert rel.project_id == rel.entity_b_id
+        assert rel.project_type == "project"
+        assert rel.project_type == rel.entity_b_type
+
+    def test_init_kwarg_translation(self):
+        """Alias kwargs in __init__ should be translated to entity fields."""
+        user_id = uuid4()
+        project_id = uuid4()
+
+        rel = AliasedRelational(user_id=user_id, project_id=project_id)
+
+        assert rel.entity_a_id == user_id
+        assert rel.entity_b_id == project_id
+
+    def test_default_entity_types_applied(self):
+        """Default entity types from Pattern should be applied automatically."""
+        rel = AliasedRelational(user_id=uuid4(), project_id=uuid4())
+
+        assert rel.entity_a_type == "user"
+        assert rel.entity_b_type == "project"
+
+    def test_default_relationship_type_applied(self):
+        """Default relationship type from Pattern should be applied."""
+        rel = AliasedRelational(user_id=uuid4(), project_id=uuid4())
+
+        assert rel.relationship_type == "member"
+
+    def test_explicit_types_override_defaults(self):
+        """Explicitly passed types should override Pattern defaults."""
+        rel = AliasedRelational(
+            user_id=uuid4(),
+            user_type="admin_user",
+            project_id=uuid4(),
+            project_type="workspace",
+            relationship_type="owner",
+        )
+
+        assert rel.entity_a_type == "admin_user"
+        assert rel.entity_b_type == "workspace"
+        assert rel.relationship_type == "owner"
+
+    def test_raw_entity_kwargs_still_work(self):
+        """Direct entity_a/b kwargs should still work (backward compat)."""
+        user_id = uuid4()
+        project_id = uuid4()
+
+        rel = AliasedRelational(
+            entity_a_type="custom_user",
+            entity_a_id=user_id,
+            entity_b_type="custom_project",
+            entity_b_id=project_id,
+            relationship_type="contributor",
+        )
+
+        assert rel.entity_a_id == user_id
+        assert rel.entity_b_id == project_id
+        assert rel.entity_a_type == "custom_user"
+        assert rel.relationship_type == "contributor"
+        # Alias properties still read the underlying fields
+        assert rel.user_id == user_id
+        assert rel.project_type == "custom_project"
+
+    def test_no_aliases_backward_compatible(self):
+        """Pattern without aliases should work exactly as before."""
+        user_id = uuid4()
+        project_id = uuid4()
+
+        rel = RelationalPattern(
+            entity_a_type="User",
+            entity_a_id=user_id,
+            entity_b_type="Project",
+            entity_b_id=project_id,
+            relationship_type="member",
+        )
+
+        assert rel.entity_a_id == user_id
+        assert not hasattr(rel.__class__.__dict__, "user_id")
+
+    def test_explicit_property_not_overridden(self):
+        """Manually defined properties should not be replaced by aliases."""
+
+        class CustomRelational(BaseRelationalPattern):
+            __tablename__ = "test_custom_aliased"
+
+            class Pattern:
+                entity = "custom_rel"
+                reference_prefix = "CR"
+                entity_a_alias = "user"
+                entity_b_alias = "project"
+                entity_a_default_type = "user"
+                entity_b_default_type = "project"
+                default_relationship_type = "member"
+
+            @property
+            def user_id(self) -> UUID:
+                """Custom property that should be preserved."""
+                return self.entity_a_id
+
+        rel = CustomRelational(user_id=uuid4(), project_id=uuid4())
+
+        # The custom property should still be in the class dict
+        assert "user_id" in CustomRelational.__dict__
+        # Auto-generated project_id should exist
+        assert "project_id" in CustomRelational.__dict__
+        assert isinstance(rel.user_id, UUID)
+        assert isinstance(rel.project_id, UUID)
+
+    def test_alias_map_stored_on_class(self):
+        """_entity_alias_map should be set on the class for introspection."""
+        alias_map = AliasedRelational._entity_alias_map
+
+        assert alias_map["user_id"] == "entity_a_id"
+        assert alias_map["user_type"] == "entity_a_type"
+        assert alias_map["project_id"] == "entity_b_id"
+        assert alias_map["project_type"] == "entity_b_type"
+
+    def test_no_alias_map_without_config(self):
+        """Classes without aliases should not have _entity_alias_map."""
+        assert not hasattr(RelationalPattern, "_entity_alias_map")
+
+    def test_self_relationship_prevented_with_aliases(self):
+        """Self-relationship validation should work through aliases."""
+        entity_id = uuid4()
+
+        with pytest.raises(ValueError, match="Cannot create self-relationship"):
+            AliasedRelational(
+                user_id=entity_id,
+                user_type="user",
+                project_id=entity_id,
+                project_type="user",
+            )
+
+    def test_validation_works_with_aliases(self):
+        """Standard validation (lifecycle, metadata) should work with aliases."""
+        now = datetime.now(UTC)
+        tomorrow = now + timedelta(days=1)
+
+        with pytest.raises(ValueError, match="ended_at must be after started_at"):
+            AliasedRelational(
+                user_id=uuid4(),
+                project_id=uuid4(),
+                started_at=tomorrow,
+                ended_at=now,
+            )
