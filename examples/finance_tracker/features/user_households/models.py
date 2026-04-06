@@ -3,6 +3,9 @@
 Represents membership of a FinanceUser in a Household with lifecycle states.
 Combines RelationalPattern (relationship metadata + lifecycle bounds)
 with EventPattern (state machine for invitation → active → suspended → removed).
+
+Uses entity aliases to provide domain-friendly property access
+(user_id, household_id) without manual property boilerplate.
 """
 
 from __future__ import annotations
@@ -25,6 +28,13 @@ class UserHousehold(RelationalPattern, EventPattern):
     class Pattern:
         entity = "user_household"
         reference_prefix = "UH"
+
+        # Entity aliases — generates user_id, user_type, household_id, household_type
+        entity_a_alias = "user"
+        entity_b_alias = "household"
+        entity_a_default_type = "finance_user"
+        entity_b_default_type = "household"
+        default_relationship_type = "member"
 
         # Invitation and lifecycle management
         states: ClassVar = {
@@ -54,26 +64,3 @@ class UserHousehold(RelationalPattern, EventPattern):
         nullable=False,
         comment="Invitation timestamp",
     )
-
-    # Convenience bridge properties mapping to RelationalPattern fields
-    @property
-    def user_id(self) -> UUID:
-        return self.entity_a_id
-
-    @property
-    def household_id(self) -> UUID:
-        return self.entity_b_id
-
-    def __init__(self, **kwargs):  # type: ignore[no-untyped-def]
-        # Allow friendly kwargs and map to RelationalPattern requirements
-        user_id = kwargs.pop("user_id", None)
-        household_id = kwargs.pop("household_id", None)
-
-        if user_id is not None and household_id is not None:
-            kwargs.setdefault("entity_a_type", "finance_user")
-            kwargs.setdefault("entity_a_id", user_id)
-            kwargs.setdefault("entity_b_type", "household")
-            kwargs.setdefault("entity_b_id", household_id)
-            kwargs.setdefault("relationship_type", "member")
-
-        super().__init__(**kwargs)
