@@ -14,7 +14,7 @@ authors = [
 ]
 dependencies = [
     "fastapi>=0.100.0",
-    "uvicorn[standard]>=0.23.0",
+    "uvicorn[standard]>=0.44.0",
     "sqlalchemy>=2.0.0",
     "alembic>=1.13.0",
     "jsonschema>=4.17.0",
