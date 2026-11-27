@@ -1553,7 +1553,7 @@ Do NOT proceed to Phase 3c until PR5 is merged to main.
 
 > **Status**: Pending
 > **Purpose**: Replace IntegrationCapability with protocol-binding API
-> **Source**: tempo-patterns/docs/task-patterns/specs/protocol-layer-design.md
+> **Source**: task-patterns protocol-layer design spec (internal)
 
 ### Problem Statement
 
